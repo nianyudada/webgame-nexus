@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Crown, Users, ScrollText, ChevronDown, ChevronRight, GitBranch } from 'lucide-react';
-import { FACTION_META, getAgeStage, getQualitativeRoyalPower } from '../../data/staticData';
+import { FACTION_META, getQualitativeRoyalPower } from '../../data/staticData';
 import { resolvePersonagePortrait, ROYAL_PORTRAITS } from '../../data/portraits';
 import { Portrait } from '../Portrait';
 import { RoyalActionType } from '../../engine/simulation';
@@ -10,10 +10,11 @@ import { royalStipendEffect } from '../../engine/officeDutySystem';
 import { getPredecessorRootLabel } from '../../engine/lineage';
 import { princelyHouseDisplay } from '../../engine/princelyHouse';
 import { residenceDisplay } from '../../engine/royalResidence';
-import { FactionId, GameState, PERSONALITY_META, RoyalMember } from '../../types/game';
+import { FactionId, GameState, RoyalMember } from '../../types/game';
 import { ECONOMY_SCALE, formatSilver, isTreasuryDeficit } from '../../engine/economyScale';
 import { formatEraYear } from '../../utils/chrono';
 import { PersonNameLink } from '../PersonNameLink';
+import { HallSection, MetricCard } from '../HallSection';
 
 interface ZongzhengHallProps {
   state: GameState;
@@ -37,7 +38,6 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
   const livingRoyals = state.royals.filter((r) => r.alive);
   const crownPrince = livingRoyals.find((r) => r.isCrownPrince);
   const childrenCount = state.royals.filter((r) => r.relation === '皇子' || r.relation === '皇女').length;
-  // 2026-12-03：与 simulation 季末俸禄结算同式（原 650×20 为错误展示值）
   const stipendUnits = royalStipendUnits(state);
   const stipendFactor = royalStipendEffect(state).factor;
   const fiefOffset = Object.values(state.royalFiefIncome ?? {}).reduce((a, b) => a + b, 0);
@@ -51,13 +51,11 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
   const royalPower = royalPowerScore(state);
   const toggleNode = (id: string) => setCollapsed((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]);
 
-  /** 取某人子女：谱牒树按 parentId 归集；老存档无 parentId 时按已知身份兜底 */
   const childrenOf = (parentKey: string): RoyalMember[] => {
     if (parentKey === 'predecessor') {
       return state.royals.filter((r) => r.relation === '皇弟' || r.relation === '皇妹');
     }
     if (parentKey === 'emperor') {
-      // 2026-12-03：嫡子在前、同嫡出按年齿排序，呼应"立嫡以长"
       return state.royals
         .filter((r) => (r.relation === '皇子' || r.relation === '皇女') && (r.parentId === 'emperor' || !r.parentId))
         .sort((a, b) => Number(b.isLegitimate === true) - Number(a.isLegitimate === true) || b.age - a.age);
@@ -65,7 +63,6 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
     return state.royals.filter((r) => r.parentId === parentKey && r.relation === '远支宗室');
   };
 
-  /** 2026-12-03：已故皇嗣一览——按死因/薨逝年份归集，独立于在世谱牒树 */
   const deceasedChildren = (() => {
     const list = state.royals
       .filter((r) => !r.alive && (r.relation === '皇子' || r.relation === '皇女'))
@@ -93,7 +90,6 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
     return { list, groups };
   })();
 
-  /** 递归渲染一个谱牒节点及其子树 */
   const renderNode = (r: RoyalMember, depth: number): React.ReactNode => {
     const kids = childrenOf(r.id);
     const isCollapsed = collapsed.includes(r.id);
@@ -253,63 +249,51 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
         </button>
       </div>
 
-      {/* Royal Overview Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-4 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)]">
-          <div className="text-xs text-[var(--color-ink-muted)] flex items-center gap-1">
-            <Crown className="w-3.5 h-3.5" />
-            东宫储君状态
-          </div>
-          <div className="font-serif text-lg font-bold text-[var(--color-ink)] mt-1">
-            {crownPrince ? <>皇太子 · <PersonNameLink state={state} name={crownPrince.name} preferredId={crownPrince.id} kind="personage" inspectors={inspectors} />（{crownPrince.age}岁）</> : '储位尚虚'}
-          </div>
-          <div className="text-xs text-[var(--color-ink-muted)] mt-1">
-            皇子年满十六岁成年方可立储，早定储君可固宗室稳定与庙号资格。
-          </div>
+      {/* 一、指标区：东宫、子嗣、宗俸与宗室势力 */}
+      <HallSection zone="metrics" title="宗室与东宫概览" subtitle="储君定分、皇嗣规模、季度宗俸与诸王食邑一览">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <MetricCard
+            label={<><Crown className="w-3.5 h-3.5" />东宫储君状态</>}
+            mono={false}
+            value={
+              crownPrince
+                ? <>皇太子 · <PersonNameLink state={state} name={crownPrince.name} preferredId={crownPrince.id} kind="personage" inspectors={inspectors} />（{crownPrince.age}岁）</>
+                : '储位尚虚'
+            }
+            note="皇子年满十六岁成年方可立储，早定储君可固宗室稳定与庙号资格。"
+          />
+          <MetricCard
+            label={<><Users className="w-3.5 h-3.5" />皇嗣子嗣规模</>}
+            value={`已诞育 ${childrenCount} 人`}
+            note="子嗣稀少则国本不固，过多增宗俸负担。"
+          />
+          <MetricCard
+            label="每季宗室俸禄支出"
+            value={`${formatSilver(stipendCost)} / 季`}
+            note={
+              <>
+                在册健在宗室 {livingRoyals.length} 位；远支宗室 {branchCount} 位（宗室力量）。
+                {isTreasuryDeficit(state) && ' 国库亏空中，本季暂缓四成禄米、记为欠禄。'}
+              </>
+            }
+          />
+          <MetricCard
+            label="宗室势力 · 王府岁入"
+            mono={false}
+            value={`${getQualitativeRoyalPower(royalPower.total)} · 食邑若干`}
+            note={`亲王 ${royalPower.princes} · 掌禁军 ${royalPower.guards} · 圈禁 ${royalPower.confined}；本季王府得 ${formatSilver(royalPower.fiefIncome)}。`}
+          />
         </div>
+      </HallSection>
 
-        <div className="p-4 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)]">
-          <div className="text-xs text-[var(--color-ink-muted)] flex items-center gap-1">
-            <Users className="w-3.5 h-3.5" />
-            皇嗣子嗣规模
-          </div>
-          <div className="font-mono tabular-nums text-lg font-bold text-[var(--color-ink)] mt-1">
-            已诞育 {childrenCount} 人
-          </div>
-          <div className="text-xs text-[var(--color-ink-muted)] mt-1">
-            子嗣稀少则国本不固，过多增宗俸负担。
-          </div>
-        </div>
-
-        <div className="p-4 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)]">
-          <div className="text-xs text-[var(--color-ink-muted)]">每季宗室俸禄支出</div>
-          <div className="font-mono tabular-nums text-lg font-bold text-[var(--color-ink)] mt-1">
-            {formatSilver(stipendCost)} / 季
-          </div>
-          <div className="text-xs text-[var(--color-ink-muted)] mt-1">
-            在册健在宗室 {livingRoyals.length} 位；远支宗室 {branchCount} 位（宗室力量）。
-            {isTreasuryDeficit(state) && ' 国库亏空中，本季暂缓四成禄米、记为欠禄。'}
-          </div>
-        </div>
-
-        <div className="p-4 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)]">
-          <div className="text-xs text-[var(--color-ink-muted)]">宗室势力 · 王府岁入</div>
-          <div className="font-serif text-lg font-bold text-[var(--color-ink)] mt-1">
-            {getQualitativeRoyalPower(royalPower.total)} · 食邑若干
-          </div>
-          <div className="text-xs text-[var(--color-ink-muted)] mt-1">
-            亲王 {royalPower.princes} · 掌禁军 {royalPower.guards} · 圈禁 {royalPower.confined}；本季王府得 {formatSilver(royalPower.fiefIncome)}。
-          </div>
-        </div>
-      </div>
-
-      {/* 宗室谱牒：折叠树 + 外戚另册 */}
-      <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.14)]">
-        <div className="px-5 py-3.5 bg-[var(--color-paper-muted)] flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs font-serif font-semibold text-[var(--color-ink)]">
-            {state.emperor.dynastyName}皇家玉牒（国姓：{state.emperor.surname}氏）
-          </div>
-          <div className="tab-bar bg-[var(--color-paper)]">
+      {/* 二、功能/展示区：皇家玉牒谱系与宗室处置 */}
+      <HallSection
+        zone={registryTab === 'tree' ? 'action' : 'display'}
+        title={`${state.emperor.dynastyName}皇家玉牒`}
+        subtitle={`国姓：${state.emperor.surname}氏 · 可在此立储、封王、就藩、监国、择师、圈禁与赐婚`}
+        flush
+        right={
+          <div className="tab-bar bg-[var(--color-paper-bright)]">
             <button
               type="button"
               onClick={() => setRegistryTab('tree')}
@@ -332,11 +316,10 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
               外戚另册（{externalCount}）
             </button>
           </div>
-        </div>
-
+        }
+      >
         {registryTab === 'tree' ? (
           <div className="divide-y divide-[rgba(31,28,24,0.08)]">
-            {/* 先帝虚拟根：用议谥结果命名 */}
             <div className="p-3 border-b border-[rgba(31,28,24,0.12)] bg-[var(--color-paper)]">
               <button type="button" onClick={() => toggleNode('predecessor')}
                 className="flex items-center gap-2 text-xs font-serif font-semibold text-[var(--color-ink)] hover:text-[var(--color-cinnabar)]">
@@ -347,7 +330,6 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
             </div>
             {!collapsed.includes('predecessor') && (
               <>
-                {/* 今上：皇帝本人作为谱系节点 */}
                 <div className="p-3 border-b border-[rgba(31,28,24,0.08)]" style={{ paddingLeft: '34px' }}>
                   <div className="flex items-center gap-2">
                     <Crown className="w-4 h-4 text-[var(--color-cinnabar)]" />
@@ -451,7 +433,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
             )}
           </div>
         )}
-      </div>
+      </HallSection>
     </div>
   );
 };

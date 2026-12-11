@@ -3,6 +3,7 @@ import { Landmark, ScrollText, Sparkles } from 'lucide-react';
 import { canPerformSacrifice, SACRIFICE_TIERS } from '../../engine/templeSystem';
 import { GameState } from '../../types/game';
 import { formatGrain, formatSilver } from '../../engine/economyScale';
+import { HallSection, MetricCard } from '../HallSection';
 
 interface ZongmiaoHallProps {
   state: GameState;
@@ -15,9 +16,12 @@ export const ZongmiaoHall: React.FC<ZongmiaoHallProps> = ({ state, onSacrifice, 
   const pred = state.predecessorAnnals;
   const sac = state.templeSacrifice;
   const canSacrifice = canPerformSacrifice(state);
+  const blessingRemaining = (sac?.blessingUntilTurn ?? 0) >= state.turn && (sac?.blessingMerit ?? 0) > 0
+    ? (sac!.blessingUntilTurn ?? 0) - state.turn + 1
+    : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="hall-header">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">崇元庙</h2>
@@ -35,23 +39,40 @@ export const ZongmiaoHall: React.FC<ZongmiaoHallProps> = ({ state, onSacrifice, 
         </button>
       </div>
 
-      {/* 三年祭祀 */}
-      <div className="p-5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.14)]">
-        <div className="flex items-center gap-2 font-serif text-base font-bold text-[var(--color-ink)]">
-          <Sparkles className="w-4 h-4 text-[var(--color-cinnabar)]" />
-          三年大祭 · 亲祀历代先君
+      {/* 指标区：岁时祭祀与国用概览 */}
+      <HallSection zone="metrics" title="岁时祭祀概览">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <MetricCard label="在位年数" value={`第 ${state.year} 年`} />
+          <MetricCard
+            label="已亲祀次数"
+            value={`${sac?.totalSacrifices ?? 0} 次`}
+            note={blessingRemaining > 0 ? `遗范庇佑尚余 ${blessingRemaining} 季` : '当前无在期庇佑'}
+          />
+          <MetricCard
+            label="上次祭祀"
+            value={sac?.lastSacrificeYear ? `第 ${sac.lastSacrificeYear} 年` : '未曾祭祀'}
+            mono={Boolean(sac?.lastSacrificeYear)}
+          />
+          <MetricCard
+            label="国库现银"
+            value={formatSilver(state.treasury)}
+            meta={`仓廪 ${formatGrain(state.grain)}`}
+          />
         </div>
-        <p className="text-xs text-[var(--color-ink-soft)] mt-2 leading-relaxed">
+      </HallSection>
+
+      {/* 功能区：三年大祭 */}
+      <HallSection
+        zone="action"
+        title="三年大祭 · 亲祀历代先君"
+        icon={<Sparkles className="w-4 h-4 text-[var(--color-cinnabar)]" />}
+        bodyClassName="space-y-3"
+      >
+        <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
           依祖制三年一祭。帝亲祀崇元庙、谒历代先君，可安宗社：五派敬畏稍增，全国民心小涨，先帝遗范庇佑四季。
           分小祭、中祭、大祭三等，规格越高耗费与庇佑越厚（中祭需银 {formatSilver(SACRIFICE_TIERS['中祭'].silver)}、粮 {formatGrain(SACRIFICE_TIERS['中祭'].grain)}）。
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
-          <span>在位第 {state.year} 年</span>
-          <span>已祭 {sac?.totalSacrifices ?? 0} 次</span>
-          <span>上次祭祀：{sac?.lastSacrificeYear ? `第 ${sac.lastSacrificeYear} 年` : '未曾祭祀'}</span>
-          <span>国库 {formatSilver(state.treasury)} · 仓廪 {formatGrain(state.grain)}</span>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {!canSacrifice ? (
             <span className="text-xs text-[var(--color-ochre)]">
               {(sac?.totalSacrifices ?? 0) === 0 ? '登基未满四载，祭期未至' : '三年之期未满'}
@@ -73,14 +94,15 @@ export const ZongmiaoHall: React.FC<ZongmiaoHallProps> = ({ state, onSacrifice, 
             );
           })}
         </div>
-      </div>
+      </HallSection>
 
-      {/* 先帝本纪（单条覆盖，先朝旧史，不计入本朝评价） */}
-      <div className="p-5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.14)] space-y-3">
-        <div className="flex items-center gap-2 font-serif text-base font-bold text-[var(--color-ink)]">
-          <Landmark className="w-4 h-4 text-[var(--color-ochre)]" />
-          先帝本纪 · {state.emperor.dynastyName}
-        </div>
+      {/* 展示区：先帝本纪（单条覆盖，先朝旧史，不计入本朝评价） */}
+      <HallSection
+        zone="display"
+        title={`先帝本纪 · ${state.emperor.dynastyName}`}
+        icon={<Landmark className="w-4 h-4 text-[var(--color-ochre)]" />}
+        bodyClassName="space-y-3"
+      >
         {pred ? (
           <>
             <div className="font-serif text-lg font-bold text-[var(--color-ink)]">
@@ -107,27 +129,28 @@ export const ZongmiaoHall: React.FC<ZongmiaoHallProps> = ({ state, onSacrifice, 
             先帝本纪尚未议定。登基首朝，礼部奏请拟谥，钦定之后此处即载入先帝一生评断。
           </p>
         )}
-      </div>
+      </HallSection>
 
-      {/* 列祖法度：只保留祭祀与庇佑状态，生平与谥义见上《先帝本纪》 */}
-      <div className="p-5 bg-[var(--color-paper-muted)] border border-[rgba(31,28,24,0.12)] space-y-3">
-        <div className="flex items-center gap-2 font-serif text-base font-bold text-[var(--color-ink)]">
-          <Landmark className="w-4 h-4 text-[var(--color-cinnabar)]" />
-          列祖法度 · 先帝遗范
-        </div>
+      {/* 展示区：列祖法度（只保留祭祀与庇佑状态，生平与谥义见上《先帝本纪》） */}
+      <HallSection
+        zone="display"
+        title="列祖法度 · 先帝遗范"
+        icon={<Landmark className="w-4 h-4 text-[var(--color-cinnabar)]" />}
+        bodyClassName="space-y-2.5"
+      >
         <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
           祖有功、宗有德。岁时致祭，正欲使先帝之善者可法、其失者可戒常存于心。
           {(sac?.totalSacrifices ?? 0) === 0
             ? '今尚未亲祀，遗范犹待御览。'
             : `已亲祀 ${sac!.totalSacrifices} 次，香火相承。`}
-          {(sac?.blessingUntilTurn ?? 0) >= state.turn && (sac?.blessingMerit ?? 0) > 0
-            ? ` 先帝遗范庇佑尚在：每季民情稍安、叛压稍纾，余 ${(sac!.blessingUntilTurn ?? 0) - state.turn + 1} 季。`
+          {blessingRemaining > 0
+            ? ` 先帝遗范庇佑尚在：每季民情稍安、叛压稍纾，余 ${blessingRemaining} 季。`
             : ''}
         </p>
         <p className="text-xs text-[var(--color-ink-muted)]">
           先帝生平要事与谥义，详见上《先帝本纪》。
         </p>
-      </div>
+      </HallSection>
     </div>
   );
 };

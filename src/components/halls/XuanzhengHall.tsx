@@ -9,6 +9,7 @@ import { getMinistryEfficiency, MINISTRY_ORDERS, SIX_MINISTRIES } from '../../en
 import { ArchiveInspectors } from '../../engine/personArchiveRef';
 import { buildVacancyOverview } from '../../engine/vacancyOverview';
 import { PersonNameLink } from '../PersonNameLink';
+import { HallSection } from '../HallSection';
 import { MemorialDesk } from './MemorialDesk';
 import { DebatePanel } from './DebatePanel';
 import { GrandCourtAssembly } from './GrandCourtAssembly';
@@ -193,13 +194,13 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
       )}
 
       {subView === 'debate' && (
-        <div className="space-y-5">
-          <div className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-            朝堂议事：国有大事，则百官集议。主管陈其事由与处置之策，列席官员各以派系职掌公言可否，陛下可追问诘实，而后圣裁。此为明堂公论，诸臣只论国事。
-          </div>
-
+        <HallSection
+          zone={state.courtDebate && !state.courtDebate.resolved ? 'action' : 'display'}
+          title="常朝廷议"
+          subtitle="国有大事，则百官集议。主管陈其事由与处置之策，列席官员各以派系职掌公言可否，陛下可追问诘实，而后圣裁。"
+        >
           {state.courtDebate ? (
-            <>
+            <div className="space-y-4">
               <DebatePanel
                 debate={state.courtDebate}
                 onQuestion={onQuestionDebate}
@@ -211,13 +212,13 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                   另仍有 {state.pendingDebates?.length} 件廷议候于后，裁决本件后依次呈上。
                 </div>
               )}
-            </>
+            </div>
           ) : (
-            <div className="p-10 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] text-center text-sm text-[var(--color-ink-muted)]">
+            <div className="py-10 text-center text-sm text-[var(--color-ink-muted)]">
               本季暂无廷议。春夏秋三季由事件池自动抽取议题，届时列席廷对、待圣裁。
             </div>
           )}
-        </div>
+        </HallSection>
       )}
 
       {subView === 'activeConvening' && (
@@ -232,23 +233,26 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
       )}
 
       {subView === 'grandCourt' && state.grandCourt && (
-        <div className="space-y-5">
-          <div className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-            春季大朝会：百官齐集宣政殿，总结去岁四季岁政，六部各奏成绩，辖区述职官陈情，列席诸臣可询，陛下于待定夺事圣断。此为一年一度之朝仪。
+        <HallSection
+          zone={state.grandCourt.resolved ? 'display' : 'action'}
+          title="春季大朝会"
+          subtitle="百官齐集宣政殿，总结去岁四季岁政，六部各奏成绩，辖区述职官陈情，列席诸臣可询，陛下于待定夺事圣断。"
+        >
+          <div className="space-y-4">
+            <GrandCourtAssembly
+              court={state.grandCourt}
+              onAsk={onAskGrandCourt}
+              onDecision={onResolveGrandCourt}
+              policyLine={policyLine}
+              onNationalPolicyChoice={onResolveNationalPolicy}
+            />
+            {(state.annualArchive?.length ?? 0) > 0 && (
+              <div className="text-[11px] text-[var(--color-ink-muted)]">
+                往年岁政已归档。朝会了结后，此页即转为「岁计总录」，可逐年回看。
+              </div>
+            )}
           </div>
-          <GrandCourtAssembly
-            court={state.grandCourt}
-            onAsk={onAskGrandCourt}
-            onDecision={onResolveGrandCourt}
-            policyLine={policyLine}
-            onNationalPolicyChoice={onResolveNationalPolicy}
-          />
-          {(state.annualArchive?.length ?? 0) > 0 && (
-            <div className="text-[11px] text-[var(--color-ink-muted)]">
-              往年岁政已归档。朝会了结后，此页即转为「岁计总录」，可逐年回看。
-            </div>
-          )}
-        </div>
+        </HallSection>
       )}
 
       {subView === 'grandCourt' && !state.grandCourt && (
@@ -256,13 +260,14 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
       )}
 
       {subView === 'offices' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {COURT_OFFICE_GROUPS.map((group) => (
-            <section key={group.title} className="space-y-3">
-              <h3 className="font-serif text-base font-bold text-[var(--color-ink)] flex items-center gap-2">
-                <Users className="w-4 h-4 text-[var(--color-ink-muted)]" />
-                {group.title}
-              </h3>
+            <HallSection
+              key={group.title}
+              zone="display"
+              title={group.title}
+              icon={<Users className="w-4 h-4 text-[var(--color-ink-muted)]" />}
+            >
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {group.ids.map((oid) => {
                   const def = CENTRAL_OFFICES[oid];
@@ -271,7 +276,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                   return (
                     <div
                       key={oid}
-                      className="p-4 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] flex flex-col justify-between gap-3"
+                      className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] flex flex-col justify-between gap-3"
                     >
                       <div>
                         <div className="flex items-baseline justify-between gap-2">
@@ -295,14 +300,14 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                         <p className="text-xs text-[var(--color-ink-muted)] mt-2 leading-relaxed">{def.summary}</p>
                       </div>
 
-                      <div className="pt-2.5 border-t border-[rgba(31,28,24,0.08)] flex items-center justify-between text-xs">
-                        <span className="text-[var(--color-ink-muted)]">
+                      <div className="pt-2.5 border-t border-[rgba(31,28,24,0.08)] flex items-center justify-between gap-2 text-xs">
+                        <span className="text-[var(--color-ink-muted)] truncate">
                           倾向：{def.preferredFactions.map((f) => FACTION_META[f].name).join('/')}
                         </span>
                         <button
                           type="button"
                           onClick={() => onInspectOffice(oid)}
-                          className="text-[var(--color-cinnabar)] hover:underline font-medium whitespace-nowrap"
+                          className={`btn-base btn-sm ${holder ? 'btn-secondary' : 'btn-accent'}`}
                         >
                           {holder ? '卷宗 / 任免' : '遴选补位'}
                         </button>
@@ -311,7 +316,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                   );
                 })}
               </div>
-            </section>
+            </HallSection>
           ))}
         </div>
       )}
@@ -327,13 +332,11 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
       )}
 
       {subView === 'ministries' && (
-        <div className="space-y-5">
-          <div className="p-4 bg-[var(--color-paper-muted)] border border-[rgba(31,28,24,0.12)] space-y-2">
-            <div className="font-serif text-base font-bold text-[var(--color-ink)]">六部堂上 · 部务与缺政</div>
-            <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
-              六部尚书各掌一部，派系与吏治、操守共同决定办事效率；本部得力则政令畅行，掣肘则事倍功半。每部可下一道部务指令，有冷却期；缺员则铨补、兵籍、刑狱、城防、科场各有实损。
-            </p>
-          </div>
+        <HallSection
+          zone="action"
+          title="六部堂上 · 部务与缺政"
+          subtitle="六部尚书各掌一部，每部可下一道部务指令（有冷却期）；缺员则铨补、兵籍、刑狱、城防、科场各有实损。"
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {SIX_MINISTRIES.map((mid) => {
               const def = CENTRAL_OFFICES[mid];
@@ -343,41 +346,43 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
               const order = MINISTRY_ORDERS[mid];
               const affair = state.ministryAffairs?.[mid];
               const onCooldown = (affair?.cooldownUntil ?? -1) > state.turn;
-              const tone = eff.label === '得力' ? 'text-[#2B5B4E]' : eff.label === '废弛' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-soft)]';
+              const tone = eff.label === '得力' ? 'text-[var(--color-jade)]' : eff.label === '废弛' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-soft)]';
               return (
-                <div key={mid} className="p-4 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] space-y-3 flex flex-col">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-serif font-bold text-base text-[var(--color-ink)]">{def.name}</div>
-                      <div className="text-[10px] text-[var(--color-ink-muted)]">{def.department}</div>
+                <div key={mid} className="action-card space-y-3">
+                  <div className="space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-serif font-bold text-base text-[var(--color-ink)]">{def.name}</div>
+                        <div className="text-[11px] text-[var(--color-ink-muted)]">{def.department}</div>
+                      </div>
+                      <span className={`text-xs font-medium ${tone}`}>{eff.label}</span>
                     </div>
-                    <span className={`text-[10px] px-2 py-0.5 border border-[rgba(31,28,24,0.2)] ${tone}`}>{eff.label}</span>
+                    {holder ? (
+                      <div className="text-xs">
+                        <button
+                          type="button"
+                          onClick={() => onInspectOffice(mid)}
+                          className="font-medium text-[var(--color-ink)] hover:text-[var(--color-cinnabar)] underline underline-offset-2"
+                        >
+                          {holder.name}
+                        </button>
+                        <span className="ml-2 text-[var(--color-ink-soft)]">
+                          {FACTION_META[holder.faction].name} · 忠诚{getQualitativeLoyalty(holder.loyalty, holder.intelLevel ?? 0)} · 任 {holder.tenureSeasons} 季
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-[var(--color-cinnabar)]">
+                        空缺已 {slot.vacantSeasons} 季 · 政务折损
+                      </div>
+                    )}
+                    <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">{def.summary}</div>
+                    <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed border-t border-[rgba(31,28,24,0.08)] pt-2">
+                      {affair?.effectNote && affair.orderTurn !== undefined && state.turn - affair.orderTurn <= 1
+                        ? `近令：${affair.effectNote}`
+                        : `可下：${order.name} — ${order.summary}`}
+                    </div>
                   </div>
-                  {holder ? (
-                    <div className="text-xs">
-                      <button
-                        type="button"
-                        onClick={() => onInspectOffice(mid)}
-                        className="font-medium text-[var(--color-ink)] hover:text-[var(--color-cinnabar)] underline underline-offset-2"
-                      >
-                        {holder.name}
-                      </button>
-                      <span className="ml-2 text-[var(--color-ink-soft)]">
-                        {FACTION_META[holder.faction].name} · 忠诚{getQualitativeLoyalty(holder.loyalty, holder.intelLevel ?? 0)} · 任 {holder.tenureSeasons} 季
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="text-xs text-[var(--color-cinnabar)]">
-                      空缺已 {slot.vacantSeasons} 季 · 政务折损
-                    </div>
-                  )}
-                  <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">{def.summary}</div>
-                  <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed border-t border-[rgba(31,28,24,0.08)] pt-2">
-                    {affair?.effectNote && affair.orderTurn !== undefined && state.turn - affair.orderTurn <= 1
-                      ? `近令：${affair.effectNote}`
-                      : `可下：${order.name} — ${order.summary}`}
-                  </div>
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[rgba(31,28,24,0.08)]">
                     <button
                       type="button"
                       onClick={() => onInspectOffice(mid)}
@@ -398,27 +403,35 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
               );
             })}
           </div>
-        </div>
+        </HallSection>
       )}
 
       {subView === 'archive' && (
-        <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] divide-y divide-[rgba(31,28,24,0.08)]">
-          {resolvedMemorials.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[var(--color-ink-muted)]">尚无已批卷宗。</div>
-          ) : (
-            resolvedMemorials.map((m) => (
-              <div key={m.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <div className="font-serif font-semibold text-sm text-[var(--color-ink)]">{m.title}</div>
-                  <div className="text-xs text-[var(--color-ink-soft)] mt-0.5">{m.resolutionNote}</div>
+        <HallSection
+          zone="display"
+          title="已批卷宗"
+          subtitle="宣政殿近期已裁决军国奏章存照"
+          flush
+          right={<span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">共 {resolvedMemorials.length} 卷</span>}
+        >
+          <div className="divide-y divide-[rgba(31,28,24,0.08)]">
+            {resolvedMemorials.length === 0 ? (
+              <div className="p-8 text-center text-sm text-[var(--color-ink-muted)]">尚无已批卷宗。</div>
+            ) : (
+              resolvedMemorials.map((m) => (
+                <div key={m.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="font-serif font-semibold text-sm text-[var(--color-ink)]">{m.title}</div>
+                    <div className="text-xs text-[var(--color-ink-soft)] mt-0.5">{m.resolutionNote}</div>
+                  </div>
+                  <div className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)] shrink-0">
+                    第 {m.turn} 季 · <PersonNameLink state={state} name={m.senderName} preferredId={m.senderId} kind="official" inspectors={inspectors} />
+                  </div>
                 </div>
-                <div className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)] shrink-0">
-                  第 {m.turn} 季 · <PersonNameLink state={state} name={m.senderName} preferredId={m.senderId} kind="official" inspectors={inspectors} />
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+              ))
+            )}
+          </div>
+        </HallSection>
       )}
     </div>
   );

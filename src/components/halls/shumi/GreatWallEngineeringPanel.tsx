@@ -99,7 +99,7 @@ export const GreatWallEngineeringPanel: React.FC<GreatWallEngineeringPanelProps>
               {canOrder && (
                 <button
                   type="button"
-                  className="mt-2 w-full py-1 text-[10px] border border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] hover:bg-[var(--color-cinnabar)] hover:text-[var(--color-paper-bright)]"
+                  className="btn-base btn-accent btn-sm w-full mt-2"
                   onClick={() => onOrder?.(id)}
                 >
                   {isRepair ? '拨款复修' : '拨款兴筑'}

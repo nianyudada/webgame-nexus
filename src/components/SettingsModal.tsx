@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   FolderDown,
@@ -12,9 +12,7 @@ import {
 } from 'lucide-react';
 import {
   CURRENT_VERSION,
-  VERSION_CATEGORY_TABS,
   VERSION_HISTORY,
-  VersionCategory,
 } from '../data/versionHistory';
 import { GameState } from '../types/game';
 import { playSound, SoundKind } from '../utils/sound';
@@ -57,7 +55,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
-  const [changelogFilter, setChangelogFilter] = useState<'all' | VersionCategory>('all');
   const [savedNotice, setSavedNotice] = useState(false);
 
   useEffect(() => {
@@ -65,14 +62,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   }, [initialTab]);
 
   useEscapeClose(onClose);
-
-  const filteredVersions = useMemo(
-    () =>
-      changelogFilter === 'all'
-        ? VERSION_HISTORY
-        : VERSION_HISTORY.filter((v) => v.category === changelogFilter),
-    [changelogFilter]
-  );
 
   const hideNoDoubt = currentState?.settings.hideNoDoubtSummon ?? false;
 
@@ -307,52 +296,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {activeTab === 'changelog' && (
             <div className="space-y-5">
-              {/* Quiet unboxed metadata header + interactive category filter */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[rgba(31,28,24,0.1)]">
-                <div className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
-                  <span>当前版本 {CURRENT_VERSION}</span>
-                  <span aria-hidden="true" className="mx-2">·</span>
-                  <span>共记录 {VERSION_HISTORY.length} 次版本迭代</span>
-                  <span aria-hidden="true" className="mx-2">·</span>
-                  <span>最近更新 {VERSION_HISTORY[0]?.date}</span>
-                </div>
-
-                <div className="tab-bar w-fit max-w-full overflow-x-auto">
-                  {VERSION_CATEGORY_TABS.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setChangelogFilter(tab.id)}
-                      className={`tab-item ${changelogFilter === tab.id ? 'tab-item-active' : ''}`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
+              {/* Clean chronological summary line */}
+              <div className="pb-3 border-b border-[rgba(31,28,24,0.1)] text-xs text-[var(--color-ink-muted)] font-mono tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>当前版本 <strong className="text-[var(--color-cinnabar)]">{CURRENT_VERSION}</strong></span>
+                <span aria-hidden="true">·</span>
+                <span>共记录 {VERSION_HISTORY.length} 次迭代</span>
+                <span aria-hidden="true">·</span>
+                <span>最近更新 {VERSION_HISTORY[0]?.date}</span>
               </div>
 
-              {/* Reverse-chronological editorial version list */}
+              {/* Reverse-chronological editorial version timeline */}
               <div className="divide-y divide-[rgba(31,28,24,0.1)]">
-                {filteredVersions.map((entry, idx) => (
+                {VERSION_HISTORY.map((entry, idx) => (
                   <article
                     key={entry.version}
                     className={idx === 0 ? 'pb-5' : 'py-5'}
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                      <h3 className="font-serif text-base font-bold text-[var(--color-ink)]">
-                        {entry.title}
-                      </h3>
-                      <div className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums whitespace-nowrap">
-                        <span className="font-semibold text-[var(--color-cinnabar)]">
+                      <div className="flex items-baseline gap-2.5">
+                        <span className="font-mono tabular-nums text-xs font-bold text-[var(--color-cinnabar)]">
                           {entry.version}
                         </span>
-                        <span aria-hidden="true" className="mx-1.5">·</span>
-                        <span>{entry.date}</span>
-                        <span aria-hidden="true" className="mx-1.5">·</span>
-                        <span className="font-sans text-[var(--color-ink-soft)]">
-                          {entry.categoryLabel}
-                        </span>
+                        <h3 className="font-serif text-base font-bold text-[var(--color-ink)]">
+                          {entry.title}
+                        </h3>
                       </div>
+                      <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums whitespace-nowrap">
+                        {entry.date}
+                      </span>
                     </div>
 
                     <p className="text-xs text-[var(--color-ink-soft)] mt-1.5 leading-relaxed">

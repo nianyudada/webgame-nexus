@@ -1,33 +1,57 @@
-export type VersionCategory = 'feature' | 'ui' | 'balance';
-
 export interface VersionEntry {
   version: string;
   date: string;
-  category: VersionCategory;
-  categoryLabel: string;
   title: string;
   summary: string;
   changes: string[];
 }
 
-export const CURRENT_VERSION = 'v1.4';
-
-export const VERSION_CATEGORY_TABS: Array<{ id: 'all' | VersionCategory; label: string }> = [
-  { id: 'all', label: '全部记录' },
-  { id: 'feature', label: '玩法机制' },
-  { id: 'ui', label: '界面与架构' },
-  { id: 'balance', label: '平衡与修复' },
-];
+export const CURRENT_VERSION = 'v1.7';
 
 /**
  * 《御衡》版本演进记录（按时间倒序排列）
+ * 每次功能、交互或架构改动后，请同步在此追加版本记录并更新 CURRENT_VERSION。
  */
 export const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: 'v1.7',
+    date: '2026-12-11',
+    title: '一级殿阁导航调整为左侧竖向图标栏',
+    summary: '将原顶部横向的一级殿阁页签移至页面左侧竖向导航栏，并为十殿及宫城总览配置专属语义图标。',
+    changes: [
+      '桌面端改用左侧固定竖向一级导航栏，按「宫阙总览 / 前朝军国 / 考察内廷」三组清晰排列，保留原有全部待办计数、灾情提示与宣政殿久缺直达角标。',
+      '为宫城及十座殿阁分别配置语义图标，选中态采用宣纸亮底朱边框与朱色图标高亮点明当前殿阁。',
+      '移动端自适应保留紧凑带图标横向导航条，避免窄屏下挤压正文视区。',
+    ],
+  },
+  {
+    version: 'v1.6',
+    date: '2026-12-11',
+    title: '各殿阁二级与三级语义区块统一',
+    summary: '保留宫城大图与枢密院舆图现状不变，将全站其余九殿及其二级、三级子区域统一按指标区、功能区、展示区与急报区重新梳理。',
+    changes: [
+      '建立全站统一的殿阁语义分区容器与指标卡片规范，明确区分急报区（待裁紧要事项）、指标区（核心量化读数）、功能区（政令/调度/交互工作台）与展示区（台账/卷宗/规制说明）。',
+      '拆分并重组司农寺、宗正寺、崇文殿、清宁殿与崇元庙的混排卡片，将财政仓廪、宗室概览、圣体脉案与岁时祭祀等核心数据收拢至顶部指标区。',
+      '统一宣政殿（廷议、弹劾、缺阙、百官、部务、实录）、紫宸殿（疑案、风闻、召见、直陈、御书、内廷）、澄闻殿、皇城司与枢密院非舆图区域的区块层次与分页交互。',
+      '同步更新系统架构指南（AGENTS.md）以登记共享分区组件与样式原语，保持后续迭代风格一致。',
+    ],
+  },
+  {
+    version: 'v1.5',
+    date: '2026-12-11',
+    title: '全站交互与样式统一、版本历史精简与架构备忘文档',
+    summary: '统一全站四级按钮层级、殿阁抬头与弹窗交互逻辑，精简版本历史浏览体验，并建立项目架构与变更记录规范。',
+    changes: [
+      '建立全站统一的宣纸朱批组件样式原语与四级按钮层级（主行动、强调批示、常规操作、轻操作及警示态），消除各殿按钮风格割裂。',
+      '统一宫城十殿的标题栏、官职标签与分段页签结构（枢密院标题调回页签上方、宣政殿多页签自动换行与单行对齐）。',
+      '统一所有弹窗与卷宗抽屉的交互：接入按层级逐层关闭的 Esc 快捷键栈、遮罩点击关闭、键盘焦点环及行内二次确认。',
+      '精简版本历史面板，去除多余的类型标签筛选，改为按时间倒序直接浏览历次演进脉络。',
+      '在项目根目录建立面向 AI 协作的系统架构与变更日志文档（AGENTS.md），约束复用既有方法并要求每次改动留痕。',
+    ],
+  },
+  {
     version: 'v1.4',
     date: '2026-12-11',
-    category: 'ui',
-    categoryLabel: '界面与架构',
     title: '统一设置中心与核心页面重构',
     summary: '收拢顶栏杂项功能至统一设置入口，并完成宣政、紫宸、枢密等主要殿阁的页面逻辑重构。',
     changes: [
@@ -41,8 +65,6 @@ export const VERSION_HISTORY: VersionEntry[] = [
   {
     version: 'v1.3',
     date: '2026-12-11',
-    category: 'feature',
-    categoryLabel: '玩法机制',
     title: '玄朔关长城工程与东宫习政演练',
     summary: '新增北境长城分段修筑体系与十季储君新手演练剧本，完善前朝理政引导。',
     changes: [
@@ -55,8 +77,6 @@ export const VERSION_HISTORY: VersionEntry[] = [
   {
     version: 'v1.2',
     date: '2026-12-09',
-    category: 'feature',
-    categoryLabel: '玩法机制',
     title: '澄闻殿述职深化与南疆悉平',
     summary: '大幅丰富述职与召见问对的信息层次，完善地方县级官实名体系与荒政折支。',
     changes: [
@@ -69,8 +89,6 @@ export const VERSION_HISTORY: VersionEntry[] = [
   {
     version: 'v1.1',
     date: '2026-12-05',
-    category: 'balance',
-    categoryLabel: '平衡与修复',
     title: '情报互证、御览备忘与谥法平衡',
     summary: '引入手账备忘与情报可信度互证机制，并全面校准终局七维谥法评分曲线。',
     changes: [
@@ -83,8 +101,6 @@ export const VERSION_HISTORY: VersionEntry[] = [
   {
     version: 'v1.0',
     date: '2026-12-03',
-    category: 'feature',
-    categoryLabel: '玩法机制',
     title: '宫城十殿格局与古风拟声初成',
     summary: '确立《御衡》宫城十殿核心架构、官员性格谱系、古风宫廷拟声与跨设备存档体系。',
     changes: [

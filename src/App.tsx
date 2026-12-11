@@ -86,6 +86,7 @@ import { TitleScreen } from './components/TitleScreen';
 import { TutorialScenarioModal } from './components/TutorialScenarioModal';
 import { SCENARIO_SEASONS } from './data/tutorialScenario';
 import { TopBar } from './components/TopBar';
+import { HallSidebar } from './components/HallSidebar';
 import { TodoPanel } from './components/TodoPanel';
 import { NamingPopup } from './components/NamingPopup';
 import { DasinongHall } from './components/halls/DasinongHall';
@@ -114,20 +115,6 @@ import { MemoNoteEditor } from './components/MemoNoteEditor';
 import { useFeedbackQueue } from './hooks/useFeedbackQueue';
 import { useAutoSave } from './hooks/useAutoSave';
 import { useScenarioDirector } from './hooks/useScenarioDirector';
-
-const HALL_ORDER: HallId[] = [
-  'home',
-  'xuanzheng',
-  'zichen',
-  'shumi',
-  'dasinong',
-  'chengwen',
-  'huangchengsi',
-  'zongzheng',
-  'wenhua',
-  'yuqin',
-  'zongmiao',
-];
 
 type SummonDialogPayload = {
   title: string;
@@ -576,11 +563,29 @@ export default function App() {
   const longVacancies = longVacancyCount(state);
   const activeDisasterCount = Object.values(state.daos).filter((d) => d.disaster && !d.disasterRelieved).length;
 
-  const getHallCountText = (id: HallId): string => {
-    const badge = hallBadges[id];
-    if (badge) return `（${badge}）`;
-    if (id === 'dasinong' && activeDisasterCount > 0) return `（灾${activeDisasterCount}）`;
-    return '';
+  /** 左侧一级导航切换处理（保留巡殿引导与演练拦截） */
+  const handleSelectHall = (hid: HallId) => {
+    if (state.tutorial?.stage === 'tour') {
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              activeHall: 'home',
+              toastMessage: '都知躬身：「陛下，巡殿未毕，请随臣看宫城图中高亮之殿。」',
+            }
+          : prev
+      );
+      return;
+    }
+    if (!scenarioHallGuard(hid)) return;
+    playSound('page', state.settings.muted);
+    navigateToHall(hid);
+  };
+
+  const handleOpenVacanciesFromNav = () => {
+    playSound('page', state.settings.muted);
+    setXuanzhengFocus({ view: 'vacancies', token: Date.now() });
+    navigateToHall('xuanzheng');
   };
 
   /** 统一召见处理（紫宸殿 & 官员卷宗共用） */
@@ -685,78 +690,20 @@ export default function App() {
         <span>仓廪 {formatGrain(state.grain)}</span>
       </div>
 
-      {/* Ten Palace Halls Navigation Strip */}
-      <nav
-        aria-label="宫城十殿"
-        className="bg-[var(--color-paper-muted)]/75 border-b border-[rgba(31,28,24,0.12)] px-4 lg:px-6 overflow-x-auto"
-      >
-        <div className="max-w-7xl mx-auto flex items-center gap-1">
-          {HALL_ORDER.map((hid) => {
-            const active = state.activeHall === hid;
-            return (
-              <button
-                key={hid}
-                type="button"
-                className={`relative px-4 py-3 text-sm font-serif font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] bg-[var(--color-paper-bright)]/60'
-                    : 'border-transparent text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]'
-                }`}
-                onClick={() => {
-                  // 巡殿引导期间不实际入殿：任何导航都回到宫城，提示先听都知禀报
-                  if (state.tutorial?.stage === 'tour') {
-                    setState((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            activeHall: 'home',
-                            toastMessage: '都知躬身：「陛下，巡殿未毕，请随臣看宫城图中高亮之殿。」',
-                          }
-                        : prev
-                    );
-                    return;
-                  }
-                  if (!scenarioHallGuard(hid)) return;
-                  playSound('page', state.settings.muted);
-                  navigateToHall(hid);
-                }}
-              >
-                {HALL_META[hid].name}
-                <span className="text-xs font-sans font-normal text-[var(--color-cinnabar)]">
-                  {getHallCountText(hid)}
-                </span>
-                {/* 铨政久缺红点：≥6季空缺时于宣政殿角标常亮，点击直达「铨政·缺阙台」 */}
-                {hid === 'xuanzheng' && longVacancies > 0 && (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    title={`${longVacancies} 个官位悬缺逾六季，点击查铨政缺阙台`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      playSound('page', state.settings.muted);
-                      setXuanzhengFocus({ view: 'vacancies', token: Date.now() });
-                      navigateToHall('xuanzheng');
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.stopPropagation();
-                        setXuanzhengFocus({ view: 'vacancies', token: Date.now() });
-                        navigateToHall('xuanzheng');
-                      }
-                    }}
-                    className="absolute top-1 right-1 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-bold text-white bg-[var(--color-cinnabar)] rounded-full hover:brightness-110 cursor-pointer"
-                  >
-                    {longVacancies}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Workspace Shell: 左侧一级竖向导航 + 右侧殿阁主视区 */}
+      <div className="flex-1 flex flex-col md:flex-row min-h-0">
+        <HallSidebar
+          activeHall={state.activeHall}
+          hallBadges={hallBadges}
+          activeDisasterCount={activeDisasterCount}
+          longVacancies={longVacancies}
+          onSelectHall={handleSelectHall}
+          onOpenVacancies={handleOpenVacanciesFromNav}
+        />
 
-      {/* Main Hall Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-6 py-6">
+        {/* Main Hall Viewport */}
+        <main className="flex-1 min-w-0 px-4 lg:px-7 py-6">
+          <div className="max-w-6xl mx-auto">
         {state.activeHall === 'home' && (
           <HomeScreen
             state={state}
@@ -1219,7 +1166,9 @@ export default function App() {
             onOpenEmperorArchive={() => setShowEmperorArchive(true)}
           />
         )}
-      </main>
+          </div>
+        </main>
+      </div>
 
       {/* 统一官员/官职卷宗抽屉（互斥渲染，避免双抽屉叠层） */}
       {hasOfficialDrawer && (
