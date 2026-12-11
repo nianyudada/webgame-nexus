@@ -6,22 +6,22 @@ import {
   getQualitativeAmbition,
   getQualitativeLoyalty,
   getQualitativeStat,
-} from '../data/staticData';
-import { getOfficeMeta, PunishmentType } from '../engine/simulation';
-import { isForbiddenHeirAppointment } from '../engine/royalPeerageSystem';
-import { hasSeniorExperience, getSeniorExperienceSeasons } from '../engine/nominationSystem';
-import { yinNeedsActing } from '../engine/yinSystem';
-import { isSanshiEligible, vacantSanshiTitle } from '../engine/sanshiSystem';
-import { getOfficialDossierPortrait } from '../data/portraits';
+} from '../core/data/staticData';
+import { getOfficeMeta, PunishmentType } from '../core/engine/simulation';
+import { isForbiddenHeirAppointment } from '../core/engine/royalPeerageSystem';
+import { hasSeniorExperience, getSeniorExperienceSeasons } from '../core/engine/nominationSystem';
+import { yinNeedsActing } from '../core/engine/yinSystem';
+import { isSanshiEligible, vacantSanshiTitle } from '../core/engine/sanshiSystem';
+import { getOfficialDossierPortrait } from '../core/data/portraits';
 import { Portrait } from './Portrait';
-import { getClanName } from '../engine/clanSystem';
-import { findRecommender, recommendationCreditLabel } from '../engine/recommendationCredit';
-import { clerkReliabilityLine } from '../engine/clerkReliability';
-import { centralDutyEvidence, centralDutyEvidenceText } from '../engine/dutyDeeds';
-import { GameState, Official } from '../types/game';
-import { officeDutyNote } from '../engine/officeDutySystem';
-import { getOfficialQuestionDoubts } from '../engine/dossierView';
-import { MemoTarget } from '../engine/memoNotes';
+import { getClanName } from '../core/engine/clanSystem';
+import { findRecommender, recommendationCreditLabel } from '../core/engine/recommendationCredit';
+import { clerkReliabilityLine } from '../core/engine/clerkReliability';
+import { centralDutyEvidence, centralDutyEvidenceText } from '../core/engine/dutyDeeds';
+import { GameState, Official } from '../core/types/game';
+import { officeDutyNote } from '../core/engine/officeDutySystem';
+import { getOfficialQuestionDoubts } from '../core/engine/dossierView';
+import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 

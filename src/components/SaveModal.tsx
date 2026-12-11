@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Check, Copy, Download, FileUp, Save, Trash2, Upload, X } from 'lucide-react';
-import { formatYear } from '../utils/chrono';
+import { formatYear } from '../core/utils/chrono';
 import {
   AUTO_SLOT_ID,
   decodeSaveCode,
@@ -11,9 +11,9 @@ import {
   MANUAL_SLOTS,
   parseSaveJsonText,
   saveToLocalSlot,
-} from '../engine/saveSystem';
-import { GameState, SaveEnvelope } from '../types/game';
-import { formatSilver } from '../engine/economyScale';
+} from '../core/engine/saveSystem';
+import { GameState, SaveEnvelope } from '../core/types/game';
+import { formatSilver } from '../core/engine/economyScale';
 
 export interface SaveManagerPanelProps {
   currentState: GameState | null;

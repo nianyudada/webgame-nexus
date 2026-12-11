@@ -1,17 +1,17 @@
 import React from 'react';
 import { X, ScrollText } from 'lucide-react';
 import { Portrait } from './Portrait';
-import { FACTION_META } from '../data/staticData';
+import { FACTION_META } from '../core/data/staticData';
 import {
   CONSORT_PORTRAITS,
   resolvePersonagePortrait,
   ROYAL_PORTRAITS,
-} from '../data/portraits';
-import { getPersonageArchive } from '../engine/personageArchive';
-import { princelyHouseDisplay } from '../engine/princelyHouse';
+} from '../core/data/portraits';
+import { getPersonageArchive } from '../core/engine/personageArchive';
+import { princelyHouseDisplay } from '../core/engine/princelyHouse';
 import { PersonNameLink } from './PersonNameLink';
-import { Consort, GameState, PERSONALITY_META, PersonageArchiveEntry, RoyalMember } from '../types/game';
-import { MemoTarget } from '../engine/memoNotes';
+import { Consort, GameState, PERSONALITY_META, PersonageArchiveEntry, RoyalMember } from '../core/types/game';
+import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 

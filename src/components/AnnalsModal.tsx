@@ -1,6 +1,6 @@
-import { formatYear, formatEraYear } from '../utils/chrono';
+import { formatYear, formatEraYear } from '../core/utils/chrono';
 import { useMemo, useState } from 'react';
-import { AnnalsEntry } from '../types/game';
+import { AnnalsEntry } from '../core/types/game';
 import {
   AnnalsSortMode,
   compareAnnals,
@@ -9,7 +9,7 @@ import {
   loadAnnals,
   sortAnnals,
   updateAnnalsNote,
-} from '../engine/annals';
+} from '../core/engine/annals';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 
 interface AnnalsModalProps {

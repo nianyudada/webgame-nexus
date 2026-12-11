@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatYear } from './utils/chrono';
-import { HALL_META } from './data/staticData';
-import { ActionContext, buildActionFeedback } from './engine/feedbackDiff';
-import { createInitialGameState, NewDynastyConfig } from './engine/initGame';
-import { AUTO_SLOT_ID, loadFromLocalSlot, saveToLocalSlot } from './engine/saveSystem';
+import { formatYear } from './core/utils/chrono';
+import { HALL_META } from './core/data/staticData';
+import { ActionContext, buildActionFeedback } from './core/engine/feedbackDiff';
+import { createInitialGameState, NewDynastyConfig } from './core/engine/initGame';
+import { AUTO_SLOT_ID, loadFromLocalSlot, saveToLocalSlot } from './core/engine/saveSystem';
 import {
   advanceSeason,
   appointDaizhi,
@@ -63,20 +63,20 @@ import {
   upgradeIntelligence,
   WarScaleChoice,
   withdrawWarCouncilAction,
-} from './engine/simulation';
-import { getHallBadges, getPendingCount } from './engine/pendingTodos';
-import { buildSeasonChecklist, CHECKLIST_IDS, isChecklistMandatory } from './engine/seasonChecklist';
-import { longVacancyCount } from './engine/vacancyOverview';
-import { tuituiOfficeLabel } from './engine/courtNominationSystem';
-import { referMemorialToCouncil } from './engine/councilSystem';
+} from './core/engine/simulation';
+import { getHallBadges, getPendingCount } from './core/engine/pendingTodos';
+import { buildSeasonChecklist, CHECKLIST_IDS, isChecklistMandatory } from './core/engine/seasonChecklist';
+import { longVacancyCount } from './core/engine/vacancyOverview';
+import { tuituiOfficeLabel } from './core/engine/courtNominationSystem';
+import { referMemorialToCouncil } from './core/engine/councilSystem';
 import { SummonDialogueModal, SeasonSettlementModal } from './components/CeremonyModals';
-import { DaoId, FactionId, GameState, HallId } from './types/game';
-import { formatGrain, formatSilver } from './engine/economyScale';
-import { playSound } from './utils/sound';
+import { DaoId, FactionId, GameState, HallId } from './core/types/game';
+import { formatGrain, formatSilver } from './core/engine/economyScale';
+import { playSound } from './core/utils/sound';
 import { EndgameModal } from './components/EndgameModal';
 import { AnnalsModal } from './components/AnnalsModal';
 import { EventOutcomeModal, ToastStack } from './components/FeedbackOverlay';
-import { recordAnnals } from './engine/annals';
+import { recordAnnals } from './core/engine/annals';
 import { OfficialDrawer } from './components/OfficialDrawer';
 import { PersonageDrawer } from './components/PersonageDrawer';
 import { CountyOfficialDrawer } from './components/CountyOfficialDrawer';
@@ -84,7 +84,7 @@ import { EmperorDrawer } from './components/EmperorDrawer';
 import { SettingsModal, SettingsTab } from './components/SettingsModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TutorialScenarioModal } from './components/TutorialScenarioModal';
-import { SCENARIO_SEASONS } from './data/tutorialScenario';
+import { SCENARIO_SEASONS } from './core/data/tutorialScenario';
 import { TopBar } from './components/TopBar';
 import { HallSidebar } from './components/HallSidebar';
 import { TodoPanel } from './components/TodoPanel';
@@ -93,7 +93,7 @@ import { DasinongHall } from './components/halls/DasinongHall';
 import { ShumiHall } from './components/halls/ShumiHall';
 import { WenhuaHall } from './components/halls/WenhuaHall';
 import { TutorialFlow, LegacyLetterModal, TourGuideBar, TourHallDialogue } from './components/TutorialFlow';
-import { LETTER_SECTIONS, TOUR_HALL_ORDER } from './data/tutorialText';
+import { LETTER_SECTIONS, TOUR_HALL_ORDER } from './core/data/tutorialText';
 import { XuanzhengHall } from './components/halls/XuanzhengHall';
 import { YuqinHall } from './components/halls/YuqinHall';
 import { ZichenHall } from './components/halls/ZichenHall';
@@ -102,14 +102,14 @@ import { HomeScreen } from './components/halls/HomeScreen';
 import { ZongmiaoHall } from './components/halls/ZongmiaoHall';
 import { ChengwenHall } from './components/halls/ChengwenHall';
 import { HuangchengsiHall } from './components/halls/HuangchengsiHall';
-import { issueMinistryOrderAction } from './engine/ministrySystem';
+import { issueMinistryOrderAction } from './core/engine/ministrySystem';
 import {
   countMemos,
   deleteMemoEntry,
   makeMemoKey,
   MemoTarget,
   setMemoEntry,
-} from './engine/memoNotes';
+} from './core/engine/memoNotes';
 import { MemoBookModal } from './components/MemoBookModal';
 import { MemoNoteEditor } from './components/MemoNoteEditor';
 import { useFeedbackQueue } from './hooks/useFeedbackQueue';

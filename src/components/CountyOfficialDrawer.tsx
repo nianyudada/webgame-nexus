@@ -7,12 +7,12 @@
  */
 import React from 'react';
 import { X } from 'lucide-react';
-import { FACTION_META, getQualitativeMorale, getQualitativeSecurity } from '../data/staticData';
-import { GameState } from '../types/game';
-import { gentryPatternLine } from '../engine/gentryPattern';
-import { countyAttachmentLine, countyGentryInclination } from '../engine/countyAttachment';
-import { countyCaseBacklogLine } from '../engine/localCaseBacklog';
-import { MemoTarget } from '../engine/memoNotes';
+import { FACTION_META, getQualitativeMorale, getQualitativeSecurity } from '../core/data/staticData';
+import { GameState } from '../core/types/game';
+import { gentryPatternLine } from '../core/engine/gentryPattern';
+import { countyAttachmentLine, countyGentryInclination } from '../core/engine/countyAttachment';
+import { countyCaseBacklogLine } from '../core/engine/localCaseBacklog';
+import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
 import { PersonNameLink } from './PersonNameLink';
 import { useEscapeClose } from '../hooks/useEscapeClose';

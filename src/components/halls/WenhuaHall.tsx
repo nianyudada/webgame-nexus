@@ -1,19 +1,19 @@
-import { formatYear } from '../../utils/chrono';
+import { formatYear } from '../../core/utils/chrono';
 import React, { useState } from 'react';
 import { GraduationCap, Scroll, Library, ScrollText, Crown, BookOpen, Landmark, UserRound } from 'lucide-react';
-import { FACTION_META, getQualitativeLoyalty, getQualitativeStat } from '../../data/staticData';
-import { getSanshiPortrait, getOfficePortrait } from '../../data/portraits';
+import { FACTION_META, getQualitativeLoyalty, getQualitativeStat } from '../../core/data/staticData';
+import { getSanshiPortrait, getOfficePortrait } from '../../core/data/portraits';
 import { Portrait } from '../Portrait';
-import { GameState, MinisterShiyiEntry } from '../../types/game';
-import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../engine/simulation';
-import { turnActionUsed } from '../../engine/turnScope';
-import { DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices } from '../../engine/daizhiSystem';
-import { ECONOMY_SCALE } from '../../engine/economyScale';
+import { GameState, MinisterShiyiEntry } from '../../core/types/game';
+import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
+import { turnActionUsed } from '../../core/engine/turnScope';
+import { DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices } from '../../core/engine/daizhiSystem';
+import { ECONOMY_SCALE } from '../../core/engine/economyScale';
 import { PersonNameLink } from '../PersonNameLink';
 import { HallSection } from '../HallSection';
 import {
   cultureProjectPlan, getRitualPolicy, scholarMoodLabel, wenhuaOfficeLabel,
-} from '../../engine/cultureSystem';
+} from '../../core/engine/cultureSystem';
 
 interface WenhuaHallProps {
   state: GameState;

@@ -10,14 +10,14 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { CENTRAL_OFFICES, FACTION_META, getQualitativeLoyalty } from '../../data/staticData';
-import { isXuanzhengMemorial } from '../../data/memorialRouting';
-import { AdditionalTaxId, CentralOfficeId, CourtDebate, CourtQuestionId, DaoId, GameState, MinistryId, NationalPolicyId, TuituiTarget } from '../../types/game';
-import { NATIONAL_POLICY_TEXT, nationalPolicyLine } from '../../engine/nationalPolicy';
-import { activeDebateUsedThisSeason } from '../../engine/activeDebateSystem';
-import { getMinistryEfficiency, MINISTRY_ORDERS, SIX_MINISTRIES } from '../../engine/ministrySystem';
-import { ArchiveInspectors } from '../../engine/personArchiveRef';
-import { buildVacancyOverview } from '../../engine/vacancyOverview';
+import { CENTRAL_OFFICES, FACTION_META, getQualitativeLoyalty } from '../../core/data/staticData';
+import { isXuanzhengMemorial } from '../../core/data/memorialRouting';
+import { AdditionalTaxId, CentralOfficeId, CourtDebate, CourtQuestionId, DaoId, GameState, MinistryId, NationalPolicyId, TuituiTarget } from '../../core/types/game';
+import { NATIONAL_POLICY_TEXT, nationalPolicyLine } from '../../core/engine/nationalPolicy';
+import { activeDebateUsedThisSeason } from '../../core/engine/activeDebateSystem';
+import { getMinistryEfficiency, MINISTRY_ORDERS, SIX_MINISTRIES } from '../../core/engine/ministrySystem';
+import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
+import { buildVacancyOverview } from '../../core/engine/vacancyOverview';
 import { PersonNameLink } from '../PersonNameLink';
 import { HallSection } from '../HallSection';
 import { MemorialDesk } from './MemorialDesk';

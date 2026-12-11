@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Shield } from 'lucide-react';
-import { FACTION_META, getQualitativeArmyMorale } from '../../../data/staticData';
-import { GUARD_INITIAL_TROOPS, guardMoraleLabel } from '../../../engine/imperialGuardSystem';
-import { barrackMoodLabel } from '../../../engine/barrackMood';
-import { getRebellionHotspot, getRebellionTier, hasPendingRebellionCrisis, REBELLION_TIER_LABEL } from '../../../engine/rebellionResponse';
-import { ECONOMY_SCALE, formatSilver } from '../../../engine/economyScale';
-import { localGrainBurden } from '../../../engine/supplyTransfer';
-import { tuntianDeployVetoAssessment } from '../../../engine/powerSystem';
-import { turnActionUsed } from '../../../engine/turnScope';
-import { ArchiveInspectors } from '../../../engine/personArchiveRef';
+import { FACTION_META, getQualitativeArmyMorale } from '../../../core/data/staticData';
+import { GUARD_INITIAL_TROOPS, guardMoraleLabel } from '../../../core/engine/imperialGuardSystem';
+import { barrackMoodLabel } from '../../../core/engine/barrackMood';
+import { getRebellionHotspot, getRebellionTier, hasPendingRebellionCrisis, REBELLION_TIER_LABEL } from '../../../core/engine/rebellionResponse';
+import { ECONOMY_SCALE, formatSilver } from '../../../core/engine/economyScale';
+import { localGrainBurden } from '../../../core/engine/supplyTransfer';
+import { tuntianDeployVetoAssessment } from '../../../core/engine/powerSystem';
+import { turnActionUsed } from '../../../core/engine/turnScope';
+import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
 import { PersonNameLink } from '../../PersonNameLink';
 import { HallSection, MetricCard } from '../../HallSection';
-import { DaoId, GameState } from '../../../types/game';
+import { DaoId, GameState } from '../../../core/types/game';
 
 interface ShumiAffairsTabProps {
   state: GameState;

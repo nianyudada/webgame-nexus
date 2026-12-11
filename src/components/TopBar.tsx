@@ -1,10 +1,10 @@
 import React from 'react';
 import { Bell, ScrollText, Settings } from 'lucide-react';
-import { formatYear } from '../utils/chrono';
-import { getAgeStage } from '../data/staticData';
-import { GameState } from '../types/game';
-import { formatGrain, formatSilver, isTreasuryDeficit, treasuryDeficitAmount } from '../engine/economyScale';
-import { getRebellionTier, REBELLION_TIER_LABEL } from '../engine/rebellionResponse';
+import { formatYear } from '../core/utils/chrono';
+import { getAgeStage } from '../core/data/staticData';
+import { GameState } from '../core/types/game';
+import { formatGrain, formatSilver, isTreasuryDeficit, treasuryDeficitAmount } from '../core/engine/economyScale';
+import { getRebellionTier, REBELLION_TIER_LABEL } from '../core/engine/rebellionResponse';
 
 interface TopBarProps {
   state: GameState;

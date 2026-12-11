@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { CORONATION_LINES } from '../data/tutorialText';
-import { BACKGROUNDS, getEmperorPortrait } from '../data/portraits';
+import { CORONATION_LINES } from '../core/data/tutorialText';
+import { BACKGROUNDS, getEmperorPortrait } from '../core/data/portraits';
 import { Portrait } from './Portrait';
-import { GameState } from '../types/game';
+import { GameState } from '../core/types/game';
 
 interface CoronationModalProps {
   state: GameState;

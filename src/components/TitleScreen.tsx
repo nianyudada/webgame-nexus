@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { BookOpen, FileUp, FolderOpen, ScrollText, Settings, Shield } from 'lucide-react';
-import { formatYear } from '../utils/chrono';
-import { CURRENT_VERSION } from '../data/versionHistory';
-import { NewDynastyConfig } from '../engine/initGame';
-import { loadAnnals } from '../engine/annals';
-import { AUTO_SLOT_ID, listLocalSlots } from '../engine/saveSystem';
-import { GameState, GameDifficulty } from '../types/game';
-import { isHardModeUnlocked } from '../engine/difficulty';
+import { formatYear } from '../core/utils/chrono';
+import { CURRENT_VERSION } from '../core/data/versionHistory';
+import { NewDynastyConfig } from '../core/engine/initGame';
+import { loadAnnals } from '../core/engine/annals';
+import { AUTO_SLOT_ID, listLocalSlots } from '../core/engine/saveSystem';
+import { GameState, GameDifficulty } from '../core/types/game';
+import { isHardModeUnlocked } from '../core/engine/difficulty';
 import { SettingsTab } from './SettingsModal';
 
 interface TitleScreenProps {

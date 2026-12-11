@@ -16,7 +16,7 @@ import {
   SCENARIO_PROLOGUE, SCENARIO_PROLOGUE_NOTE,
   SCENARIO_EPILOGUE_NOTE, SCENARIO_EPILOGUE_SYSTEM,
   ScenarioSeason,
-} from '../data/tutorialScenario';
+} from '../core/data/tutorialScenario';
 
 /** 导演层阶段：楔子逐句 → 某季的上谕/操作/观果/点评 → 结局 */
 type Phase = 'prologue' | 'edict' | 'operate' | 'result' | 'commentary' | 'epilogue';

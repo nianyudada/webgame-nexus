@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActionFeedback } from '../engine/feedbackDiff';
+import { ActionFeedback } from '../core/engine/feedbackDiff';
 
 const MAX_TOASTS = 3;
 const TOAST_TTL_MS = 6200;

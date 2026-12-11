@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { DaoId, GameState, Memorial } from '../types/game';
+import { DaoId, GameState, Memorial } from '../core/types/game';
 
 /**
  * 2026-12-05：就藩折内「按道钦点就藩县」面板。

@@ -1,19 +1,19 @@
 import React, { useState } from 'react';
 import { Landmark } from 'lucide-react';
-import { getLocalOfficePortrait } from '../../data/portraits';
+import { getLocalOfficePortrait } from '../../core/data/portraits';
 import { Portrait } from '../Portrait';
 import { HallSection } from '../HallSection';
-import { GameState, SummonQuestionId } from '../../types/game';
-import { stripPersonalityAside } from '../../engine/summonDialogue';
-import { displayOfficeText } from '../../engine/officeLabel';
-import { getOfficialQuestionDoubts, getCountyQuestionDoubts } from '../../engine/dossierView';
+import { GameState, SummonQuestionId } from '../../core/types/game';
+import { stripPersonalityAside } from '../../core/engine/summonDialogue';
+import { displayOfficeText } from '../../core/engine/officeLabel';
+import { getOfficialQuestionDoubts, getCountyQuestionDoubts } from '../../core/engine/dossierView';
 import {
   DEFAULT_QUESTION_PRESET,
   QUESTION_PRESETS,
   QuestionPresetId,
   orderQuestionsByPreset,
   sortQuestionPool,
-} from '../../engine/summonQuestionPresets';
+} from '../../core/engine/summonQuestionPresets';
 import { PersonNameLink } from '../PersonNameLink';
 
 interface ChengwenHallProps {

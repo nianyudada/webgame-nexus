@@ -25,9 +25,9 @@ import {
   TOUR_FINALE_LINES,
   TOUR_FINALE_HINT,
   TOUR_FINALE_PRIMARY,
-} from '../data/tutorialText';
-import { GameState, HallId } from '../types/game';
-import { HALL_META } from '../data/staticData';
+} from '../core/data/tutorialText';
+import { GameState, HallId } from '../core/types/game';
+import { HALL_META } from '../core/data/staticData';
 
 interface TutorialFlowProps {
   state: GameState;

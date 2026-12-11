@@ -13,9 +13,9 @@ import {
 import {
   CURRENT_VERSION,
   VERSION_HISTORY,
-} from '../data/versionHistory';
-import { GameState } from '../types/game';
-import { playSound, SoundKind } from '../utils/sound';
+} from '../core/data/versionHistory';
+import { GameState } from '../core/types/game';
+import { playSound, SoundKind } from '../core/utils/sound';
 import { SaveManagerPanel } from './SaveModal';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 

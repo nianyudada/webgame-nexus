@@ -5,15 +5,15 @@
  */
 import React, { useEffect } from 'react';
 import { X, ScrollText, CalendarClock, Baby } from 'lucide-react';
-import { formatYear } from '../utils/chrono';
-import { formatGrain, formatSignedGrain, formatSignedSilver, formatSilver, isTreasuryDeficit, treasuryDeficitAmount } from '../engine/economyScale';
-import { stripPersonalityAside } from '../engine/summonDialogue';
-import { getOfficePortrait, getLocalOfficePortrait, getJingjiPortrait } from '../data/portraits';
+import { formatYear } from '../core/utils/chrono';
+import { formatGrain, formatSignedGrain, formatSignedSilver, formatSilver, isTreasuryDeficit, treasuryDeficitAmount } from '../core/engine/economyScale';
+import { stripPersonalityAside } from '../core/engine/summonDialogue';
+import { getOfficePortrait, getLocalOfficePortrait, getJingjiPortrait } from '../core/data/portraits';
 import { Portrait } from './Portrait';
 import {
   GameState, HallId, SummonDialogueExchange,
-} from '../types/game';
-import { buildSeasonChecklist, CHECKLIST_IDS, ChecklistItem, ChecklistTone } from '../engine/seasonChecklist';
+} from '../core/types/game';
+import { buildSeasonChecklist, CHECKLIST_IDS, ChecklistItem, ChecklistTone } from '../core/engine/seasonChecklist';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 
 interface SummonDialogueModalProps {

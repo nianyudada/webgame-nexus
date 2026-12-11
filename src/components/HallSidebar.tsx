@@ -13,8 +13,8 @@ import {
   Swords,
   type LucideIcon,
 } from 'lucide-react';
-import { HALL_META } from '../data/staticData';
-import { HallId } from '../types/game';
+import { HALL_META } from '../core/data/staticData';
+import { HallId } from '../core/types/game';
 
 export const HALL_ICONS: Record<HallId, LucideIcon> = {
   home: Castle,

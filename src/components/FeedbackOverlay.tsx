@@ -6,7 +6,7 @@ import {
   DeltaTone,
   FeedbackSeverity,
   MetricDelta,
-} from '../engine/feedbackDiff';
+} from '../core/engine/feedbackDiff';
 
 interface ToastStackProps {
   toasts: ActionFeedback[];

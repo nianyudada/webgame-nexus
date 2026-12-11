@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { BookOpen, Search, X } from 'lucide-react';
-import { GameState } from '../types/game';
+import { GameState } from '../core/types/game';
 import {
   countMemos,
   listMemoEntries,
   MemoGroup,
   MEMO_GROUPS,
   MemoTarget,
-} from '../engine/memoNotes';
+} from '../core/engine/memoNotes';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 
 interface MemoBookModalProps {

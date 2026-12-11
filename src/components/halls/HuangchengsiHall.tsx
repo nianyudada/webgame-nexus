@@ -1,25 +1,25 @@
 import React, { useState } from 'react';
 import { Shield } from 'lucide-react';
-import { CHENGHUANGSI_PORTRAIT } from '../../data/portraits';
+import { CHENGHUANGSI_PORTRAIT } from '../../core/data/portraits';
 import { Portrait } from '../Portrait';
-import { DaoId, GameState } from '../../types/game';
-import { CENTRAL_OFFICES, FACTION_META, getQualitativeFavorDelta } from '../../data/staticData';
-import { formatSilver } from '../../engine/economyScale';
-import { getDossierStatus, isIntelStale } from '../../engine/dossierView';
-import { getDossierCorroborationLabel } from '../../engine/evidenceIntegrity';
-import { frontierReportKindLabel, frontierReportContradicted } from '../../engine/frontierReport';
+import { DaoId, GameState } from '../../core/types/game';
+import { CENTRAL_OFFICES, FACTION_META, getQualitativeFavorDelta } from '../../core/data/staticData';
+import { formatSilver } from '../../core/engine/economyScale';
+import { getDossierStatus, isIntelStale } from '../../core/engine/dossierView';
+import { getDossierCorroborationLabel } from '../../core/engine/evidenceIntegrity';
+import { frontierReportKindLabel, frontierReportContradicted } from '../../core/engine/frontierReport';
 import { PersonNameLink } from '../PersonNameLink';
 import { HallSection, MetricCard } from '../HallSection';
-import { formatYear } from '../../utils/chrono';
+import { formatYear } from '../../core/utils/chrono';
 import {
   BRIBE_OFFICIAL_COST, INTEL_UPGRADE_COST, intelCommandCost, intelReliability,
   reliabilityLabel, informantDepthLabel, bribeLoyaltyGain,
   IntelCommand, INTEL_TARGET_KIND, intelTargetKey,
-} from '../../engine/imperialIntelligence';
+} from '../../core/engine/imperialIntelligence';
 import {
   GUARD_INITIAL_TROOPS, GUARD_DUTY_ROLES, guardMoraleLabel, palaceSecurityLabel,
   computePalaceSecurity,
-} from '../../engine/imperialGuardSystem';
+} from '../../core/engine/imperialGuardSystem';
 
 interface HuangchengsiHallProps {
   state: GameState;

@@ -3,11 +3,11 @@
  * 由宣政殿「岁末大朝会」子视图内嵌显示，弹窗仅作太监提醒。
  */
 import React from 'react';
-import { getOfficePortrait, getLocalOfficePortrait, getJingjiPortrait } from '../../data/portraits';
+import { getOfficePortrait, getLocalOfficePortrait, getJingjiPortrait } from '../../core/data/portraits';
 import { Portrait } from '../Portrait';
-import { CourtQaEntry, CourtQuestionId, GrandCourt, NationalPolicyId } from '../../types/game';
-import { NATIONAL_POLICY_TEXT } from '../../engine/nationalPolicy';
-import { COURT_QUESTIONS } from '../../engine/courtCeremony';
+import { CourtQaEntry, CourtQuestionId, GrandCourt, NationalPolicyId } from '../../core/types/game';
+import { NATIONAL_POLICY_TEXT } from '../../core/engine/nationalPolicy';
+import { COURT_QUESTIONS } from '../../core/engine/courtCeremony';
 
 const QA_STANCE_LABEL: Record<CourtQaEntry['stance'], string> = {
   support: '积极', oppose: '宽缓', neutral: '持中', evasive: '避责',

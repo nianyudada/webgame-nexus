@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Coins, Search, Wheat } from 'lucide-react';
-import { FACTION_META, getQualitativeResentment } from '../../data/staticData';
-import { FinanceActionType, RecruitOptions } from '../../engine/simulation';
-import { DaoId, GameState } from '../../types/game';
+import { FACTION_META, getQualitativeResentment } from '../../core/data/staticData';
+import { FinanceActionType, RecruitOptions } from '../../core/engine/simulation';
+import { DaoId, GameState } from '../../core/types/game';
 import {
   financeCost, formatGrain, formatSilver, isTreasuryDeficit,
   silverByGrainAvailable, treasuryDeficitAmount,
-} from '../../engine/economyScale';
-import { projectPlan, sinongQingLabel } from '../../engine/sinongSystem';
-import { turnActionUsed } from '../../engine/turnScope';
-import { nationalPolicyBriefLine } from '../../engine/nationalPolicy';
-import { clerkReliabilityLine } from '../../engine/clerkReliability';
+} from '../../core/engine/economyScale';
+import { projectPlan, sinongQingLabel } from '../../core/engine/sinongSystem';
+import { turnActionUsed } from '../../core/engine/turnScope';
+import { nationalPolicyBriefLine } from '../../core/engine/nationalPolicy';
+import { clerkReliabilityLine } from '../../core/engine/clerkReliability';
 import { useEscapeClose } from '../../hooks/useEscapeClose';
 import { HallSection, MetricCard } from '../HallSection';
 

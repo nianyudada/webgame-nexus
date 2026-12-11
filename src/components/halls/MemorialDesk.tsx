@@ -1,19 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollText } from 'lucide-react';
 import { PersonNameLink } from '../PersonNameLink';
-import { ArchiveInspectors } from '../../engine/personArchiveRef';
-import { FACTION_META, getQualitativeLooks } from '../../data/staticData';
-import { getNominatableOfficials } from '../../engine/marriageSystem';
-import { compareMemorialPriority, getMemorialKindLabel } from '../../data/memorialRouting';
-import { GameState, Memorial } from '../../types/game';
-import { activeDebateUsedThisSeason } from '../../engine/activeDebateSystem';
-import { canConveneRejectedDebate } from '../../engine/courtNominationSystem';
-import { buildSignatureSummary, SignatureEntry } from '../../engine/signatureNote';
-import { formatSilver } from '../../engine/economyScale';
-import { getDossierStatus } from '../../engine/dossierView';
-import { getDossierCorroborationLabel } from '../../engine/evidenceIntegrity';
-import { memorialIntelLine } from '../../engine/imperialIntelligence';
-import { displayOfficialLabel, displayOfficeText } from '../../engine/officeLabel';
+import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
+import { FACTION_META, getQualitativeLooks } from '../../core/data/staticData';
+import { getNominatableOfficials } from '../../core/engine/marriageSystem';
+import { compareMemorialPriority, getMemorialKindLabel } from '../../core/data/memorialRouting';
+import { GameState, Memorial } from '../../core/types/game';
+import { activeDebateUsedThisSeason } from '../../core/engine/activeDebateSystem';
+import { canConveneRejectedDebate } from '../../core/engine/courtNominationSystem';
+import { buildSignatureSummary, SignatureEntry } from '../../core/engine/signatureNote';
+import { formatSilver } from '../../core/engine/economyScale';
+import { getDossierStatus } from '../../core/engine/dossierView';
+import { getDossierCorroborationLabel } from '../../core/engine/evidenceIntegrity';
+import { memorialIntelLine } from '../../core/engine/imperialIntelligence';
+import { displayOfficialLabel, displayOfficeText } from '../../core/engine/officeLabel';
 import ResidenceCountyPicker from '../ResidenceCountyPicker';
 
 /** 内侍省录要朱批：中性计数不参可否；点击展开附议/中立/驳议分组名录 */

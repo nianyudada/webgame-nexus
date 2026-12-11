@@ -1,8 +1,8 @@
 import React from 'react';
 import { X, Bell, ChevronRight } from 'lucide-react';
-import { buildTodoViewItems, classifyTodo, getPendingTodos, TodoCategory } from '../engine/pendingTodos';
-import { HALL_META } from '../data/staticData';
-import { GameState, HallId } from '../types/game';
+import { buildTodoViewItems, classifyTodo, getPendingTodos, TodoCategory } from '../core/engine/pendingTodos';
+import { HALL_META } from '../core/data/staticData';
+import { GameState, HallId } from '../core/types/game';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 
 interface TodoPanelProps {

@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Heart, ScrollText } from 'lucide-react';
 import { PersonNameLink } from '../PersonNameLink';
 import { HallSection, MetricCard } from '../HallSection';
-import { getEmperorPortrait, CONSORT_PORTRAITS, resolvePersonagePortrait } from '../../data/portraits';
+import { getEmperorPortrait, CONSORT_PORTRAITS, resolvePersonagePortrait } from '../../core/data/portraits';
 import { Portrait } from '../Portrait';
-import { FACTION_META, getAgeStage, getHealthLabel, getQualitativeClanPower } from '../../data/staticData';
-import { YUQIN_THRIFT_FIRST_POPUP, YUQIN_THRIFT_RULES } from '../../data/tutorialText';
-import { RoyalActionType } from '../../engine/simulation';
-import { GameState } from '../../types/game';
+import { FACTION_META, getAgeStage, getHealthLabel, getQualitativeClanPower } from '../../core/data/staticData';
+import { YUQIN_THRIFT_FIRST_POPUP, YUQIN_THRIFT_RULES } from '../../core/data/tutorialText';
+import { RoyalActionType } from '../../core/engine/simulation';
+import { GameState } from '../../core/types/game';
 import { useEscapeClose } from '../../hooks/useEscapeClose';
 
 interface YuqinHallProps {

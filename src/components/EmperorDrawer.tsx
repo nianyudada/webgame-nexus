@@ -1,16 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollText, X } from 'lucide-react';
-import { getEmperorPortrait } from '../data/portraits';
-import { getHealthLabel } from '../data/staticData';
-import { getCurrentLegacyScores } from '../engine/endgame';
+import { getEmperorPortrait } from '../core/data/portraits';
+import { getHealthLabel } from '../core/data/staticData';
+import { getCurrentLegacyScores } from '../core/engine/endgame';
 import {
   buildEmperorTimeline, buildReignMilestones, buildReignPhases,
   LEGACY_SCORE_META, TIMELINE_GROUPS,
-} from '../engine/emperorChronicle';
+} from '../core/engine/emperorChronicle';
 import { Portrait } from './Portrait';
-import { formatEraYear } from '../utils/chrono';
-import { GameState } from '../types/game';
-import { MemoTarget } from '../engine/memoNotes';
+import { formatEraYear } from '../core/utils/chrono';
+import { GameState } from '../core/types/game';
+import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 

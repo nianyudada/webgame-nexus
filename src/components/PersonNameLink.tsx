@@ -1,12 +1,12 @@
 import React from 'react';
-import { GameState } from '../types/game';
+import { GameState } from '../core/types/game';
 import {
   ArchiveInspectors,
   PersonNameKind,
   canOpenPersonArchive,
   openPersonArchive,
   resolvePersonRef,
-} from '../engine/personArchiveRef';
+} from '../core/engine/personArchiveRef';
 
 interface PersonNameLinkProps {
   state: GameState;

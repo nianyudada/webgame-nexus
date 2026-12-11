@@ -1,8 +1,8 @@
 import React from 'react';
-import { HALL_META } from '../../data/staticData';
-import { BACKGROUNDS } from '../../data/portraits';
-import { getHallBadges } from '../../engine/pendingTodos';
-import { GameState, HallId } from '../../types/game';
+import { HALL_META } from '../../core/data/staticData';
+import { BACKGROUNDS } from '../../core/data/portraits';
+import { getHallBadges } from '../../core/engine/pendingTodos';
+import { GameState, HallId } from '../../core/types/game';
 
 interface HomeScreenProps {
   state: GameState;

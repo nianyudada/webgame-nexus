@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, ClipboardList } from 'lucide-react';
-import { VacancyOverview, VacancyRow, VacancyTier } from '../../../engine/vacancyOverview';
+import { VacancyOverview, VacancyRow, VacancyTier } from '../../../core/engine/vacancyOverview';
 import { HallSection, MetricCard } from '../../HallSection';
 
 const SEVERITY_STYLE: Record<string, { border: string; tone: string; label: string }> = {

@@ -1,8 +1,8 @@
 import React from 'react';
-import { GameState } from '../../../types/game';
-import { getDossierStatus } from '../../../engine/dossierView';
-import { getDossierCorroborationLabelFor } from '../../../engine/evidenceIntegrity';
-import { memorialIntelLine } from '../../../engine/imperialIntelligence';
+import { GameState } from '../../../core/types/game';
+import { getDossierStatus } from '../../../core/engine/dossierView';
+import { getDossierCorroborationLabelFor } from '../../../core/engine/evidenceIntegrity';
+import { memorialIntelLine } from '../../../core/engine/imperialIntelligence';
 import { PersonNameLink } from '../../PersonNameLink';
 import { HallSection } from '../../HallSection';
 

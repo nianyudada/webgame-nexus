@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ScenarioPhase } from '../components/TutorialScenarioModal';
-import { SCENARIO_SEASONS } from '../data/tutorialScenario';
-import { NewDynastyConfig } from '../engine/initGame';
-import { createScenarioDemoState, ensureScenarioGrandCourt } from '../engine/scenarioDemo';
-import { advanceSeason } from '../engine/simulation';
-import { GameState, HallId } from '../types/game';
+import { SCENARIO_SEASONS } from '../core/data/tutorialScenario';
+import { NewDynastyConfig } from '../core/engine/initGame';
+import { createScenarioDemoState, ensureScenarioGrandCourt } from '../core/engine/scenarioDemo';
+import { advanceSeason } from '../core/engine/simulation';
+import { GameState, HallId } from '../core/types/game';
 
 interface ScenarioBaseline {
   resolved: number;

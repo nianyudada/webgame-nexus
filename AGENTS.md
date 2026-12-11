@@ -1,24 +1,45 @@
 # 《御衡》AI 协作与系统架构指南（AGENTS.md）
 
-> **致所有参与本项目修改的 AI 编码助手**：在编写或改动任何代码之前，请先通读本文件。本项目的核心工程原则是**严格复用既有系统与方法、保持视觉与交互统一、每次改动必须留痕**。
+> **致所有参与本项目修改的 AI 编码助手**：在编写或改动任何代码之前，请先通读本文件。本项目的核心工程原则是**按目录边界精准检索（改页面跳过非页面目录）、严格复用既有系统与方法、保持视觉与交互统一、每次改动必须留痕**。
+
+---
+
+## 0. 改页面快速跳过清单（提速必看）
+
+本项目已将**页面视图层**与**非页面核心/文档层**彻底隔离。**当任务仅涉及页面布局、UI 样式、文案展示、按钮/页签/弹窗交互时，请严格遵守以下读写范围，不要扫描或通读非页面目录：**
+
+| 分类 | 目录 / 文件 | 修改页面/样式/交互时的处理策略 |
+| :--- | :--- | :--- |
+| **直接跳过（勿读勿扫）** | `docs/` | 纯设计设定书与剧本文案草稿，不参与构建，**改页面时完全跳过**。 |
+| **直接跳过（勿读勿扫）** | `src/core/engine/` | 121 个纯 TS 规则引擎与状态迁移文件，体量最大；**改页面时直接跳过**，勿全文扫描（仅在修改玩法公式/数值时进入）。 |
+| **直接跳过（按需查）** | `src/core/data/` | 静态配置、邻接表、画像与事件文案；**改页面时跳过**（仅收尾更新版本记录时编辑 `src/core/data/versionHistory.ts`）。 |
+| **直接跳过（按需 grep）** | `src/core/types/` | 全量 `GameState` 类型定义；不要通读全文，确需确认某字段时仅对目标字段名 `grep`。 |
+| **直接跳过** | `src/core/utils/` | 纪年（`chrono.ts`）与音效（`sound.ts`）工具，按第 5 节接口名直接复用即可。 |
+| **直接跳过** | `public/` | 静态图片与立绘资源，改页面时无需遍历。 |
+| **页面主工作区（必看按需读）** | `src/index.css` | 全站 CSS 变量、按钮层级、页签、侧边导航与语义分区样式原语。 |
+| **页面主工作区（必看按需读）** | `src/App.tsx` | 顶层页面骨架、左侧一级导航挂载、全局弹窗/抽屉调度。 |
+| **页面主工作区（按需读）** | `src/hooks/` | 4 个页面交互 Hook（`useEscapeClose` 等），直接复用勿重写。 |
+| **页面主工作区（按需读）** | `src/components/` | 顶栏、左侧导航、弹窗、抽屉、公共 UI 原语与 `halls/` 宫城十殿页面（只读目标殿阁文件即可）。 |
+
+> **搜索技巧**：做页面级 `grep` 时直接限定目录为 `src/components src/hooks src/App.tsx src/index.css`，避免扫进 `src/core/engine/`（121 个文件）和 `docs/`。
 
 ---
 
 ## 1. 核心协作铁律（不可违背）
 
 1. **禁止重复造轮子 / 禁止随意新写同类方法**
-   - 写任何新逻辑之前，**必须先检索** `src/hooks/`、`src/engine/`、`src/utils/`、`src/components/` 与 `src/index.css`。
+   - 写任何新逻辑之前，**先看本文件第 3、4、5 节索引**，需要时再查对应目录（`src/hooks/`、`src/components/`、`src/index.css` 或 `src/core/`）。
    - 已有同类工具函数、状态 Hook、格式化方法、弹窗壳层或按钮样式时，**必须直接复用或在其上扩展**，严禁在页面组件里重复写一遍相似逻辑（例如：格式化银两/粮食/年号、官员或官职名展示、弹窗 Esc 关闭、奏折分类路由、存档读写、音效触发等）。
-   - 若确实需要新增共享能力，应放入对应分层目录（`src/hooks/`、`src/engine/` 或 `src/index.css`）并在本文件登记。
+   - 若确实需要新增共享能力，应放入对应分层目录（页面交互入 `src/hooks/` 或 `src/components/`，样式原语入 `src/index.css`，纯领域逻辑/数据入 `src/core/`）并在本文件登记。
 
 2. **每次改动必须同步形成历史记录**
    - 任何涉及功能、玩法、平衡、UI、交互或架构重构的改动，在完成代码验证前，**必须同步更新两处记录**：
-     1. **面向玩家的版本历史**：`src/data/versionHistory.ts`（更新 `CURRENT_VERSION` 并在 `VERSION_HISTORY` 顶部追加条目；保持纯时间倒序、不加类型筛选标签）。
+     1. **面向玩家的版本历史**：`src/core/data/versionHistory.ts`（更新 `CURRENT_VERSION` 并在 `VERSION_HISTORY` 顶部追加条目；保持纯时间倒序、不加类型筛选标签）。
      2. **面向 AI 的架构变更日志**：本文件末尾 **「7. 架构与代码变更历史日志」**（写明日期/版本、改动摘要、涉及模块、新增或调整的公共约定）。
 
 3. **零回归与存档兼容原则**
    - 修改交互或 UI 时，**不得破坏既有游戏机制、数值公式或存档结构**。
-   - 若新增 `GameState` 字段，必须提供缺省兜底值或迁移函数（参考 `src/engine/*Migration.ts`），保证旧版浏览器本地存档、JSON 文件与存档码皆可无损加载。
+   - 若新增 `GameState` 字段，必须提供缺省兜底值或迁移函数（参考 `src/core/engine/*Migration.ts`），保证旧版浏览器本地存档、JSON 文件与存档码皆可无损加载。
    - 严禁使用浏览器原生 `window.alert` / `window.confirm` / `window.open`（使用组件内行内二次确认或统一弹窗）。
 
 ---
@@ -29,45 +50,49 @@
 - **视觉基调**：「宣纸朱批」古风理政手账风格（主底色 `--color-paper: #F5F1E8`、亮纸 `--color-paper-bright: #FAF7F0`、墨色 `--color-ink: #1F1C18`、朱批 `--color-cinnabar: #9E2A2B`、石绿 `--color-jade: #2B5B4E`、赭石 `--color-ochre: #9A6324`）。
 
 ```text
-src/
-├── App.tsx                     # 顶层调度容器：挂载十殿、全局浮层、抽屉与 4 个核心 Hooks
-├── index.css                   # 全站 CSS 变量、焦点环、四级按钮/页签/弹窗/抽屉样式原语
-├── types/game.ts               # 全量 GameState 与领域类型定义
-├── data/                       # 静态配置、文案、路由口径、画像路径、版本历史
-│   ├── memorialRouting.ts      # 宣政殿 vs 紫宸殿奏折分流与优先级排序（唯一口径）
-│   ├── versionHistory.ts       # 面向玩家的版本历史数据源（CURRENT_VERSION + VERSION_HISTORY）
-│   ├── staticData.ts           # 派系、官职、定性评语等基础数据
-│   └── ...                     # 邻接表、画像、朝议事件、东宫习政剧本等
-├── hooks/                      # 顶层可复用 React Hooks（禁止在页面重复手写同类状态机）
-├── engine/                     # 纯 TypeScript 领域引擎与规则（121 个子模块，按领域拆分）
-├── utils/                      # 通用轻量工具（chrono.ts 纪年、sound.ts 古风拟声音效）
-└── components/
-    ├── TopBar.tsx              # 顶部全局状态栏（年号/国库/仓廪/民情 + 待办/备忘/设置/结束本季）
-    ├── HallSidebar.tsx         # 左侧一级殿阁竖向图标导航栏（移动端自动回退为紧凑横向条）
-    ├── TitleScreen.tsx         # 标题页与登基建朝向导
-    ├── SettingsModal.tsx       # 统一设置中心（常规与音效 / 存档管理 / 版本历史）
-    ├── SaveModal.tsx           # 导出 SaveManagerPanel（供 SettingsModal 复用）及独立存档弹窗
-    ├── FeedbackOverlay.tsx     # 提示队列 Toast 与事件结果确认框
-    ├── CeremonyModals.tsx      # 召见对话实录弹窗、季末结算与都知条陈弹窗
-    ├── OfficialDrawer.tsx      # 官职与官员卷宗侧栏抽屉
-    ├── CountyOfficialDrawer.tsx# 县级官（知县/县尉/寨主/堡监押）卷宗抽屉
-    ├── PersonageDrawer.tsx     # 宗室/后妃/人物卷宗抽屉
-    ├── EmperorDrawer.tsx       # 皇帝本纪卷宗抽屉
-    ├── PersonNameLink.tsx      # 统一可点击人物姓名链接（自动路由到对应卷宗抽屉）
-    ├── HallSection.tsx         # 殿阁二级/三级语义分区容器（HallSection）与指标卡原语（MetricCard）
-    └── halls/                  # 宫城十殿与大殿子模块
-        ├── HomeScreen.tsx      # 宫城十殿总览导航
-        ├── MemorialDesk.tsx    # 宣政殿与紫宸殿共用奏折批阅台（唯一批折实现）
-        ├── XuanzhengHall.tsx   # 宣政殿 + halls/xuanzheng/{ActiveDebatePanel,ImpeachmentDocket,VacancyOverviewPanel}
-        ├── ZichenHall.tsx      # 紫宸殿
-        ├── ShumiHall.tsx       # 枢密院 + halls/shumi/{GreatWallEngineeringPanel,ShumiAffairsTab,ShumiDiplomacyTab,ShumiWarCouncilModal}
-        ├── DasinongHall.tsx    # 司农寺
-        ├── WenhuaHall.tsx      # 崇文殿
-        ├── ZongzhengHall.tsx   # 宗正寺
-        ├── ChengwenHall.tsx    # 澄闻殿
-        ├── HuangchengsiHall.tsx# 皇城司
-        ├── YuqinHall.tsx       # 清宁殿
-        └── ZongmiaoHall.tsx    # 崇元庙
+/
+├── AGENTS.md                       # AI 协作指南、跳过清单与变更日志（唯一必读入口）
+├── docs/                           # 【非页面·设计文档，改页面跳过】
+│   ├── 御衡-设定与架构书.html
+│   └── 新手剧本-东宫习政-剧本文案草稿.md
+├── public/                         # 【非页面·静态资源，改页面跳过】立绘与图标
+└── src/
+    ├── main.tsx                    # React 挂载入口
+    ├── App.tsx                     # 【页面层】顶层调度容器：挂载十殿、全局浮层、抽屉与 4 个核心 Hooks
+    ├── index.css                   # 【页面层】全站 CSS 变量、焦点环、四级按钮/页签/导航/分区/浮层原语
+    ├── hooks/                      # 【页面层】顶层可复用 React Hooks（4 个）
+    ├── components/                 # 【页面层】所有 React UI 组件与宫城十殿页面
+    │   ├── TopBar.tsx              # 顶部全局状态栏（年号/国库/仓廪/民情 + 待办/备忘/设置/结束本季）
+    │   ├── HallSidebar.tsx         # 左侧一级殿阁竖向图标导航栏（移动端自动回退为紧凑横向条）
+    │   ├── HallSection.tsx         # 殿阁二级/三级语义分区容器（HallSection）与指标卡原语（MetricCard）
+    │   ├── TitleScreen.tsx         # 标题页与登基建朝向导
+    │   ├── SettingsModal.tsx       # 统一设置中心（常规与音效 / 存档管理 / 版本历史）
+    │   ├── SaveModal.tsx           # 导出 SaveManagerPanel（供 SettingsModal 复用）及独立存档弹窗
+    │   ├── FeedbackOverlay.tsx     # 提示队列 Toast 与事件结果确认框
+    │   ├── CeremonyModals.tsx      # 召见对话实录弹窗、季末结算与都知条陈弹窗
+    │   ├── OfficialDrawer.tsx      # 官职与官员卷宗侧栏抽屉
+    │   ├── CountyOfficialDrawer.tsx# 县级官（知县/县尉/寨主/堡监押）卷宗抽屉
+    │   ├── PersonageDrawer.tsx     # 宗室/后妃/人物卷宗抽屉
+    │   ├── EmperorDrawer.tsx       # 皇帝本纪卷宗抽屉
+    │   ├── PersonNameLink.tsx      # 统一可点击人物姓名链接（自动路由到对应卷宗抽屉）
+    │   └── halls/                  # 宫城十殿与大殿子模块
+    │       ├── HomeScreen.tsx      # 宫城十殿总览大图导航（保持原样）
+    │       ├── MemorialDesk.tsx    # 宣政殿与紫宸殿共用奏折批阅台（唯一批折实现）
+    │       ├── XuanzhengHall.tsx   # 宣政殿 + halls/xuanzheng/{ActiveDebatePanel,ImpeachmentDocket,VacancyOverviewPanel}
+    │       ├── ZichenHall.tsx      # 紫宸殿
+    │       ├── ShumiHall.tsx       # 枢密院 + halls/shumi/{GreatWallEngineeringPanel,ShumiAffairsTab,ShumiDiplomacyTab,ShumiWarCouncilModal}
+    │       ├── DasinongHall.tsx    # 司农寺
+    │       ├── WenhuaHall.tsx      # 崇文殿
+    │       ├── ZongzhengHall.tsx   # 宗正寺
+    │       ├── ChengwenHall.tsx    # 澄闻殿
+    │       ├── HuangchengsiHall.tsx# 皇城司
+    │       ├── YuqinHall.tsx       # 清宁殿
+    │       └── ZongmiaoHall.tsx    # 崇元庙
+    └── core/                       # 【非页面·核心领域层，改页面默认跳过】
+        ├── engine/                 # 121 个纯 TypeScript 领域引擎与规则模块
+        ├── data/                   # 12 个静态配置、文案、路由口径、画像路径、版本历史（versionHistory.ts）
+        ├── types/                  # game.ts 全量 GameState 与领域类型定义
+        └── utils/                  # chrono.ts（纪年格式化）、sound.ts（古风拟声音效）
 ```
 
 ---
@@ -126,17 +151,17 @@ src/
 | :--- | :--- | :--- |
 | 一级殿阁竖向导航与图标 | `src/components/HallSidebar.tsx` + `src/index.css` | `HallSidebar`、`HALL_ICONS` 与 `.hall-nav-item`/`.hall-nav-item-active` |
 | 殿阁语义分区与指标卡 | `src/components/HallSection.tsx` + `src/index.css` | `HallSection`（`metrics`/`action`/`display`/`alert`）、`MetricCard` 与 `.zone-*`/`.metric-card`/`.action-card` |
-| 奏折分流与排序 | `src/data/memorialRouting.ts` | `isXuanzhengMemorial`、`compareMemorialPriority`、`getMemorialKindLabel` |
+| 奏折分流与排序 | `src/core/data/memorialRouting.ts` | `isXuanzhengMemorial`、`compareMemorialPriority`、`getMemorialKindLabel` |
 | 奏折批阅界面 | `src/components/halls/MemorialDesk.tsx` | 宣政殿、紫宸殿共用；内含 `FoldableBody`、`SignatureNote`、`NomineeCard` |
-| 银两/粮食/赤字口径 | `src/engine/economyScale.ts` | `formatSilver`、`formatGrain`、`isTreasuryDeficit`、`treasuryDeficitAmount`、`financeCost` |
-| 纪年与日期展示 | `src/utils/chrono.ts` | `formatYear`、`formatEraYear` |
-| 古风拟声音效 | `src/utils/sound.ts` | `playSound(kind, muted)`（`page`/`seal`/`drum`/`chime`/`alert`） |
-| 存档与跨设备迁移 | `src/engine/saveSystem.ts` + `src/components/SaveModal.tsx` | 本地多槽、自动档、JSON 导出/导入、存档码互导；面板已抽为 `SaveManagerPanel` 供 `SettingsModal` 复用 |
-| 人物/官职/卷宗跳转 | `src/engine/personArchiveRef.ts` + `src/engine/officeLabel.ts` + `src/components/PersonNameLink.tsx` | 统一解析人物/官职显示文案与点击跳转对应抽屉 |
-| 回合内限次校验 | `src/engine/turnScope.ts` | `turnActionUsed(state, key, targetId?)` |
-| 待办聚合 | `src/engine/pendingTodos.ts` | 聚合全殿待处理事项，供 `TopBar` 角标与 `TodoPanel` 使用 |
-| 卷宗与疑点状态 | `src/engine/dossierView.ts` + `src/engine/evidenceIntegrity.ts` | 密档状态、疑点读取、情报互证口径 |
-| 主循环与核心指令 | `src/engine/simulation.ts` + `src/engine/initGame.ts` | 换季结算、政务/财政/宗室/文教/军务核心状态迁移 |
+| 银两/粮食/赤字口径 | `src/core/engine/economyScale.ts` | `formatSilver`、`formatGrain`、`isTreasuryDeficit`、`treasuryDeficitAmount`、`financeCost` |
+| 纪年与日期展示 | `src/core/utils/chrono.ts` | `formatYear`、`formatEraYear` |
+| 古风拟声音效 | `src/core/utils/sound.ts` | `playSound(kind, muted)`（`page`/`seal`/`drum`/`chime`/`alert`） |
+| 存档与跨设备迁移 | `src/core/engine/saveSystem.ts` + `src/components/SaveModal.tsx` | 本地多槽、自动档、JSON 导出/导入、存档码互导；面板已抽为 `SaveManagerPanel` 供 `SettingsModal` 复用 |
+| 人物/官职/卷宗跳转 | `src/core/engine/personArchiveRef.ts` + `src/core/engine/officeLabel.ts` + `src/components/PersonNameLink.tsx` | 统一解析人物/官职显示文案与点击跳转对应抽屉 |
+| 回合内限次校验 | `src/core/engine/turnScope.ts` | `turnActionUsed(state, key, targetId?)` |
+| 待办聚合 | `src/core/engine/pendingTodos.ts` | 聚合全殿待处理事项，供 `TopBar` 角标与 `TodoPanel` 使用 |
+| 卷宗与疑点状态 | `src/core/engine/dossierView.ts` + `src/core/engine/evidenceIntegrity.ts` | 密档状态、疑点读取、情报互证口径 |
+| 主循环与核心指令 | `src/core/engine/simulation.ts` + `src/core/engine/initGame.ts` | 换季结算、政务/财政/宗室/文教/军务核心状态迁移 |
 
 ---
 
@@ -144,7 +169,7 @@ src/
 
 每次代码修改完成后，必须确认：
 1. TypeScript 类型检查与 Vite 打包均无错误（`npm run lint` / `tsc --noEmit` 与 `npm run build`）。
-2. `src/data/versionHistory.ts` 已同步最新改动（含 `CURRENT_VERSION`）。
+2. `src/core/data/versionHistory.ts` 已同步最新改动（含 `CURRENT_VERSION`）。
 3. 本文件下方「7. 架构与代码变更历史日志」已追加本次技术变更记录。
 
 ---
@@ -155,12 +180,13 @@ src/
 
 | 版本 / 日期 | 改动主题 | 涉及模块 | 架构与复用约定变化 |
 | :--- | :--- | :--- | :--- |
-| **v1.8** (`2026-12-11`) | 二级页签全局置下加图标、隐藏分区类型前缀文字 | `src/components/HallSection.tsx`、`src/index.css`、`src/components/halls/{XuanzhengHall,ZichenHall,ShumiHall,WenhuaHall}.tsx`、`src/data/versionHistory.ts`、`AGENTS.md` | 1. 宣政殿、紫宸殿、枢密院、崇文殿的二级 `.tab-bar` 全部统一置于 `.hall-header` 正下方且配齐 `lucide-react` 语义图标。<br>2. 移除 `HallSection` 标题前显式的分区类型文字与 `.zone-tag*` 规则，保留 `data-zone` 与底色/边框视觉区分。 |
-| **v1.7** (`2026-12-11`) | 一级殿阁导航移至左侧竖向图标栏 | `src/components/HallSidebar.tsx`、`src/index.css`、`src/App.tsx`、`src/data/versionHistory.ts`、`AGENTS.md` | 新增 `HallSidebar` 与 `HALL_ICONS`、`.hall-nav-item`/`.hall-nav-item-active` 原语，桌面端将一级导航从顶部横向条改为左侧固定竖向图标列表，保留移动端紧凑横向回退与全部角标/引导拦截逻辑。 |
-| **v1.6** (`2026-12-11`) | 各殿阁二级/三级语义分区梳理与样式统一（保留宫城大图与枢密院舆图） | `src/index.css`、`src/components/HallSection.tsx`、`src/components/halls/{DasinongHall,WenhuaHall,ZongzhengHall,XuanzhengHall,ZichenHall,ShumiHall,HuangchengsiHall,YuqinHall,ChengwenHall,ZongmiaoHall}.tsx`、`halls/xuanzheng/{ActiveDebatePanel,ImpeachmentDocket,VacancyOverviewPanel}.tsx`、`halls/shumi/{ShumiAffairsTab,ShumiDiplomacyTab,GreatWallEngineeringPanel}.tsx`、`src/data/versionHistory.ts`、`AGENTS.md` | 1. 新增 `HallSection` 与 `MetricCard` 共享组件及 `.zone-section`/`.zone-{metrics,action,display,alert}`/`.metric-card`/`.action-card` 样式原语。<br>2. 除 `HomeScreen.tsx` 与 `StrategicMap.tsx` 外，全站九殿及二级/三级子面板全部按「急报 / 指标 / 功能 / 展示」四类语义分区重组，消除粗左边框与零散按钮/页签样式。 |
-| **v1.5** (`2026-12-11`) | 精简版本历史、建立 AI 架构文档、全站 UI 与交互层级统一 | `AGENTS.md`、`src/index.css`、`src/hooks/useEscapeClose.ts`、`src/data/versionHistory.ts`、`src/components/SettingsModal.tsx`、`TopBar.tsx`、`TitleScreen.tsx`、全部弹窗/抽屉与宫城十殿组件 | 1. 确立 `src/index.css` 四级按钮（`.btn-*`）、`.tab-bar`/`.tab-item`、`.hall-header`/`.office-chip`、`.modal-*`/`.drawer-*` 样式原语。<br>2. 新增 `useEscapeClose` LIFO 栈接管全部可关闭弹窗/抽屉的 Esc 键；替换 `MemoNoteEditor` 原生 `window.confirm` 为行内二次确认。<br>3. 移除 `versionHistory.ts` 与 `SettingsModal.tsx` 中的版本类型标签筛选，保留简洁时间轴。<br>4. 建立本文件 `AGENTS.md`，约定「先查后复用」与「每次改动双处留痕」。 |
-| **v1.4** (`2026-12-11`) | 统一设置中心与核心页面逻辑重构 | `src/components/SettingsModal.tsx`、`SaveModal.tsx`、`TopBar.tsx`、`TitleScreen.tsx`、`App.tsx`、`src/hooks/{useAutoSave,useFeedbackQueue,useScenarioDirector}.ts`、`src/data/{memorialRouting,versionHistory}.ts`、`src/components/halls/{MemorialDesk,XuanzhengHall,ZichenHall,ShumiHall,YuqinHall}.tsx`、`halls/xuanzheng/*`、`halls/shumi/*` | 1. 抽离 `SaveManagerPanel` 融入 `SettingsModal`，统一音效、偏好、存档与版本历史入口。<br>2. 抽离 `useAutoSave`、`useFeedbackQueue`、`useScenarioDirector` 瘦身 `App.tsx`。<br>3. 统一宣政/紫宸奏折分流口径到 `memorialRouting.ts`，拆分 `XuanzhengHall` 与 `ShumiHall` 子模块。 |
-| **v1.3** (`2026-12-11`) | 玄朔关长城工程与东宫习政演练 | `src/engine/{greatWallSystem,scenarioDemo,seasonChecklist,imperialGuardSystem}.ts`、`src/data/tutorialScenario.ts`、`src/components/TutorialScenarioModal.tsx` | 引入分段长城工程、十季新手演练剧本、季末都知条陈清单与禁军直属天子体系。 |
-| **v1.2** (`2026-12-09`) | 澄闻殿述职深化与地方官实体化 | `src/engine/{countyOfficialEntity,countyMarshalEntity,ministrySystem,vacancyOverview}.ts`、`src/components/halls/ChengwenHall.tsx` | 县令/县尉实体化入库，引入部务实绩与全国缺阙总览。 |
-| **v1.1** (`2026-12-05`) | 情报互证、御览备忘与谥法校准 | `src/engine/{memoNotes,evidenceIntegrity,endgame}.ts`、`src/components/{MemoBookModal,MemoNoteEditor,MemoBadge}.tsx` | 引入手账备忘系统与多源情报互证机制。 |
-| **v1.0** (`2026-12-03`) | 宫城十殿格局、古风拟声与存档体系 | `src/engine/{simulation,initGame,saveSystem}.ts`、`src/utils/sound.ts`、宫城十殿基础框架 | 确立十殿架构、Web Audio 古风拟声合成引擎与本地多槽/JSON/存档码持久化体系。 |
+| **v1.9** (`2026-12-11`) | 项目目录分层整理（非页面文件归集与改页面跳过规范） | `docs/`、`src/core/{engine,data,types,utils}/`、`src/App.tsx`、`src/hooks/*`、`src/components/**/*`、`src/core/data/versionHistory.ts`、`AGENTS.md` | 1. 根目录下设定书与剧本文案草稿统一移入 `docs/`。<br>2. 非页面核心代码（原 `src/{engine,data,types,utils}`）整体归集至 `src/core/`，页面层（`src/components/`、`src/hooks/`、`src/App.tsx`、`src/index.css`）同步更新导入路径。<br>3. 在 `AGENTS.md` 顶部新增「§0 改页面快速跳过清单」，明确改页面时跳过 `docs/` 与 `src/core/`，提升后续迭代检索效率。 |
+| **v1.8** (`2026-12-11`) | 二级页签全局置下加图标、隐藏分区类型前缀文字 | `src/components/HallSection.tsx`、`src/index.css`、`src/components/halls/{XuanzhengHall,ZichenHall,ShumiHall,WenhuaHall}.tsx`、`src/core/data/versionHistory.ts`、`AGENTS.md` | 1. 宣政殿、紫宸殿、枢密院、崇文殿的二级 `.tab-bar` 全部统一置于 `.hall-header` 正下方且配齐 `lucide-react` 语义图标。<br>2. 移除 `HallSection` 标题前显式的分区类型文字与 `.zone-tag*` 规则，保留 `data-zone` 与底色/边框视觉区分。 |
+| **v1.7** (`2026-12-11`) | 一级殿阁导航移至左侧竖向图标栏 | `src/components/HallSidebar.tsx`、`src/index.css`、`src/App.tsx`、`src/core/data/versionHistory.ts`、`AGENTS.md` | 新增 `HallSidebar` 与 `HALL_ICONS`、`.hall-nav-item`/`.hall-nav-item-active` 原语，桌面端将一级导航从顶部横向条改为左侧固定竖向图标列表，保留移动端紧凑横向回退与全部角标/引导拦截逻辑。 |
+| **v1.6** (`2026-12-11`) | 各殿阁二级/三级语义分区梳理与样式统一（保留宫城大图与枢密院舆图） | `src/index.css`、`src/components/HallSection.tsx`、`src/components/halls/{DasinongHall,WenhuaHall,ZongzhengHall,XuanzhengHall,ZichenHall,ShumiHall,HuangchengsiHall,YuqinHall,ChengwenHall,ZongmiaoHall}.tsx`、`halls/xuanzheng/{ActiveDebatePanel,ImpeachmentDocket,VacancyOverviewPanel}.tsx`、`halls/shumi/{ShumiAffairsTab,ShumiDiplomacyTab,GreatWallEngineeringPanel}.tsx`、`src/core/data/versionHistory.ts`、`AGENTS.md` | 1. 新增 `HallSection` 与 `MetricCard` 共享组件及 `.zone-section`/`.zone-{metrics,action,display,alert}`/`.metric-card`/`.action-card` 样式原语。<br>2. 除 `HomeScreen.tsx` 与 `StrategicMap.tsx` 外，全站九殿及二级/三级子面板全部按「急报 / 指标 / 功能 / 展示」四类语义分区重组，消除粗左边框与零散按钮/页签样式。 |
+| **v1.5** (`2026-12-11`) | 精简版本历史、建立 AI 架构文档、全站 UI 与交互层级统一 | `AGENTS.md`、`src/index.css`、`src/hooks/useEscapeClose.ts`、`src/core/data/versionHistory.ts`、`src/components/SettingsModal.tsx`、`TopBar.tsx`、`TitleScreen.tsx`、全部弹窗/抽屉与宫城十殿组件 | 1. 确立 `src/index.css` 四级按钮（`.btn-*`）、`.tab-bar`/`.tab-item`、`.hall-header`/`.office-chip`、`.modal-*`/`.drawer-*` 样式原语。<br>2. 新增 `useEscapeClose` LIFO 栈接管全部可关闭弹窗/抽屉的 Esc 键；替换 `MemoNoteEditor` 原生 `window.confirm` 为行内二次确认。<br>3. 移除 `versionHistory.ts` 与 `SettingsModal.tsx` 中的版本类型标签筛选，保留简洁时间轴。<br>4. 建立本文件 `AGENTS.md`，约定「先查后复用」与「每次改动双处留痕」。 |
+| **v1.4** (`2026-12-11`) | 统一设置中心与核心页面逻辑重构 | `src/components/SettingsModal.tsx`、`SaveModal.tsx`、`TopBar.tsx`、`TitleScreen.tsx`、`App.tsx`、`src/hooks/{useAutoSave,useFeedbackQueue,useScenarioDirector}.ts`、`src/core/data/{memorialRouting,versionHistory}.ts`、`src/components/halls/{MemorialDesk,XuanzhengHall,ZichenHall,ShumiHall,YuqinHall}.tsx`、`halls/xuanzheng/*`、`halls/shumi/*` | 1. 抽离 `SaveManagerPanel` 融入 `SettingsModal`，统一音效、偏好、存档与版本历史入口。<br>2. 抽离 `useAutoSave`、`useFeedbackQueue`、`useScenarioDirector` 瘦身 `App.tsx`。<br>3. 统一宣政/紫宸奏折分流口径到 `memorialRouting.ts`，拆分 `XuanzhengHall` 与 `ShumiHall` 子模块。 |
+| **v1.3** (`2026-12-11`) | 玄朔关长城工程与东宫习政演练 | `src/core/engine/{greatWallSystem,scenarioDemo,seasonChecklist,imperialGuardSystem}.ts`、`src/core/data/tutorialScenario.ts`、`src/components/TutorialScenarioModal.tsx` | 引入分段长城工程、十季新手演练剧本、季末都知条陈清单与禁军直属天子体系。 |
+| **v1.2** (`2026-12-09`) | 澄闻殿述职深化与地方官实体化 | `src/core/engine/{countyOfficialEntity,countyMarshalEntity,ministrySystem,vacancyOverview}.ts`、`src/components/halls/ChengwenHall.tsx` | 县令/县尉实体化入库，引入部务实绩与全国缺阙总览。 |
+| **v1.1** (`2026-12-05`) | 情报互证、御览备忘与谥法校准 | `src/core/engine/{memoNotes,evidenceIntegrity,endgame}.ts`、`src/components/{MemoBookModal,MemoNoteEditor,MemoBadge}.tsx` | 引入手账备忘系统与多源情报互证机制。 |
+| **v1.0** (`2026-12-03`) | 宫城十殿格局、古风拟声与存档体系 | `src/core/engine/{simulation,initGame,saveSystem}.ts`、`src/core/utils/sound.ts`、宫城十殿基础框架 | 确立十殿架构、Web Audio 古风拟声合成引擎与本地多槽/JSON/存档码持久化体系。 |

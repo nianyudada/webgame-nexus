@@ -3,24 +3,24 @@ import { Eye, FileText, MessageSquare, ScrollText, Search, Send, Shield, UserChe
 import { MemorialDesk } from './MemorialDesk';
 import { PersonNameLink } from '../PersonNameLink';
 import { HallSection } from '../HallSection';
-import { ArchiveInspectors } from '../../engine/personArchiveRef';
-import { MemoTarget } from '../../engine/memoNotes';
+import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
+import { MemoTarget } from '../../core/engine/memoNotes';
 import { MemoBadge } from '../MemoBadge';
-import { CENTRAL_OFFICES, FACTION_META } from '../../data/staticData';
-import { isXuanzhengMemorial } from '../../data/memorialRouting';
-import { LETTER_SECTIONS } from '../../data/tutorialText';
-import { getStatRange, getFactionHint, stripPersonalityAside } from '../../engine/summonDialogue';
-import { resolveLevel } from '../../engine/officialRelations';
-import { recentAuditNote } from '../../engine/auditSystem';
-import { formatSilver } from '../../engine/economyScale';
-import { hasOfficialQuestionDoubt } from '../../engine/dossierView';
+import { CENTRAL_OFFICES, FACTION_META } from '../../core/data/staticData';
+import { isXuanzhengMemorial } from '../../core/data/memorialRouting';
+import { LETTER_SECTIONS } from '../../core/data/tutorialText';
+import { getStatRange, getFactionHint, stripPersonalityAside } from '../../core/engine/summonDialogue';
+import { resolveLevel } from '../../core/engine/officialRelations';
+import { recentAuditNote } from '../../core/engine/auditSystem';
+import { formatSilver } from '../../core/engine/economyScale';
+import { hasOfficialQuestionDoubt } from '../../core/engine/dossierView';
 import {
   DEFAULT_QUESTION_PRESET,
   QUESTION_PRESETS,
   QuestionPresetId,
   orderQuestionsByPreset,
   sortQuestionPool,
-} from '../../engine/summonQuestionPresets';
+} from '../../core/engine/summonQuestionPresets';
 import {
   CentralOfficeId,
   DaoId,
@@ -28,7 +28,7 @@ import {
   GameState,
   Memorial,
   SummonQuestionId,
-} from '../../types/game';
+} from '../../core/types/game';
 
 const isZichenMemorial = (m: Memorial): boolean => !isXuanzhengMemorial(m);
 

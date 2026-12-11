@@ -5,11 +5,11 @@
  */
 import React from 'react';
 import { BookOpen, ScrollText } from 'lucide-react';
-import { GameState } from '../../types/game';
-import { formatSilver } from '../../engine/economyScale';
-import { eunuchLoyaltyLabel, eunuchPressureHint, eunuchPressureLabel } from '../../engine/favorSystem';
-import { stanceTrendText } from '../../engine/factionStanceTrend';
-import { formatYear } from '../../utils/chrono';
+import { GameState } from '../../core/types/game';
+import { formatSilver } from '../../core/engine/economyScale';
+import { eunuchLoyaltyLabel, eunuchPressureHint, eunuchPressureLabel } from '../../core/engine/favorSystem';
+import { stanceTrendText } from '../../core/engine/factionStanceTrend';
+import { formatYear } from '../../core/utils/chrono';
 
 interface AnnualArchivePanelProps {
   state: GameState;

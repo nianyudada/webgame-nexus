@@ -5,13 +5,13 @@
  */
 import React from 'react';
 import { Users, ScrollText } from 'lucide-react';
-import { CourtDebate, DebateOpinion } from '../../types/game';
-import { getOfficePortrait } from '../../data/portraits';
+import { CourtDebate, DebateOpinion } from '../../core/types/game';
+import { getOfficePortrait } from '../../core/data/portraits';
 import { Portrait } from '../Portrait';
-import { FACTION_META } from '../../data/staticData';
-import { CATEGORY_CLASS, DebateEventCategory } from '../../engine/debateEvents';
+import { FACTION_META } from '../../core/data/staticData';
+import { CATEGORY_CLASS, DebateEventCategory } from '../../core/engine/debateEvents';
 import { NominationTally } from '../NominationTally';
-import { formatSilver } from '../../engine/economyScale';
+import { formatSilver } from '../../core/engine/economyScale';
 
 interface DebatePanelProps {
   debate: CourtDebate;

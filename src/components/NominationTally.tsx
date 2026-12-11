@@ -1,7 +1,7 @@
 /** 廷推名单公示：加权票数 + 推荐人官职 + 所荐之人（常朝弹窗与宣政殿面板共用） */
 import React from 'react';
-import { CourtNomination } from '../types/game';
-import { FACTION_META } from '../data/staticData';
+import { CourtNomination } from '../core/types/game';
+import { FACTION_META } from '../core/data/staticData';
 
 interface Props {
   nomination: CourtNomination;

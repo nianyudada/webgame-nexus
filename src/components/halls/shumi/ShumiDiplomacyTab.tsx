@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { FrontierFactionId, GameState } from '../../../types/game';
-import { ensureFactionRelations, getDiplomacySummary, getDiscordRecommendation } from '../../../engine/diplomacy';
-import { formatSilver } from '../../../engine/economyScale';
-import { isFactionAtWar } from '../../../engine/simulation';
+import { FrontierFactionId, GameState } from '../../../core/types/game';
+import { ensureFactionRelations, getDiplomacySummary, getDiscordRecommendation } from '../../../core/engine/diplomacy';
+import { formatSilver } from '../../../core/engine/economyScale';
+import { isFactionAtWar } from '../../../core/engine/simulation';
 import { HallSection } from '../../HallSection';
 
 interface ShumiDiplomacyTabProps {

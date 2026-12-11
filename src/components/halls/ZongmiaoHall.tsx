@@ -1,8 +1,8 @@
 import React from 'react';
 import { Landmark, ScrollText, Sparkles } from 'lucide-react';
-import { canPerformSacrifice, SACRIFICE_TIERS } from '../../engine/templeSystem';
-import { GameState } from '../../types/game';
-import { formatGrain, formatSilver } from '../../engine/economyScale';
+import { canPerformSacrifice, SACRIFICE_TIERS } from '../../core/engine/templeSystem';
+import { GameState } from '../../core/types/game';
+import { formatGrain, formatSilver } from '../../core/engine/economyScale';
 import { HallSection, MetricCard } from '../HallSection';
 
 interface ZongmiaoHallProps {

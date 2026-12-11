@@ -6,13 +6,24 @@ export interface VersionEntry {
   changes: string[];
 }
 
-export const CURRENT_VERSION = 'v1.8';
+export const CURRENT_VERSION = 'v1.9';
 
 /**
  * 《御衡》版本演进记录（按时间倒序排列）
  * 每次功能、交互或架构改动后，请同步在此追加版本记录并更新 CURRENT_VERSION。
  */
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: 'v1.9',
+    date: '2026-12-11',
+    title: '项目目录分层整理（非页面文件归集）',
+    summary: '将所有非页面核心代码与设计文档独立归集，清晰隔离页面视图层与底层引擎/数据/文档，减少后续迭代检索与阅读耗时。',
+    changes: [
+      '新建 src/core/ 目录，将原散落于 src/ 下的非页面核心模块（engine、data、types、utils）统一收拢，页面视图与交互层保留在 src/components/、src/hooks/、src/App.tsx 与 src/index.css。',
+      '新建 docs/ 目录，归集项目根目录下的设定与架构书及剧本文案草稿。',
+      '在 AGENTS.md 中增设「改页面快速跳过清单」，明确修改页面/样式/交互时可直接跳过 docs/ 与 src/core/（仅终了同步 versionHistory.ts），大幅缩短上下文检索时间。',
+    ],
+  },
   {
     version: 'v1.8',
     date: '2026-12-11',

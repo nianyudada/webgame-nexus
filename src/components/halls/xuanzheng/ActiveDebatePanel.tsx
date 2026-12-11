@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Coins } from 'lucide-react';
-import { FACTION_META, getQualitativeMorale } from '../../../data/staticData';
-import { ActiveDebateDef } from '../../../data/activeDebateEventsData';
-import { ADDITIONAL_TAX_DEFS, assessTaxResistance, taxResistanceLabel, TAX_PRETEXTS } from '../../../engine/taxSystem';
-import { availableActiveDebates } from '../../../engine/activeDebateSystem';
-import { getTuituiTargets } from '../../../engine/courtNominationSystem';
-import { formatSilver } from '../../../engine/economyScale';
-import { AdditionalTaxId, CourtDebate, DaoId, GameState, TuituiTarget } from '../../../types/game';
+import { FACTION_META, getQualitativeMorale } from '../../../core/data/staticData';
+import { ActiveDebateDef } from '../../../core/data/activeDebateEventsData';
+import { ADDITIONAL_TAX_DEFS, assessTaxResistance, taxResistanceLabel, TAX_PRETEXTS } from '../../../core/engine/taxSystem';
+import { availableActiveDebates } from '../../../core/engine/activeDebateSystem';
+import { getTuituiTargets } from '../../../core/engine/courtNominationSystem';
+import { formatSilver } from '../../../core/engine/economyScale';
+import { AdditionalTaxId, CourtDebate, DaoId, GameState, TuituiTarget } from '../../../core/types/game';
 import { HallSection, MetricCard } from '../../HallSection';
 
 /**

@@ -1,6 +1,6 @@
 import React from 'react';
-import { GameState, MemoCategory } from '../types/game';
-import { getMemoEntry, makeMemoKey, MemoTarget } from '../engine/memoNotes';
+import { GameState, MemoCategory } from '../core/types/game';
+import { getMemoEntry, makeMemoKey, MemoTarget } from '../core/engine/memoNotes';
 
 interface MemoBadgeProps {
   state: GameState;

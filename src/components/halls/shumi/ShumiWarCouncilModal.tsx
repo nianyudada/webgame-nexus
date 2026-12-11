@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { GUARD_INITIAL_TROOPS } from '../../../engine/imperialGuardSystem';
-import { formatGrain, formatSilver } from '../../../engine/economyScale';
-import { ArchiveInspectors } from '../../../engine/personArchiveRef';
+import { GUARD_INITIAL_TROOPS } from '../../../core/engine/imperialGuardSystem';
+import { formatGrain, formatSilver } from '../../../core/engine/economyScale';
+import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
 import { PersonNameLink } from '../../PersonNameLink';
-import { GameState, WarCouncil } from '../../../types/game';
+import { GameState, WarCouncil } from '../../../core/types/game';
 import { useEscapeClose } from '../../../hooks/useEscapeClose';
 
 interface ShumiWarCouncilModalProps {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Baby } from 'lucide-react';
-import { GameState } from '../types/game';
+import { GameState } from '../core/types/game';
 
 interface NamingPopupProps {
   state: GameState;

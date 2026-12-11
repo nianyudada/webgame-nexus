@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Download, RotateCcw } from 'lucide-react';
-import { LEGACY_SCORE_META } from '../engine/emperorChronicle';
-import { GameState } from '../types/game';
+import { LEGACY_SCORE_META } from '../core/engine/emperorChronicle';
+import { GameState } from '../core/types/game';
 
 interface EndgameModalProps {
   state: GameState;

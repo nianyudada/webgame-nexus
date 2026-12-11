@@ -5,9 +5,9 @@ import {
   getGreatWallState,
   greatWallStatusLabel,
   isGreatWallPassHeld,
-} from '../../../engine/greatWallSystem';
-import { formatSilver } from '../../../engine/economyScale';
-import { GameState, GreatWallSegmentId } from '../../../types/game';
+} from '../../../core/engine/greatWallSystem';
+import { formatSilver } from '../../../core/engine/economyScale';
+import { GameState, GreatWallSegmentId } from '../../../core/types/game';
 
 interface GreatWallEngineeringPanelProps {
   state: GameState;

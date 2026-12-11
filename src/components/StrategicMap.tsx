@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeMorale, getQualitativeSecurity, getQualitativeArmyMorale, getShortMoraleLabel } from '../data/staticData';
-import { displayStationedTroops } from '../data/prefectureTroops';
-import { hasTerritory, isZoneInEmpire, isZoneReachable, ZONE_TERRITORY_SPECS } from '../data/zoneAdjacency';
-import { DaoId, FrontierFactionId, FrontierZone, GameState } from '../types/game';
-import { formatSilver } from '../engine/economyScale';
-import { MemoTarget } from '../engine/memoNotes';
+import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeMorale, getQualitativeSecurity, getQualitativeArmyMorale, getShortMoraleLabel } from '../core/data/staticData';
+import { displayStationedTroops } from '../core/data/prefectureTroops';
+import { hasTerritory, isZoneInEmpire, isZoneReachable, ZONE_TERRITORY_SPECS } from '../core/data/zoneAdjacency';
+import { DaoId, FrontierFactionId, FrontierZone, GameState } from '../core/types/game';
+import { formatSilver } from '../core/engine/economyScale';
+import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
-import { GREAT_WALL_SEGMENT_ORDER, getGreatWallState } from '../engine/greatWallSystem';
+import { GREAT_WALL_SEGMENT_ORDER, getGreatWallState } from '../core/engine/greatWallSystem';
 
 interface StrategicMapProps {
   state: GameState;

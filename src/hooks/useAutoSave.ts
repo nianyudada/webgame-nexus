@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { ActionFeedback } from '../engine/feedbackDiff';
-import { AUTO_SLOT_ID, flushAutoSave, saveToLocalSlot } from '../engine/saveSystem';
-import { GameState } from '../types/game';
+import { ActionFeedback } from '../core/engine/feedbackDiff';
+import { AUTO_SLOT_ID, flushAutoSave, saveToLocalSlot } from '../core/engine/saveSystem';
+import { GameState } from '../core/types/game';
 
 const DEBOUNCE_MS = 300;
 const ERROR_THROTTLE_MS = 60_000;

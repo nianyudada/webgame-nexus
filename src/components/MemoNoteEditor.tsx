@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { GameState } from '../types/game';
+import { GameState } from '../core/types/game';
 import {
   getMemoEntry,
   MEMO_MAX_LENGTH,
@@ -8,7 +8,7 @@ import {
   MemoTarget,
   memoGroupOf,
   MEMO_GROUPS,
-} from '../engine/memoNotes';
+} from '../core/engine/memoNotes';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 
 interface MemoNoteEditorProps {
