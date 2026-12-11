@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Shield, Swords } from 'lucide-react';
+import { AlertTriangle, Handshake, Map, Shield, Swords } from 'lucide-react';
 import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeStat } from '../../data/staticData';
 import { ActiveCampaign, DaoId, FrontierFactionId, FrontierZone, GameState, GreatWallSegmentId } from '../../types/game';
 import { assessGuardRally, assessRecoverPrefecture, occupiedPrefectures } from '../../engine/occupationSystem';
@@ -137,7 +137,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 枢密院顶栏与页签条（标题在上、页签在下，与诸殿一致） */}
+      {/* 枢密院顶栏与页签条（标题在上、页签固定置于标题下方） */}
       <div className="hall-header">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">枢密院</h2>
@@ -145,23 +145,24 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
             调兵与统兵分离 · 三军粮饷体系 · 边境武职限勋贵 · 跨季北伐西征与南蛮平叛
           </p>
         </div>
+      </div>
 
-        <div className="tab-bar">
-          {([
-            { id: 'war' as ShumiTab, label: '作战 · 舆图部署' },
-            { id: 'affairs' as ShumiTab, label: '军务 · 禁军军需' },
-            { id: 'diplomacy' as ShumiTab, label: '邦交 · 盟约离间' },
-          ]).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`tab-item ${activeTab === t.id ? 'tab-item-active' : ''}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+      <div className="tab-bar">
+        {([
+          { id: 'war' as ShumiTab, label: '作战 · 舆图部署', Icon: Map },
+          { id: 'affairs' as ShumiTab, label: '军务 · 禁军军需', Icon: Shield },
+          { id: 'diplomacy' as ShumiTab, label: '邦交 · 盟约离间', Icon: Handshake },
+        ]).map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setActiveTab(id)}
+            className={`tab-item ${activeTab === id ? 'tab-item-active' : ''}`}
+          >
+            <Icon className="w-3.5 h-3.5 shrink-0" />
+            {label}
+          </button>
+        ))}
       </div>
 
       {/* 枢密院主官态势条 */}

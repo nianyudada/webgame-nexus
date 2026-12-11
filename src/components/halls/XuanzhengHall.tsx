@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Users } from 'lucide-react';
+import {
+  Archive,
+  Building2,
+  Gavel,
+  Landmark,
+  Megaphone,
+  MessageSquare,
+  ScrollText,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { CENTRAL_OFFICES, FACTION_META, getQualitativeLoyalty } from '../../data/staticData';
 import { isXuanzhengMemorial } from '../../data/memorialRouting';
 import { AdditionalTaxId, CentralOfficeId, CourtDebate, CourtQuestionId, DaoId, GameState, MinistryId, NationalPolicyId, TuituiTarget } from '../../types/game';
@@ -121,7 +131,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Sub-navigation bar */}
+      {/* 宣政殿抬头与二级页签（页签固定置于标题栏下方） */}
       <div className="hall-header">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">宣政殿</h2>
@@ -129,41 +139,50 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
             正衙临朝 · 军国大事面议：谥号 · 立后 · 战争 · 灾异，朝臣在侧以备咨询
           </p>
         </div>
+      </div>
 
-        <div className="tab-bar">
-          <button type="button" onClick={() => setSubView('memorials')} className={tabClass('memorials')}>
-            面议军国（{pendingMemorialCount}）
-          </button>
-          <button type="button" onClick={() => setSubView('debate')} className={tabClass('debate')}>
-            常朝廷议{state.courtDebate && !state.courtDebate.resolved ? ' · 进行中' : ''}
-          </button>
-          <button type="button" onClick={() => setSubView('activeConvening')} className={tabClass('activeConvening')}>
-            诏开廷议{activeUsed ? ' · 本季已用' : ''}
-          </button>
-          <button type="button" onClick={() => setSubView('grandCourt')} className={tabClass('grandCourt')}>
-            {state.grandCourt ? `大朝会${!state.grandCourt.resolved ? ' · 进行中' : ''}` : '岁计总录'} · {policyTag}
-          </button>
-          <button type="button" onClick={() => setSubView('impeachments')} className={tabClass('impeachments')}>
-            刑狱 · 三法司（{openImpeachmentCount}）
-          </button>
-          <button type="button" onClick={() => setSubView('offices')} className={tabClass('offices')}>
-            三省六部与观风参议
-          </button>
-          <button type="button" onClick={() => setSubView('ministries')} className={tabClass('ministries')}>
-            六部堂上
-          </button>
-          <button type="button" onClick={() => setSubView('vacancies')} className={`${tabClass('vacancies')} relative`}>
-            铨政 · 缺阙台（{vacancyOverview.total}）
-            {vacancyOverview.criticalCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-bold text-white bg-[var(--color-cinnabar)] rounded-full">
-                {vacancyOverview.criticalCount}
-              </span>
-            )}
-          </button>
-          <button type="button" onClick={() => setSubView('archive')} className={tabClass('archive')}>
-            已批卷宗（{resolvedMemorials.length}）
-          </button>
-        </div>
+      <div className="tab-bar">
+        <button type="button" onClick={() => setSubView('memorials')} className={tabClass('memorials')}>
+          <ScrollText className="w-3.5 h-3.5 shrink-0" />
+          面议军国（{pendingMemorialCount}）
+        </button>
+        <button type="button" onClick={() => setSubView('debate')} className={tabClass('debate')}>
+          <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+          常朝廷议{state.courtDebate && !state.courtDebate.resolved ? ' · 进行中' : ''}
+        </button>
+        <button type="button" onClick={() => setSubView('activeConvening')} className={tabClass('activeConvening')}>
+          <Megaphone className="w-3.5 h-3.5 shrink-0" />
+          诏开廷议{activeUsed ? ' · 本季已用' : ''}
+        </button>
+        <button type="button" onClick={() => setSubView('grandCourt')} className={tabClass('grandCourt')}>
+          <Landmark className="w-3.5 h-3.5 shrink-0" />
+          {state.grandCourt ? `大朝会${!state.grandCourt.resolved ? ' · 进行中' : ''}` : '岁计总录'} · {policyTag}
+        </button>
+        <button type="button" onClick={() => setSubView('impeachments')} className={tabClass('impeachments')}>
+          <Gavel className="w-3.5 h-3.5 shrink-0" />
+          刑狱 · 三法司（{openImpeachmentCount}）
+        </button>
+        <button type="button" onClick={() => setSubView('offices')} className={tabClass('offices')}>
+          <Users className="w-3.5 h-3.5 shrink-0" />
+          三省六部与观风参议
+        </button>
+        <button type="button" onClick={() => setSubView('ministries')} className={tabClass('ministries')}>
+          <Building2 className="w-3.5 h-3.5 shrink-0" />
+          六部堂上
+        </button>
+        <button type="button" onClick={() => setSubView('vacancies')} className={`${tabClass('vacancies')} relative`}>
+          <UserPlus className="w-3.5 h-3.5 shrink-0" />
+          铨政 · 缺阙台（{vacancyOverview.total}）
+          {vacancyOverview.criticalCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-bold text-white bg-[var(--color-cinnabar)] rounded-full">
+              {vacancyOverview.criticalCount}
+            </span>
+          )}
+        </button>
+        <button type="button" onClick={() => setSubView('archive')} className={tabClass('archive')}>
+          <Archive className="w-3.5 h-3.5 shrink-0" />
+          已批卷宗（{resolvedMemorials.length}）
+        </button>
       </div>
 
       {subView === 'memorials' && (

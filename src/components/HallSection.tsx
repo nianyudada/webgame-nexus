@@ -2,11 +2,11 @@ import React from 'react';
 
 export type HallZone = 'metrics' | 'action' | 'display' | 'alert';
 
-const ZONE_META: Record<HallZone, { label: string; sectionClass: string; tagClass: string }> = {
-  metrics: { label: '指标', sectionClass: 'zone-metrics', tagClass: 'zone-tag-metrics' },
-  action: { label: '功能', sectionClass: 'zone-action', tagClass: 'zone-tag-action' },
-  display: { label: '展示', sectionClass: 'zone-display', tagClass: 'zone-tag-display' },
-  alert: { label: '急报', sectionClass: 'zone-alert', tagClass: 'zone-tag-alert' },
+const ZONE_SECTION_CLASS: Record<HallZone, string> = {
+  metrics: 'zone-metrics',
+  action: 'zone-action',
+  display: 'zone-display',
+  alert: 'zone-alert',
 };
 
 interface HallSectionProps {
@@ -25,7 +25,8 @@ interface HallSectionProps {
 /**
  * 殿阁二级/三级语义分区统一容器：
  * 全站除宫城大图（HomeScreen）与枢密院舆图（StrategicMap）外，所有殿阁与子页签均按
- * 急报区（alert）/ 指标区（metrics）/ 功能区（action）/ 展示区（display）四类语义组织。
+ * 急报区（alert）/ 指标区（metrics）/ 功能区（action）/ 展示区（display）四类语义组织；
+ * 分区差异通过宣纸层次、边框与标题色区分，不在界面显式输出分区类型文字。
  */
 export const HallSection: React.FC<HallSectionProps> = ({
   zone,
@@ -38,14 +39,11 @@ export const HallSection: React.FC<HallSectionProps> = ({
   flush = false,
   children,
 }) => {
-  const meta = ZONE_META[zone];
   return (
-    <section className={`zone-section ${meta.sectionClass} ${className}`}>
+    <section data-zone={zone} className={`zone-section ${ZONE_SECTION_CLASS[zone]} ${className}`}>
       <header className="zone-header">
         <div className="min-w-0 space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`zone-tag ${meta.tagClass}`}>{meta.label}</span>
-            <span className="text-[var(--color-ink-muted)] text-[11px]" aria-hidden="true">·</span>
             {icon && <span className="shrink-0 inline-flex items-center">{icon}</span>}
             <h3
               className={`font-serif text-base font-bold leading-snug ${

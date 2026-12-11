@@ -142,7 +142,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
             onClick={() => setSubView(key)}
             className={`tab-item ${subView === key ? 'tab-item-active' : ''}`}
           >
-            <Icon className="w-3.5 h-3.5" />
+            <Icon className="w-3.5 h-3.5 shrink-0" />
             {label}
           </button>
         ))}

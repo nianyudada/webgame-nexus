@@ -6,13 +6,24 @@ export interface VersionEntry {
   changes: string[];
 }
 
-export const CURRENT_VERSION = 'v1.7';
+export const CURRENT_VERSION = 'v1.8';
 
 /**
  * 《御衡》版本演进记录（按时间倒序排列）
  * 每次功能、交互或架构改动后，请同步在此追加版本记录并更新 CURRENT_VERSION。
  */
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: 'v1.8',
+    date: '2026-12-11',
+    title: '二级页签全局位置与图标统一、精简分区抬头文字',
+    summary: '统一全站各殿二级页签固定位于殿阁标题栏正下方并配齐图标，同时去除分区抬头前的类型前缀文字，使界面更简洁利落。',
+    changes: [
+      '统一宣政殿、紫宸殿、枢密院与崇文殿的二级页签布局：不论视口宽窄，二级页签一律固定置于殿阁标题栏下方，不再随屏幕宽度跳动到标题右侧。',
+      '为宣政殿、紫宸殿与枢密院的全部二级页签补齐语义图标，与崇文殿保持视觉一致。',
+      '去掉各殿区块抬头前显式的「指标 / 功能 / 展示 / 急报」类型前缀文字，仅通过宣纸底色、边框与朱色标题区分区块层次。',
+    ],
+  },
   {
     version: 'v1.7',
     date: '2026-12-11',

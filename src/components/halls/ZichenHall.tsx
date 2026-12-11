@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Eye, Search, UserCheck, ScrollText, MessageSquare } from 'lucide-react';
+import { Eye, FileText, MessageSquare, ScrollText, Search, Send, Shield, UserCheck } from 'lucide-react';
 import { MemorialDesk } from './MemorialDesk';
 import { PersonNameLink } from '../PersonNameLink';
 import { HallSection } from '../HallSection';
@@ -184,13 +184,13 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
   const selectedRecord = selectedOffId ? state.summons?.[selectedOffId] : undefined;
 
   const TABS = [
-    ['memorials', `内廷批折（${state.memorials.filter((m) => !m.resolved && !isXuanzhengMemorial(m)).length}）`],
-    ['cases', `核查事务（${activeCases.length}）`],
-    ['winds', '派系风闻密报'],
-    ['summon', '单独召见朝臣'],
-    ['audience', '宣召面圣'],
-    ['letter', '先帝遗诏'],
-    ['eunuchs', '内廷宦官官职'],
+    ['memorials', `内廷批折（${state.memorials.filter((m) => !m.resolved && !isXuanzhengMemorial(m)).length}）`, ScrollText],
+    ['cases', `核查事务（${activeCases.length}）`, Search],
+    ['winds', '派系风闻密报', Eye],
+    ['summon', '单独召见朝臣', UserCheck],
+    ['audience', '宣召面圣', Send],
+    ['letter', '先帝遗诏', FileText],
+    ['eunuchs', '内廷宦官官职', Shield],
   ] as const;
 
   const hasReadyCase = activeCases.some((inv) => inv.status !== 'in_progress');
@@ -204,18 +204,20 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
             内廷独断 · 无外臣无起居注：常折密奏 · 密折核查 · 单独召见 · 先帝遗诏
           </p>
         </div>
-        <div className="tab-bar">
-          {TABS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setSubTab(id)}
-              className={`tab-item ${subTab === id ? 'tab-item-active' : ''}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      </div>
+
+      <div className="tab-bar">
+        {TABS.map(([id, label, Icon]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSubTab(id)}
+            className={`tab-item ${subTab === id ? 'tab-item-active' : ''}`}
+          >
+            <Icon className="w-3.5 h-3.5 shrink-0" />
+            {label}
+          </button>
+        ))}
       </div>
 
       {subTab === 'memorials' && (

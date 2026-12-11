@@ -100,12 +100,12 @@ src/
 
 ### 4.2 殿阁结构、一级侧边导航、语义分区与页签
 - **一级导航**：统一由 `src/components/HallSidebar.tsx` 提供，桌面端为左侧固定竖向列表（按「宫阙总览 / 前朝军国 / 考察内廷」分组并配 `HALL_ICONS` 图标，样式原语为 `.hall-nav-item` / `.hall-nav-item-active`），移动端回退为顶部紧凑横向条。
-- **结构顺序**：所有殿阁顶部统一采用「`.hall-header`（左：殿名 `h2` + 一行副标题；右：`.tab-bar` 或 `.office-chip` 官职入口）」在上、内容区在下的布局。
+- **结构顺序**：所有殿阁顶部统一采用「`.hall-header`（左：殿名 `h2` + 一行副标题；右：仅放 `.office-chip` 官职入口或单枚辅助按钮，**严禁把二级 `.tab-bar` 塞入 `.hall-header`**）」在上；凡有二级页签者，`.tab-bar` 一律作为独立一行紧跟在 `.hall-header` 正下方（不随页面宽窄漂移到标题右侧），且每个二级 `.tab-item` 均配 `lucide-react` `w-3.5 h-3.5 shrink-0` 语义图标。
 - **官职检视入口**：统一使用 `.office-chip`，点击走 `onInspectOffice`。
 - **分段页签**：统一使用 `.tab-bar` 容器 + `.tab-item` / `.tab-item-active` 项（支持 `flex-wrap`，单行文字不折行，不再使用高饱和实心红块当页签）。
 - **语义分区规范（除 `HomeScreen` 宫城大图与 `StrategicMap` 枢密院舆图外全站适用）**：
-  - 统一使用 `src/components/HallSection.tsx` 的 `<HallSection zone="metrics" | "action" | "display" | "alert" ... />` 与 `<MetricCard ... />`（底层对应 `src/index.css` 的 `.zone-section`、`.zone-metrics`、`.zone-action`、`.zone-display`、`.zone-alert`、`.zone-header`、`.zone-body`、`.zone-tag-*`、`.metric-card`、`.action-card`）。
-  - 四类语义分区：
+  - 统一使用 `src/components/HallSection.tsx` 的 `<HallSection zone="metrics" | "action" | "display" | "alert" ... />` 与 `<MetricCard ... />`（底层对应 `src/index.css` 的 `.zone-section`、`.zone-metrics`、`.zone-action`、`.zone-display`、`.zone-alert`、`.zone-header`、`.zone-body`、`.metric-card`、`.action-card`）。
+  - 四类语义分区仅通过宣纸层次、边框、标题色与 `data-zone` 属性区分，**不在界面上显式渲染「指标 / 功能 / 展示 / 急报」类型前缀文字**：
     - `alert`（急报区）：需当季裁断的紧要事项（弹劾待定罪、围城、失地收复、急递密报、宫闱待裁事件），有则置顶。
     - `metrics`（指标区）：核心量化读数与全局状态概览，内部优先组合 `<MetricCard>` 与等宽对齐数字（`tabular-nums`）。
     - `action`（功能区）：政令颁行、调兵赈灾、问对审案、差遣探查、宫廷起居等交互操作工作台。
@@ -155,6 +155,7 @@ src/
 
 | 版本 / 日期 | 改动主题 | 涉及模块 | 架构与复用约定变化 |
 | :--- | :--- | :--- | :--- |
+| **v1.8** (`2026-12-11`) | 二级页签全局置下加图标、隐藏分区类型前缀文字 | `src/components/HallSection.tsx`、`src/index.css`、`src/components/halls/{XuanzhengHall,ZichenHall,ShumiHall,WenhuaHall}.tsx`、`src/data/versionHistory.ts`、`AGENTS.md` | 1. 宣政殿、紫宸殿、枢密院、崇文殿的二级 `.tab-bar` 全部统一置于 `.hall-header` 正下方且配齐 `lucide-react` 语义图标。<br>2. 移除 `HallSection` 标题前显式的分区类型文字与 `.zone-tag*` 规则，保留 `data-zone` 与底色/边框视觉区分。 |
 | **v1.7** (`2026-12-11`) | 一级殿阁导航移至左侧竖向图标栏 | `src/components/HallSidebar.tsx`、`src/index.css`、`src/App.tsx`、`src/data/versionHistory.ts`、`AGENTS.md` | 新增 `HallSidebar` 与 `HALL_ICONS`、`.hall-nav-item`/`.hall-nav-item-active` 原语，桌面端将一级导航从顶部横向条改为左侧固定竖向图标列表，保留移动端紧凑横向回退与全部角标/引导拦截逻辑。 |
 | **v1.6** (`2026-12-11`) | 各殿阁二级/三级语义分区梳理与样式统一（保留宫城大图与枢密院舆图） | `src/index.css`、`src/components/HallSection.tsx`、`src/components/halls/{DasinongHall,WenhuaHall,ZongzhengHall,XuanzhengHall,ZichenHall,ShumiHall,HuangchengsiHall,YuqinHall,ChengwenHall,ZongmiaoHall}.tsx`、`halls/xuanzheng/{ActiveDebatePanel,ImpeachmentDocket,VacancyOverviewPanel}.tsx`、`halls/shumi/{ShumiAffairsTab,ShumiDiplomacyTab,GreatWallEngineeringPanel}.tsx`、`src/data/versionHistory.ts`、`AGENTS.md` | 1. 新增 `HallSection` 与 `MetricCard` 共享组件及 `.zone-section`/`.zone-{metrics,action,display,alert}`/`.metric-card`/`.action-card` 样式原语。<br>2. 除 `HomeScreen.tsx` 与 `StrategicMap.tsx` 外，全站九殿及二级/三级子面板全部按「急报 / 指标 / 功能 / 展示」四类语义分区重组，消除粗左边框与零散按钮/页签样式。 |
 | **v1.5** (`2026-12-11`) | 精简版本历史、建立 AI 架构文档、全站 UI 与交互层级统一 | `AGENTS.md`、`src/index.css`、`src/hooks/useEscapeClose.ts`、`src/data/versionHistory.ts`、`src/components/SettingsModal.tsx`、`TopBar.tsx`、`TitleScreen.tsx`、全部弹窗/抽屉与宫城十殿组件 | 1. 确立 `src/index.css` 四级按钮（`.btn-*`）、`.tab-bar`/`.tab-item`、`.hall-header`/`.office-chip`、`.modal-*`/`.drawer-*` 样式原语。<br>2. 新增 `useEscapeClose` LIFO 栈接管全部可关闭弹窗/抽屉的 Esc 键；替换 `MemoNoteEditor` 原生 `window.confirm` 为行内二次确认。<br>3. 移除 `versionHistory.ts` 与 `SettingsModal.tsx` 中的版本类型标签筛选，保留简洁时间轴。<br>4. 建立本文件 `AGENTS.md`，约定「先查后复用」与「每次改动双处留痕」。 |
