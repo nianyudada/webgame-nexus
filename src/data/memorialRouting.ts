@@ -1,0 +1,191 @@
+/**
+ * 奏章分流（2026-11-21）
+ *
+ * 宣政殿：军国大事、急递、不办有后果者。朝臣在侧，以备咨询。
+ * 紫宸殿：常规折子、密折与内廷私事。人不在殿，直接落笔。
+ *
+ * 本模块只做「归类」，两殿各自按归类过滤 state.memorials，
+ * 避免在任何一处写死白名单导致两边遗漏或重复。
+ */
+import { Memorial } from '../types/game';
+
+/** 归宣政殿面议的奏章类型（其余全部归紫宸殿） */
+export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<Memorial['kind']>([
+  'accession_shiyi',              // 先帝拟谥
+  // 2026-12-04：立后折改走紫宸殿——分组册立 UI 只在 MemorialDesk，宣政殿只渲染 choices（空数组）导致无法册立。
+  'accession_guards',             // 皇弟典禁军
+  'minister_shiyi',               // 辅臣谥议
+  'campaign_settlement',          // 战争凯旋裁定
+  'war_report',                   // 战后军报知会：出兵/钱粮/战死/战果，御览存档
+  'royal_peerage',                // 宗室封爵：皇子成年定封，国本大事面议
+  'territory_naming_request',     // 新附之地请赐名：军国拓土，御前钦定
+  'new_territory_officials',      // 新附州县首任铨官
+  'crisis_event',                 // 派系越线 / 皇弟交权
+  'imperial_disobedience',        // 封还诏书疏（政事抗旨；军议另有恕不奉诏叙事）
+  'supervisor_dispute',           // 监军争端
+  'mutual_impeachment',           // 边境文武互劾
+  'high_office_recommendation',   // 高层官职荐举
+  'long_vacancy_recommendation',  // 久缺兜底折：吏部催荐，御前钦点或留中
+  'paired_vacancy_emergency',     // 道/州府文武并缺急递：御前逐职钦补
+  'sanshi_promotion',             // 三师荣养
+  'sanshi_restore',               // 危难起复
+  'acting_review',                // 权署暂代复奏
+  'routine_ministry',             // 六部奏报与灾异请赈
+  'lazy_governance',              // 怠政弹劾
+  'purser_grant',                 // 户部请拨内帑济国用：国用大事，朝臣在侧面议
+  'shumi_emergency',              // 枢密院两使并缺军国急递（宣政殿有专用处置席）
+  'shumi_resign',                 // 枢密使乞休：军国中枢去留，宣政殿面议
+]);
+
+/** court_event 中归宣政殿的模板：急递、灾异、军国边务、封驳争议 */
+export const XUANZHENG_COURT_EVENT_IDS: ReadonlySet<string> = new Set([
+  'grain_hoarding',            // 粮价骤涨囤积
+  'arsenal_fire',              // 军器监失火
+  'border_defectors',          // 边将乏人 / 塞外部落归附
+  'coastal_pirates',           // 倭寇骚扰
+  'nanman_caravan_raid',       // 南蛮劫掠
+  'bumper_or_drought_omen',    // 岁星异象 / 祥瑞灾眚求言
+  'border_skirmish_alert',     // 边衅急报
+  'river_fund_embezzle',       // 河渠侵盗
+  'refugee_migration',         // 流民迁徙
+  'tax_transport_bandits',     // 边饷转运遇盗
+  'iron_mine_discovery',       // 矿冶
+  'mint_coinage',              // 钱法
+  'shizhong_veto_reform',      // 封驳诏书争议
+  'secret_sect',               // 秘密教门，不办易酿民变
+  'canal_silt',                // 漕渠淤塞，军国转输
+  'border_horse_market',       // 边贸马市，关涉边防战马
+]);
+
+/** 外交折一律视为军国大事，归宣政殿 */
+export function isXuanzhengMemorial(m: Memorial): boolean {
+  if (m.kind === 'court_event') {
+    const tid = m.eventTemplateId ?? '';
+    if (tid.startsWith('diplomacy_')) return true;
+    // 贪腐链属密查回报，留紫宸殿
+    if (tid.startsWith('corruption_chain:')) return false;
+    return XUANZHENG_COURT_EVENT_IDS.has(tid);
+  }
+  return XUANZHENG_MEMORIAL_KINDS.has(m.kind);
+}
+
+/** 折子归属的可读标签，用于两殿提示文案 */
+export function getMemorialVenue(m: Memorial): '宣政殿' | '紫宸殿' {
+  return isXuanzhengMemorial(m) ? '宣政殿' : '紫宸殿';
+}
+
+/**
+ * 奏章排序优先级（单一数据源，2026-12-01 统一）。
+ * 此前宣政殿 XuanzhengHall 与批阅台 MemorialDesk 各存一张、口径分叉：
+ * 后者多列 guanfeng_recommendation / marriage_shortlist / wedding_request，
+ * 致同类折在两殿排序不同。现统一于此，急递置顶、礼仪例行在后。
+ */
+export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
+  imperial_disobedience: 0,
+  crisis_event: 1,
+  campaign_settlement: 2,
+  war_report: 2.1, // 战后军报：紧随凯旋裁定之后
+  royal_peerage: 2.2,
+  territory_naming_request: 2.5,
+  new_territory_officials: 2.7,
+  supervisor_dispute: 3,
+  mutual_impeachment: 4,
+  huangchengsi_transfer: 4.5, // 皇城司移文请付法司：密档在案，急递
+  accession_shiyi: -1, // 登基首朝议谥为军国大事，急递组内绝对置顶
+  accession_guards: 5,
+  accession_consorts: 6,
+  marriage_shortlist: 6,
+  wedding_request: 6,
+  paired_vacancy_emergency: 1.5, // 文武主官并缺：急递置顶，先于常规荐举折
+  high_office_recommendation: 7,
+  long_vacancy_recommendation: 7.2, // 久缺兜底：常规荐举之后、府州折之前
+  prefecture_recommendation: 7.5,
+  guanfeng_recommendation: 7.8,
+  shumi_emergency: 7,
+  acting_review: 8,
+  sanshi_promotion: 9,
+  sanshi_restore: 9,
+  elder_return: 9.5,
+  minister_shiyi: 10,
+  yin_investigation: 11,
+  yin_petition: 12,
+  county_recommendation: 13,
+  county_impeachment: 12.5,
+  recommendation_neglect: 12.2, // 道府怠于荐才风闻折：紫宸殿优先于县级弹劾
+  county_promotion: 13.5,
+  court_event: 14,
+  routine_ministry: 15,
+  tuntian_report: 15,
+  tuntian_deploy: 15.2, // 镇军移屯实边折：紧随屯田比例折之后
+  appraisal_report: 16,
+  retirement_request: 17,
+  mourning_notice: 17,
+  royal_naming: 18,
+  faction_protest: 19,
+  guanfeng_petition: 19,
+  sacrifice_reminder: 20,
+};
+
+/** 两殿共用的折子排序：急递在前，同级按编号，再同级按季次倒序 */
+export function compareMemorialPriority(a: Memorial, b: Memorial): number {
+  const pa = MEMORIAL_PRIORITY[a.kind] ?? 14;
+  const pb = MEMORIAL_PRIORITY[b.kind] ?? 14;
+  if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
+  if (pa !== pb) return pa - pb;
+  return b.turn - a.turn;
+}
+
+/** 奏章类型可读标签（宣政殿 / 紫宸殿共用单一数据源） */
+export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
+  high_office_recommendation: '高层荐举',
+  long_vacancy_recommendation: '久缺催荐',
+  prefecture_recommendation: '府州荐举',
+  guanfeng_recommendation: '观风荐举',
+  county_recommendation: '县官举荐',
+  county_impeachment: '弹劾知县',
+  county_promotion: '秩满请升',
+  mutual_impeachment: '文武互劾',
+  crisis_event: '朝堂急变',
+  campaign_settlement: '边战凯旋',
+  war_report: '战后军报',
+  royal_peerage: '宗室封爵',
+  territory_naming_request: '新附赐名',
+  new_territory_officials: '新附铨官',
+  paired_vacancy_emergency: '文武并缺急递',
+  mourning_notice: '丁忧请辞',
+  retirement_request: '乞骸致仕',
+  appraisal_report: '吏部考课',
+  court_event: '朝政议事',
+  royal_naming: '宗室赐名',
+  minister_shiyi: '辅臣议谥',
+  sanshi_promotion: '三公荣养',
+  sanshi_restore: '危难起复',
+  elder_return: '老臣请归',
+  supervisor_dispute: '监军争端',
+  shumi_emergency: '枢密院军国急递',
+  shumi_resign: '枢密使乞休',
+  acting_review: '权署复奏',
+  imperial_disobedience: '恕不奉诏',
+  yin_petition: '恩荫奏请',
+  yin_investigation: '恩荫家风核查',
+  marriage_shortlist: '宗正赐婚名册',
+  wedding_request: '奏请选妃',
+  tuntian_report: '屯田比例奏请',
+  tuntian_deploy: '移屯实边',
+  routine_ministry: '六部奏报 · 灾异请赈',
+  lazy_governance: '御史弹劾怠政',
+  recommendation_neglect: '道府怠荐风闻',
+  huangchengsi_transfer: '皇城司移文',
+  accession_shiyi: '先帝拟谥',
+  accession_consorts: '立后册妃',
+  accession_guards: '皇弟典禁军',
+  sacrifice_reminder: '三年祭祀提醒',
+  faction_protest: '派系抗议',
+  transport_relief: '转运请拨',
+  purser_grant: '请拨内帑',
+};
+
+export function getMemorialKindLabel(kind: Memorial['kind']): string {
+  return MEMORIAL_KIND_LABELS[kind] ?? '朝廷奏章';
+}
+

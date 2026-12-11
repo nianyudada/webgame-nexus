@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《御衡》设定与架构书 · 当前实现版</title>
+<style>
+:root {
+  --paper: #F5F1E8;
+  --paper-bright: #FAF7F0;
+  --paper-muted: #EBE4D6;
+  --ink: #1F1C18;
+  --ink-soft: #4A453D;
+  --ink-muted: #7A7368;
+  --cinnabar: #9E2A2B;
+  --cinnabar-dim: rgba(158,42,43,0.08);
+  --jade: #2B5B4E;
+  --jade-dim: rgba(43,91,78,0.08);
+  --ochre: #9A6324;
+  --ochre-dim: rgba(154,99,36,0.08);
+  --border: rgba(31,28,24,0.14);
+  --border-strong: rgba(31,28,24,0.28);
+  --serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
+  --sans: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.75;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--cinnabar); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ===== 顶部 ===== */
+.masthead {
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--paper-bright);
+  padding: 28px 36px 20px;
+}
+.masthead-inner { max-width: 1400px; margin: 0 auto; }
+.eyebrow {
+  font-size: 12px; letter-spacing: 0.3em; color: var(--ink-muted);
+  text-transform: uppercase; margin-bottom: 8px;
+}
+h1.doc-title {
+  font-family: var(--serif); font-size: 34px; font-weight: 700;
+  margin: 0 0 8px; letter-spacing: 0.06em; line-height: 1.3;
+}
+.doc-sub { color: var(--ink-soft); font-size: 14px; margin: 0 0 18px; }
+.doc-meta {
+  display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 12px;
+  color: var(--ink-muted); border-top: 1px solid var(--border); padding-top: 12px;
+}
+.doc-meta strong { color: var(--ink-soft); font-weight: 600; }
+
+/* ===== 搜索 ===== */
+.searchbar {
+  margin-top: 16px; display: flex; align-items: center; gap: 10px;
+  max-width: 620px;
+}
+.searchbar input {
+  flex: 1; padding: 9px 12px; font-size: 14px; font-family: var(--sans);
+  background: var(--paper); color: var(--ink);
+  border: 1px solid var(--border-strong); outline: none;
+}
+.searchbar input:focus { border-color: var(--cinnabar); }
+.searchbar button {
+  padding: 9px 16px; font-size: 13px; cursor: pointer;
+  background: var(--cinnabar); color: #fff; border: 1px solid var(--cinnabar);
+  font-family: var(--sans);
+}
+.searchbar button:hover { background: #7E1F20; }
+#searchStatus { font-size: 12px; color: var(--ink-muted); min-width: 90px; }
+mark { background: rgba(158,42,43,0.18); color: inherit; padding: 0 2px; }
+
+/* ===== 布局 ===== */
+.layout {
+  max-width: 1400px; margin: 0 auto; padding: 28px 36px 80px;
+  display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 44px;
+  align-items: start;
+}
+.toc {
+  position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto;
+  border-right: 1px solid var(--border); padding-right: 18px;
+}
+.toc-title {
+  font-family: var(--serif); font-size: 13px; font-weight: 700;
+  color: var(--ink-muted); letter-spacing: 0.2em; margin: 0 0 12px;
+}
+.toc a {
+  display: block; padding: 5px 10px 5px 0; font-size: 13px; color: var(--ink-soft);
+  border-left: 2px solid transparent; padding-left: 10px; margin-left: -12px;
+  line-height: 1.5;
+}
+.toc a:hover { color: var(--cinnabar); text-decoration: none; }
+.toc a.sub { padding-left: 22px; font-size: 12px; color: var(--ink-muted); }
+.toc a.active { border-left-color: var(--cinnabar); color: var(--cinnabar); font-weight: 600; }
+
+/* ===== 内容 ===== */
+main { min-width: 0; }
+section.chapter { margin-bottom: 52px; scroll-margin-top: 20px; }
+h2.chapter-title {
+  font-family: var(--serif); font-size: 26px; font-weight: 700;
+  border-bottom: 2px solid var(--cinnabar); padding-bottom: 10px; margin: 0 0 22px;
+  letter-spacing: 0.04em;
+}
+h2.chapter-title .num { color: var(--cinnabar); margin-right: 12px; font-size: 20px; }
+h3 {
+  font-family: var(--serif); font-size: 19px; font-weight: 700;
+  margin: 28px 0 12px; padding-left: 10px; border-left: 3px solid var(--jade);
+  scroll-margin-top: 20px;
+}
+h4 {
+  font-family: var(--serif); font-size: 16px; font-weight: 700;
+  margin: 20px 0 8px; color: var(--ink-soft);
+}
+p { margin: 0 0 12px; }
+ul, ol { margin: 0 0 14px; padding-left: 24px; }
+li { margin-bottom: 5px; }
+code, .mono { font-family: var(--mono); font-size: 0.9em; }
+code { background: var(--paper-muted); padding: 1px 5px; border: 1px solid var(--border); }
+.lead {
+  font-family: var(--serif); font-size: 16px; line-height: 1.9;
+  color: var(--ink-soft); border-left: 3px solid var(--border-strong);
+  padding-left: 18px; margin-bottom: 24px;
+}
+
+/* 卡片与表格 */
+.card {
+  background: var(--paper-bright); border: 1px solid var(--border);
+  padding: 16px 20px; margin: 0 0 16px;
+}
+.card-title {
+  font-family: var(--serif); font-size: 17px; font-weight: 700;
+  margin: 0 0 10px; color: var(--ink);
+}
+.card-title .tag {
+  font-family: var(--sans); font-size: 11px; font-weight: 400;
+  color: var(--ink-muted); margin-left: 8px;
+}
+table {
+  width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 13.5px;
+}
+th, td { border: 1px solid var(--border); padding: 8px 11px; text-align: left; vertical-align: top; }
+th { background: var(--paper-muted); font-family: var(--serif); font-weight: 700; white-space: nowrap; }
+td .mono { color: var(--cinnabar); }
+tr:nth-child(even) td { background: rgba(255,255,255,0.35); }
+
+.badge {
+  display: inline-block; font-size: 11px; padding: 1px 7px; margin-right: 5px;
+  border: 1px solid var(--border-strong); color: var(--ink-soft); font-family: var(--sans);
+}
+.badge.red { border-color: var(--cinnabar); color: var(--cinnabar); }
+.badge.green { border-color: var(--jade); color: var(--jade); }
+.badge.ochre { border-color: var(--ochre); color: var(--ochre); }
+
+.note {
+  background: var(--jade-dim); border-left: 3px solid var(--jade);
+  padding: 10px 14px; font-size: 13px; margin: 12px 0; color: var(--ink-soft);
+}
+.warn {
+  background: var(--ochre-dim); border-left: 3px solid var(--ochre);
+  padding: 10px 14px; font-size: 13px; margin: 12px 0; color: var(--ink-soft);
+}
+.src { font-size: 11px; color: var(--ink-muted); font-family: var(--mono); }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; padding: 20px; gap: 20px; }
+  .toc { position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--border); padding: 0 0 14px; }
+  .grid2, .grid3 { grid-template-columns: 1fr; }
+  .masthead { padding: 20px; }
+  h1.doc-title { font-size: 26px; }
+}
+
+/* 打印 */
+@media print {
+  .toc, .searchbar, .topnav { display: none !important; }
+  .layout { display: block; padding: 0; }
+  .masthead { padding: 0 0 12px; }
+  section.chapter { page-break-inside: auto; }
+}
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="masthead">
+  <div class="masthead-inner">
+    <div class="eyebrow">Yuheng · Design &amp; Architecture Compendium</div>
+    <h1 class="doc-title">《御衡》设定与架构书</h1>
+    <p class="doc-sub">朝堂博弈策略游戏 · 基于当前代码实现整理 · 非早期规划草案</p>
+    <div class="doc-meta">
+      <span><strong>整理日期</strong> 2026-12-03</span>
+      <span><strong>代码基线</strong> webgame-nexus 当前工作树</span>
+      <span><strong>殿阁</strong> 十殿（宫城主页 + 十处理政机构）</span>
+      <span><strong>派系</strong> 五派 + 皇权</span>
+      <span><strong>存档版本</strong> schemaVersion 7</span>
+    </div>
+    <div class="searchbar">
+      <input id="searchInput" type="search" placeholder="检索全篇：如「嫡庶」「封驳」「青苗」「schemaVersion」…" autocomplete="off">
+      <button id="searchBtn" type="button">检索</button>
+      <span id="searchStatus"></span>
+    </div>
+  </div>
+</div>
+
+<div class="layout">
+<nav class="toc" id="toc">
+  <p class="toc-title">目 录</p>
+  <a href="#ch1">卷一 · 总纲与核心循环</a>
+  <a href="#ch2" class="sub">核心体验与张力</a>
+  <a href="#ch3">卷二 · 世界与格局</a>
+  <a href="#ch4" class="sub">时间 · 地理 · 五派</a>
+  <a href="#ch5">卷三 · 十殿功能映射</a>
+  <a href="#ch6" class="sub">宣政殿 / 紫宸殿 / 澄闻殿</a>
+  <a href="#ch7" class="sub">宗正寺 / 清宁殿 / 崇元庙</a>
+  <a href="#ch8" class="sub">枢密院 / 司农寺 / 崇文殿 / 皇城司</a>
+  <a href="#ch9">卷四 · 核心系统</a>
+  <a href="#ch10" class="sub">官制 · 任免 · 考课</a>
+  <a href="#ch11" class="sub">皇权不下县与双轨核查</a>
+  <a href="#ch12" class="sub">军事 · 战事 · 军议封驳</a>
+  <a href="#ch13" class="sub">经济 · 财政 · 两税</a>
+  <a href="#ch14" class="sub">后宫 · 嫡庶 · 外戚</a>
+  <a href="#ch15" class="sub">监察 · 情报 · 证据链</a>
+  <a href="#ch16" class="sub">文教 · 礼制 · 谥议</a>
+  <a href="#ch17">卷五 · 数据模型</a>
+  <a href="#ch18">卷六 · 技术架构</a>
+  <a href="#ch19">卷七 · 与旧规划草案的差异</a>
+  <a href="#ch20">附录 · 关键术语速查</a>
+</nav>
+
+<main id="content">
+
+<section class="chapter searchable" id="ch1">
+  <h2 class="chapter-title"><span class="num">卷一</span>总纲与核心循环</h2>
+  <p class="lead">玩家扮演二十岁登基的新君，在最长五十年的执政周期里，于十处殿阁之间批阅奏章、任免百官、裁决荐举、调度三军、绵延皇嗣，并在五派均势与皇权不下县的信息迷雾中维系王朝。</p>
+
+  <div class="grid3">
+    <div class="card"><div class="card-title">时间尺度</div>
+      <p>每年四季：春、夏、秋、冬。回合 <code>1–200</code>，对应 <code>1–50</code> 年。皇帝开局 20 岁，<strong>64 岁</strong>或第 <code>172</code> 回合触发善终；另有暴崩、宫变、亡国、叛乱等提前结局。</p>
+    </div>
+    <div class="card"><div class="card-title">财政尺度</div>
+      <p><code>ECONOMY_SCALE = 20</code>。银粮与工程费用统一按 20 倍记账，国库恒不为负，缺口转记 <code>deficit</code> 亏空台账，结余先填旧欠。</p>
+    </div>
+    <div class="card"><div class="card-title">信息策略</div>
+      <p>官员六维、派系真实势力、圣体健康、隐田隐丁、苛敛值等<strong>全部隐藏</strong>，只通过脉案、乡评、召见区间、密折叙述、廷议立场与核查实据逐步显现。</p>
+    </div>
+  </div>
+
+  <h3 id="ch2">核心体验与三大张力</h3>
+  <div class="card">
+    <div class="card-title">一 · 人事自由与政治代价</div>
+    <p>中央与道府官职有派系倾向但不锁死，破格任用立即可行，代价是朝堂反弹与势力重组。朔方、瀚宁两边道的全部武职按制限定勋贵出身，强行违制记 <code>frontierRuleViolations</code>、勋贵好感 -18、两道士气 -15，清洗过狠则触发「边将乏人」。皇太子不得掌实兵权职，后族不得掌枢密使／兵部／殿前司，皆由引擎硬校验。</p>
+  </div>
+  <div class="card">
+    <div class="card-title">二 · 皇权不下县的信息博弈</div>
+    <p>七道、二十五府州军、九十一县寨堡构成行政纵深。皇帝不能直接提名知县与县尉，只能对道府举荐名单执行「准奏／驳回／遣巡按御史／遣巡察中使」。御史不耗银、下季回报；中使耗银 36,000 两、当季密折回报但令本道停摆一季并推高宦官势力。在效率、银两、情报精度与宦官坐大之间反复权衡。</p>
+  </div>
+  <div class="card">
+    <div class="card-title">三 · 制度分权与跨季约束</div>
+    <p>调兵权（枢密使）与统兵权（边将／殿前司）分离；边境道文（安抚使）武（经略使／防御使）分治且可互劾。「一管兵、一管门、一缉察」不得一人兼领；监军为第四职但不重复计入宫城安全。冬春无田赋进项，跨季远征极易击穿国库。</p>
+  </div>
+
+  <h3>终局闭环</h3>
+  <p>驾崩或亡国后，不以 Game Over 收场，而在崇文殿完整演绎<strong>礼部拟谥 → 翰林院驳议 → 门下省复核</strong>三步，揭示各派对玩家一生的评价分歧，最终定谥、定庙号并生成四段式《国史本纪》。</p>
+  <p class="src">来源：simulation.ts · feedbackDiff.ts · endgame.ts · staticData.ts</p>
+</section>
+
+<section class="chapter searchable" id="ch3">
+  <h2 class="chapter-title"><span class="num">卷二</span>世界与格局</h2>
+
+  <h3 id="ch4">时间、地理与五派</h3>
+  <table>
+    <tr><th>维度</th><th>当前设定</th></tr>
+    <tr><td>纪年</td><td>年号＋年次＋季节，<span class="mono">turn</span> 与 <span class="mono">year/season</span> 同步推进；满四季全员年龄 +1</td></tr>
+    <tr><td>七道</td><td>京畿（禁军道）、朔方／瀚宁（边军道）、青澜／宣和／泰宁／承平（镇军道）</td></tr>
+    <tr><td>府州军</td><td>25 个，含羁縻州、新附府县、被占领府州；分军事区与普通区</td></tr>
+    <tr><td>县寨堡</td><td>91 个（数据表实载数；早期规划注释曾写 103，以代码为准）</td></tr>
+    <tr><td>异族</td><td>北狄（6 据点）、西戎（5 据点＋3 隘口）、南蛮（4 大峒）；各五阶威胁等级、盟约／记仇／鹰鸽派隐藏值</td></tr>
+  </table>
+
+  <h4>五派与皇权</h4>
+  <p>引擎中 <code>FactionId</code> 共六值：皇权（玩家本支，警戒阈值 999、不参与派系危机）与五个政治派系。玩家可见口径一律称「五派」。</p>
+  <table>
+    <tr><th>派系</th><th>权力基础</th><th>核心诉求</th><th>危机事件／阈值</th></tr>
+    <tr><td>清流</td><td>科举正途、中枢文官、监察权</td><td>依法治政、抑制军功门阀</td><td>党同伐异 · 500</td></tr>
+    <tr><td>勋贵</td><td>世袭军功、边军兵权</td><td>扩兵立功、荫补子弟</td><td>边将坐大 · 205</td></tr>
+    <tr><td>世家</td><td>门第联姻、清议、封驳权</td><td>守仕途垄断与封驳</td><td>封驳擅权 · 175</td></tr>
+    <tr><td>豪强</td><td>基层土地、乡兵、宗族动员</td><td>抵制清丈加税</td><td>聚众抗官 · 118</td></tr>
+    <tr><td>宦官</td><td>近侍、密折直达、宫禁人事</td><td>固宠扩权揽财</td><td>内外隔绝 · 70</td></tr>
+    <tr><td>皇权</td><td>任免权、最终裁断、禁军名义统帅</td><td>维持均势、延续帝系</td><td>不适用</td></tr>
+  </table>
+
+  <h4>势力与好感</h4>
+  <ul>
+    <li><strong>势力 power</strong>（隐藏）：中央职按官职权重计入（如尚书令／中书令／侍中／枢密使 28、殿前司 24、御史中丞 20），另加在任者声望 ×0.1；道职 +4.5、府州职 +1.8；县级署官普通县 +0.75、边寨堡 +0.95。宦官为制度性常设岗，不计职位权重，改用固定基数 30 加事件修正。事件修正每季自然衰减 ±2。</li>
+    <li><strong>危机判定</strong>：势力达阈值 100% 为越线（stage 2）、85% 为逼近（stage 1）；每派每季最多一份越线危机折，可选严加裁抑（修正 -20、好感 -12）或暂予安抚（好感 +8、修正 -8）。连续越线满 3 季的宦官标记 <code>eunuchIsolatedCourt</code>，成为幽谥条件。</li>
+    <li><strong>萎缩</strong>：势力低于 28 累计 <code>atrophySeasons</code> 并出市井清议；越线／萎缩季度数进入终局「朝局」扣分，连续 24 季无危机则加分。</li>
+    <li><strong>好感 favor</strong>（0–100）：授官、荐举、裁决、祭祀、后族恩宠、战事、考课、问对宣付均即时增减。宦官特殊：非连续打压时负向只按 35% 生效，连续第三次起全额生效。</li>
+  </ul>
+  <p class="src">来源：staticData.ts（FACTION_META / RAW_GEO_TABLE）· initGame.ts（calculateAllFactionPowers）· simulation.ts（STEP I）· favorSystem.ts</p>
+</section>
+
+<section class="chapter searchable" id="ch5">
+  <h2 class="chapter-title"><span class="num">卷三</span>十殿功能映射</h2>
+  <p class="lead">导航共十一项：宫城主页＋十处理政机构。严格遵循「一处一事」——同类事务只在一殿办理，跨殿以文案指引或跳转按钮衔接。</p>
+
+  <h3 id="ch6">中枢三殿：宣政 · 紫宸 · 澄闻</h3>
+
+  <div class="card">
+    <div class="card-title">宣政殿 <span class="tag">中枢奏章 · 廷议 · 大朝会 · 刑狱</span></div>
+    <p><span class="src">XuanzhengHall.tsx · DebatePanel.tsx · GrandCourtAssembly.tsx · AnnualArchivePanel.tsx</span></p>
+    <ul>
+      <li><strong>八页签</strong>：面议军国、常朝廷议、诏开廷议、大朝会／岁计总录、刑狱·三法司、三省六部与观风参议、六部堂上、已批卷宗。</li>
+      <li><strong>面议军国</strong>：按优先级列出须当庭裁决的奏章（先帝拟谥、立后册妃、皇弟典禁军、战争、灾异、荐举、恩荫、三公荣养起复、边战凯旋等 30 余类），可朱批削减拨付数目，削减幅度影响上奏派系好感。</li>
+      <li><strong>荐举折内可发起廷推商议</strong>，占本季一次主动廷议额度。</li>
+      <li><strong>常朝廷议</strong>：追问朝臣、圣裁（照原议／折中减半／暂缓不行）；未批常驻廷议连续 2 季不裁触发怠政弹劾。</li>
+      <li><strong>诏开廷议</strong>每季一次，18 个主动议题＋200 条随机事件池；财税议题可定制税目、由头、期限、中使监税、强行下旨。</li>
+      <li><strong>财税台账</strong>：在征加税上限 2 项、下诏蠲除、各道急蠲（不占廷议额度）。</li>
+      <li><strong>大朝会</strong>：冬季季末生成、春季总结去岁岁政，六部述职依年度账与台账，一项待定夺事全体列席问对；廷推扩大到全体朝班。</li>
+      <li><strong>刑狱·三法司</strong>：弹劾案分待定罪／在审／已结案，列刑部尚书、御史中丞、大理寺三方立场与皇城司移文；圣裁含夺俸贬削、斥责御史、明升暗降、赐死株连、特旨诛杀。</li>
+      <li>六部堂上可下令部务（有冷却）；已批卷宗保留最近 24 条。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title">紫宸殿 <span class="tag">内廷批折 · 核查 · 召见 · 宣召 · 宦官任免</span></div>
+    <p><span class="src">ZichenHall.tsx · MemorialDesk.tsx</span></p>
+    <ul>
+      <li><strong>七页签</strong>：内廷批折、核查事务、派系风闻密报、单独召见朝臣、宣召面圣、先帝遗诏、内廷宦官官职。</li>
+      <li><strong>内廷批折</strong>只处理常折、密折与内廷私事，不含宣政殿面议奏章；内侍省录要附议、命都知发折于三省议处。</li>
+      <li><strong>核查事务</strong>在办／已结案：按查实贪墨、结党请托、抗查、乡评、查无实据等结果裁决——准任、暂准并派耳目、拿问究举主、罢免抄没、留任密监。</li>
+      <li><strong>派系风闻密报</strong>仅定性感知（均衡可控／逼近警戒／越线危机），附近期密奏与朝野风闻。</li>
+      <li><strong>单独召见朝臣</strong>：仅中央官与京畿道文武长官，按派系筛选与姓名检索；可勾选职掌、施政、同僚私问、财用、边备、铨政、刑狱七类问题；显示上次问答实录与四维掌握区间，可宣付外朝。</li>
+      <li><strong>宣召面圣</strong>：三级筛选（道→府州军→县寨堡），本季降旨、下季抵京，与轮番述职官同在澄闻殿接见、不占名额。</li>
+      <li><strong>先帝遗诏</strong>分节展阅，附御案注解；<strong>内廷宦官官职</strong>：兵笔太监、监军督公、宿卫太监、巡察中使四职可卷宗／撤换。</li>
+      <li class="src">军国急事在宣政殿；地方州县官一律在澄闻殿接见。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title">澄闻殿 <span class="tag">地方述职问对 · 疑点覆核</span></div>
+    <p><span class="src">ChengwenHall.tsx · summonDialogue.ts</span></p>
+    <ul>
+      <li>接见本季述职地方官与宣召抵京者，不设朝会、无起居注；疑点转紫宸殿遣使核查。</li>
+      <li><strong>固定三问</strong>（职掌／施政／同僚臧否）＋动态专题问（钱粮积欠、盗贼治安、民情流徙、边情备战，标签按本道真实数据变化）；每季最多 4 题，已问不可重复。</li>
+      <li>答语按真实字段转定性档，不出示裸数值；问同僚按上官／同级／下层据实短评，被评者卷宗留痕。</li>
+      <li>每条问答可<strong>留中／宣付外朝</strong>（揭弊则清流 +2、豪强 -1、涉案者声望 -2）；可<strong>传对质</strong>（两说互异记疑点入卷宗，客观档案不符则升为 L3 高可信疑点）。</li>
+      <li>据实陈明利弊者生成「考等宜从优叙」评语，年考 +10 分档差；问出劣迹／积欠／流民／边患则生成陈情折（遣使覆核／下旨催办／留中备案）。</li>
+      <li>问答情报写入皇城司卷宗（带 <code>official:&lt;id&gt;</code> 等引用键）；县级官疑点可「遣巡按御史」直接覆核。</li>
+    </ul>
+  </div>
+
+  <h3 id="ch7">宗室三殿：宗正寺 · 清宁殿 · 崇元庙</h3>
+
+  <div class="card">
+    <div class="card-title">宗正寺 <span class="tag">玉牒 · 立储 · 封王 · 赐婚 · 宗室俸禄</span></div>
+    <p><span class="src">ZongzhengHall.tsx</span></p>
+    <ul>
+      <li>四项概览：东宫储君状态、皇嗣规模、每季宗室俸禄（含亏空缓发四成）、宗室势力与王府岁入。</li>
+      <li><strong>皇家玉牒</strong>折叠树：先帝虚拟根→今上→皇子皇女→远支宗室；标记嫡出／嫡长／储君／掌禁军／圈禁／怨望／师出派系。</li>
+      <li>操作：册立皇太子（皇子满 16）、请封王、敕令监国（每季一次）、择师（清流／世家／皇权名宿）、圈禁与解除、下诏选妃／赐婚、卷宗。</li>
+      <li><strong>外戚另册</strong>：赐婚公主所出子女随驸马姓另册登记。</li>
+      <li class="src">皇弟禁军交权须至宣政殿圣裁；皇子择师在此。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title">清宁殿 <span class="tag">圣体脉案 · 后宫起居 · 外戚事件 · 后族台账</span></div>
+    <p><span class="src">YuqinHall.tsx · v12Systems.ts</span></p>
+    <ul>
+      <li><strong>宫闱密报</strong>：待裁处的后宫／外戚事件，裁决真实改写后族势力、官职与田产。</li>
+      <li><strong>陛下御容</strong>随年岁变化，可御览本纪·皇帝卷宗；<strong>太医院脉案</strong>定性呈现圣体档位，可静养调理（每季一次）。</li>
+      <li><strong>祖制婚育礼制</strong>：60 岁后难育、30 岁后受孕难、40 岁不能怀、产后静养一年半、十余人即可（上限为内部设定，不在界面展示具体数字）。</li>
+      <li><strong>后宫妃嫔起居录</strong>：每妃卡片含位份、母族、年龄、已产胎数、恩宠、势力、怨望；临幸探视每季一次。</li>
+      <li><strong>后族台账</strong>：外戚势力／在朝任职人数／田产数，附「后族不得掌枢密院、兵部、殿前司实兵权职」说明。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title">崇元庙 <span class="tag">三年大祭 · 先帝本纪 · 遗范庇佑</span></div>
+    <p><span class="src">ZongmiaoHall.tsx · templeSystem.ts</span></p>
+    <ul>
+      <li>历代先帝本纪全卷；<strong>三年大祭</strong>分小祭／中祭／大祭三档，耗银粮，增五派敬畏、民心与遗范庇佑；登基未满四载或三年之期未满时提示。</li>
+      <li>先帝本纪卡：庙号／帝名／谥号、年号／在位年数／结局／评断分、生平概要与要事、谥义。先帝为虚拟先帝，不计入玩家结局评价。</li>
+      <li><strong>列祖法度·先帝遗范</strong>：善者可法、失者可戒；祭祀次数与庇佑剩余季数直接作用于民心与叛乱压力。</li>
+    </ul>
+  </div>
+
+  <h3 id="ch8">实务四殿：枢密院 · 司农寺 · 崇文殿 · 皇城司</h3>
+
+  <div class="card">
+    <div class="card-title">枢密院 <span class="tag">军政 · 舆图 · 战事 · 作战议事</span></div>
+    <p><span class="src">ShumiHall.tsx · powerSystem.ts · warfare.ts · StrategicMap.tsx</span></p>
+    <ul>
+      <li><strong>邦交态势</strong>：三族威胁、盟约／内情／宿怨、背盟次数、和亲互市；边境互市本钱 36,000 两；胡虏相制可遣使离间（滑杆调银）。</li>
+      <li>枢密使（掌调令）、同知（文臣佐议）、殿前司都指挥使卷宗；两使同派触发军议皇权 -3、该派势力 +3 警告。</li>
+      <li><strong>殿前司直属禁军</strong>：校阅、京畿拨兵入禁军、禁军归建京畿；监军督公面板可跳转紫宸殿任免。</li>
+      <li><strong>三军军需</strong>与道级武职任免、府州军长官调任；<strong>战略地图</strong>点选道／府州／边境区查看地形价值、敌情、人口与可达性。</li>
+      <li><strong>出征面板</strong>：择兵源与兵种、主帅与留守，开议征讨；<strong>作战议事</strong>流程为枢密使发文→问策→规模选择→强攻／长围→监军→封驳／中旨→下旨／收回成命／退议。</li>
+      <li><strong>军务台账</strong>即时显示逐季战报；战后区划裁定须跳转宣政殿批答捷报奏章；另有失地收复、禁军远袭。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title">司农寺 <span class="tag">国库 · 两税 · 青苗 · 常平仓 · 转运 · 县账</span></div>
+    <p><span class="src">DasinongHall.tsx · taxSystem.ts · supplyTransfer.ts</span></p>
+    <ul>
+      <li>国库现银卡（上季收支、亏空、宗室欠禄）；<strong>常平仓</strong>平籴（银→粮）／平粜（粮→银）。</li>
+      <li><strong>青苗法</strong>：春夏放贷（本钱 40,000 两），秋税季连本带息收回；灾年豁免本息并民心 +4。</li>
+      <li>编审人丁、榷课商税、查抄贪腐、加征杂税；民心五档与流民总数。</li>
+      <li><strong>转运台账</strong>：七道转运使在任数，「奏请转运」生成折子呈紫宸殿朱批；中央调拨／邻道协济的发运、途耗、实收、脚价。</li>
+      <li>本道工程：清丈隐田、招抚流民、水利屯田、修城马场，按道里远近定期告成。</li>
+      <li>勘灾救济：遣御史勘灾、遣中使密查（36,000 两）、开仓赈济（24,000 两／24 万石）。</li>
+      <li><strong>县级钱粮账册</strong>按道下钻至县寨堡，列长官、县尉、额定两税、民心／流民，可只看异常或空缺县，逐县遣御史／中使核查。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title">崇文殿 <span class="tag">科举 · 士林 · 起居注 · 礼乐 · 辅臣录 · 待制</span></div>
+    <p><span class="src">WenhuaHall.tsx · cultureSystem.ts</span></p>
+    <ul>
+      <li>七页签：科举与起居注、刊书修史兴学、礼乐典仪、辅臣录、佞臣录、三公优礼、待制录；顶部士林风向与礼部／翰林卷宗。</li>
+      <li><strong>先帝追尊</strong>可钦定或追改谥号；<strong>科举</strong>三年一试，国策可调名额（3／4／6）、科目（经义／策论／实务）、限荫补、分道定额，每项变更耗银 16,000；恩科 60,000 两。</li>
+      <li>历科登科录记寒门比例与派系；翰林待诏可教习（才具 +3、忠诚 +6）后拔擢；恩荫名额台账只读。</li>
+      <li><strong>起居注</strong>最近 25 条要事可「直书／讳书」，影响士林风向与终局吏治评分。</li>
+      <li>刊经史、兴州县学、修实录按道里远近告成；礼乐典仪三档（简素／旧制／隆盛）每项 24,000 两。</li>
+      <li>辅臣录／佞臣录、三公优礼（荣养起复须赴宣政殿）、待制录（起补视事）。</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title">皇城司 <span class="tag">内帑 · 密档 · 差遣 · 宿卫查阅 · 密赐</span></div>
+    <p><span class="src">HuangchengsiHall.tsx · imperialIntelligence.ts · imperialGuardSystem.ts</span></p>
+    <ul>
+      <li>情报三级：未设司／风闻／密档／洞察；内帑足额后由提举奏请建司，升司耗内帑 60,000／180,000／480,000 两。</li>
+      <li><strong>宫城宿卫轮值查阅</strong>：殿前司管兵、宿卫太监管门、监军督公监军，加本司缉察；展示禁军人数与军心、宫城防务档位。宿卫调遣归枢密院，内廷任免在紫宸殿。</li>
+      <li><strong>风闻密档</strong>：常态广域耳目（京官／地方／边境／民情／灾情／异族／派系／差遣），急递置顶；每条带可靠度与线人深度，低可靠度明写「未可据以定罪」，含成文年月。</li>
+      <li><strong>内帑</strong>五项来源、上季经费、累计密赐、维护费拖欠季数；逐派内廷研判存档。</li>
+      <li><strong>五类差遣</strong>：察朝局／刺百官／探派系／监边境／反间，可定向择官员／派系／外族；按内帑 3%／5%／5%／7%／10% 扣费，本季下令、下季回报。</li>
+      <li><strong>秘密赏赐</strong>：内帑拨银拉拢在任官员，忠诚增益逐次递减，频赐招清流非议。</li>
+    </ul>
+  </div>
+
+  <div class="note">跨殿跳转按钮仅三处：崇文殿 → 宣政殿（谥折／三公）、枢密院 → 紫宸殿（宦官任免）、枢密院 → 宣政殿（捷报裁定）。其余均为文案指引；全局跳转另有宫城热点、待办面板、 App 强制引导等入口。</div>
+  <p class="src">来源：src/components/halls/* · App.tsx（HALL_ORDER / HALL_META）</p>
+</section>
+
+<section class="chapter searchable" id="ch9">
+  <h2 class="chapter-title"><span class="num">卷四</span>核心系统</h2>
+
+  <h3 id="ch10">官制、任免与考课</h3>
+  <table>
+    <tr><th>层级</th><th>官职</th><th>要点</th></tr>
+    <tr><td>三省</td><td>尚书令、中书令、侍中</td><td>须 6 季高级任职资历（恩荫出身须 12 季，不足加「权」字）；侍中世家例外</td></tr>
+    <tr><td>六部</td><td>吏、户、礼、兵、刑、工尚书</td><td>部务指令有冷却；缺员影响两税实收与部务效率</td></tr>
+    <tr><td>台阁寺监</td><td>御史中丞、翰林学士、宗正寺卿、司农寺卿</td><td>御史掌纠劾，翰林掌士林与谥议</td></tr>
+    <tr><td>枢密院</td><td>枢密使、同知枢密院事</td><td>枢密使掌调令无统兵权；同知不可升枢密使、不得转武职</td></tr>
+    <tr><td>军职</td><td>殿前司都指挥使、监军督公、宿卫太监、巡察中使</td><td>监军督公除授在紫宸殿，枢密院不得干预</td></tr>
+    <tr><td>内廷</td><td>入内内侍省都知、提举皇城司</td><td>提举皇城司为虚拟槽，不列朝班</td></tr>
+    <tr><td>地方</td><td>道：观察／安抚使、经略／防御使、转运使；府州军：知府／知州／知军＋兵马钤辖／都监；县：知县、寨主、堡监押</td><td>县官平铺于 <code>counties</code>，不在 <code>officials</code> 字典</td></tr>
+  </table>
+
+  <h4>荐举链</h4>
+  <ul>
+    <li>高层出缺：道级文官由吏部尚书／尚书令主荐，道级武官由枢密使主荐、同知附议（两职并缺走军国急递）；六部尚书由三省联名推二人；三省长官空缺皇帝直任。</li>
+    <li>廷推：州府以上空阙或不惬人意的荐举折可发起，14 席（大朝会期间全体朝班）；票权三公／三省 4、枢密六部 3、道级 2、府州以下 1，候圣择者最多 3 人。</li>
+    <li>违议温和档：名单外自择连续 3 次才惩罚——主荐派好感 -12、在朝同派忠诚 -8、记污点；听从荐举即清零。</li>
+    <li>破格任命非倾向派系：倾向派各 -7 好感，当选派 +8 好感／+5 修正；重大破格（勋贵任尚书令、清流任枢密使）引发联名抗议折。</li>
+  </ul>
+
+  <h4>考课</h4>
+  <p>每 4 季一次，取一名在任官，分数 = 吏治 +（100-贪腐）×0.4 + 澄闻殿问对评语加成 10；上上 ≥115／上中 ≥95／中下 ≥75／下下。依吏部照章施行则清流 +3；特旨干预第 3 次起吏部尚书忠诚 -15、清流 -12。大朝会另有「严考课／从宽殿最／仍旧贯」年度裁决，科举每 12 季一试。</p>
+
+  <h3 id="ch11">皇权不下县与双轨核查</h3>
+  <p>县官只在真出缺（<code>vacantSeasons &gt; 0</code>）时生成举荐折，由本道观察／安抚使主荐、知府初荐。每季县级三折总量上限 2，同县不得有未决县折；优先级为举荐（0.7）→ 弹劾（贪腐 ≥58 或隐田 ≥0.26 或吏治 &lt;40，0.34）→ 升迁（任期 ≥12 季且吏治 ≥74、贪腐 &lt;28，0.28）。</p>
+  <table>
+    <tr><th>渠道</th><th>耗时</th><th>花费</th><th>结果特征</th><th>代价</th></tr>
+    <tr><td>巡按御史</td><td>下季回报</td><td>无</td><td>查实贪墨／受阻（35%）／查无实据</td><td>清流好感 +2；可能被地方口径遮掩</td></tr>
+    <tr><td>巡察中使</td><td>当季密折</td><td>36,000 两</td><td>查实贪墨／结党请托（豪强县令 45%）／清白</td><td>本道停摆 1 季、豪强 -4、宦官势力按递减规则增加</td></tr>
+  </table>
+  <p>中使密查所得回灌皇城司卷宗，带 <code>county:&lt;id&gt;</code>、<code>official:&lt;id&gt;</code> 引用键。核查裁决包括准任、准任并监视、拿问究举主、查实罢免、抄家等，影响举主派系与在朝忠诚。灾情瞒报由勘灾差遣与御史台风闻折保底，连续 2 季未发现触发保底线索。</p>
+
+  <h3 id="ch12">军事、战事与军议封驳</h3>
+  <h4>三军特性</h4>
+  <table>
+    <tr><th>兵种</th><th>擅长</th><th>特征</th></tr>
+    <tr><td>边军</td><td>野战</td><td>草原加成 1.12、强攻兵损 0.955、补给修正 0</td></tr>
+    <tr><td>镇军</td><td>屯守</td><td>城寨攻坚 1.14、屯田补给 -4、野战 0.9、败退士气 ×1.2</td></tr>
+    <tr><td>禁军</td><td>器械与军心</td><td>低士气 +0.08、远征补给 +6、近畿 1.05／西戎 0.97；殿前司兵籍初始 26,000、上限 36,000、下限 6,000；京畿守备下限 8,000；校阅士气 +8、补员 400</td></tr>
+  </table>
+
+  <h4>战力与阶段</h4>
+  <p>战力五项相乘：兵力系数（禁军 15,000 满、其他 20,000 满，0.5–1.6）×主将兵略（60 基准，0.5–1.5）×军械（库银亏空 0.7／不足 16 万 0.85）×士气（&lt;20 为 0.5）×地形天时（草原／高原／山林／冬春递减、长围攻城 +0.15），再乘 0.92–1.08 随机。野战五档：≥1.5 大胜、≥1.2 小胜、&gt;0.8 僵持、&gt;0.5 小败、否则大败。强攻战果 ×1.3 但按兵种折损；长围 ×0.8+2，每季耗银 <code>12,000 × 20</code>，库银不足则记亏空、补给 -8。</p>
+  <p>监军掣肘每季 24% 触发（战局 -8 并生将帅奏劾折）；将帅不和按野心概率触发（战力 ×0.85）。补给每季基础 -8，夏营／极西 -20～22、亏空再 -18，≤12 提前溃退。战役跨季推进，主帅战死难地 6%／普通 2%。</p>
+
+  <h4>作战议事 · 封驳 · 中旨</h4>
+  <ul>
+    <li>固定班底：枢密使（依性格／忠诚／派系定主战或持重）、同知、殿前司都指挥使、在京武将。四档规模：保守 35%／常规 60%／倾巢 90%／自定义，费用按每兵 0.22／0.26／0.32 两 ×20、粮 0.3／0.38／0.45 ×20。</li>
+    <li>封驳仅由枢密使在其军议立场为「持重」时判定，概率 = 18 + 偏见值 12 +（威望-50）×0.35 + 规模修正 -6/8/20/10 -（忠诚-50）×0.25 -（勋贵好感-60）×0.2，钳制 3–92%。廷议「约束枢密封驳」后仅倾巢／自定义可封驳。</li>
+    <li>封驳后可选收回成命，或由入内内侍省都知发中旨：绕侍中计数 +1、皇权 +1、宦官好感 +3／修正 +4。中旨胜则皇权 +6、枢密使威望 -12；败则皇权 -5、偏见 +14、前线谨慎度 +18，实际投入兵力 ×（1-谨慎度/250，下限 0.6）。威望 &lt;28 触发请辞折。</li>
+    <li>非军事命令封驳由侍中掌门下，绕过则世家 -8／清流 -6（按系数）、宦官修正 +6；高压诏令可能触发强硬官员「恕不奉诏」折。</li>
+  </ul>
+
+  <h4>战后处置</h4>
+  <p>胜仗奏章三选一：北狄／西戎为击溃不占（+银粮）、羁縻州（岁贡）、犁庭扫穴（改设新府县待赐名）；南蛮为改土归流（编户入县、怨恨 +30）或招抚。另有盟约／记仇变化：羁縻盟约 +15、占领记仇 +20、劫掠记仇 +35 且得粮银。</p>
+
+  <h3 id="ch13">经济、财政与两税</h3>
+  <div class="card">
+    <div class="card-title">财政尺度与亏空台账</div>
+    <p><code>ECONOMY_SCALE = 20</code>。司农寺工程基数：清丈 2,500、编审 1,800、水利 4,000、城防 4,500、加征 16,000、青苗 2,000、平籴／平粜 3,000（均 ×20）。国库恒 ≥0，缺口记 <code>deficit</code>；结余先填旧欠、再补发缓发宗禄；亏空时暂缓 40% 宗禄。连续 3 季亏空：军心 -12、叛乱压力 +10。</p>
+  </div>
+  <ul>
+    <li><strong>两税</strong>：夏征银、秋征粮。理论额 = 田亩 ×23 + 在册人丁 ×0.56，再乘隐田／隐丁漏损、贪腐漏损（最高 -35%）、缺官（0.65／0.85）、停摆或被查（0.78）、灾情、户部缺员（0.88）、知县吏治系数。</li>
+    <li><strong>秋粮转运</strong>入常平仓，效率 = 0.9 - 户部缺 0.08 - 民心低 0.05，钳制 0.7–0.95；差额记 <code>taxArrears</code> 下季追征，追征激进度 = 0.45 + 苛敛 ×0.08（上限 0.9），苛敛 ≥3 且民心 &lt;55 时连两次激起抗税。</li>
+    <li><strong>商税</strong>四季皆征，夏秋田赋季按 0.6 收；疲劳按最近 4 季征收次数，每连征一次 -7%，最低 0.45；榷课另使豪强 -5、民心 -2。</li>
+    <li><strong>青苗法</strong>：仅春夏放贷（本钱 40,000 两），秋税季连本带息回收，息 20%；司农寺为豪强／世家掌则利息被截留，只回本。</li>
+    <li><strong>常平仓</strong>：平籴丰年 3 两／石、灾年 2 两／石；平粜反向，灾年另减流民 200。</li>
+    <li><strong>转运</strong>：中央调拨途耗京畿 5%、&lt;120 里 12%、&lt;160 里 15%、≥160 里 18%；邻道协济 8%／12%／16%；脚价银中央 0.02／石、邻道 0.025／石；转出道须留足两季军粮与边 1,900／内 800 石 ×20 基量。</li>
+    <li><strong>六种加税</strong>（丁口钱、田亩附加、盐铁加榷、酒榷、关津过税、捐纳）同时在征上限 2；捐纳留鬻爵污点影响终局谥号；开征累加苛敛值，蠲免／期满回落。</li>
+  </ul>
+  <p class="src">来源：economyScale.ts · taxSystem.ts · supplyTransfer.ts · simulation.ts（STEP A）</p>
+</section>
+
+<section class="chapter searchable" id="ch14">
+  <h3>后宫、嫡庶与外戚</h3>
+  <div class="card">
+    <div class="card-title">位号与册立</div>
+    <ul>
+      <li>合法位号五档：皇后、贵妃、淑妃、德妃、贤妃；同时在位上限 <strong>5 人</strong>（内部设定，界面不显示具体数字）。</li>
+      <li><strong>开局分组册立</strong>：宗正寺奏折给出三组各三候选——皇后候选父族限清流／勋贵／世家，贵妃、淑妃从五派分散抽；允许与皇后同父族（界面提示后族势力更集中），玩家逐组钦定后统一册立。</li>
+      <li><strong>30 岁广选</strong>：皇帝满 30 岁且未扩选、在位不足 5 人时，宗正寺奏请补德妃、贤妃各一人（一次性，<code>haremExpanded</code>）。</li>
+      <li><strong>同号顶替</strong>：后妃薨逝后按缺位位号生成补选折（三名同阶候选），位号不混乱；满 5 人则不再生成。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <div class="card-title">生育与嫡庶</div>
+    <ul>
+      <li>临幸每季一次：好感 +6、怨望 -4、母族好感 +2。受孕条件：皇帝 ≤60 岁、妃 14–39 岁、胎次未达上限（皇后 5／其余 4）、产后冷却 6 季、未怀孕。</li>
+      <li>怀孕 4 季诞育，男婴概率 0.52；30 岁以下受孕率 0.55、以上 0.22；流产率 8%（体虚 22%）、难产率 5%（体虚 18%）。皇嗣总数上限 16（内部设定）。</li>
+      <li>出生不即命名，宗正寺拟三名由皇帝钦定（NamingPopup）。</li>
+      <li><strong>嫡庶固化</strong>：出生当季生母为皇后即 <code>isLegitimate=true</code>，继后入宫或生母改封不追溯；谱系树嫡子在前并标「嫡出／嫡长」。</li>
+      <li><strong>请立太子折</strong>：嫡长子满 16 岁触发，每嫡子只奏一次，可选「准奏」或「再观察」（记 <code>heirProposedIds</code> 不再重复）。立储需皇子满 16，易储记 <code>royalStrifeOccurred</code>。</li>
+      <li><strong>不立嫡惩罚</strong>：有成年嫡子而储位空悬或太子非嫡，每 4 季五派各 -2；已立庶子且嫡子尚在，立即五派各 -4（一次性），编年明写原因。</li>
+      <li>立嫡加成随生母后族势力浮动（皇后父族势力越高，清流／世家好感加成越大）。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <div class="card-title">后族台账与外戚事件</div>
+    <ul>
+      <li>册立时建 <code>consortClans</code>：初始势力 = 18 + 后妃影响力 ×0.25（钳制 10–45），含在朝官职数与田产数。势力 &gt;70 时清流每季 -3 并记污点，触发外戚专权提示。</li>
+      <li>后妃影响力 = 位分加成（皇后 30／贵妃 18／其他 8）+ 好感 ×0.35 + 子女 ×6 + 同派在任官 ×2 - 怨望 ×0.2。</li>
+      <li><strong>五类后宫事件</strong>（请托、相构、教养之争、皇后求情、灾异流言）＋<strong>五类外戚事件</strong>（求任、兼并、结交、军功、涉案），每 8 季以上且待办可控时 45% 生成；裁决真实改写后族势力／官职／田产（如请托授职势力 +8／任职 +1，退田势力 -10／田产 -2，涉案从严势力 -18／去官一人）。</li>
+      <li>怨望 &gt;75 有 6% 概率卷入宫闱阴谋；<code>FORBIDDEN_EUNUCH_OFFICES</code> 已接入任免硬校验，后族掌枢密使／兵部／殿前司会被拒且清流 -4。</li>
+    </ul>
+  </div>
+  <p class="src">来源：accessionEvents.ts · v12Systems.ts · simulation.ts（生育结算 / settleHeirPressure / appointToOffice）</p>
+</section>
+
+<section class="chapter searchable" id="ch15">
+  <h3>监察、情报与密档证据链</h3>
+  <div class="card">
+    <div class="card-title">皇城司三级与五命令</div>
+    <p>情报三级：风闻（1）／密档（2）／洞察（3）。设司费 60,000 两（内帑绝对额），升级 180,000／480,000；每季经费 400／1,200／3,200 ×20，拖欠则可靠度下降、呈报条数减少。开局未设司，内帑足额后奏请，驳回后 4 季不再奏；设司后生成 4 名「勾当皇城司公事」轮值署名，任期 32–52 季可更替。</p>
+    <p><strong>内帑五源</strong>：夏税拨付 5%、皇庄皇店、罚赎籍没 20%、地方土贡、捐纳抽成 30%；支出皇城司经费与密赐（30,000 两／次，忠诚增益递减，频赐招风议）。</p>
+    <p><strong>五命令</strong>按内帑余额 3%／5%／5%／7%／10% 扣费，本季下令、下季季末回报。可靠度 = 30 + 等级×14 + 线人深度×7 + 主官才具 + 内廷协理 - 拖欠×5，钳制 20–95，分档风闻／未确／可信／确凿；只有可靠度 ≥62 才写入御前私藏 <code>secretNotes</code>。同目标反复差遣增线人深度（上限 5 层），同目标 2 季冷却，每季自动呈报 2／3／4 条。</p>
+  </div>
+  <div class="card">
+    <div class="card-title">内外证据分界（核心设计）</div>
+    <p>皇城司密档属<strong>御前私藏</strong>（<code>secretNotes</code>），<strong>不得直接作为御史弹劾证据</strong>。合法进入司法程序有两条路径：</p>
+    <ol>
+      <li><strong>三法司函询</strong>：审案时按引用键（<code>official:&lt;id&gt;</code>）扫描密档，发函皇城司索取。</li>
+      <li><strong>皇城司主动移文</strong>：某官密档累计 ≥3 条、无在审案、3 季未移文时自动生成移文折，皇帝朱批后写入 <code>transferredDossiers</code>。</li>
+    </ol>
+    <p>外朝可用证据为巡察中使密折与旧案卷（<code>dossierNotes</code>）。弹劾案由御史中丞纠劾 → <strong>刑部主持、御史台会签、权知大理寺复核</strong>，1–2 季回报；三方立场从严／从宽分别 ±16／±10／±6，移交密档每条 +6（上限 18），评分 ≥45 查实、≤18 诬告，居中为证据不足。</p>
+  </div>
+  <div class="card">
+    <div class="card-title">召见与问对的闭环</div>
+    <ul>
+      <li>澄闻殿（地方述职）与紫宸殿（中央官）问对共用同一套情报入库机制：答语按真实字段转定性档，不出示裸数值。</li>
+      <li>问对情报写入皇城司卷宗，带引用键；<strong>宣付外朝</strong>使对应卷宗升 L2 并影响派系好感；<strong>互证对质</strong>可升为 L3 高可信疑点。</li>
+      <li>据实陈明利弊者生成「考等宜从优叙」评语（年考 +10）；问出劣迹／积欠／流民／边患则生成陈情折（遣使覆核／下旨催办／留中备案）。</li>
+    </ul>
+  </div>
+  <div class="card">
+    <div class="card-title">反馈翻译层</div>
+    <p><code>feedbackDiff.ts</code> 比较操作前后完整快照，按国计财政／朝堂派系／地方边防／圣体人物四类提炼变动：影响类指标只输出「大／中／小」定性词（民心大悦／渐安／稍慰），银粮显示精确数值；单笔银 ≥8,000、亏空、皇嗣等重大变动强制弹窗，换季一律 toast。换季提示以 <code>seasonNotices</code> 台账逐条展示，不被单一提示吞掉。</p>
+  </div>
+  <p class="src">来源：imperialIntelligence.ts · impeachmentSystem.ts · summonDialogue.ts · feedbackDiff.ts</p>
+</section>
+
+<section class="chapter searchable" id="ch16">
+  <h3>文教、礼制、宗室与结局</h3>
+  <h4>士林风向与起居注</h4>
+  <p><code>scholarMood</code> 从展示数值变为真实参与科举取士倾向、官员忠诚漂移与终局吏治评分；起居注「直书／讳书」影响士林与史评。崇文殿工程包括刊经史、兴州县学、修实录；礼乐典仪三档各 24,000 两。</p>
+
+  <h4>宗室</h4>
+  <p>宗室俸禄按公式计（<code>stipendUnits × 500 × ECONOMY_SCALE × 系数 - 食邑</code>），亏空时缓发四成并记 <code>stipendArrears</code>。宗室怨望随圈禁增减；储君师承影响该派「帝师」之望；皇弟 18 岁掌禁军、野心 ≥85 且宫城安全低时触发宫变概率 0.10–0.45。祭祀三档规格化，先帝遗范庇佑直接作用于民心与叛乱压力。</p>
+
+  <h4>结局触发优先级（STEP J）</h4>
+  <ol>
+    <li>京兆府失守 → <code>foreign_conquest</code></li>
+    <li>叛乱压力 ≥ 难度阈值 → <code>rebellion_fall</code></li>
+    <li>皇弟在世掌禁军、野心 ≥85 且宫城安全低（0.10–0.45） → <code>royal_coup</code></li>
+    <li>圣体健康 ≤12，或 ≤24 且 22% 概率 → <code>sudden_death</code></li>
+    <li>皇帝 ≥64 岁或回合 &gt;172 → <code>natural_end</code></li>
+  </ol>
+
+  <h4>七维评分（总分 100）</h4>
+  <table>
+    <tr><th>维度</th><th>权重</th><th>主要依据</th></tr>
+    <tr><td>民生</td><td>15</td><td>民心均值、流民、饥荒、苛敛、群体事件</td></tr>
+    <tr><td>财政</td><td>15</td><td>两税实收率、库银（≥120 万 +4／亏空 -3）、亏空季度</td></tr>
+    <tr><td>吏治</td><td>15</td><td>反腐案、清丈、弹劾、中旨次数、考课干预、鬻爵污点、士林风向</td></tr>
+    <tr><td>朝局</td><td>15</td><td>派系越线／萎缩季度累计、长期无党争奖励</td></tr>
+    <tr><td>宗室</td><td>15</td><td>嫡子／皇子／成年远支、爵位食邑、宫变与冤杀、皇族内斗</td></tr>
+    <tr><td>军政</td><td>15</td><td>三方平均威胁、胜败、宫城安全（&lt;65 扣分）、亡国 -8</td></tr>
+    <tr><td>灾异</td><td>10</td><td>赈济率</td></tr>
+  </table>
+  <p>加减分项：善终 +8、御边战功 ≤6、开疆 ≤12、收复 ≤10、改土归流 ≤8、平乱 ≤6、长期安宁 +5；冤杀每次 -5、滥征 -4、鬻爵 -3、未立储暴崩 -10；亡国 -28、宫变 -25。定档：≥85 上谥、60–84 平谥、&lt;60 下谥；鬻爵 ≥1 且 ≥85 分封顶平谥。谥号字表 28 个（上谥 10／平谥 10／下谥 8），庙号按善终／暴崩与功业给世宗／宣宗／孝宗等。最后生成四段式《国史本纪》（本纪／功业／过失／史臣曰）。</p>
+  <p class="src">来源：endgame.ts · cultureSystem.ts · lineage.ts · royalPeerageSystem.ts · simulation.ts（STEP J）</p>
+</section>
+
+<section class="chapter searchable" id="ch17">
+  <h2 class="chapter-title"><span class="num">卷五</span>数据模型</h2>
+  <p class="lead">单一不可变状态树 <code>GameState</code>，所有操作以 <code>cloneState</code>（structuredClone）后修改再返回的方式推进。</p>
+
+  <table>
+    <tr><th>分组</th><th>关键字段</th></tr>
+    <tr><td>元信息</td><td><code>schemaVersion</code>(7)、<code>rngSeed</code>、<code>phase</code>(TITLE_MENU/SETUP/PLAYING/ENDGAME)、<code>activeHall</code>、<code>turn</code>(1–200)、<code>year</code>(1–50)、<code>season</code></td></tr>
+    <tr><td>皇帝</td><td><code>age</code>(20)、<code>health</code>(92，隐藏)、<code>pulseNote</code>、历次违制计数（中旨、考课干预、边将违制、冤杀、苛敛、弃边）、<code>haremExpanded</code>、<code>heirProposedIds</code></td></tr>
+    <tr><td>财政</td><td><code>treasury</code>、<code>grain</code>、<code>deficit</code>、<code>stipendArrears</code>、<code>imperialPurser</code>（内帑）、<code>activeAdditionalTaxes</code>、<code>taxRemissions</code>、<code>austerityValue</code>、<code>scholarMood</code></td></tr>
+    <tr><td>派系</td><td><code>factions</code>（power/favor/eventModifier/crisisStage/overLineSeasons/atrophySeasons）、<code>factionRelations</code>、<code>imperialAuthority</code>、<code>shumishiVetoBias</code>、<code>behaviorTags</code></td></tr>
+    <tr><td>官员</td><td><code>officials</code>、<code>centralOffices</code>、<code>localOffices</code>、<code>talentPool</code>、<code>yinLedger</code>、<code>sanshi</code>、<code>starchives</code>/<code>shameArchives</code></td></tr>
+    <tr><td>地方</td><td><code>daos</code>(7)、<code>prefectures</code>(25)、<code>counties</code>(91)，含税基、隐田隐丁、民心、治安、流民、灾情、县官平铺字段</td></tr>
+    <tr><td>军事</td><td><code>frontiers</code>、<code>frontierZones</code>(15)、<code>campaigns</code>、<code>imperialGuard</code>、<code>palaceSecurity</code>、<code>diplomacy</code>、<code>rebellionPressure</code></td></tr>
+    <tr><td>公文</td><td><code>memorials</code>、<code>investigations</code>、<code>impeachments</code>、<code>currentAudits</code>、<code>summons</code>、<code>rumors</code>、<code>chronicle</code></td></tr>
+    <tr><td>情报</td><td><code>intelligence</code>（level/chiefId/gouDangOfficers/surveillanceLog/pendingCommands/informantDepth/reliabilityByTarget/upkeepSeasons）</td></tr>
+    <tr><td>后宫宗室</td><td><code>consorts</code>、<code>consortClans</code>、<code>royals</code>、<code>externalRelatives</code>、<code>pendingRoyalNaming</code>、<code>pendingHaremEvents</code>、<code>templeSacrifice</code></td></tr>
+    <tr><td>文教</td><td><code>kejuRecords</code>、<code>kejuPolicy</code>、<code>chronicleAnnals</code>、<code>courtDebate</code>、<code>pendingDebates</code>、<code>grandCourt</code></td></tr>
+    <tr><td>结局</td><td><code>legacy</code>（七维累计台账）、<code>endgame</code>（分数／谥号／庙号／国史评价）</td></tr>
+  </table>
+
+  <h4>主要实体</h4>
+  <ul>
+    <li><code>Official</code>：身份（id/name/faction/entryPath/age/officeId/status）＋隐藏六维（admin/military/prestige/ambition/loyalty/corruption）＋<code>intelLevel</code> 情报掩码＋履历与人际（patronId/hometownDaoId/clanId）＋<code>personality</code> 与 <code>conductLog</code> 客观史实＋<code>dossierNotes</code>（外朝旧案卷）／<code>secretNotes</code>（御前私藏）＋<code>hiddenSecrets</code>／<code>hiddenTrait</code>。</li>
+    <li><code>Consort</code>：rank（五档）／familyFaction／age／health／births／maxBirths（皇后 5／妃 4）／cooldownSeasons(6)／pregnantSeasons／favor／influence／resentment／portrait。</li>
+    <li><code>RoyalMember</code>：relation（皇弟/皇妹/皇子/皇女/远支/外戚）／age／health／talent／<code>isCrownPrince</code>／<code>isLegitimate</code>／<code>birthMotherRank</code>／<code>tutorFaction</code>／<code>confined</code>／<code>resentment</code>／<code>peerage</code>（爵位食邑）／谱牒树 parentId/spouseId。</li>
+    <li><code>ConsortClan</code>：consortId／name／faction／power／offices／estates／curbed。</li>
+    <li><code>Memorial</code>：id／turn／kind（约 40 种）／sender／body／<code>choices</code>／resolved，按 kind 携带候选名单、三司会审、加税、赐婚等扩展字段；<code>consortSelectionGroups</code> 用于分组册立（裁决 id 形如 <code>set:0:1:2</code>）。</li>
+    <li><code>InvestigationCase</code>／<code>ImpeachmentCase</code>：目标、发起、期限、结果、三方署名与移文台账。</li>
+    <li><code>ActiveCampaign</code>：目标据点、兵源、主帅、监军、投入兵力、总季数／已历季数、补给健康、战局分、逐季 logs。</li>
+    <li><code>IntelLogEntry</code>：turn／year／season／target／text／core／reporterName／category／refKeys／urgent／intelLevel 1–3／reliability／informantDepth。</li>
+  </ul>
+
+  <h4>静态数据规模</h4>
+  <table>
+    <tr><th>项目</th><th>数量</th></tr>
+    <tr><td>派系</td><td>6（五派＋皇权）</td></tr>
+    <tr><td>中央官职</td><td>23（含 3 观风参议、4 宦官职）</td></tr>
+    <tr><td>地理</td><td>7 道／25 府州军／91 县寨堡／15 异族据点</td></tr>
+    <tr><td>立绘素材</td><td>88 张 webp（皇帝 3、后妃 20、宗室 24、中央官 24、地方官 12 等）</td></tr>
+    <tr><td>廷议文案</td><td>随机 200 条＋主动 18 篇</td></tr>
+    <tr><td>谥号字表</td><td>28（上谥 10／平谥 10／下谥 8）</td></tr>
+    <tr><td>性格</td><td>6 种（持重 35／软弱 20／机变 20／强硬 12／刚直 8／贪鄙 5）</td></tr>
+  </table>
+  <p class="src">来源：src/types/game.ts（2,319 行）· initGame.ts · staticData.ts</p>
+</section>
+
+<section class="chapter searchable" id="ch18">
+  <h2 class="chapter-title"><span class="num">卷六</span>技术架构</h2>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">技术栈</div>
+      <ul>
+        <li>React 19 + TypeScript 7 + Vite 8</li>
+        <li>Tailwind CSS 4（<code>@tailwindcss/vite</code>）</li>
+        <li>motion 12、lucide-react</li>
+        <li>tsx（诊断脚本）、sharp（立绘处理）</li>
+        <li>零服务端：纯浏览器本地运算</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title">工程结构</div>
+      <ul>
+        <li><code>src/types/game.ts</code>：全部类型定义</li>
+        <li><code>src/data/</code>：地理表、立绘、廷议事件池</li>
+        <li><code>src/engine/</code>：约 60 个纯逻辑模块</li>
+        <li><code>src/components/</code>：十殿视图与弹窗</li>
+        <li>根目录：<code>diag-*.ts</code>／<code>balance-*.ts</code> 离线诊断</li>
+      </ul>
+    </div>
+  </div>
+
+  <h4>存档机制</h4>
+  <ul>
+    <li><code>schemaVersion</code> 当前 7、最低支持 6；信封结构 <code>{ app: "yuheng", schemaVersion, checksum, exportedAt, summary, state }</code>；FNV-1a 32 位校验和。</li>
+    <li>迁移链：经济尺度 → 转运官职 → 禁军 → 县尉 → 先帝 → 三师 → 亏空台账，逐级升级旧档。</li>
+    <li>localStorage 前缀 <code>yuheng_save_slot_</code>，1 自动槽＋5 手动槽；300ms 防抖落盘，<code>visibilitychange</code>／<code>pagehide</code> 兜底。</li>
+    <li>导出为 JSON 文件或存档码 <code>YH1:</code> + Base64(UTF-8 JSON)；导入严格校验 app／版本／校验和／核心字段，失败不破坏当前进度。</li>
+  </ul>
+
+  <h4>确定性随机</h4>
+  <p>Mulberry32 变体 <code>SeededRng</code> 提供 <code>next()/int()/pick()/chance()</code>；<code>rngSeed</code> 随每次随机消耗回写 state，读档后可复现后续随机序列。立绘抽取刻意使用 <code>Math.random()</code>，不进入游戏 rng，保证数值可复现不受表现层影响。</p>
+
+  <h4>单文件版构建</h4>
+  <p>先 <code>npm run build</code> 生成 <code>dist</code>，再 <code>node build-standalone.cjs</code>：JS 以自包含 IIFE 内联、CSS 内联 <code>&lt;style&gt;</code>、88 张立绘与 favicon 转 base64 data URI、转义 <code>&lt;/script&gt;</code>，产出约 28.4 MB 的 <code>御衡-单文件版.html</code>，双击即可在 <code>file://</code> 下运行。</p>
+
+  <h4>信息黑箱映射</h4>
+  <table>
+    <tr><th>隐藏信息</th><th>显现渠道</th></tr>
+    <tr><td>官员六维／忠诚／贪腐</td><td>召见问对按次数收窄为定性区间（卓异／优长／称职／平平／庸下）</td></tr>
+    <tr><td>六类性格</td><td>终身固定、无标签，只通过 conductLog 客观史实推断</td></tr>
+    <tr><td>派系真实势力</td><td>越线危机折、朝局压力、好感变化；定性档「势微／均衡／渐盛／逼近／越线」</td></tr>
+    <tr><td>圣体健康</td><td>太医脉案四档（康泰／微有劳损／龙体违和／龙体告急）</td></tr>
+    <tr><td>隐田隐丁／灾情瞒报</td><td>清丈编审、御史中使查县、里甲比对；勘灾与保底线索</td></tr>
+    <tr><td>密档内容</td><td>皇城司分级叙述式情报，带可靠度与线人深度，不出示精确数值</td></tr>
+    <tr><td>苛敛／封驳倾向／前线谨慎度／鹰鸽派</td><td>只由加税递减实收、封驳事件、中旨偏差、边报外交后果体现</td></tr>
+    <tr><td>朝臣立场</td><td>廷议公开表态 vs 追问后的私密补充（publicText / privateText）</td></tr>
+  </table>
+  <p class="src">来源：saveSystem.ts · rng.ts · vite.config.ts · build-standalone.cjs · feedbackDiff.ts</p>
+</section>
+
+<section class="chapter searchable" id="ch19">
+  <h2 class="chapter-title"><span class="num">卷七</span>与旧规划草案的差异</h2>
+  <p class="lead">项目内 <code>.aistudio/.../implementation_plan.md</code> 是 V1.0 早期规划，其中若干设定已被实际开发推翻。整理当前架构时须以本表为准。</p>
+  <table>
+    <tr><th>项目</th><th>V1.0 草案</th><th>当前实现</th></tr>
+    <tr><td>功能分区</td><td>宫城七大殿（文华阁／大司农府／御寝殿等）</td><td><strong>十殿</strong>：宣政、紫宸、澄闻、宗正寺、清宁殿、崇元庙、枢密院、司农寺、崇文殿、皇城司</td></tr>
+    <tr><td>派系</td><td>七大派系</td><td><strong>五派＋皇权</strong>（清流／勋贵／世家／豪强／宦官）</td></tr>
+    <tr><td>精力系统</td><td>帝王精力上限与当季余量，高权重操作消耗</td><td><strong>已彻底移除</strong>，无精力限制；仅保留圣体健康与静养</td></tr>
+    <tr><td>太庙／内阁</td><td>太庙、内阁等称谓</td><td><strong>崇元庙、秘阁</strong>（玩家可见文案已统一）</td></tr>
+    <tr><td>后宫</td><td>皇后＋两妃定额三人</td><td><strong>一后四妃共五人</strong>；30 岁广选、同号顶替、分组册立</td></tr>
+    <tr><td>皇嗣</td><td>按窗口与胎次自然生育</td><td>另加<strong>嫡庶固化、请立太子、不立嫡惩罚</strong>；全局上限 16（内部）</td></tr>
+    <tr><td>外戚</td><td>无实体数值</td><td><strong>后族台账</strong>（势力／官职／田产）＋任职红线＋事件改数值</td></tr>
+    <tr><td>皇城司</td><td>风闻／密报</td><td>三级情报＋内帑＋五命令＋可靠度／线人深度＋<strong>密档证据链</strong></td></tr>
+    <tr><td>弹劾证据</td><td>密折可直接入折</td><td>御前密档<strong>不得直接作弹劾证据</strong>，须三法司函询或皇城司移文</td></tr>
+    <tr><td>廷议</td><td>常驻候选池</td><td>常朝廷议排队不覆盖；特召与常朝合并为单一廷议页；财税必须走廷议</td></tr>
+    <tr><td>县数</td><td>注释称 103</td><td>数据表实载 <strong>91</strong> 县寨堡</td></tr>
+    <tr><td>结局</td><td>七十岁善终</td><td><strong>64 岁</strong>或第 172 回合善终</td></tr>
+  </table>
+</section>
+
+<section class="chapter searchable" id="ch20">
+  <h2 class="chapter-title"><span class="num">附录</span>关键术语速查</h2>
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title">制度与机构</div>
+      <ul>
+        <li><strong>三法司</strong>：刑部主持、御史台会签、大理寺复核</li>
+        <li><strong>廷推</strong>：州府以上空阙的集体荐举机制，14 席</li>
+        <li><strong>封驳</strong>：枢密使（军事）／侍中（一般）驳回诏令</li>
+        <li><strong>中旨</strong>：绕过侍中直接下旨，累积违制把柄</li>
+        <li><strong>大朝会</strong>：冬季季末生成、春季总结去岁岁政</li>
+        <li><strong>勾当皇城司公事</strong>：密报轮值署名官</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-title">数值与状态</div>
+      <ul>
+        <li><code>eventModifier</code>：派系事件修正，每季衰减 ±2</li>
+        <li><code>crisisStage</code>：0 正常／1 逼近／2 越线</li>
+        <li><code>deficit</code>：亏空台账，结余先填旧欠</li>
+        <li><code>austerityValue</code>：隐藏苛敛值，影响实收与抗税</li>
+        <li><code>intelLevel</code>：官员情报掩码（0 未详／1 粗查／2 深知）</li>
+        <li><code>reliability</code>：密档可靠度，≥62 方可入御前私藏</li>
+        <li><code>isLegitimate</code>：嫡出标记，出生固化不追溯</li>
+      </ul>
+    </div>
+  </div>
+  <div class="note">本文档为「当前实现版」整理稿，随代码更新需同步修订。若与早期规划草案冲突，一律以本文档及实际代码为准。</div>
+</section>
+
+</main>
+</div>
+
+<script>
+(function () {
+  var input = document.getElementById('searchInput');
+  var btn = document.getElementById('searchBtn');
+  var status = document.getElementById('searchStatus');
+  var blocks = Array.prototype.slice.call(document.querySelectorAll('.searchable'));
+
+  function clearMarks(root) {
+    var marks = root.querySelectorAll('mark');
+    for (var i = marks.length - 1; i >= 0; i--) {
+      var m = marks[i];
+      m.parentNode.replaceChild(document.createTextNode(m.textContent), m);
+    }
+    root.normalize();
+  }
+
+  function highlight(root, term) {
+    if (!term) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (n) {
+        if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        var p = n.parentElement;
+        if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE')) return NodeFilter.FILTER_REJECT;
+        return n.nodeValue.toLowerCase().indexOf(term.toLowerCase()) >= 0
+          ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    }, false);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var text = node.nodeValue;
+      var lower = text.toLowerCase();
+      var frag = document.createDocumentFragment();
+      var from = 0, idx;
+      while ((idx = lower.indexOf(term.toLowerCase(), from)) >= 0) {
+        frag.appendChild(document.createTextNode(text.slice(from, idx)));
+        var mark = document.createElement('mark');
+        mark.textContent = text.slice(idx, idx + term.length);
+        frag.appendChild(mark);
+        from = idx + term.length;
+      }
+      frag.appendChild(document.createTextNode(text.slice(from)));
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+
+  function runSearch() {
+    var term = input.value.trim();
+    blocks.forEach(function (b) { clearMarks(b); b.classList.remove('hidden'); });
+    if (!term) { status.textContent = ''; return; }
+    var hits = 0;
+    blocks.forEach(function (b) {
+      var hit = b.textContent.toLowerCase().indexOf(term.toLowerCase()) >= 0;
+      if (hit) { hits++; highlight(b, term); }
+      else b.classList.add('hidden');
+    });
+    status.textContent = hits > 0 ? ('命中 ' + hits + ' 章') : '未命中';
+  }
+
+  btn.addEventListener('click', runSearch);
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') runSearch(); });
+  input.addEventListener('input', function () { if (!input.value.trim()) runSearch(); });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('#toc a'));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  function onScroll() {
+    var pos = window.scrollY + 120, active = 0;
+    sections.forEach(function (s, i) { if (s && s.offsetTop <= pos) active = i; });
+    links.forEach(function (a, i) { a.classList.toggle('active', i === active); });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+})();
+</script>
+</body>
+</html>

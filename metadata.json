@@ -1,0 +1,6 @@
+{
+  "name": "御衡",
+  "description": "基于《御衡》架构书 V1.0 的网页版古代朝堂博弈策略游戏，涵盖七大派系、三级官制、皇权不下县、三军与异族跨季战事、人物生命周期、七大殿理政及终局谥法，支持本地多槽位与存档导入导出。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,455 @@
+// 三法司会审：御史纠劾高官 → 刑部主持/御史台会签/大理寺复核 → 回报定罪
+// 只负责建案、署名表态、回报判定与折子生成；定罪执行在 simulation.resolveImpeachmentCaseAction
+import {
+  FactionId, GameState, ImpeachmentCase, ImpeachmentDossierEntry, Memorial, Official,
+} from '../types/game';
+import { SeededRng } from './rng';
+import { isIntelStale } from './dossierView';
+import { resolveLevel } from './officialRelations';
+import { memorialIntelLine } from './imperialIntelligence';
+import { clampP2Modifier } from './p2Modifiers';
+import { recommendationImpeachmentHeatSource, findRecommender } from './recommendationCredit';
+import { nationalPolicyModifierSource } from './nationalPolicy';
+import { stanceTrendModifierSource } from './factionStanceTrend';
+import { evidenceScoreModifier, getDossierCorroborationLabelFor, refreshCaseIntegrityNote } from './evidenceIntegrity';
+import { buildMentorLinks, applyMentorLinkFavor, mentorLinkSentence } from './mentorNetwork';
+
+const CRIMES: ImpeachmentCase['crime'][] = ['贪墨', '结党', '失职', '酷虐', '枉法'];
+
+type Stance = 'severe' | 'lenient' | 'neutral';
+
+/** 2026-12-05：罪名分档——罪名基础档 + 贪墨额 + 证据强度，不额外掷骰（保 RNG 隔离） */
+const CRIME_SEVERITY_BASE: Record<ImpeachmentCase['crime'], 0 | 1 | 2> = {
+  失职: 0, 结党: 1, 枉法: 1, 贪墨: 1, 酷虐: 2, 欺罔: 2,
+};
+export function deriveImpeachmentSeverity(
+  crime: ImpeachmentCase['crime'],
+  corruption: number,
+  evidence: string,
+  transferredCount = 0,
+): ImpeachmentCase['severity'] {
+  let score = CRIME_SEVERITY_BASE[crime];
+  if (corruption >= 70) score += 2;
+  else if (corruption >= 50) score += 1;
+  if (evidence.includes('密折') || evidence.includes('旧案卷')) score += 1;
+  if (transferredCount >= 3) score += 1;
+  return score >= 3 ? '重' : score >= 1 ? '中' : '轻';
+}
+
+/** 在任高官（中央或道级，非宦官、非先帝老臣）可作弹劾对象 */
+export function impeachableOfficials(state: GameState): Official[] {
+  return Object.values(state.officials).filter((o) => {
+    if (o.status !== 'active' || !o.officeId || o.faction === 'eunuch') return false;
+    if (o.id === 'off_predecessor_elder') return false;
+    const { level } = resolveLevel(o, state);
+    return level === 'central' || level === 'dao';
+  });
+}
+
+/** 自动弹劾：按贪腐、劣迹、派系对立挑目标；每季至多一件 */
+export function pickAutoImpeachmentTarget(state: GameState, rng: SeededRng): Official | null {
+  if (state.memorials.some((m) => !m.resolved && m.kind === 'official_impeachment')) return null;
+  if (state.impeachments.some((c) => c.status !== 'closed' && state.turn - c.startTurn < 3)) return null;
+  const pool = impeachableOfficials(state).filter((o) => {
+    const bad = o.corruption >= 46 || (o.dossierNotes?.length ?? 0) > 0 || (o.hiddenSecrets?.length ?? 0) > 0;
+    return bad && o.status === 'active';
+  });
+  if (!pool.length) return null;
+  const scored = pool.map((o) => ({
+    o,
+    // P2-①：举主信用低者更"显眼"，与后续派系倾向/国策源一并送统一出口整体钳位
+    score: o.corruption * 0.5 + (o.hiddenSecrets?.length ?? 0) * 12 + (o.ambition ?? 0) * 0.15 + rng.next() * 30
+      + clampP2Modifier(
+        'impeachmentHeat',
+        recommendationImpeachmentHeatSource(findRecommender(state, o)),
+        nationalPolicyModifierSource(state, 'impeachmentHeat'),
+        stanceTrendModifierSource(state, 'impeachmentHeat'),
+      ),
+  })).sort((a, b) => b.score - a.score);
+  return scored[0]?.o ?? null;
+}
+
+/** 弹劾人（御史中丞在任者） */
+function findYushi(state: GameState): { name: string; id?: string } {
+  const y = Object.values(state.officials).find((o) => o.officeId === 'yushi_zhongcheng' && o.status === 'active');
+  return y ? { name: y.name, id: y.id } : { name: '御史台' };
+}
+
+/**
+ * 2026-12-03：三法司第三司——大理寺复核。
+ * 依宋制"权知大理寺"由在任文官暂领，从非刑部/御史台的在任官中择一人署"权知大理寺事"，
+ * 不新增可任免官职（避免牵动任免/缺员/朝会席位），但第三票真实计入判决。
+ */
+function findDali(state: GameState, excludeIds: string[]): { name: string; stance: Stance; note: string } {
+  const xingbuId = state.centralOffices.xingbu?.holderId;
+  const pool = Object.values(state.officials).filter((o) =>
+    o.status === 'active' && !excludeIds.includes(o.id) && o.id !== xingbuId &&
+    o.officeId !== null && !String(o.officeId).includes(':') // 京朝在任文官
+  );
+  const off = pool.sort((a, b) => (b.admin ?? 50) - (a.admin ?? 50))[0];
+  const s = stanceOf(off, '大理寺卿');
+  return { name: off ? `${off.name}（权知寺事）` : '大理寺卿', stance: s.stance, note: s.note };
+}
+
+/** 署名表态：依刑部尚书/御史中丞的派系与性格推演 */
+function stanceOf(off: Official | undefined, fallbackName: string): { name: string; stance: Stance; note: string } {
+  if (!off) return { name: fallbackName, stance: 'neutral', note: '据律平议，不偏不倚。' };
+  const p = off.personality;
+  if (off.faction === 'qingliu' || p === 'strong') {
+    return { name: off.name, stance: 'severe', note: '臣掌刑名，赃证若实，当依律重论，以肃朝纲。' };
+  }
+  if (off.faction === 'shijia' || off.faction === 'haoqiang' || p === 'steady') {
+    return { name: off.name, stance: 'lenient', note: '人臣躻舛，宜先训诫观后效；遽加重典，恐伤国体。' };
+  }
+  return { name: off.name, stance: 'neutral', note: '臣唯据律断，情罪相符然后定谳。' };
+}
+
+/**
+ * 外朝证据来源（2026-12-02 改）：折子只写外朝可得之据——巡察中使密折是钦差正式文书，
+ * 可入法司；皇城司密档属御前私藏，不写入御史折，须经函询/主动移文另附公文（见 transferredDossiers）。
+ */
+export function evidenceOf(state: GameState, target: Official, _rng: SeededRng): string {
+  if (state.investigations.some((i) => i.targetOfficialId === target.id && i.resultType === 'corrupt')) {
+    return '巡察中使按验密折在案，与风闻互证';
+  }
+  if (target.dossierNotes?.length) {
+    return `旧案卷及法司旧牍数事（${target.dossierNotes.length} 条），与风闻相参`;
+  }
+  return '御史台风闻数事，尚待法司按验';
+}
+
+/** 取卷宗中针对某官的密档条目（御前所有，尚未必移交法司） */
+export function dossiersForOfficial(state: GameState, officialId: string): ImpeachmentDossierEntry[] {
+  return (state.intelligence?.surveillanceLog ?? []).filter((l) =>
+    l.refKeys?.some((k) => k === `official:${officialId}`) && !isIntelStale(state, l)
+  ).map((l) => ({
+    turn: l.turn,
+    target: l.target,
+    text: l.text,
+    reporterName: l.reporterName,
+    category: l.category,
+  }));
+}
+
+/**
+ * 函询移交：三法司（经皇帝朱批付勘）向皇城司发函，皇城司把卷宗中针对该员的密档
+ * 以公文形式移交，写入案件台账，此后才可作为按验之据。未设司则无档可移。
+ */
+export function transferDossiersToCase(
+  state: GameState, c: ImpeachmentCase, kind: 'inquiry' | 'proactive',
+): number {
+  if (!state.intelligence || state.intelligence.level < 1) return 0;
+  const entries = dossiersForOfficial(state, c.targetOfficialId);
+  if (!entries.length) return 0;
+  c.transferredDossiers = [...(c.transferredDossiers ?? []), ...entries];
+  c.transferKind = kind;
+  refreshCaseIntegrityNote(state, c);
+  return entries.length;
+}
+
+/** 皇城司主动移文折：密档罪证积累，请以公文付三法司按验（皇帝朱批） */
+export function buildHuangchengsiTransferMemorial(
+  state: GameState, targetId: string, dossiers: ImpeachmentDossierEntry[],
+): Memorial {
+  const target = state.officials[targetId];
+  const name = target?.name ?? '某官';
+  const crime: ImpeachmentCase['crime'] = (target?.corruption ?? 0) >= 55 ? '贪墨' : '失职';
+  const eunuch = state.tutorial?.eunuchName ?? '王谨';
+  const lines = dossiers.slice(-5).map((d) => {
+    const label = getDossierCorroborationLabelFor(state, d);
+    return `　第${d.turn}季·${d.target}：${memorialIntelLine(d.text)}${d.reporterName ? `（勾当皇城司公事${d.reporterName}）` : ''}${label ? `［${label}］` : ''}`;
+  }).join('\n');
+  return {
+    id: `mem_hctransfer_${state.turn}_${targetId.slice(-8)}`,
+    turn: state.turn,
+    kind: 'huangchengsi_transfer',
+    title: `皇城司移文：请付法司按验${name}`,
+    senderName: eunuch,
+    senderOffice: '皇城司',
+    senderFaction: 'imperial',
+    targetOfficialId: targetId,
+    transferTargetOfficialId: targetId,
+    transferDossiers: dossiers,
+    body:
+      `臣${eunuch}谨奏：臣司平日广布耳目，于${target?.officeLabel ?? '在任官'}${name}积有密档 ${dossiers.length} 条。\n` +
+      `摘其要者如左：\n${lines}\n` +
+      `前项皆臣司私家之记，未经外朝；今罪证积多，不敢自专，谨具公文移送三法司，请付刑部主持、御史台会签按验虚实。` +
+      `若陛下以为未可，臣即封存原档，不复擅达。`,
+    resolved: false,
+    urgent: true,
+    choices: [
+      { id: 'refer_trial', label: '朱批付法司', hint: '准移文，密档入案卷，付三法司按验', style: 'primary' as const },
+      { id: 'shelve', label: '封存原档', hint: '不许移送，密档留御前，该官暂不按验', style: 'secondary' as const },
+    ],
+  };
+}
+
+/**
+ * 季末扫描：皇城司主动移文。某在任官密档累计 ≥3 条、无在审案、三季内未移文，
+ * 则生成一份移文折请皇帝朱批（每季至多一件，取罪证最多者）。未设司或拖欠经费不触发。
+ */
+export function scanHuangchengsiTransfers(state: GameState): void {
+  const intel = state.intelligence;
+  if (!intel || intel.level < 1 || (intel.upkeepSeasons ?? 0) > 0) return;
+  if ((state.impeachments ?? []).some((c) => c.status !== 'closed' && state.turn - c.startTurn < 3)) return;
+  if (state.memorials.some((m) => !m.resolved && m.kind === 'huangchengsi_transfer')) return;
+  const cooldown = intel.proactiveTransferTurns ?? {};
+  // 三法司会审针对中央/道级高官，与御史弹劾口径一致（一次算好，避免循环内重复过滤）
+  const eligible = new Set(impeachableOfficials(state).map((o) => o.id));
+  const candidates = new Map<string, ImpeachmentDossierEntry[]>();
+  (intel.surveillanceLog ?? []).forEach((l) => {
+    (l.refKeys ?? []).forEach((k) => {
+      if (!k.startsWith('official:')) return;
+      const id = k.slice('official:'.length);
+      if (!eligible.has(id)) return;
+      if (state.turn - (cooldown[id] ?? -99) < 3) return;
+      if (isIntelStale(state, l)) return;
+      const list = candidates.get(id) ?? [];
+      if (!list.some((e) => e.turn === l.turn && e.text === l.text)) {
+        list.push({ turn: l.turn, target: l.target, text: l.text, reporterName: l.reporterName, category: l.category });
+      }
+      candidates.set(id, list);
+    });
+  });
+  const best = [...candidates.entries()]
+    .filter(([, list]) => list.length >= 3)
+    .sort((a, b) => b[1].length - a[1].length)[0];
+  if (!best) return;
+  intel.proactiveTransferTurns = { ...cooldown, [best[0]]: state.turn };
+  state.memorials.unshift(buildHuangchengsiTransferMemorial(state, best[0], best[1]));
+}
+
+/** 建立弹劾案并入台账 */
+export function createImpeachmentCase(
+  state: GameState,
+  targetId: string,
+  source: 'auto' | 'manual' | 'intel_transfer',
+  rng: SeededRng,
+  override?: { crime?: ImpeachmentCase['crime']; evidence?: string },
+): ImpeachmentCase | null {
+  const target = state.officials[targetId];
+  if (!target || target.status !== 'active') return null;
+  const accuser = findYushi(state);
+  const xingbu = stanceOf(Object.values(state.officials).find((o) => o.officeId === 'xingbu' && o.status === 'active'), '刑部尚书');
+  const yushi = stanceOf(
+    accuser.id ? state.officials[accuser.id] : undefined,
+    '御史中丞',
+  );
+  const dali = findDali(state, [accuser.id ?? '', targetId]);
+  // 2026-12-05 第3项：师门/同年联动至多两条；排除弹劾人，避免弹劾人自保其门生
+  const mentorLinks = buildMentorLinks(state, targetId, accuser.id ? [accuser.id] : []);
+  const crime = override?.crime ?? rng.pick(CRIMES);
+  const evidence = override?.evidence ?? evidenceOf(state, target, rng);
+  const c: ImpeachmentCase = {
+    id: `impeach_${state.turn}_${targetId.slice(-8)}`,
+    targetOfficialId: targetId,
+    targetName: target.name,
+    targetLabel: target.officeLabel || '在任官',
+    accuserName: accuser.name,
+    accuserId: accuser.id,
+    crime,
+    severity: deriveImpeachmentSeverity(crime, target.corruption, evidence, 0),
+    evidence,
+    source,
+    startTurn: state.turn,
+    dueTurn: state.turn + rng.int(1, 2),
+    status: 'in_progress',
+    xingbuName: xingbu.name,
+    xingbuStance: xingbu.stance,
+    xingbuNote: xingbu.note,
+    yushiName: yushi.name,
+    yushiStance: yushi.stance,
+    yushiNote: yushi.note,
+    daliName: dali.name,
+    daliStance: dali.stance,
+    daliNote: dali.note,
+    mentorLinks,
+  };
+  applyMentorLinkFavor(state, mentorLinks);
+  state.impeachments = state.impeachments ?? [];
+  state.impeachments.push(c);
+  return c;
+}
+
+/** 弹劾折：三选项（付三法司 / 先停职待勘 / 留中） */
+export function buildImpeachmentMemorial(state: GameState, c: ImpeachmentCase): Memorial {
+  return {
+    id: `mem_impeach_${c.id}`,
+    turn: state.turn,
+    kind: 'official_impeachment',
+    title: `御史纠劾${c.targetName}折`,
+    senderName: c.accuserName,
+    senderOffice: '御史台',
+    senderFaction: 'qingliu',
+    targetOfficialId: c.targetOfficialId,
+    impeachmentCaseId: c.id,
+    impeachmentTargetLabel: c.targetLabel,
+    impeachmentCrime: `${c.crime}：${c.evidence}`,
+    body:
+      `臣${c.accuserName}谨按：${c.targetLabel}${c.targetName}，近有${c.crime}之嫌。\n` +
+      `风闻所据：${c.evidence}。臣愚以为，事涉朝纲，不可不明其是非。\n` +
+      `伏请陛下下付三法司，令刑部主持、御史台会签，按验虚实，然后论罪；` +
+      `若遽加诛罚而事或无据，恐伤朝廷公信。抑或先行停职待勘，以安众议。` +
+      `${mentorLinkSentence(c.mentorLinks) ? `\n${mentorLinkSentence(c.mentorLinks)}` : ''}`,
+    resolved: false,
+    urgent: true,
+    choices: [
+      { id: 'refer_trial', label: '付三法司会审', hint: '刑部主持、御史台会签，一至二季回报', style: 'primary' as const },
+      { id: 'suspend_first', label: '先停职待勘', hint: '即日解任，同时付法司按验', style: 'secondary' as const },
+      { id: 'shelve', label: '留中不问', hint: '压下弹章，清流颇怨，朝议或谓庇护', style: 'secondary' as const },
+    ],
+  };
+}
+
+/** 会审结论判定：贪腐/劣迹为底，证据强弱与法司立场为权重 */
+export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: SeededRng): 'substantiated' | 'false_charge' | 'insufficient' {
+  const target = state.officials[c.targetOfficialId];
+  const corruption = target?.corruption ?? 30;
+  // 2026-12-02：密档数据只有经公文移交法司后才作证据；未移交的御前密档不左右判决。
+  // 旧闻不可定罪：即便当年已移交，逾期也不再计入证据优势。
+  const transferred = (c.transferredDossiers ?? []).filter((d) => !isIntelStale(state, d));
+  // 2026-12-03：御前私藏改读 secretNotes；dossierNotes 现为外朝旧案卷，归 evidenceBoost 一侧
+  const secretBoost = transferred.length > 0
+    ? (target?.hiddenSecrets?.length ?? 0) * 8 + (target?.secretNotes?.length ?? 0) * 4
+    : 0;
+  // 移交密档按条数加成（3 条封顶 18）；外朝证据（中使密折/旧案卷）权重自 11 提至 14
+  const dossierBoost = Math.min(18, transferred.length * 6);
+  const evidenceBoost = (c.evidence.includes('密折') || c.evidence.includes('旧案卷') ? 14 : 0) + dossierBoost;
+  // 立场权重与事实相当：法司从严/从宽能真正左右结论，而非被高贪腐或强证据淹没
+  const stanceBoost = c.xingbuStance === 'severe' ? 16 : c.xingbuStance === 'lenient' ? -16 : 0;
+  const yushiBoost = c.yushiStance === 'severe' ? 10 : c.yushiStance === 'lenient' ? -10 : 0;
+  // 2026-12-03：大理寺复核票（权重略轻于刑部/御史台，体现"复核"定位）
+  const daliBoost = c.daliStance === 'severe' ? 6 : c.daliStance === 'lenient' ? -6 : 0;
+  // 欺罔（大灾瞒报）证据来自勘灾硬据，事实分独立于官员贪腐，仍可被法司立场左右
+  const fraudBoost = c.crime === '欺罔' ? 20 : 0;
+  const integrity = evidenceScoreModifier(state, c);
+  let score =
+    corruption * 0.55 + secretBoost * 0.55 + evidenceBoost * 0.55 + fraudBoost
+    + stanceBoost + yushiBoost + daliBoost + integrity.bonus + rng.int(-14, 14);
+  // 孤证封顶只压证据分，不替换 45/18 硬阈值。
+  if (typeof integrity.cap === 'number') score = Math.min(score, integrity.cap);
+  if (score >= 45) return 'substantiated';
+  if (score <= 18) return 'false_charge';
+  return 'insufficient';
+}
+
+function resultLabel(r: ImpeachmentCase['result']): string {
+  return r === 'substantiated' ? '查实' : r === 'false_charge' ? '诬告' : '证据不足';
+}
+
+/** 回报折：按结论给不同处置；查实才开放依律极刑，特旨始终可选 */
+export function buildImpeachmentReportMemorial(state: GameState, c: ImpeachmentCase): Memorial {
+  const result = c.result ?? 'insufficient';
+  const report = c.reportText ?? '';
+  const stances =
+    `刑部尚书${c.xingbuName}：${c.xingbuNote}\n` +
+    `御史中丞${c.yushiName}：${c.yushiNote}`;
+  // 2026-12-05：查实回报折按罪名分档重排，choices[0] 即三省建议与默认处罚。
+  // 轻→夺俸、中→贬官、重→依律赐死；全部选项仍保留，玩家可越档裁决。
+  const dockLabel = c.severity === '轻' ? '夺俸一季' : c.severity === '重' ? '夺俸三季' : '夺俸两季';
+  const dockChoice = { id: 'law_dock', label: dockLabel, hint: '薄惩示警，留任以观后效', style: 'secondary' as const };
+  const demoteChoice = { id: 'law_demote', label: '贬官外放', hint: '保留官身，离京失话语权', style: 'secondary' as const };
+  const dismissChoice = { id: 'law_dismiss', label: '削职为民', hint: '夺官回籍，三年后可起复', style: 'secondary' as const };
+  const executeChoice = { id: 'law_execute', label: '依律赐死', hint: '查实重罪，论罪当诛；清流论列较轻', style: 'danger' as const };
+  const implicateChoice = { id: 'law_implicate', label: '依律株连', hint: '查实大逆，连坐同党；朝野震动', style: 'danger' as const };
+  const specialExecute = { id: 'special_execute', label: '特旨赐死', hint: '不经查实亦可，冤狱计数、朝局动荡', style: 'danger' as const };
+  const specialImplicate = { id: 'special_implicate', label: '特旨诛杀', hint: '不经查实亦可，大狱兴、人人自危', style: 'danger' as const };
+  const substantiatedOrder =
+    c.severity === '重'
+      ? [executeChoice, implicateChoice, dismissChoice, demoteChoice, dockChoice, specialExecute, specialImplicate]
+      : c.severity === '中'
+      ? [demoteChoice, dismissChoice, dockChoice, executeChoice, implicateChoice, specialExecute, specialImplicate]
+      : [dockChoice, demoteChoice, dismissChoice, executeChoice, implicateChoice, specialExecute, specialImplicate];
+  const choices = result === 'substantiated'
+    ? substantiatedOrder
+    : result === 'false_charge'
+    ? [
+        { id: 'rebuke_accuser', label: '斥责御史', hint: '涉案派系满意、言路受挫', style: 'secondary' as const },
+        { id: 'warn_both', label: '告诫双方', hint: '各方平淡，案结事宁', style: 'secondary' as const },
+        { id: 'uphold_accuser', label: '维护御史续查', hint: '清流满意，涉案官员忠诚暴跌', style: 'primary' as const },
+        { id: 'special_execute', label: '特旨赐死', hint: '虽属诬告仍可强杀，冤狱重、天下侧目', style: 'danger' as const },
+        { id: 'special_implicate', label: '特旨诛杀', hint: '虽属诬告仍兴大狱，冤狱双倍、人人自危', style: 'danger' as const },
+      ]
+    : [
+        { id: 'transfer', label: '明升暗降调离', hint: '风险暂移，党羽仍在', style: 'secondary' as const },
+        { id: 'monitor', label: '留任长期监视', hint: '密派耳目，留待后查', style: 'primary' as const },
+        { id: 'close_case', label: '结案不问', hint: '隐患留存，日后或成大案', style: 'secondary' as const },
+        { id: 'special_execute', label: '特旨赐死', hint: '证据不足仍强杀，冤狱计数、朝局动荡', style: 'danger' as const },
+        { id: 'special_implicate', label: '特旨诛杀', hint: '证据不足仍兴大狱，冤狱双倍、朝野侧目', style: 'danger' as const },
+      ];
+  return {
+    id: `mem_impeach_report_${c.id}`,
+    turn: state.turn,
+    kind: 'official_impeachment',
+    title: `三法司回报：${c.targetName}（${resultLabel(result)}）`,
+    senderName: '刑部尚书',
+    senderOffice: '三法司',
+    senderFaction: 'qingliu',
+    targetOfficialId: c.targetOfficialId,
+    impeachmentCaseId: c.id,
+    body:
+      `臣等奉旨按验${c.targetLabel}${c.targetName}一案，今据实上报：\n${report}\n\n${stances}\n\n` +
+      `${mentorLinkSentence(c.mentorLinks) ? `${mentorLinkSentence(c.mentorLinks)}\n\n` : ''}` +
+      `罪疑惟轻，国有常刑，伏候圣裁。`,
+    resolved: false,
+    urgent: result === 'substantiated',
+    choices,
+  };
+}
+
+/** 每季推进在审案：到期回报并生成定罪折 */
+export function reportImpeachments(state: GameState, rng: SeededRng): void {
+  state.impeachments = state.impeachments ?? [];
+  state.impeachments.forEach((c) => {
+    if (c.status !== 'in_progress' || c.dueTurn > state.turn) return;
+    const result = judgeImpeachment(state, c, rng);
+    c.result = result;
+    c.status = 'reported';
+    const target = state.officials[c.targetOfficialId];
+    const transferLine = (c.transferredDossiers?.length ?? 0) > 0
+      ? `据皇城司移文密档 ${c.transferredDossiers!.length} 条（${c.transferKind === 'proactive' ? '该司主动移送' : '奉旨函询移送'}），已附卷参验。`
+      : '';
+    const reportMap: Record<string, string> = {
+      substantiated:
+        `按验得实：${c.targetName}${c.crime}罪名成立。${c.evidence}，赃证俱在，人证可质。${transferLine}依律当论其罪。`,
+      false_charge:
+        `按验无实：${c.targetName}并无${c.crime}实据，原劾多出风闻揣测，系御史误听流言。${transferLine}请雪其诬。`,
+      insufficient:
+        `按验未竟：${c.targetName}一案线索零碎，有嫌疑而无铁证。${c.evidence}，${transferLine}未足定谳，请圣上裁度。`,
+    };
+    c.reportText = reportMap[result];
+    const mem = buildImpeachmentReportMemorial(state, c);
+    state.memorials.unshift(mem);
+    state.rumors.unshift({
+      id: `rumor_impeach_${state.turn}_${c.id}`,
+      turn: state.turn,
+      source: '御史风闻',
+      text: `三法司回报${target?.name ?? c.targetName}案：${resultLabel(result)}，折在宣政殿候裁。`,
+    } as never);
+  });
+}
+
+/** 弹劾案关闭时登记台账（由 simulation 定罪后调用） */
+export function closeImpeachment(state: GameState, caseId: string, disposition: string): void {
+  const c = state.impeachments?.find((x) => x.id === caseId);
+  if (!c) return;
+  c.status = 'closed';
+  c.disposition = disposition;
+  c.closedTurn = state.turn;
+  const target = state.officials[c.targetOfficialId];
+  if (target) {
+    target.dossierNotes = target.dossierNotes ?? [];
+    target.dossierNotes.push(`三法司会审：${c.crime}案，${resultLabel(c.result)}，处置：${disposition}。`);
+  }
+  state.chronicle.push({
+    turn: state.turn, year: state.year, season: state.season,
+    category: '人事',
+    summary: `三法司结案：${c.targetName}${c.crime}案，${resultLabel(c.result)}，${disposition}。`,
+    notable: c.result === 'substantiated',
+  } as never);
+}
+
+/** 派系标签用于卷宗展示（占位导出，供 UI 引用） */
+export const IMPEACHMENT_FACTION_LABEL: Record<FactionId, string> = {
+  qingliu: '清流', xungui: '勋贵', shijia: '世家', haoqiang: '豪强', eunuch: '宦官', imperial: '宗室',
+};

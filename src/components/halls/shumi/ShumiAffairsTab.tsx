@@ -1,0 +1,488 @@
+import React, { useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import { FACTION_META, getQualitativeArmyMorale } from '../../../data/staticData';
+import { GUARD_INITIAL_TROOPS, guardMoraleLabel } from '../../../engine/imperialGuardSystem';
+import { barrackMoodLabel } from '../../../engine/barrackMood';
+import { getRebellionHotspot, getRebellionTier, hasPendingRebellionCrisis, REBELLION_TIER_LABEL } from '../../../engine/rebellionResponse';
+import { ECONOMY_SCALE, formatSilver } from '../../../engine/economyScale';
+import { localGrainBurden } from '../../../engine/supplyTransfer';
+import { tuntianDeployVetoAssessment } from '../../../engine/powerSystem';
+import { turnActionUsed } from '../../../engine/turnScope';
+import { ArchiveInspectors } from '../../../engine/personArchiveRef';
+import { PersonNameLink } from '../../PersonNameLink';
+import { DaoId, GameState } from '../../../types/game';
+
+interface ShumiAffairsTabProps {
+  state: GameState;
+  hidden?: boolean;
+  inspectors: ArchiveInspectors;
+  onRecruit?: (daoId: DaoId, source: 'stream' | 'cross_stream' | 'civilian', count?: number) => void;
+  onDrillGuard: () => void;
+  onTransferGuard: (toGuard: boolean) => void;
+  onRequestTuntianDeploy: (fromDaoId: DaoId, toDaoId: DaoId, troops: number, seasons: number) => void;
+  onDispatchReinforcement?: (siegeId: string, fromDaoId: DaoId) => void;
+  onOpenRebellionCrisis?: () => void;
+  onGoHall?: (hall: 'zichen' | 'xuanzheng') => void;
+}
+
+export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
+  state,
+  hidden = false,
+  inspectors,
+  onRecruit,
+  onDrillGuard,
+  onTransferGuard,
+  onRequestTuntianDeploy,
+  onDispatchReinforcement,
+  onOpenRebellionCrisis,
+  onGoHall,
+}) => {
+  const [recruitDaoKey, setRecruitDaoKey] = useState<string>('');
+  const [recruitSource, setRecruitSource] = useState<'stream' | 'cross_stream' | 'civilian'>('stream');
+  const [recruitCount, setRecruitCount] = useState(3000);
+  const [reliefSiegeId, setReliefSiegeId] = useState<string>('');
+  const [reliefFromKey, setReliefFromKey] = useState<string>('');
+  const [deployFromKey, setDeployFromKey] = useState<string>('');
+  const [deployToKey, setDeployToKey] = useState<string>('');
+  const [deployTroopsInput, setDeployTroopsInput] = useState(4000);
+  const [deploySeasonsInput, setDeploySeasonsInput] = useState(4);
+
+  const guardTroops = state.imperialGuard?.troops ?? GUARD_INITIAL_TROOPS;
+  const guardMorale = state.imperialGuard?.morale ?? 74;
+
+  const rebellionTier = getRebellionTier(state);
+  const rebellionSpot = getRebellionHotspot(state);
+  const rebellionPending = hasPendingRebellionCrisis(state);
+
+  const tuntianSources = Object.values(state.daos).filter((d) => d.armyType === '镇军');
+  const tuntianTargets = Object.values(state.daos).filter((d) => d.isFrontier);
+  const deployFrom = tuntianSources.find((d) => d.id === deployFromKey) ?? tuntianSources[0];
+  const deployTo = tuntianTargets.find((d) => d.id === deployToKey) ?? tuntianTargets[0];
+  const deployTroops = Math.max(0, Math.round((Number(deployTroopsInput) || 0) / 100) * 100);
+  const deployRemaining = deployFrom ? Math.max(0, deployFrom.troops - deployTroops) : 0;
+  const deployVeto = deployFrom ? tuntianDeployVetoAssessment(state, deployFrom, deployRemaining) : undefined;
+  const deployLocked = deployFrom && deployTo
+    ? (state.tuntianDeployVetoLockedKeys ?? []).includes(`${state.turn}:${deployFrom.id}:${deployTo.id}`)
+    : false;
+  const deployHighRisk = deployVeto?.reasons.some((r) => r.includes('兵事') || r.includes('守备不足')) ?? false;
+
+  const archiveYears = (state.annualArchive ?? []).map((r) => r.year).sort((a, b) => b - a);
+  const latestWarYear = archiveYears[0];
+  const liveWarLedger = (state.campaigns ?? []).flatMap((cmp) =>
+    (cmp.logs ?? []).map((line) => ({
+      season: `${cmp.zoneName}·第${cmp.elapsedSeasons}/${cmp.totalSeasons}季`,
+      summary: line,
+    })),
+  ).slice(-14).reverse();
+  const warLedger: { season: string; summary: string }[] = liveWarLedger.length > 0
+    ? liveWarLedger
+    : latestWarYear !== undefined
+      ? ((state.annualArchive ?? []).find((r) => r.year === latestWarYear)?.events ?? [])
+          .filter((e) => e.category === '军务')
+          .slice(-14)
+          .reverse()
+          .map((e) => ({ season: e.season, summary: e.summary }))
+      : [];
+  const ledgerIsLive = liveWarLedger.length > 0;
+
+  const dugongId = state.centralOffices.jianjun_dugong?.holderId;
+  const dugong = dugongId ? state.officials[dugongId] : null;
+  const sieges = state.sieges ?? [];
+  const chosenSiege = sieges.find((s) => s.id === reliefSiegeId) ?? sieges[0];
+  const allDaos = Object.values(state.daos);
+  const selectedRecruitDao = allDaos.find((d) => d.id === recruitDaoKey) ?? allDaos[0];
+  const recruitCap = selectedRecruitDao?.armyType === '边军' ? 60000 : selectedRecruitDao?.armyType === '禁军' ? 50000 : 40000;
+  const recruitSlot = selectedRecruitDao ? Math.max(0, recruitCap - selectedRecruitDao.troops) : 0;
+  const recruitSourceValid = recruitSource === 'civilian' ? true : selectedRecruitDao?.armyType === '镇军';
+  const recruitUsed = turnActionUsed(state, 'recruit', selectedRecruitDao?.id ?? '');
+
+  return (
+    <div className={hidden ? 'hidden' : 'space-y-6'}>
+      {/* 民变预警与常设戡抚入口 */}
+      <section className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)]/60 p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-serif text-sm font-bold text-[var(--color-ink)] flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 text-[var(--color-ochre)]" />
+            民情戡抚 · 地方啸聚
+          </h3>
+          <span className="text-xs text-[var(--color-ink-soft)]">
+            民情 {REBELLION_TIER_LABEL[rebellionTier]} · 风闻 {rebellionSpot.countyName ? `${rebellionSpot.daoName}${rebellionSpot.countyName}` : rebellionSpot.daoName}
+          </span>
+        </div>
+        <p className="text-[11px] text-[var(--color-ink-muted)] mt-1 leading-relaxed">
+          民情达骚动以上，枢密院可奉旨议戡抚：赈抚、调禁军、调本道镇军或按甲侦伺。禁军出京虽胜算较高，京畿守备必暂虚。
+        </p>
+        <div className="flex flex-wrap items-center gap-2 mt-3">
+          <button
+            type="button"
+            onClick={onOpenRebellionCrisis}
+            disabled={rebellionTier === 'calm' || rebellionPending || !onOpenRebellionCrisis}
+            className="px-3 py-1.5 text-[11px] border border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] hover:bg-[var(--color-cinnabar)] hover:text-[var(--color-paper-bright)] disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            下旨枢密院议戡抚
+          </button>
+          {rebellionPending && <span className="text-[11px] text-[var(--color-ochre)]">戡抚急折已在待批奏章中</span>}
+          {rebellionTier === 'calm' && <span className="text-[11px] text-[var(--color-ink-muted)]">境内尚安，无需戡抚</span>}
+        </div>
+      </section>
+
+      {/* 殿前司直属禁军 */}
+      <section className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)]/60 p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-serif text-sm font-bold text-[var(--color-ink)]">殿前司 · 直属禁军</h3>
+          <span className="text-xs text-[var(--color-ink-soft)]">
+            在籍 {guardTroops.toLocaleString()} 人 · 军心 {guardMoraleLabel(guardMorale)} · 营伍 {barrackMoodLabel(state.imperialGuard?.barrackMood)}
+          </span>
+        </div>
+        <p className="text-[11px] text-[var(--color-ink-muted)] mt-1 leading-relaxed">
+          禁军为皇帝亲军、独立成军：出征时在“调遣出征之道”选殿前司禁军，即由都指挥使统率奉诏出征，粮饷由国库全额拨付；不受枢密院管辖，亦无枢密封驳。亦可校阅操练、与京畿互调兵额。
+        </p>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <button
+            type="button"
+            onClick={onDrillGuard}
+            className="px-3 py-1.5 text-[11px] border border-[rgba(31,28,24,0.25)] text-[var(--color-ink-soft)] hover:border-[var(--color-cinnabar)] hover:text-[var(--color-cinnabar)]"
+          >
+            校阅禁军（精1·银{formatSilver(3000 * ECONOMY_SCALE)}）
+          </button>
+          <button
+            type="button"
+            onClick={() => onTransferGuard(true)}
+            className="px-3 py-1.5 text-[11px] border border-[rgba(31,28,24,0.25)] text-[var(--color-ink-soft)] hover:border-[var(--color-cinnabar)] hover:text-[var(--color-cinnabar)]"
+          >
+            京畿拨兵入禁军（2,000人）
+          </button>
+          <button
+            type="button"
+            onClick={() => onTransferGuard(false)}
+            className="px-3 py-1.5 text-[11px] border border-[rgba(31,28,24,0.25)] text-[var(--color-ink-soft)] hover:border-[var(--color-cinnabar)] hover:text-[var(--color-cinnabar)]"
+          >
+            禁军归建京畿（2,000人）
+          </button>
+        </div>
+      </section>
+
+      {/* 监军督公 */}
+      <section className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)]/60 p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-serif text-sm font-bold text-[var(--color-ink)]">监军督公 · 内廷差遣</h3>
+          <span className="text-[10px] px-1.5 py-0.5 border border-[var(--color-ochre)] text-[var(--color-ochre)]">内廷职务 · 外朝不预除授</span>
+        </div>
+        <p className="text-[11px] text-[var(--color-ink-muted)] mt-1 leading-relaxed">
+          监军督公系内廷宦官，掌随军密折与边情监察，无直接兵权。枢密院仅得奏请中使随军、及其越权时上闻圣裁；其除授权在紫宸殿「内廷宦官官职」，本院不得干预。
+        </p>
+        <div className="flex flex-wrap items-center gap-3 mt-2 text-xs text-[var(--color-ink-soft)]">
+          <span>
+            现任监军督公：
+            <strong className="text-[var(--color-ink)]">
+              {dugong && dugong.status === 'active'
+                ? <><PersonNameLink state={state} name={dugong.name} preferredId={dugong.id} kind="official" inspectors={inspectors} />·{FACTION_META[dugong.faction].name}</>
+                : '空缺'}
+            </strong>
+          </span>
+          <span>{dugong && dugong.status === 'active' ? (dugong.corruption >= 60 ? '操守贪鄙，边报容有讹误' : '操守尚可，边情密报较的') : '边情密报无所增益'}</span>
+          {onGoHall && (
+            <button
+              type="button"
+              onClick={() => onGoHall('zichen')}
+              className="px-2.5 py-1 border border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] hover:bg-[var(--color-cinnabar)] hover:text-[var(--color-paper-bright)]"
+            >
+              赴紫宸殿任免内廷宦官
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 三军军需核销 */}
+      <section className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)]/60 p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-serif text-sm font-bold text-[var(--color-ink)]">三军军需 · 兵籍与粮饷核销</h3>
+          <span className="text-xs text-[var(--color-ink-soft)]">殿前司禁军 {guardTroops.toLocaleString()} 人 · 国库全额拨付</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 mt-3">
+          {Object.values(state.daos).map((d) => {
+            const share = d.isFrontier ? '朝廷/本道各半' : d.armyType === '禁军' ? '国库全额' : '本道七成·朝廷三成';
+            const tuntianRatio = d.tuntianRatio ?? 0;
+            const tuntian = tuntianRatio > 0 ? `屯田 ${Math.round(tuntianRatio * 100)}%` : '无屯田';
+            const deployments = state.tuntianDeployments ?? [];
+            const sent = deployments.filter((x) => x.fromDaoId === d.id);
+            const received = deployments.filter((x) => x.toDaoId === d.id);
+            const sentTroops = sent.reduce((s, x) => s + x.troops, 0);
+            const recvGrain = received.reduce((s, x) => s + x.grainPerSeason, 0);
+            const remainTurns = (x: (typeof deployments)[number]) => Math.max(0, x.endTurn - state.turn);
+            return (
+              <div key={d.id} className="border border-[rgba(31,28,24,0.14)] p-2.5 text-[11px]">
+                <div className="flex justify-between gap-2">
+                  <span className="font-serif font-bold text-[var(--color-ink)]">{d.name}</span>
+                  <span className="text-[var(--color-cinnabar)]">{d.armyType}</span>
+                </div>
+                <div className="text-[var(--color-ink-soft)] mt-1">
+                  在籍 {d.troops.toLocaleString()} 人 · 士气 {getQualitativeArmyMorale(d.armyMorale)} · {tuntian}
+                </div>
+                <div className="text-[var(--color-ink-muted)] mt-0.5">军饷：{share}</div>
+                {sentTroops > 0 && (
+                  <div className="mt-0.5 text-[var(--color-cinnabar)]">
+                    移屯外戍 {sentTroops.toLocaleString()} 人（{sent.map((x) => `${state.daos[x.toDaoId]?.name ?? x.toDaoId}·余${remainTurns(x)}季`).join('、')}），不预本道战事
+                  </div>
+                )}
+                {recvGrain > 0 && (
+                  <div className="mt-0.5 text-[var(--color-ink-soft)]">
+                    受屯田兵岁入 · 每季净增粮约 {recvGrain.toLocaleString()} 石（{received.map((x) => `${state.daos[x.fromDaoId]?.name ?? x.fromDaoId}·余${remainTurns(x)}季`).join('、')}）
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-[10px] text-[var(--color-ink-muted)] mt-2 leading-relaxed">
+          兵部核兵籍、司农寺拨工款，枢密院只核军需大数，不预钱粮出纳。边军野战伤亡轻、镇军屯守省饷而野战易溃、禁军器械精而远征耗大。
+        </p>
+      </section>
+
+      {/* 边城被围台账 */}
+      {sieges.length > 0 && chosenSiege && (
+        <section className="border border-[var(--color-cinnabar)]/60 bg-[var(--color-paper-bright)]/60 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="font-serif text-sm font-bold text-[var(--color-cinnabar)]">边城被围 · 逐季守御</h3>
+            <span className="text-xs text-[var(--color-ink-soft)]">异族筑垒久攻，非一季可下；调兵缓兵皆有机会</span>
+          </div>
+          <div className="mt-3 space-y-2">
+            {sieges.map((sg) => {
+              const aid = (sg.reinforcements ?? []).reduce((s, r) => s + r.troops, 0);
+              const tierText = sg.progressScore >= 80 ? '垂危' : sg.progressScore >= 60 ? '危急' : sg.progressScore >= 30 ? '胶着' : '相持';
+              const tierColor = sg.progressScore >= 60 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]';
+              return (
+                <div key={sg.id} className="border border-[var(--color-paper-deep)] bg-[var(--color-paper)]/70 p-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm text-[var(--color-ink)]">
+                      {sg.prefName}
+                      <span className={`ml-2 text-xs ${tierColor}`}>[{tierText}]</span>
+                      <span className="ml-2 text-[10px] text-[var(--color-ink-muted)]">被围 {sg.elapsedSeasons} 季</span>
+                    </div>
+                    <div className="text-[10px] text-[var(--color-ink-soft)] mt-0.5">
+                      {sg.lastTier === '猛攻' ? '敌连日猛攻，城垣多处崩坏' : sg.lastTier === '挫退' ? '守军出击挫敌前锋，围势稍松' : '双方相持，攻守未分'}
+                      {aid > 0 ? ` · 已赴援 ${aid.toLocaleString()} 人` : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReliefSiegeId(sg.id)}
+                    className={`shrink-0 px-2 py-1 text-xs border ${chosenSiege.id === sg.id ? 'border-[var(--color-cinnabar)] text-[var(--color-cinnabar)]' : 'border-[var(--color-paper-deep)] text-[var(--color-ink-soft)]'}`}
+                  >
+                    择此驰援
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-3 border-t border-[var(--color-paper-deep)] pt-3">
+            <p className="text-xs text-[var(--color-ink-soft)] mb-2">
+              主动调拨 · 择镇军道赴援 <span className="text-[var(--color-ink-muted)]">（受围：{state.prefectures[chosenSiege.prefId]?.name ?? chosenSiege.prefName}）</span>
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={reliefFromKey}
+                onChange={(e) => setReliefFromKey(e.target.value)}
+                className="px-2 py-1 text-xs bg-[var(--color-paper-bright)] border border-[var(--color-paper-deep)] text-[var(--color-ink)]"
+              >
+                <option value="">— 择兵源镇军道 —</option>
+                {tuntianSources.filter((d) => d.id !== chosenSiege.daoId && d.troops >= 15000).map((d) => (
+                  <option key={d.id} value={d.id}>{d.name}（可调约 {Math.round(d.troops * 0.15 / 100) * 100}）</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={!reliefFromKey || !onDispatchReinforcement || !tuntianSources.some((d) => d.id === reliefFromKey && d.id !== chosenSiege.daoId && d.troops >= 15000)}
+                onClick={() => { if (reliefFromKey && onDispatchReinforcement) onDispatchReinforcement(chosenSiege.id, reliefFromKey as DaoId); }}
+                className="px-3 py-1.5 bg-[var(--color-cinnabar)] hover:bg-[var(--color-cinnabar-dark)] disabled:opacity-40 text-[var(--color-paper-bright)] text-xs"
+              >
+                下旨赴援
+              </button>
+            </div>
+            <p className="text-[10px] text-[var(--color-ink-muted)] mt-2 leading-relaxed">
+              调出道守备转薄，敌或乘虚他图（声东击西）；解围后援兵归本道，城破则随守军散佚。亦可在围城急折中就近裁决。
+            </p>
+          </div>
+        </section>
+      )}
+
+      {/* 募兵 */}
+      <section className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)]/60 p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-serif text-sm font-bold text-[var(--color-ink)]">募兵 · 补伍实边</h3>
+          <span className="text-xs text-[var(--color-ink-soft)]">每季一道一募，受在册丁、流民与兵额三重限制</span>
+        </div>
+        <p className="text-[11px] text-[var(--color-ink-muted)] mt-2 font-serif leading-relaxed">
+          镇军可募本道流民（约 24 两/人）或跨道流民（加三成脚价）；边军、禁军只募良民（约 40 两/人），边地军管堡寨之丁亦可就地应募。
+          流民只能入镇军，新兵初年战力折减，约四季训练方成劲旅。兵籍归道、分驻州府，就地所募仍归本道兵额；本道募流民亦可于司农寺办理。
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 text-xs">
+          <div>
+            <span className="text-[var(--color-ink-muted)] block mb-1">募入之道</span>
+            <select
+              value={selectedRecruitDao?.id ?? ''}
+              onChange={(e) => setRecruitDaoKey(e.target.value)}
+              className="w-full bg-[var(--color-paper)] border border-[var(--color-paper-deep)] text-[var(--color-ink)] px-2 py-1.5"
+            >
+              {allDaos.map((d) => {
+                const dCap = d.armyType === '边军' ? 60000 : d.armyType === '禁军' ? 50000 : 40000;
+                return <option key={d.id} value={d.id}>{d.name}（{d.armyType} · 缺 {Math.max(0, dCap - d.troops)}）</option>;
+              })}
+            </select>
+          </div>
+          <div>
+            <span className="text-[var(--color-ink-muted)] block mb-1">来源</span>
+            <select
+              value={recruitSource}
+              onChange={(e) => setRecruitSource(e.target.value as typeof recruitSource)}
+              className="w-full bg-[var(--color-paper)] border border-[var(--color-paper-deep)] text-[var(--color-ink)] px-2 py-1.5"
+            >
+              <option value="stream">本道流民（仅镇军）</option>
+              <option value="cross_stream">跨道流民（仅镇军 · 加脚价）</option>
+              <option value="civilian">本道良民（各兵种可）</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2 flex items-center gap-2">
+            <span className="text-[var(--color-ink-muted)]">募额</span>
+            <input
+              type="number"
+              min={100}
+              step={100}
+              value={recruitCount}
+              onChange={(e) => setRecruitCount(Number(e.target.value) || 0)}
+              className="w-28 bg-[var(--color-paper)] border border-[var(--color-paper-deep)] text-[var(--color-ink)] px-2 py-1"
+            />
+            <span className="text-[11px] text-[var(--color-ink-muted)]">兵额缺口 {recruitSlot}（实际按丁口、流民与缺口取最小值）</span>
+          </div>
+          <div className="sm:col-span-2">
+            <button
+              type="button"
+              disabled={!onRecruit || !selectedRecruitDao || !recruitSourceValid || recruitSlot <= 0 || recruitUsed || recruitCount <= 0}
+              onClick={() => selectedRecruitDao && onRecruit?.(selectedRecruitDao.id, recruitSource, recruitCount)}
+              title={!recruitSourceValid ? '流民只能编入镇军' : recruitUsed ? '本道本季已募兵' : undefined}
+              className="w-full py-2 bg-[var(--color-cinnabar)] hover:bg-[var(--color-cinnabar-dark)] disabled:opacity-45 text-[var(--color-paper-bright)] text-xs font-medium"
+            >
+              {recruitUsed ? `${selectedRecruitDao?.name ?? ''}本季已募兵` : `下旨募兵 · ${selectedRecruitDao?.name ?? ''}`}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 镇军移屯实边 */}
+      <section className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)]/60 p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-serif text-sm font-bold text-[var(--color-ink)]">镇军移屯 · 实边奏请</h3>
+          <span className="text-xs text-[var(--color-ink-soft)]">兵源、边道由陛下亲择，枢密院先核议可否上奏</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 text-xs">
+          <label className="block">
+            <span className="text-[var(--color-ink-muted)] block mb-1">兵源镇军道</span>
+            <select
+              value={deployFrom?.id ?? ''}
+              onChange={(e) => setDeployFromKey(e.target.value)}
+              className="w-full px-2.5 py-2 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.2)] text-[var(--color-ink)]"
+            >
+              {tuntianSources.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}（在籍 {d.troops.toLocaleString()} 人）
+                  {state.campaigns.some((c) => c.daoId === d.id) ? ' · 正在兵事' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-[var(--color-ink-muted)] block mb-1">受屯边道</span>
+            <select
+              value={deployTo?.id ?? ''}
+              onChange={(e) => setDeployToKey(e.target.value)}
+              className="w-full px-2.5 py-2 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.2)] text-[var(--color-ink)]"
+            >
+              {tuntianTargets.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}（仓 {d.grainStock.toLocaleString()} 石 · 一季实担约 {localGrainBurden(d).toLocaleString()} 石）
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="text-[var(--color-ink-muted)] block mb-1">抽调兵力（须留六千守备）</span>
+            <input
+              type="number"
+              min={100}
+              step={100}
+              max={Math.max(100, (deployFrom?.troops ?? 6000) - 6000)}
+              value={deployTroopsInput}
+              onChange={(e) => setDeployTroopsInput(Math.max(0, Number(e.target.value) || 0))}
+              className="w-full px-2.5 py-2 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.2)] text-[var(--color-ink)]"
+            />
+          </label>
+          <label className="block">
+            <span className="text-[var(--color-ink-muted)] block mb-1">屯田季数（1–8季）</span>
+            <input
+              type="number"
+              min={1}
+              max={8}
+              step={1}
+              value={deploySeasonsInput}
+              onChange={(e) => setDeploySeasonsInput(Math.min(8, Math.max(1, Number(e.target.value) || 4)))}
+              className="w-full px-2.5 py-2 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.2)] text-[var(--color-ink)]"
+            />
+          </label>
+        </div>
+        <p className="text-[11px] text-[var(--color-ink-soft)] mt-3 leading-relaxed">
+          {deployFrom && deployTo
+            ? `拟自${deployFrom.name}抽调 ${deployTroops.toLocaleString()} 人赴${deployTo.name}屯田，${deploySeasonsInput}季后归还；抽调后留守约 ${deployRemaining.toLocaleString()} 人。`
+            : '尚无可用镇军道或边境道。'}
+          {deployHighRisk && (
+            <span className="block text-[var(--color-cinnabar)] mt-1">
+              枢密院多半持重：{deployVeto?.reasons.filter((r) => r.includes('兵事') || r.includes('守备不足')).join('、')}。
+            </span>
+          )}
+          {deployLocked && (
+            <span className="block text-[var(--color-cinnabar)] mt-1">此兵源与边道组合本季已被封驳，须改择或待来季。</span>
+          )}
+          <span className="block text-[var(--color-ink-muted)] mt-1">
+            移屯兵口粮按边军实征口径回扣，台账只记边仓净增之粮；被枢密封驳后同组本季不得再试，避免屡议侥幸。
+          </span>
+        </p>
+        <button
+          type="button"
+          disabled={!deployFrom || !deployTo || deployTroops <= 0 || deployTroops > (deployFrom?.troops ?? 0) - 6000 || deployLocked}
+          onClick={() => deployFrom && deployTo && onRequestTuntianDeploy(deployFrom.id, deployTo.id, deployTroops, deploySeasonsInput)}
+          className="mt-3 px-4 py-2 bg-[var(--color-cinnabar)] disabled:opacity-40 text-[var(--color-paper-bright)] text-xs font-medium"
+        >
+          奏请移屯实边（枢密院核议）
+        </button>
+      </section>
+
+      {/* 军务台账 */}
+      <section className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)]/60 p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-serif text-sm font-bold text-[var(--color-ink)]">军务台账 · 枢府录案</h3>
+          <span className="text-xs text-[var(--color-ink-soft)]">
+            {ledgerIsLive ? `在征战事 · 最近 ${warLedger.length} 条（本季即时）` : latestWarYear !== undefined ? `${latestWarYear} 年归档 · 最近 ${warLedger.length} 条` : '尚无军务记录'}
+          </span>
+        </div>
+        {warLedger.length === 0 ? (
+          <p className="text-[11px] text-[var(--color-ink-muted)] mt-2 leading-relaxed">
+            诸路无大战事。一旦诏开征讨，每季战报即时登账；岁末另与大朝会同源归档。
+          </p>
+        ) : (
+          <div className="mt-3 space-y-1.5 max-h-52 overflow-y-auto pr-1">
+            {warLedger.map((e, i) => (
+              <div key={i} className="flex gap-2 text-[11px] border-b border-[rgba(31,28,24,0.08)] pb-1.5 last:border-0">
+                <span className="text-[var(--color-ink-muted)] font-mono tabular-nums shrink-0">
+                  {e.season}
+                </span>
+                <span className="text-[var(--color-ink-soft)] leading-relaxed">{e.summary}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-[10px] text-[var(--color-ink-muted)] mt-2 leading-relaxed">
+          在征战事读逐季战报（即时回查），无战事时回查岁末归档；两者与大朝会奏报同源，裁定之权仍在宣政殿。
+        </p>
+      </section>
+    </div>
+  );
+};

@@ -1,0 +1,1343 @@
+import {
+  CENTRAL_OFFICES,
+  FACTION_META,
+  GIVEN_NAMES,
+  getPulseDiagnosis,
+  INITIAL_FRONTIER_ZONES,
+  RAW_GEO_TABLE,
+  SURNAMES,
+} from '../data/staticData';
+import { inferSeatPrefectureId } from '../data/prefectureAdjacency';
+import { PREFECTURE_STATIONED_TROOPS } from '../data/prefectureTroops';
+import { chooseGenerationChar } from './royalNaming';
+import { pickPortraitDistinct, ROYAL_PORTRAITS } from '../data/portraits';
+import { initializePersonageArchives } from './personageArchive';
+import { buildClans } from './clanSystem';
+import { generatePersonality } from './personalitySystem';
+import { buildInitialYinLedger } from './yinSystem';
+import { getDifficultyConfig } from './difficulty';
+import { CONSCRIPTION_RATE } from './frontierPopulationSystem';
+import { ECONOMY_SCALE } from './economyScale';
+import { POP_SCALE_VERSION } from './populationScaleMigration';
+import { installPredecessorElder } from './predecessorElder';
+import {
+  CentralOfficeId,
+  Consort,
+  GameDifficulty,
+  CorruptionChain,
+  CountyData,
+  DaoData,
+  DaoId,
+  DiplomacyState,
+  EntryPath,
+  FactionId,
+  FactionState,
+  FrontierFactionId,
+  FrontierThreatState,
+  FrontierZone,
+  GameSettings,
+  GameState,
+  HaremEvent,
+  ImpeachmentCase,
+  Memorial,
+  OfficeSlot,
+  Official,
+  PrefectureData,
+  RecommendedCandidate,
+  RoyalMember,
+  RumorItem,
+  BehaviorTags,
+} from '../types/game';
+import { SeededRng } from './rng';
+import { CURRENT_SCHEMA_VERSION } from './saveSystem';
+import { buildStandingDebates } from './courtCeremony';
+import { generateHighOfficeRecommendation } from './nominationSystem';
+import { deriveCounterIntelTrait, deriveHiddenTrait, deriveHiddenSecrets } from './evidenceIntegrity';
+import { deriveExamCohort } from './mentorNetwork';
+import { ensureCountyOfficial } from './countyOfficialEntity';
+import { ensureCountyMarshal } from './countyMarshalEntity';
+
+export interface NewDynastyConfig {
+  dynastyName: string;
+  eraName: string;
+  emperorName: string;
+  surname: string;
+  difficulty?: GameDifficulty; // 缺省常制
+  enablePredecessorTutorial?: boolean;
+  seed?: number;
+}
+
+/** 全名唯一性兜底：穷举「姓×名」组合，直到找到未被占用的名字；组合空间达数千，实战不会耗尽 */
+function pickUniqueName(
+  rng: SeededRng,
+  surnames: readonly string[],
+  givenNames: readonly string[],
+  usedNames: Set<string>,
+): string {
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const full = `${rng.pick(surnames)}${rng.pick(givenNames)}`;
+    if (!usedNames.has(full)) {
+      usedNames.add(full);
+      return full;
+    }
+  }
+  // 极端情况：随机反复撞名，退化为按序穷举（保证唯一，不用数字后缀）
+  for (const surname of surnames) {
+    for (const given of givenNames) {
+      const full = `${surname}${given}`;
+      if (!usedNames.has(full)) {
+        usedNames.add(full);
+        return full;
+      }
+    }
+  }
+  // 理论不可达：所有组合皆占用。以两字名拼接兜底，仍保持古风。
+  const full = `${rng.pick(surnames)}${rng.pick(givenNames)}${rng.pick(givenNames)}`;
+  usedNames.add(full);
+  return full;
+}
+
+export function generateOfficialName(rng: SeededRng, faction: FactionId, usedNames: Set<string>, royalSurname: string): string {
+  // 皇权派(imperial)含宗室本支与皇帝亲信，并非人人国姓。
+  // 但"宗室授爵"入仕只认国姓：故非宗室亲信的抽名池严格排除国姓，避免杂姓官员被误标宗室。
+  const rawSurnamePool =
+    faction === 'eunuch'
+      ? SURNAMES.eunuch
+      : faction === 'xungui' || faction === 'imperial'
+      ? SURNAMES.xungui
+      : SURNAMES[faction];
+  const surnamePool = faction === 'imperial'
+    ? rawSurnamePool.filter((s) => s !== royalSurname)
+    : rawSurnamePool;
+  const givenPool =
+    faction === 'eunuch'
+      ? GIVEN_NAMES.eunuch
+      : faction === 'xungui' || faction === 'imperial'
+      ? GIVEN_NAMES.martial
+      : GIVEN_NAMES.scholar;
+
+  // 皇族宗亲（imperial）有 45% 概率用国姓，需单独走一次带国姓的抽取
+  if (faction === 'imperial' && rng.chance(0.45)) {
+    for (let i = 0; i < 40; i++) {
+      const full = `${royalSurname}${rng.pick(GIVEN_NAMES.martial)}`;
+      if (!usedNames.has(full)) {
+        usedNames.add(full);
+        return full;
+      }
+    }
+  }
+  return pickUniqueName(rng, surnamePool, givenPool, usedNames);
+}
+
+/**
+ * 开局官员年龄梯度（2026-11-23 用户确认·不越致仕线）：
+ * 按职级主区间逐级递减，中央二/三级留少量老臣交叉，整体压在致仕线（中央/道65、地方60）以下，
+ * 使开局几乎不触发致仕/死亡，后续随年份自然增长才出现。
+ * 二级50-62 / 三级45-58 / 四级38-52 / 五级(县级不走此表)28-45。
+ */
+function openingAgeRange(officeId?: string | null): [number, number] {
+  if (!officeId) return [26, 48]; // 候补池
+  if (officeId === 'shangshuling' || officeId === 'zhongshuling' || officeId === 'shizhong' ||
+      officeId === 'shumishi' || officeId === 'shumi_fushi' || officeId === 'dianqiansi') return [50, 62];
+  if (officeId in CENTRAL_OFFICES || /^dao:[^:]+:(civil|defense|expedition)$/.test(officeId)) return [45, 58];
+  if (/^pf:[^:]+:(gov|mil)$/.test(officeId)) return [38, 52];
+  return [28, 45];
+}
+
+export function createOfficial(
+  rng: SeededRng,
+  id: string,
+  faction: FactionId,
+  usedNames: Set<string>,
+  royalSurname: string,
+  opts?: {
+    age?: number;
+    entryPath?: EntryPath;
+    officeId?: string | null;
+    officeLabel?: string;
+    intelLevel?: 0 | 1 | 2;
+    minAdmin?: number;
+    minMilitary?: number;
+    hometownDaoId?: DaoId;
+    overrideName?: string;
+    royalMemberId?: string;
+  }
+): Official {
+  const name = opts?.overrideName ?? generateOfficialName(rng, faction, usedNames, royalSurname);
+  const entryPath: EntryPath =
+    opts?.entryPath ??
+    (faction === 'eunuch'
+      ? '内廷选入'
+      : faction === 'imperial'
+      // 国姓宗亲才走"宗室授爵"；同派杂姓亲信走恩荫或举荐，名实相符。
+      ? name.startsWith(royalSurname)
+        ? '宗室授爵'
+        : rng.chance(0.6) ? '荫补' : '举荐'
+      : faction === 'qingliu'
+      ? rng.chance(0.78)
+        ? '科举'
+        : '吏员迁转'
+      : faction === 'shijia'
+      ? rng.chance(0.68)
+        ? '荫补'
+        : '科举'
+      : faction === 'xungui'
+      ? rng.chance(0.75)
+        ? '荫补'
+        : '举荐'
+      : '举荐');
+
+  // 职级梯度：有实职者按职位定档（低于致仕线）；荫补略年轻、科举略长，但都收在区间内。
+  let age: number;
+  if (opts?.age !== undefined) {
+    age = opts.age;
+  } else if (opts?.officeId) {
+    const [lo, hi] = openingAgeRange(opts.officeId);
+    const shift = entryPath === '荫补' ? -3 : entryPath === '科举' ? 2 : 0;
+    age = Math.max(lo, Math.min(hi, rng.int(lo, hi) + shift));
+  } else {
+    age = entryPath === '荫补' ? rng.int(24, 48) : rng.int(28, 50);
+  }
+  const isMartial = faction === 'xungui' || faction === 'imperial';
+  // lifespan 必须显著高于 age，避免开局即触及寿限；最低保证 age+10。
+  const lifespan = Math.max(age + 10, isMartial ? rng.int(60, 78) : rng.int(64, 82));
+
+  const baseAdmin =
+    faction === 'qingliu'
+      ? rng.int(64, 90)
+      : faction === 'shijia'
+      ? rng.int(55, 82)
+      : faction === 'eunuch'
+      ? rng.int(48, 76)
+      : faction === 'haoqiang'
+      ? rng.int(45, 72)
+      : rng.int(40, 68);
+
+  const baseMil =
+    faction === 'xungui'
+      ? rng.int(66, 92)
+      : faction === 'imperial'
+      ? rng.int(58, 84)
+      : rng.int(25, 58);
+
+  const admin = Math.max(opts?.minAdmin ?? 25, Math.min(96, baseAdmin));
+  const military = Math.max(opts?.minMilitary ?? 20, Math.min(96, baseMil));
+  const prestige = rng.int(45, 84);
+  const ambition = faction === 'eunuch' ? rng.int(42, 78) : rng.int(30, 76);
+  const loyalty = faction === 'eunuch' || faction === 'imperial' ? rng.int(68, 92) : rng.int(52, 82);
+  const corruption =
+    faction === 'haoqiang' || faction === 'eunuch'
+      ? rng.int(28, 72)
+      : faction === 'shijia'
+      ? rng.int(22, 62)
+      : rng.int(10, 52);
+
+  const daoIds: DaoId[] = ['jingji', 'shuofang', 'hanning', 'qinglan', 'xuanhe', 'taining', 'chengping'];
+  const hometownDaoId = opts?.hometownDaoId ?? rng.pick(daoIds);
+
+  const official: Official = {
+    id,
+    name,
+    faction,
+    entryPath,
+    age,
+    lifespan: Math.max(age + 6, lifespan),
+    admin,
+    military,
+    prestige,
+    ambition,
+    loyalty,
+    corruption,
+    intelLevel: opts?.intelLevel ?? (opts?.officeId && !opts.officeId.includes(':') ? 1 : 0),
+    royalMemberId: opts?.royalMemberId,
+    status: opts?.officeId ? 'active' : 'reserve',
+    officeId: opts?.officeId ?? null,
+    officeLabel: opts?.officeLabel ?? '待缺候补',
+    tenureSeasons: opts?.officeId ? rng.int(1, 7) : 0,
+    personality: generatePersonality(rng),
+    conductLog: [],
+    careerHistory: opts?.officeId ? [{
+      officeId: opts.officeId,
+      officeLabel: opts.officeLabel ?? '待缺候补',
+      startTurn: 1,
+      seasons: rng.int(1, 7),
+    }] : [],
+    hasHeir: faction !== 'eunuch' && rng.chance(0.84),
+    hometownDaoId,
+    bio: `${entryPath}出身，籍贯${RAW_GEO_TABLE.find((d) => d.id === hometownDaoId)?.name ?? '京畿道'}，${FACTION_META[faction].name}脉络人物。`,
+    scandalFlag: corruption > 60 && rng.chance(0.45),
+    cliqueTag: rng.pick(['同乡故旧', '座师门生', '世姻联宗', '旧部同袍']),
+  };
+  // 2026-12-05：内部反侦察特质由 id 确定性派生，不额外消耗 rng，旧档自然缺省。
+  official.counterIntel = deriveCounterIntelTrait(official.id, official.personality, official.corruption, official.faction);
+  // 2026-12-09：隐秘特质/隐秘记录由 id 确定性派生，不消耗 rng，旧档自然缺省（供澄闻殿逐问递进披露）。
+  const hiddenTrait = deriveHiddenTrait(official.id, official.corruption, official.admin, official.military, official.personality);
+  if (hiddenTrait) official.hiddenTrait = hiddenTrait;
+  const hiddenSecrets = deriveHiddenSecrets(official.id, official.corruption, official.scandalFlag, official.ambition);
+  if (hiddenSecrets) official.hiddenSecrets = hiddenSecrets;
+  // 2026-12-05 第3项：科举同年批次同样从 id 派生，不额外消耗 rng，避免影响历史 AB 基线。
+  const cohort = deriveExamCohort(official.id, official.entryPath);
+  if (cohort !== undefined) official.examCohort = cohort;
+  return official;
+}
+
+export function createCountyCandidate(
+  rng: SeededRng,
+  recommender: Official | undefined,
+  usedNames: Set<string>,
+  royalSurname: string,
+  isFrontierFort: boolean
+): RecommendedCandidate {
+  const faction: FactionId = isFrontierFort
+    ? 'xungui'
+    : recommender && rng.chance(0.76)
+    ? recommender.faction === 'imperial'
+      ? 'qingliu'
+      : recommender.faction
+    : rng.pick<FactionId>(['qingliu', 'shijia', 'haoqiang']);
+
+  const name = generateOfficialName(rng, faction, usedNames, royalSurname);
+  const isNepotism = recommender ? rng.chance(0.42) : rng.chance(0.2);
+  const corruption = isNepotism ? rng.int(35, 82) : rng.int(12, 65);
+  const hasHiddenCrime = corruption >= 58 && rng.chance(0.65);
+
+  const entryPath: EntryPath = isFrontierFort
+    ? '荫补'
+    : faction === 'qingliu'
+    ? rng.chance(0.7)
+      ? '科举'
+      : '吏员迁转'
+    : faction === 'shijia'
+    ? '荫补'
+    : '举荐';
+
+  const admin = isNepotism ? rng.int(38, 72) : rng.int(52, 86);
+  const military = isFrontierFort ? rng.int(58, 86) : rng.int(28, 60);
+
+  return {
+    id: `cand_${rng.int(100000, 999999)}`,
+    name,
+    faction,
+    entryPath,
+    age: rng.int(24, 46),
+    admin,
+    military,
+    corruption,
+    isNepotism,
+    hasHiddenCrime,
+    hometownNote: `${rng.pick(RAW_GEO_TABLE).name}人氏，${entryPath}出身`,
+    reputationNote: isFrontierFort
+      ? '久历边堡军伍，勋贵旧部所推举。'
+      : rng.pick(['乡评称其干练明敏', '素有清名，文书娴熟', '地方望族所赞，擅理催科', '积年吏员升补，熟稔案牍']),
+  };
+}
+
+/** 宦官势力不计官职权重：内廷诸职（内侍都知/监军督公/宿卫太监/巡察中使）为制度性常设岗，
+ *  只能由宦官出任，不等于势力扩张。宦官势力改由「固定基数 + 行为修正(eventModifier)」驱动。 */
+const EUNUCH_BASE_POWER = 30;
+
+export function calculateAllFactionPowers(state: GameState): void {
+  const factionList: FactionId[] = ['imperial', 'qingliu', 'xungui', 'shijia', 'haoqiang', 'eunuch'];
+  const totals: Record<FactionId, number> = {
+    imperial: 0,
+    qingliu: 0,
+    xungui: 0,
+    shijia: 0,
+    haoqiang: 0,
+    eunuch: 0,
+  };
+
+  // 1. Central offices weight
+  (Object.keys(state.centralOffices) as CentralOfficeId[]).forEach((oid) => {
+    const slot = state.centralOffices[oid];
+    if (slot.holderId) {
+      const off = state.officials[slot.holderId];
+      if (off && off.status === 'active') {
+        const def = CENTRAL_OFFICES[oid];
+        totals[off.faction] += def.weight;
+        totals[off.faction] += Math.round(off.prestige * 0.1);
+      }
+    }
+  });
+
+  // 2. Dao & Prefecture offices weight
+  Object.entries(state.localOffices).forEach(([oid, slot]) => {
+    if (!slot.holderId) return;
+    const off = state.officials[slot.holderId];
+    if (!off || off.status !== 'active') return;
+    const isDao = oid.startsWith('dao:');
+    const weight = isDao ? 4.5 : 1.8;
+    totals[off.faction] += weight;
+    totals[off.faction] += off.prestige * (isDao ? 0.025 : 0.01);
+  });
+
+  // 3. County-level weight (架构书第二章第二节：县级权重低于道府，但数量堆积可暗中抬高势力越线)
+  Object.values(state.counties).forEach((c) => {
+    if (c.magistrateFaction && c.magistrateName) {
+      totals[c.magistrateFaction] += c.isFrontierFort ? 0.95 : 0.75;
+    }
+  });
+
+  // 4. Add event modifiers and update states
+  factionList.forEach((fid) => {
+    const f = state.factions[fid];
+    // 宦官：内廷常设职不计入势力，改用固定基数 + 行为修正；其余派系照旧按官职权重累计
+    const base = fid === 'eunuch' ? EUNUCH_BASE_POWER : 0;
+    const computed = Math.max(0, Math.round(base + (fid === 'eunuch' ? 0 : totals[fid]) + f.eventModifier));
+    f.power = computed;
+    if (fid === 'imperial') {
+      f.crisisStage = 0;
+      return;
+    }
+    if (computed >= f.warningThreshold) {
+      f.crisisStage = 2;
+    } else if (computed >= Math.round(f.warningThreshold * 0.85)) {
+      f.crisisStage = 1;
+    } else {
+      f.crisisStage = 0;
+    }
+  });
+}
+
+/**
+ * 开局预置缺额（2026-11-23 用户确认）：让新君一开局即见各级荐举机制。
+ * 分级总数：二级1 / 三级2 / 四级2 / 五级1（另有青澜、宣和两县教学缺额，县级合计3）。
+ * 地点与人选每局随机，只固定数量；原任官按 death/retirement/mourning 转非在任状态。
+ * 反馈：二/三级 vacancy.turn=1 当季即折；四级 turn=1 隔1季（出折条件 v.turn<state.turn）；
+ *       五级靠县级举荐折既有 0.7 概率、延迟数季自然出现。
+ */
+function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
+  const reasonPool: Array<'death' | 'retirement' | 'mourning'> = ['death', 'retirement', 'mourning'];
+  const vacateSlot = (officeId: string, isCentral: boolean) => {
+    const slot = isCentral ? state.centralOffices[officeId as CentralOfficeId] : state.localOffices[officeId];
+    if (!slot || !slot.holderId) return false;
+    const holder = state.officials[slot.holderId];
+    const reason = rng.pick(reasonPool);
+    if (holder) {
+      holder.status = reason === 'mourning' ? 'mourning' : reason === 'retirement' ? 'retired' : 'reserve';
+      if (reason === 'mourning') holder.mourningRemaining = 9;
+      holder.officeLabel = reason === 'death' ? '前任病故' : reason === 'retirement' ? '致仕荣休' : '丁忧守制';
+      holder.officeId = null;
+    }
+    slot.holderId = null;
+    slot.vacantSeasons = 1;
+    slot.vacancyReason = reason;
+    if (!state.pendingVacancies) state.pendingVacancies = [];
+    if (!state.pendingVacancies.some((v) => v.officeId === officeId)) {
+      state.pendingVacancies.push({ officeId, reason, turn: state.turn });
+    }
+    return true;
+  };
+
+  // 二级：三省长官与枢密院两使中随机取1（不取殿前司=皇弟，不动观风/内廷）
+  const rank2 = ['shangshuling', 'zhongshuling', 'shizhong', 'shumishi', 'shumi_fushi'];
+  const rank2Pick = rng.pick(rank2);
+  vacateSlot(rank2Pick, true);
+
+  // 三级：六部尚书+御史中丞+翰林+宗正，以及道级文武，随机取2
+  const rank3Central = ['libu_personnel', 'hubu', 'libu_rites', 'bingbu', 'xingbu', 'gongbu', 'yushi_zhongcheng', 'hanlin_xueshi', 'zongzheng_qing'];
+  const rank3Local = Object.keys(state.localOffices).filter((id) => /^dao:[^:]+:(civil|defense|expedition)$/.test(id));
+  const rank3Pool = [...rank3Central.map((id) => ({ id, isCentral: true })), ...rank3Local.map((id) => ({ id, isCentral: false }))];
+  for (let i = 0; i < 2 && rank3Pool.length > 0; i++) {
+    const idx = rng.int(0, rank3Pool.length - 1);
+    const chosen = rank3Pool.splice(idx, 1)[0];
+    vacateSlot(chosen.id, chosen.isCentral);
+  }
+
+  // 四级：府州长官与府州武官随机取2
+  const rank4Pool = Object.keys(state.localOffices).filter((id) => /^pf:[^:]+:(gov|mil)$/.test(id));
+  for (let i = 0; i < 2 && rank4Pool.length > 0; i++) {
+    const idx = rng.int(0, rank4Pool.length - 1);
+    const officeId = rank4Pool.splice(idx, 1)[0];
+    vacateSlot(officeId, false);
+  }
+
+  // 五级：普通县（非边地寨堡、排除已有教学缺额）随机取1
+  const excluded = new Set(
+    state.memorials.filter((m) => !m.resolved && m.kind === 'county_recommendation').map((m) => m.countyId)
+  );
+  const rank5Pool = Object.values(state.counties).filter(
+    (c) => !c.isFrontierFort && c.magistrateName && !excluded.has(c.id) && c.vacantSeasons === 0
+  );
+  for (let i = 0; i < 1 && rank5Pool.length > 0; i++) {
+    const idx = rng.int(0, rank5Pool.length - 1);
+    const c = rank5Pool.splice(idx, 1)[0];
+    const reason = rng.pick(reasonPool);
+    c.magistrateName = null;
+    c.magistrateFaction = null;
+    c.magistrateId = null;
+    c.magistrateOfficialId = undefined;
+    c.vacantSeasons = 1;
+    void reason; // 县级缺口原因不必单列，举荐折生成时以"出缺待补"叙述
+  }
+}
+
+export function createInitialGameState(config: NewDynastyConfig): GameState {
+  const seed = config.seed ?? ((Date.now() & 0x7fffffff) || 20261119);
+  const rng = new SeededRng(seed);
+  const difficultyConfig = getDifficultyConfig({ difficulty: config.difficulty } as GameState);
+  const usedNames = new Set<string>([`${config.surname}${config.emperorName}`]);
+
+  const officials: Record<string, Official> = {};
+  const centralOffices = {} as Record<CentralOfficeId, OfficeSlot>;
+  const localOffices: Record<string, OfficeSlot> = {};
+  const daos = {} as Record<DaoId, DaoData>;
+  const prefectures: Record<string, PrefectureData> = {};
+  const counties: Record<string, CountyData> = {};
+
+  // 1. Imperial brother (开局即由皇弟领殿前司、掌皇城禁军，首皇子成年时触发交权)
+  // 2026-12-04：皇弟名也须全局去重，避免与后续官员/宗室撞名。
+  let brotherGiven = rng.pick(GIVEN_NAMES.royalMale);
+  if (usedNames.has(`${config.surname}${brotherGiven}`)) {
+    brotherGiven = GIVEN_NAMES.royalMale.find((g) => !usedNames.has(`${config.surname}${g}`)) ?? brotherGiven;
+  }
+  const brotherFullName = `${config.surname}${brotherGiven}`;
+  usedNames.add(brotherFullName);
+
+  const brotherOfficial = createOfficial(rng, 'off_royal_brother', 'imperial', usedNames, config.surname, {
+    overrideName: brotherFullName,
+    age: 18,
+    entryPath: '宗室授爵',
+    royalMemberId: 'royal_brother',
+    officeId: 'dianqiansi',
+    officeLabel: '殿前司都指挥使（皇弟亲王）',
+    intelLevel: 2,
+    minAdmin: 58,
+    minMilitary: 76,
+    hometownDaoId: 'jingji',
+  });
+  brotherOfficial.loyalty = 82;
+  brotherOfficial.ambition = 54;
+  // 皇室掌京城禁军：开局即由皇弟暂领殿前司都指挥使，登基首朝吏部奏请追认册封；
+  // 待首皇子十六岁成年按制交还兵权。唯皇弟身故且无成年皇子时，方由宦官暂署。
+  brotherOfficial.bio = `先帝次子、当今御弟，封靖安亲王，年十八。皇室世掌皇城禁军，登基之初由其暂领殿前司都指挥使，待首皇子十六岁成年，按制交还兵权。`;
+  officials[brotherOfficial.id] = brotherOfficial;
+
+  // 2. Populate Central Offices according to architecture book defaults
+  const centralInitialFaction: Record<CentralOfficeId, FactionId> = {
+    shangshuling: 'qingliu',
+    zhongshuling: 'qingliu',
+    shizhong: 'shijia',
+    libu_personnel: 'qingliu',
+    hubu: 'qingliu',
+    libu_rites: 'qingliu',
+    bingbu: 'qingliu',
+    xingbu: 'qingliu',
+    gongbu: 'qingliu',
+    yushi_zhongcheng: 'qingliu',
+    hanlin_xueshi: 'shijia',
+    zongzheng_qing: 'shijia',
+    dasinong_qing: 'qingliu',
+    shumishi: 'xungui',
+    shumi_fushi: 'qingliu',
+    dianqiansi: 'imperial',
+    guanfeng_1: 'haoqiang',
+    guanfeng_2: 'haoqiang',
+    guanfeng_3: 'haoqiang',
+    bingbi_taijian: 'eunuch',
+    jianjun_dugong: 'eunuch',
+    suwei_taijian: 'eunuch',
+    xuncha_zhongshi: 'eunuch',
+  };
+
+  (Object.keys(CENTRAL_OFFICES) as CentralOfficeId[]).forEach((oid) => {
+    if (oid === 'dianqiansi') {
+      // 皇室掌京城禁军：开局即由皇弟（靖安亲王）暂领殿前司都指挥使，不再由宦官占位。
+      // 宦官署理仅作为兜底：登基首朝驳回册封、或皇弟身故且无成年皇子时。
+      centralOffices[oid] = { officeId: oid, holderId: 'off_royal_brother', vacantSeasons: 0 };
+      return;
+    }
+    const def = CENTRAL_OFFICES[oid];
+    const faction = centralInitialFaction[oid];
+    const offId = `off_c_${oid}`;
+    const off = createOfficial(rng, offId, faction, usedNames, config.surname, {
+      officeId: oid,
+      officeLabel: def.name,
+      intelLevel: 1,
+      minAdmin: def.isMilitary ? 45 : 64,
+      minMilitary: def.isMilitary ? 68 : 25,
+    });
+    officials[offId] = off;
+    centralOffices[oid] = { officeId: oid, holderId: offId, vacantSeasons: 0 };
+  });
+
+  // 提举皇城司：皇帝爪牙，不列入 centralOffices（故不上朝、不属内廷），
+  // 仅由 intelligence.chiefId 指向，只有到皇城司才能见到其卷宗。副手勾当皇城司公事另在 intelligence.gouDangOfficers。
+  const hcsChief = createOfficial(rng, 'off_c_chenghuangsi', 'imperial', usedNames, config.surname, {
+    officeId: 'chenghuangsi',
+    officeLabel: '提举皇城司',
+    entryPath: '举荐',
+    intelLevel: 1,
+    minAdmin: 55,
+    minMilitary: 45,
+  });
+  officials[hcsChief.id] = hcsChief;
+
+  // 3. Populate 7 Daos, 25 Prefectures/Commanderies, 103 Counties/Forts (Table 7)
+  RAW_GEO_TABLE.forEach((rawDao) => {
+    const civilTitle = rawDao.isFrontier ? '安抚使' : '观察使';
+    const civilOfficeId = `dao:${rawDao.id}:civil`;
+    const milOfficeId = `dao:${rawDao.id}:defense`;
+    const expOfficeId = rawDao.isFrontier ? `dao:${rawDao.id}:expedition` : undefined;
+    // 转运使：户部差遣、驻道办事，官序视观察/安抚使稍杀半级（rankOrder 3.5），高于州府。
+    const transportOfficeId = `dao:${rawDao.id}:transport`;
+
+    const civilFaction: FactionId = rng.chance(0.72) ? 'qingliu' : 'shijia';
+    const civilOff = createOfficial(rng, `off_${civilOfficeId}`, civilFaction, usedNames, config.surname, {
+      officeId: civilOfficeId,
+      officeLabel: `${rawDao.name}${civilTitle}`,
+      hometownDaoId: rawDao.id,
+      minAdmin: 60,
+    });
+    officials[civilOff.id] = civilOff;
+    localOffices[civilOfficeId] = { officeId: civilOfficeId, holderId: civilOff.id, vacantSeasons: 0 };
+
+    const defenseFaction: FactionId = rawDao.isFrontier ? 'xungui' : rng.chance(0.55) ? 'imperial' : 'xungui';
+    const defenseOff = createOfficial(rng, `off_${milOfficeId}`, defenseFaction, usedNames, config.surname, {
+      officeId: milOfficeId,
+      officeLabel: `${rawDao.name}防御使`,
+      hometownDaoId: rawDao.id,
+      minMilitary: 65,
+    });
+    officials[defenseOff.id] = defenseOff;
+    localOffices[milOfficeId] = { officeId: milOfficeId, holderId: defenseOff.id, vacantSeasons: 0 };
+
+    if (expOfficeId) {
+      const expOff = createOfficial(rng, `off_${expOfficeId}`, 'xungui', usedNames, config.surname, {
+        officeId: expOfficeId,
+        officeLabel: `${rawDao.name}经略使`,
+        hometownDaoId: rawDao.id,
+        minMilitary: 74,
+      });
+      officials[expOff.id] = expOff;
+      localOffices[expOfficeId] = { officeId: expOfficeId, holderId: expOff.id, vacantSeasons: 0 };
+    }
+
+    // 转运使由户部差遣，多取清流/世家理财之臣；不计入道级文武同僚序列。
+    const transportFaction: FactionId = rng.chance(0.6) ? 'qingliu' : 'shijia';
+    const transportOff = createOfficial(rng, `off_${transportOfficeId}`, transportFaction, usedNames, config.surname, {
+      officeId: transportOfficeId,
+      officeLabel: `${rawDao.name}转运使`,
+      hometownDaoId: rawDao.id,
+      minAdmin: 58,
+    });
+    officials[transportOff.id] = transportOff;
+    localOffices[transportOfficeId] = { officeId: transportOfficeId, holderId: transportOff.id, vacantSeasons: 0 };
+
+    daos[rawDao.id] = {
+      id: rawDao.id,
+      name: rawDao.name,
+      regionLabel: rawDao.regionLabel,
+      isFrontier: rawDao.isFrontier,
+      civilOfficeId,
+      militaryOfficeId: milOfficeId,
+      expeditionOfficeId: expOfficeId,
+      transportOfficeId,
+      troops: rawDao.initialTroops,
+      armyType: rawDao.armyType,
+      armyMorale: rng.int(74, 86),
+      grainStock: (rawDao.isFrontier ? 18000 : 24000) * ECONOMY_SCALE,
+      // 2026-12-08 A档（杠杆三）：京兆为帝都坚城，初始城防 72→85，高于边道 80
+      fortification: rawDao.id === 'jingji' ? 85 : rawDao.isFrontier ? 80 : 72,
+      tuntianRatio: 0,
+      tuntianProposed: undefined,
+      disaster: null,
+      stallSeasons: 0,
+    };
+
+    // Prefectures / Zhou / Jun
+    rawDao.prefectures.forEach((rawPf) => {
+      const isMilZone = rawPf.type === '军';
+      const govOfficeId = isMilZone ? null : `pf:${rawPf.id}:gov`;
+      const pfMilOfficeId = `pf:${rawPf.id}:mil`;
+
+      let govFaction: FactionId = 'qingliu';
+      if (govOfficeId) {
+        govFaction = rng.chance(0.55) ? 'qingliu' : rng.chance(0.7) ? 'shijia' : 'haoqiang';
+        const govTitle = rawPf.type === '府' ? '知府' : '知州';
+        const govOff = createOfficial(rng, `off_${govOfficeId}`, govFaction, usedNames, config.surname, {
+          officeId: govOfficeId,
+          officeLabel: `${rawPf.name}${govTitle}`,
+          hometownDaoId: rawDao.id,
+        });
+        officials[govOff.id] = govOff;
+        localOffices[govOfficeId] = { officeId: govOfficeId, holderId: govOff.id, vacantSeasons: 0 };
+      }
+
+      const pfMilTitle = rawPf.type === '军' ? '知军' : rawPf.type === '府' ? '兵马钤辖' : '兵马都监';
+      const pfMilFaction: FactionId = rawDao.isFrontier ? 'xungui' : rng.chance(0.55) ? 'imperial' : 'xungui';
+      const pfMilOff = createOfficial(rng, `off_${pfMilOfficeId}`, pfMilFaction, usedNames, config.surname, {
+        officeId: pfMilOfficeId,
+        officeLabel: `${rawPf.name}${pfMilTitle}`,
+        hometownDaoId: rawDao.id,
+        minMilitary: 55,
+      });
+      officials[pfMilOff.id] = pfMilOff;
+      localOffices[pfMilOfficeId] = { officeId: pfMilOfficeId, holderId: pfMilOff.id, vacantSeasons: 0 };
+
+      prefectures[rawPf.id] = {
+        id: rawPf.id,
+        name: rawPf.name,
+        type: rawPf.type,
+        daoId: rawDao.id,
+        isMilitaryZone: isMilZone,
+        governorOfficeId: govOfficeId,
+        militaryOfficeId: pfMilOfficeId,
+        stationedTroops: PREFECTURE_STATIONED_TROOPS[rawPf.id],
+      };
+
+      // Counties / Zhai / Bao
+      rawPf.counties.forEach((rawC, idx) => {
+        const countyId = `ct_${rawPf.id}_${idx + 1}`;
+        const isFort = rawC.type !== '县';
+        const magFaction: FactionId = isFort
+          ? 'xungui'
+          : rng.chance(0.42)
+          ? govFaction
+          : rng.pick<FactionId>(['qingliu', 'shijia', 'haoqiang']);
+
+        const magName = generateOfficialName(rng, magFaction, usedNames, config.surname);
+        // 县尉：仅"县"设此武官（寨主/堡监押本身即武职，不另置）；多以勋贵或世家任之。
+        const marshalFaction: FactionId | undefined = isFort ? undefined : rng.chance(0.55) ? 'xungui' : rng.pick<FactionId>(['shijia', 'qingliu']);
+        const marshalName = marshalFaction ? generateOfficialName(rng, marshalFaction, usedNames, config.surname) : undefined;
+        counties[countyId] = {
+          id: countyId,
+          name: rawC.name,
+          type: rawC.type,
+          prefectureId: rawPf.id,
+          daoId: rawDao.id,
+          isFrontierFort: isFort,
+          taxBase: rawC.baseTax,
+          hiddenLandRate: isFort ? 0 : magFaction === 'haoqiang' ? rng.int(16, 30) / 100 : magFaction === 'shijia' ? rng.int(12, 24) / 100 : rng.int(4, 14) / 100,
+          // V1.2：人丁与商业发展度——清丈田亩、编审人丁、商埠发育皆动态影响税入
+          // 2026-12-10 方案B：所有普通县（含边境军管道）人丁 ×8，与兵额相称；寨/堡为纯军事据点，人丁保持原值。
+          // 边境道实行军管（不设文官）而非无人区：有平民、有田、有丁税，兵丁比偏高是战略重地驻军比例所致。
+          // RNG 调用次数不变（仍是一次 rng.int），随机序列零漂移；丁税系数按人口尺度下调，见 simulation.ts。
+          registeredPop: isFort ? rng.int(800, 2200) : Math.round(rawC.baseTax * rng.int(9, 15) * 8),
+          hiddenPopRate: isFort ? 0.02 : magFaction === 'haoqiang' ? rng.int(12, 26) / 100 : rng.int(4, 16) / 100,
+          commerce: isFort ? rng.int(8, 22) : rawDao.id === 'qinglan' || rawDao.id === 'xuanhe'
+            ? rng.int(52, 74)
+            : rawDao.id === 'jingji'
+            ? rng.int(58, 80)
+            : rng.int(22, 48),
+          security: rng.int(68, 86),
+          morale: rng.int(66, 84),
+          // 2026-12-10：流民规模上调（原 10~65 太少，与放大后的人丁/兵额体系失衡）
+          // 仍是单次 rng.int，RNG 调用次数不变、随机序列零漂移
+          refugees: isFort ? 0 : rng.int(60, 220),
+          magistrateId: `mag_${countyId}`,
+          magistrateFaction: magFaction,
+          magistrateAdmin: rng.int(50, 82),
+          magistrateCorruption: magFaction === 'haoqiang' ? rng.int(26, 62) : rng.int(12, 48),
+          magistrateName: magName,
+          magistrateTenure: rng.int(1, 9),
+          marshalId: marshalName ? `mar_marshal_${countyId}` : null,
+          marshalName,
+          marshalFaction,
+          marshalMilitary: marshalName ? rng.int(58, 84) : 0,
+          marshalCorruption: marshalName ? rng.int(10, 44) : 0,
+          marshalTenure: marshalName ? rng.int(1, 7) : 0,
+          vacantSeasons: 0,
+          underInvestigation: false,
+          taxArrears: 0,
+          taxResistance: 0,
+        };
+        // 第4项：开局只给轻倾向，不额外掷骰，避免改变既有固定种子基线。
+        const newCounty = counties[countyId];
+        newCounty.magistrateAttachment = Math.min(72, 28 + Math.round(newCounty.magistrateTenure * 1.2) + (magFaction === 'shijia' || magFaction === 'haoqiang' ? 5 : 0));
+        newCounty.attachmentHolderId = `mag_${countyId}`;
+        newCounty.caseBacklog = magFaction === 'haoqiang' ? 3 : 1;
+      });
+    });
+  });
+
+  // 3b. V1.4：初始化各道治所（=该道第一个“府”），用于治所失守迁移与收复回归
+  (Object.keys(daos) as DaoId[]).forEach((did) => {
+    const seat = inferSeatPrefectureId(Object.values(prefectures), did);
+    daos[did].originalSeatPfId = seat;
+    daos[did].seatPfId = seat;
+  });
+
+  // 4. Reserve Talent Pool (~38 candidates across factions for appointments & replacements)
+  const reserveCounts: Record<FactionId, number> = {
+    qingliu: 11,
+    xungui: 9,
+    shijia: 7,
+    haoqiang: 4,
+    eunuch: 4,
+    imperial: 4,
+  };
+  (Object.keys(reserveCounts) as FactionId[]).forEach((fid) => {
+    for (let i = 0; i < reserveCounts[fid]; i++) {
+      const id = `off_res_${fid}_${i + 1}`;
+      officials[id] = createOfficial(rng, id, fid, usedNames, config.surname, {
+        officeId: null,
+        officeLabel: '待缺候补',
+        age: rng.int(24, 48),
+      });
+    }
+  });
+
+  // 5. Frontier Threats & Zones（难制三族初始威胁阶 +1，上限5）
+  const initialThreatLevel = Math.min(5, 2 + difficultyConfig.threatLevelBonus) as 1 | 2 | 3 | 4 | 5;
+  const frontiers: Record<FrontierFactionId, FrontierThreatState> = {
+    beidi: {
+      factionId: 'beidi',
+      name: '北狄',
+      threatLevel: initialThreatLevel,
+      threatLabels: ['安分', '小股掠边', '大举入塞', '围攻重镇', '举国南侵'],
+      pressure: 32,
+    },
+    xirong: {
+      factionId: 'xirong',
+      name: '西戎',
+      threatLevel: initialThreatLevel,
+      threatLabels: ['安分', '小股掠边', '大举入塞', '围攻重镇', '举国南侵'],
+      pressure: 28,
+    },
+    nanman: {
+      factionId: 'nanman',
+      name: '南蛮',
+      threatLevel: initialThreatLevel,
+      threatLabels: ['恭顺', '小寇', '单峒叛乱', '连峒大叛', '南方多道动荡'],
+      pressure: 30,
+    },
+  };
+
+  const frontierZones: Record<string, FrontierZone> = {};
+  INITIAL_FRONTIER_ZONES.forEach((z) => {
+    // 初始丁口由敌兵额按族征兵率反推：北狄20%、西戎18%、南蛮16%
+    const rate = CONSCRIPTION_RATE[z.factionId];
+    const initialPop = Math.round((z.enemyTroops ?? 5000 + z.difficulty * 1500) / rate);
+    frontierZones[z.id] = {
+      ...z,
+      population: initialPop,
+      initialPopulation: initialPop,
+      conscriptionRate: rate,
+    };
+  });
+
+  // ==== V1.2：异族外交三项状态（盟约值/内部派系/记仇值） ====
+  const diplomacy: Record<FrontierFactionId, DiplomacyState> = {
+    beidi: {
+      factionId: 'beidi', covenant: 48, covenantCeiling: 100, grudge: 10,
+      hawkPower: 55, dovePower: 45, rulingFaction: 'contested',
+      yearlyTribute: false, noTributeYears: 0, breachCount: 0,
+    },
+    xirong: {
+      factionId: 'xirong', covenant: 42, covenantCeiling: 100, grudge: 14,
+      hawkPower: 52, dovePower: 48, rulingFaction: 'contested',
+      yearlyTribute: false, noTributeYears: 0, breachCount: 0,
+    },
+    nanman: {
+      factionId: 'nanman', covenant: 55, covenantCeiling: 100, grudge: 8,
+      hawkPower: 50, dovePower: 50, rulingFaction: 'dove',
+      yearlyTribute: false, noTributeYears: 0, breachCount: 0,
+    },
+  };
+
+  const behaviorTags: BehaviorTags = {
+    重用宦官: 0, 偏爱世家: 0, 疏远清流: 0, 从不兴兵: 0,
+    好遣使探查: 0, 屡兴大狱: 0, 长于理财: 0, 怠于临朝: 0,
+  };
+  const corruptionChains: CorruptionChain[] = [];
+  const impeachments: ImpeachmentCase[] = [];
+  const pendingHaremEvents: HaremEvent[] = [];
+
+  // 孤臣标记：中低层官员约15%不属任何派系（中央高官不设孤臣）
+  // 候补官员（officeId=null）与地方官（officeId 含 ':'）视为中低层
+  Object.values(officials).forEach((off) => {
+    const isCentralHigh = off.officeId !== null && !off.officeId.includes(':');
+    if (!isCentralHigh && rng.next() < 0.15) {
+      off.isLoneOfficial = true;
+    }
+  });
+
+  // 6. Royal Family & Consorts
+  // 2026-11-21 改版：开局无后妃，登基首朝由宗正寺卿奏请、玩家从候选名单中立后妃，维持三人。
+  const consorts: Consort[] = [];
+
+  const princessYoungNames = GIVEN_NAMES.royalFemale;
+  const royalSurname = config.surname.trim() || '萧';
+  /** 宗室女取名：纳入全局登记处，避免两位皇妹（及与后妃/官员）撞名 */
+  const pickPrincessName = (): string => {
+    for (let i = 0; i < 40; i++) {
+      const full = `${royalSurname}${rng.pick(princessYoungNames)}`;
+      if (!usedNames.has(full)) {
+        usedNames.add(full);
+        return full;
+      }
+    }
+    return pickUniqueName(rng, [royalSurname], princessYoungNames, usedNames);
+  };
+  const royals: RoyalMember[] = [
+    {
+      id: 'royal_brother',
+      name: brotherFullName,
+      relation: '皇弟',
+      gender: '男',
+      age: 18,
+      health: 86,
+      talent: 74,
+      personality: 'strong', // 皇弟靖安亲王性情强硬，掌兵后异动风险更高
+      title: '靖安亲王',
+      isCrownPrince: false,
+      childrenCount: 0,
+      alive: true,
+      commandsGuards: true, // 皇室世掌禁军：开局即由皇弟暂领殿前司，登基首朝奏请追认册封
+    },
+    // 2026-11-21 新增：两名皇妹公主（14、16岁），供皇女未成年时和亲之用
+    {
+      id: 'royal_sister_1',
+      name: pickPrincessName(),
+      relation: '皇妹',
+      gender: '女',
+      age: 16,
+      health: 90,
+      talent: rng.int(60, 82),
+      personality: generatePersonality(rng),
+      title: '长公主',
+      isCrownPrince: false,
+      childrenCount: 0,
+      alive: true,
+      motherId: undefined,
+    },
+    {
+      id: 'royal_sister_2',
+      name: pickPrincessName(),
+      relation: '皇妹',
+      gender: '女',
+      age: 14,
+      health: 88,
+      talent: rng.int(58, 80),
+      personality: generatePersonality(rng),
+      title: '公主',
+      isCrownPrince: false,
+      childrenCount: 0,
+      alive: true,
+      motherId: undefined,
+    },
+  ];
+  // 开局宗室立绘：按身份随机取一帧，同身份不撞脸（两名皇妹必为不同立绘）；
+  // 存档后固定，重开新局重新抽取。
+  const usedRoyalPortraits: string[] = [];
+  royals.forEach((r) => {
+    const pool = ROYAL_PORTRAITS[r.relation] ?? ROYAL_PORTRAITS['皇子'];
+    r.portrait = pickPortraitDistinct(pool, usedRoyalPortraits);
+    if (r.portrait) usedRoyalPortraits.push(r.portrait);
+    // 谱牒：开局皇弟/皇妹皆为先帝所出，挂到虚拟先帝根；国姓；无出生季者记为开国前
+    if (!r.parentId) r.parentId = 'predecessor';
+    if (!r.surname) r.surname = royalSurname;
+    if (r.birthTurn === undefined) r.birthTurn = 0;
+  });
+
+  // 7. Factions initial states
+  const factions = {} as Record<FactionId, FactionState>;
+  (Object.keys(FACTION_META) as FactionId[]).forEach((fid) => {
+    factions[fid] = {
+      id: fid,
+      name: FACTION_META[fid].name,
+      power: 0,
+      warningThreshold: FACTION_META[fid].warningThreshold,
+      favor: fid === 'imperial' || fid === 'eunuch' ? 75 : 62,
+      eventModifier: 0,
+      crisisStage: 0,
+      overLineSeasons: 0,
+      atrophySeasons: 0,
+    };
+  });
+
+  // 8. Initial Memorials (2 county recommendations + 1 frontier supply brief + 1 guanfeng petition)
+  const countyList = Object.values(counties);
+  const sampleCounty1 = countyList.find((c) => c.daoId === 'qinglan')!;
+  const sampleCounty2 = countyList.find((c) => c.daoId === 'xuanhe')!;
+  // 2026-12-08：教学缺额保留，但记下前任真名供卷宗显示，避免「未详」突兀
+  sampleCounty1.formerMagistrateName = sampleCounty1.magistrateName ?? undefined;
+  sampleCounty1.magistrateName = null;
+  sampleCounty1.magistrateFaction = null;
+  // 2026-12-09：同步清 id，避免空缺看板按 magistrateId 误判为在任（前任真名已存 formerMagistrateName）
+  sampleCounty1.magistrateId = null;
+  sampleCounty1.magistrateOfficialId = undefined;
+  sampleCounty1.vacantSeasons = 1;
+  sampleCounty2.formerMagistrateName = sampleCounty2.magistrateName ?? undefined;
+  sampleCounty2.magistrateName = null;
+  sampleCounty2.magistrateFaction = null;
+  sampleCounty2.magistrateId = null;
+  sampleCounty2.magistrateOfficialId = undefined;
+  sampleCounty2.vacantSeasons = 1;
+  // 2026-12-05：县令实体化放在教学清缺之后——空缺县无 name，自然不建实体、不留悬空 ID。
+  // 由 county 既有字段确定性派生，不额外掷骰（固定种子 AB 零漂移）。
+  Object.values(counties).forEach((c) => ensureCountyOfficial({ officials, turn: 1 }, c));
+  // 2026-12-09 县尉实体化：教学清缺只清知县字段、县尉字段保留，故此处可补建。
+  // 由 mar_* 平铺字段确定性派生，不掷骰。
+  Object.values(counties).forEach((c) => ensureCountyMarshal({ officials, turn: 1 }, c));
+
+  const qinglanGovId = localOffices[daos.qinglan.civilOfficeId].holderId!;
+  const qinglanGov = officials[qinglanGovId];
+  const cand1 = createCountyCandidate(rng, qinglanGov, usedNames, config.surname, false);
+
+  const xuanheGovId = localOffices[daos.xuanhe.civilOfficeId].holderId!;
+  const xuanheGov = officials[xuanheGovId];
+  const cand2 = createCountyCandidate(rng, xuanheGov, usedNames, config.surname, false);
+
+  const shangshu = officials[centralOffices.shangshuling.holderId!];
+  const guanfeng1 = officials[centralOffices.guanfeng_1.holderId!];
+
+  const initialMemorials: Memorial[] = [
+    {
+      id: 'mem_init_1',
+      turn: 1,
+      kind: 'county_recommendation',
+      title: `举荐${sampleCounty1.name}知县折`,
+      senderName: qinglanGov.name,
+      senderOffice: qinglanGov.officeLabel,
+      senderFaction: qinglanGov.faction,
+      senderId: qinglanGov.id,
+      countyId: sampleCounty1.id,
+      countyName: sampleCounty1.name,
+      daoId: 'qinglan',
+      recommenderId: qinglanGov.id,
+      reviewerName: qinglanGov.name,
+      candidate: cand1,
+      body: `臣${qinglanGov.name}谨奏：青澜道属下${sampleCounty1.name}知县出缺，本府原荐人选经臣复核后，特举荐${cand1.name}（${cand1.hometownNote}）补授该县正印。${cand1.reputationNote} 伏乞圣裁。`,
+      resolved: false,
+      choices: [
+        { id: 'approve', label: '准奏授官', costEnergy: 1, hint: '即刻生效，举荐人好感上升，然底细未明', style: 'primary' },
+        { id: 'reject', label: '驳回另举', costEnergy: 1, hint: '保留空缺令上级另荐，连驳则降其忠诚', style: 'secondary' },
+        { id: 'yushi_quick_check', label: '遣御史当季快访', costEnergy: 1, costSilver: 0, hint: '当季即得公开家世乡评，不耗银、不涉隐案实据', style: 'secondary' },
+        { id: 'yushi_check', label: '遣巡按御史明察', costEnergy: 1, costSilver: 0, hint: '不耗银两，下季回报，可查实隐案', style: 'secondary' },
+        { id: 'zhongshi_check', label: '遣巡察中使密查', costEnergy: 1, costSilver: 36000, hint: '当季得隐案实据，地方短期停摆且宦官势力抬升', style: 'danger' },
+      ],
+    },
+    {
+      id: 'mem_init_2',
+      turn: 1,
+      kind: 'county_recommendation',
+      title: `举荐${sampleCounty2.name}知县折`,
+      senderName: xuanheGov.name,
+      senderOffice: xuanheGov.officeLabel,
+      senderFaction: xuanheGov.faction,
+      senderId: xuanheGov.id,
+      countyId: sampleCounty2.id,
+      countyName: sampleCounty2.name,
+      daoId: 'xuanhe',
+      recommenderId: xuanheGov.id,
+      reviewerName: xuanheGov.name,
+      candidate: cand2,
+      body: `臣${xuanheGov.name}谨奏：宣和道${sampleCounty2.name}县印暂由县丞署理，今经州府举荐、本道复核，拟推${cand2.name}（${cand2.hometownNote}）充任知县。${cand2.reputationNote} 恭候朱批。`,
+      resolved: false,
+      choices: [
+        { id: 'approve', label: '准奏授官', costEnergy: 1, hint: '即刻生效，本季赋税治安无碍', style: 'primary' },
+        { id: 'reject', label: '驳回另举', costEnergy: 1, hint: '交还宣和道另择贤能', style: 'secondary' },
+        { id: 'yushi_quick_check', label: '遣御史当季快访', costEnergy: 1, costSilver: 0, hint: '当季即得公开家世乡评，不耗银、不涉隐案实据', style: 'secondary' },
+        { id: 'yushi_check', label: '遣巡按御史明察', costEnergy: 1, costSilver: 0, hint: '明文巡查，下季回报可查实隐案', style: 'secondary' },
+        { id: 'zhongshi_check', label: '遣巡察中使密查', costEnergy: 1, costSilver: 36000, hint: '当季得隐案实据，地方短期停摆且宦官势力抬升', style: 'danger' },
+      ],
+    },
+    {
+      id: 'mem_init_3',
+      turn: 1,
+      kind: 'guanfeng_petition',
+      title: '观风参议陈情：春耕缓征与慎言清丈',
+      senderName: guanfeng1.name,
+      senderOffice: guanfeng1.officeLabel,
+      senderFaction: 'haoqiang',
+      senderId: guanfeng1.id,
+      body: `新君初立，四海望治。臣等忝列观风参议，代东、南诸州父老陈情：近岁民间田契纷繁，若户部急行清丈加赋，恐惊扰乡里、逼生流民。乞陛下暂缓清丈，以安地方。`,
+      resolved: false,
+      choices: [
+        { id: 'soothe', label: '温旨抚慰，暂缓清丈', costEnergy: 1, hint: '豪强与世家好感上升，清流略显失望', style: 'secondary' },
+        { id: 'firm', label: '申明国计，敕户部照章核田', costEnergy: 1, hint: '清流振奋，豪强怨望且隐田暗流加剧', style: 'primary' },
+        { id: 'bypass', label: '绕过侍中发中旨严饬', costEnergy: 1, hint: '成效更著，世家清流怨望、宦官权重上升；事若受挫方留违制史笔', style: 'danger', requiresEdictBypass: true },
+      ],
+    },
+    {
+      id: 'mem_init_4',
+      turn: 1,
+      kind: 'routine_ministry',
+      title: '新朝登基朝政总陈奏',
+      senderName: shangshu.name,
+      senderOffice: shangshu.officeLabel,
+      senderFaction: shangshu.faction,
+      senderId: shangshu.id,
+      body: `陛下以二十之龄承继大统，${config.dynastyName}新元“${config.eraName}”初启。当下北狄窥伺朔方、西戎扼守高原、南蛮盘踞溪峒；内则三省六部、七道百县皆仰圣断。伏望陛下平衡朝堂诸派，慎察基层举荐，崇文殿掌科举文教，可刊经史、兴州县学以风化天下。`,
+      resolved: false,
+      choices: [
+        { id: 'ack', label: '朱批“知道了”，敕百官各司其职', costEnergy: 0, hint: '阅毕归档，百官各司其职', style: 'primary' },
+      ],
+    },
+  ];
+
+  const rumors: RumorItem[] = [
+    {
+      id: 'rumor_1',
+      turn: 1,
+      source: '宦官密报',
+      text: '入内内侍省密奏：新君初登大宝，朝中清流掌三省六部大宗，世家紧握门下侍中与翰林院，各派均在观望圣意。',
+      relatedFaction: 'qingliu',
+    },
+    {
+      id: 'rumor_2',
+      turn: 1,
+      source: '边塞急递',
+      text: '朔方道急递：北狄近塞冬营地骑哨频出，经略使与安抚使正就今年边军半数粮饷拨付核算账目。',
+      relatedFaction: 'xungui',
+    },
+    {
+      id: 'rumor_3',
+      turn: 1,
+      source: '市井清议',
+      text: '京师士林议论：靖安亲王以皇弟之尊掌皇城禁军，众臣皆拭目以待日后皇嗣成年交权之礼。',
+      relatedFaction: 'imperial',
+    },
+  ];
+
+  const settings: GameSettings = {
+    enablePredecessorTutorial: false,
+    muted: false,
+    softEnergyMode: true,
+  };
+
+  const totalMorale = Math.round(
+    Object.values(counties).reduce((acc, c) => acc + c.morale, 0) / Object.values(counties).length
+  );
+  const totalRefugees = Object.values(counties).reduce((acc, c) => acc + c.refugees, 0);
+
+  // ==== 人才库：由开局候补官员映射而来，标注入仕来源；科举进士入翰林待诏层，须拔擢方入候选池 ====
+  const talentPoolFromReserves = (Object.values(officials) as Official[])
+    .filter((o) => o.status === 'reserve' && !o.officeId)
+    .slice(0, 40)
+    .map((o) => {
+      let source: import('../types/game').TalentPoolEntry['source'];
+      if (o.entryPath === '科举') source = '科举进士';
+      else if (o.entryPath === '荫补') source = o.faction === 'xungui' ? '勋贵子弟' : '世家子弟';
+      else if (o.entryPath === '吏员迁转') source = '吏员迁转';
+      else source = '举荐';
+      // 科举进士中的清流高才入翰林待诏；其余来源直接进入候选池
+      const inHanlin = source === '科举进士' && o.admin >= 70;
+      // BUGFIX 2026-11-21：须同步写回官员本体，否则崇文殿拔擢时
+      // performCultureAction 查 officials[id].hanlinWaiting 为 false，误报"并非翰林院待诏"。
+      if (inHanlin) o.hanlinWaiting = true;
+      return {
+        id: o.id,
+        name: o.name,
+        faction: o.faction,
+        source,
+        inHanlinWaiting: inHanlin,
+        personality: o.personality,
+        entryYear: 1,
+      } as import('../types/game').TalentPoolEntry;
+    });
+
+  // ==== 恩荫名额台账：按在任中央高职与道主官建立（层级配平见 yinSystem） ====
+  const yinLedgerInitial = buildInitialYinLedger(officials, centralOffices, localOffices);
+
+  const state: GameState = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    difficulty: config.difficulty ?? 'normal',
+    rngSeed: rng.seed,
+    phase: 'PLAYING',
+    activeHall: 'home',
+    turn: 1,
+    year: 1,
+    season: '春',
+    emperor: {
+      dynastyName: config.dynastyName.trim() || '大靖',
+      eraName: config.eraName.trim() || '景衡',
+      emperorName: config.emperorName.trim() || '承昭',
+      surname: config.surname.trim() || '萧',
+      age: 20,
+      health: 92,
+      energy: 7,
+      maxEnergy: 7,
+      toil: 0,
+      nightReminderShown: false,
+      overworkNights: 0,
+      consecutiveOverwork: 0,
+      pulseNote: getPulseDiagnosis(92, 20, 0),
+      bypassedShizhongCount: 0,
+      appraisalInterveneStreak: 0,
+      frontierRuleViolations: 0,
+      unjustExecutions: 0,
+      excessiveTaxCount: 0,
+      abandonedFrontierCount: 0,
+    },
+    treasury: difficultyConfig.initialTreasury,
+    deficit: 0,
+    lastDeficitChange: 0,
+    stipendArrears: 0,
+    stipendArrearsSeasons: 0,
+    grain: difficultyConfig.initialGrain,
+    economyScaleVersion: ECONOMY_SCALE,
+    popScaleVersion: POP_SCALE_VERSION,
+    nationalMorale: totalMorale,
+    totalRefugees,
+    lastSeasonRevenue: 0,
+    lastSeasonExpense: 0,
+    lastSeasonGrainRevenue: 0,
+    lastSeasonAdditionalTaxRevenue: 0,
+    factions,
+    officials,
+    centralOffices,
+    localOffices,
+    daos,
+    prefectures,
+    counties,
+    frontiers,
+    frontierZones,
+    campaigns: [],
+    imperialGuard: { troops: 26000, morale: 74 },
+    palaceSecurity: 74,
+    memorials: initialMemorials,
+    investigations: [],
+    impeachments,
+    consorts,
+    royals,
+    externalRelatives: [],
+    rumors,
+    chronicle: [
+      {
+        turn: 1,
+        year: 1,
+        season: '春',
+        category: '政事',
+        summary: `${config.dynastyName.trim() || '大靖'}${config.eraName.trim() || '景衡'}元年春，帝${config.surname.trim() || '萧'}${config.emperorName.trim() || '承昭'}年二十即位，百官待朝，诸事草创。`,
+        notable: true,
+      },
+    ],
+    legacy: {
+      moraleSamples: [totalMorale],
+      famineCount: 0,
+      taxCollectionRates: [],
+      deficitSeasons: 0,
+      corruptionCasesHandled: 0,
+      landSurveySuccesses: 0,
+      impeachmentsHandled: 0,
+      consecutiveNoCrisisSeasons: 0,
+      maxNoCrisisStreak: 0,
+      battlesWon: 0,
+      battlesLost: 0,
+      territoriesExpanded: 0,
+      gaituguiliuSuccesses: 0,
+      rebellionsQuelled: 0,
+      disastersTotal: 0,
+      disastersRelieved: 0,
+      royalStrifeOccurred: false,
+      guardsLostControl: false,
+      eunuchIsolatedCourt: false,
+      notableAchievements: [],
+      notableFaults: [],
+      additionalTaxTotal: 0,
+      remissionCount: 0,
+      arrearsCollected: 0,
+      taxResistanceEvents: 0,
+      juannaOfficesSold: 0,
+      groupMetrics: {},
+      groupFlags: {},
+    },
+    settings,
+    brotherHandoverTriggered: false,
+    predecessorTutorialDone: true,
+    lastKejuTurn: 0,
+    lastAppraisalTurn: 0,
+    rebellionPressure: 12,
+    toastMessage: null,
+    diplomacy,
+    // V1.3 胡虏相制：北狄西戎世仇初值 60，冷却 0
+    factionRelations: {
+      beidi_xirong: { a: 'beidi', b: 'xirong', rivalry: 60, cooldown: 0 },
+    },
+    corruptionChains,
+    behaviorTags,
+    pendingHaremEvents,
+    autoRecordAnnals: true,
+    lastHaremEventTurn: 0,
+    doomTurns: 0,
+    lastPrefectureFallTurnByDao: {},
+    grainUsedForSilver: 0,
+    activeAdditionalTaxes: [],
+    taxRemissions: [],
+    austerityValue: 0,
+    arbitraryTaxOrders: 0,
+    tutorial: {
+      stage: 'entry',
+      eunuchName: officials[centralOffices.bingbi_taijian?.holderId ?? '']?.name ?? '王谨',
+      letterReadIds: [],
+      letterArchived: false,
+      letterSkipped: false,
+    },
+    // ==== 2026-11-21 改版新增 ====
+    accessionFirstCourtHandled: false,
+    predecessorAnnals: null,
+    templeSacrifice: { lastSacrificeYear: 0, lastSacrificeTurn: 0, totalSacrifices: 0 },
+    summons: {},
+    currentAudits: [],
+    yuqinRulesSeen: false,
+    councilResolvedThisTurn: 0,
+    appointedOfficesThisTurn: [],
+    intelligence: {
+      level: 0, // 开局未设司：内帑足六万两后由提举奏请，玩家准奏方立
+      chiefId: 'off_c_chenghuangsi',
+      gouDangOfficers: [],
+      factionReports: {},
+      surveillanceLog: [],
+      upkeepSeasons: 0,
+    },
+    imperialPurser: {
+      balance: 2000 * ECONOMY_SCALE, // 登基内帑旧储，聊作启动之资
+      lastIncome: [],
+      lastUpkeep: 0,
+      totalBribes: 0,
+      bribeCount: 0,
+    },
+    // ==== 2026-11-21：三师 / 辅臣录·佞臣录 / 宗室赐名 ====
+    sanshi: [],
+    ministerDossiers: {},
+    starchives: [],
+    shameArchives: [],
+    generationName: { heirGenerationChar: chooseGenerationChar(rng) },
+    pendingRoyalNaming: [],
+    // ==== 2026-11-21：权力运行层（命令—封驳—中旨 / 廷议 / 作战议事） ====
+    shumishiVetoBias: 12,
+    shumishiPrestige: 55,
+    frontierEdictCaution: 0,
+    shumishiResignTriggered: false,
+    imperialAuthority: 50,
+    eunuchPressureStreak: 0,
+    eunuchSuppressionTurn: undefined,
+    courtDebate: null,
+    warCouncil: null,
+    pendingVacancies: [],
+    nominatedVacancies: [],
+    // ==== 2026-11-21：人才库 / 翰林待诏 / 恩荫固定制度 ====
+    talentPool: talentPoolFromReserves,
+    yinLedger: yinLedgerInitial,
+    lastYinSettlementYear: 1,
+    coercionPressure: {},
+    lastDisobedienceTurn: 0,
+  };
+
+  // 开局植入先帝顾命老臣（太尉荣养虚衔，约第三年末定事件薨逝，引出谥号玩法）
+  installPredecessorElder(state, rng);
+  // 开局预置各级缺额（年龄梯度已在 createOfficial 中按职级落地）
+  applyOpeningVacancies(state, rng);
+  // 当季即生成一份高层荐举折，让新君开局便见三级以上出缺机制；其余缺额换季后逐季补折
+  const openingHighNom = generateHighOfficeRecommendation(state, rng);
+  if (openingHighNom) state.memorials.unshift(openingHighNom);
+
+  calculateAllFactionPowers(state);
+  initializePersonageArchives(state);
+  state.marriageSearches = [];
+  buildClans(state, rng);
+
+  // 开局首季（春）即从 200 条事件池抽取 1~3 件廷议，避免第一季无廷议可议。
+  // 与 advanceSeason 的常驻廷议逻辑一致：春夏秋抽，冬季/大朝会当季不抽；此处开局为春，直接抽。
+  const firstSeasonDebates = buildStandingDebates(state, rng, rng.int(1, 3));
+  if (firstSeasonDebates.length > 0) {
+    state.courtDebate = firstSeasonDebates[0];
+    state.pendingDebates = firstSeasonDebates.slice(1);
+  }
+  // 回写 rng：使首季廷议（及此前的 buildClans）消耗的随机推进反映到存档种子，保证读档后续可复现
+  state.rngSeed = rng.seed;
+  return state;
+}

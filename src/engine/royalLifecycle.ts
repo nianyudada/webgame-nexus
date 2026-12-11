@@ -1,0 +1,228 @@
+/**
+ * 皇子生命周期：二十岁择居、太子薨逝继储（2026-12-05）
+ *
+ * 设定：
+ * - 十六岁封爵（爵位三选一：留京亲王 / 出镇郡王 / 暂缓），此时**不**派生就藩折；
+ * - 二十岁统一上「就藩 / 留京 / 暂缓」折。选就藩派生县级钦点折；留京/暂缓后
+ *   仍可由玩家在宗正寺随时下旨安排就藩（常设入口，不随折子消失）。
+ * - 太子薨逝：清除其储君标记，宗正寺当季上继储折，优先嫡子（年长、资质），
+ *   无嫡子取庶子；被钦点者若已就藩，则召回京师、食邑归还朝廷。
+ *
+ * 硬边界：
+ * - 新增字段全部 optional，schemaVersion 不变；旧档按缺省走"未触发/未定居"。
+ * - 折子生成不掷 rng（固定种子零漂移）；不直接改叛乱压力、边防阈值、兵额。
+ * - 同一皇子二十岁择居折每人一次；继储折每次薨逝只上一次（新太子立成后清空）。
+ */
+import { GameState, Memorial, RoyalMember } from '../types/game';
+import { addChronicle } from './simulation';
+import { recordPersonageEvent } from './personageArchive';
+import { SeededRng } from './rng';
+import { buildResidenceMemorial } from './royalResidence';
+
+const PLAN_PREFIX = 'residence_plan_';
+const SUCCEED_PREFIX = 'succeed_';
+
+function senderOf(state: GameState): { name: string; faction: Memorial['senderFaction']; id?: string } {
+  const id = state.centralOffices.zongzheng_qing?.holderId;
+  const off = id ? state.officials[id] : undefined;
+  return { name: off?.name ?? '宗正寺卿', faction: off?.faction ?? 'shijia', id: id ?? undefined };
+}
+
+/** 二十岁择居折是否已上过（每人一次） */
+function planPrompted(state: GameState, royalId: string): boolean {
+  return (state.residencePlanPromptedIds ?? []).includes(royalId);
+}
+
+/**
+ * 生成二十岁择居折：在世皇子年二十、已封王（亲王/郡王皆可）、尚未定居地，
+ * 且此前未上过本折、无在途同折。留京亲王也可选就藩（宗正寺常设入口兜底）。
+ */
+export function buildResidencePlanMemorial(state: GameState, royal: RoyalMember): Memorial | null {
+  if (!royal.alive || royal.relation !== '皇子' || royal.age < 20) return null;
+  if (!royal.peerage || royal.isCrownPrince) return null;
+  if (royal.peerage.residenceCountyId || royal.peerage.residencePrefectureId) return null;
+  if (planPrompted(state, royal.id)) return null;
+  if (state.memorials.some((m) => !m.resolved && m.kind === 'residence_plan' && m.targetRoyalId === royal.id)) return null;
+  const sender = senderOf(state);
+  const rankLabel = royal.peerage.rank === '亲王' ? '亲王' : '郡王';
+  return {
+    id: `residence_plan_${royal.id}_${state.turn}`,
+    kind: 'residence_plan',
+    turn: state.turn,
+    title: `宗正奏请：${royal.name}年二十定就藩`,
+    senderName: sender.name,
+    senderOffice: '宗正寺',
+    senderFaction: sender.faction,
+    senderId: sender.id,
+    targetRoyalId: royal.id,
+    body:
+      `宗正寺奏：皇子${royal.name}今已二十，爵为${rankLabel}。祖制王爵既受，居地宜定：` +
+      `就藩则钦点内地一县为邸，田赋二成五归王府；留京则参闻朝政，日后仍可降旨出镇；` +
+      `亦可视时事暂缓。伏候圣裁。`,
+    urgent: false,
+    resolved: false,
+    choices: [
+      { id: `${PLAN_PREFIX}go`, label: '就藩 · 钦点内地封地', hint: '下道宗正寺另呈县名单，由陛下钦点具体县', style: 'primary' },
+      { id: `${PLAN_PREFIX}stay`, label: '留京 · 参闻朝政', hint: '日后仍可从宗正寺下旨安排就藩', style: 'secondary' },
+      { id: `${PLAN_PREFIX}defer`, label: '暂缓 · 再议居地', hint: '爵位照旧，日后仍可下旨安排就藩', style: 'secondary' },
+    ],
+  };
+}
+
+/** 季末扫描：为所有符合条件的皇子生成二十岁择居折；不掷 rng。 */
+export function generateResidencePlanMemorials(state: GameState): void {
+  for (const royal of state.royals ?? []) {
+    const mem = buildResidencePlanMemorial(state, royal);
+    if (mem) state.memorials.unshift(mem);
+  }
+}
+
+/**
+ * 裁决二十岁择居折：
+ * - go：记 prompted、写 residencePlan，并返回需要派生的县级折（由 simulation 负责 unshift）；
+ * - stay/defer：只记 prompted 与 residencePlan，不派生居地折，常设入口仍可安排。
+ */
+export function applyResidencePlanDecision(
+  state: GameState,
+  mem: Memorial,
+  choiceId: string,
+): { note: string; residenceMem?: Memorial } {
+  const royal = (state.royals ?? []).find((r) => r.id === mem.targetRoyalId);
+  if (!royal || !royal.peerage) return { note: '玉牒无其人或其爵未定，择居未施行。' };
+  const prompted = state.residencePlanPromptedIds ?? (state.residencePlanPromptedIds = []);
+  if (!prompted.includes(royal.id)) prompted.push(royal.id);
+
+  if (choiceId === `${PLAN_PREFIX}go`) {
+    royal.peerage.residencePlan = 'go';
+    const residenceMem = buildResidenceMemorial(state, royal, new SeededRng(state.rngSeed));
+    const note = residenceMem
+      ? `钦定${royal.name}就藩，宗正寺续呈封地县名单，候陛下钦点。`
+      : `钦定${royal.name}就藩，然无可封之县，宗正寺续议以闻。`;
+    addChronicle(state, '宗室', note, true);
+    recordPersonageEvent(state, royal.id, '年二十奉旨就藩，挈家出镇。', '封爵');
+    return { note, residenceMem: residenceMem ?? undefined };
+  }
+  if (choiceId === `${PLAN_PREFIX}stay`) {
+    royal.peerage.residencePlan = 'stay';
+    const note = `钦定${royal.name}留京参政，日后仍可降旨出镇就藩。`;
+    addChronicle(state, '宗室', note, true);
+    recordPersonageEvent(state, royal.id, '年二十奉旨留京，参闻朝政。', '封爵');
+    return { note };
+  }
+  if (choiceId === `${PLAN_PREFIX}defer`) {
+    royal.peerage.residencePlan = 'defer';
+    const note = `皇子${royal.name}居地暂缓，爵命照旧，日后仍可议就藩。`;
+    addChronicle(state, '宗室', note);
+    recordPersonageEvent(state, royal.id, '年二十居地暂缓，仍候朝议。', '封爵');
+    return { note };
+  }
+  return { note: '所奏居地与题意不合，未予施行。' };
+}
+
+/**
+ * 常设入口：玩家在宗正寺主动为已封王、尚未定居的皇子安排就藩。
+ * 与二十岁折独立：留京/暂缓者、旧档已成年未定居者均可随时下旨。
+ */
+export function arrangeResidence(state: GameState, royalId: string): Memorial | null {
+  const royal = (state.royals ?? []).find((r) => r.id === royalId);
+  if (!royal || !royal.alive || royal.relation !== '皇子' || !royal.peerage || royal.isCrownPrince) return null;
+  if (royal.peerage.residenceCountyId || royal.peerage.residencePrefectureId) return null;
+  if (state.memorials.some((m) => !m.resolved && m.kind === 'royal_residence' && m.targetRoyalId === royalId)) return null;
+  return buildResidenceMemorial(state, royal, new SeededRng(state.rngSeed));
+}
+
+/** 太子薨逝：清储君标记、记薨逝，置继储待办标记。 */
+export function clearFallenCrownPrince(state: GameState, royal: RoyalMember): void {
+  if (!royal.isCrownPrince) return;
+  royal.isCrownPrince = false;
+  if (royal.title === '皇太子') {
+    royal.title = royal.peerage?.title ? `${royal.peerage.title}${royal.peerage.rank}` : '皇子（故太子）';
+  }
+  state.lastHeirLossTurn = state.turn;
+  state.successionProposedTurn = undefined;
+  addChronicle(state, '宗室', `皇太子${royal.name}薨逝，东宫空悬，宗正寺当奏请续立储君。`, true);
+  recordPersonageEvent(state, royal.id, '薨逝，储位空悬，朝野震动。', '薨逝');
+}
+
+/**
+ * 继储折：储位因薨逝空悬（lastHeirLossTurn 有效、无在世太子）、本季尚未上折、无在途折时生成。
+ * 候选优先嫡子，按年长→资质排序；无嫡子则庶子同序。每候选一选项，附"再议"。
+ */
+export function buildHeirSuccessionMemorial(state: GameState): Memorial | null {
+  if (state.lastHeirLossTurn === undefined) return null;
+  if (state.successionProposedTurn === state.turn) return null;
+  if ((state.royals ?? []).some((r) => r.alive && r.isCrownPrince)) return null;
+  if (state.memorials.some((m) => !m.resolved && m.kind === 'heir_succession')) return null;
+  const candidates = (state.royals ?? [])
+    .filter((r) => r.alive && r.relation === '皇子' && r.age >= 16 && !r.isCrownPrince)
+    .sort((a, b) => {
+      const la = a.isLegitimate === true ? 1 : 0;
+      const lb = b.isLegitimate === true ? 1 : 0;
+      return lb - la || b.age - a.age || (b.talent ?? 0) - (a.talent ?? 0);
+    });
+  if (candidates.length === 0) return null;
+  const sender = senderOf(state);
+  const lines = candidates
+    .map((r) => `${r.name}（${r.age}岁，${r.isLegitimate ? '嫡出' : '庶出'}，资质${r.talent >= 75 ? '聪慧' : r.talent >= 55 ? '中正' : '平庸'}）`)
+    .join('；');
+  const choices = candidates.map((r) => ({
+    id: `${SUCCEED_PREFIX}${r.id}`,
+    label: `立${r.name}为皇太子${r.isLegitimate ? '（嫡出）' : '（庶出）'}`,
+    hint: `${r.age}岁 · ${r.talent >= 75 ? '聪慧' : r.talent >= 55 ? '中正' : '平庸'}${r.peerage?.residenceCountyId || r.peerage?.residencePrefectureId ? ' · 已就藩，须召回京师' : ''}`,
+    style: (r.isLegitimate ? 'primary' : 'secondary') as 'primary' | 'secondary',
+  }));
+  choices.push({ id: 'succeed_defer', label: '再议 · 储位暂悬', hint: '本季不立，宗正寺仍可续奏；储位久悬有微词', style: 'secondary' });
+  return {
+    id: `heir_succession_${state.turn}`,
+    kind: 'heir_succession',
+    turn: state.turn,
+    title: '宗正寺奏请：储位空悬，续立皇太子',
+    senderName: sender.name,
+    senderOffice: '宗正寺',
+    senderFaction: sender.faction,
+    senderId: sender.id,
+    body: `臣${sender.name}谨奏：皇太子薨逝，国本不可久虚。今在世皇子可嗣者：${lines}。伏请陛下择其一正位东宫，以安中外。`,
+    urgent: true,
+    resolved: false,
+    choices,
+  };
+}
+
+/** 季末生成继储折（不掷 rng）。 */
+export function maybeGenerateHeirSuccessionMemorial(state: GameState): void {
+  const mem = buildHeirSuccessionMemorial(state);
+  if (mem) {
+    state.memorials.unshift(mem);
+    state.successionProposedTurn = state.turn;
+  }
+}
+
+/**
+ * 召回就藩太子：清除居地字段、食邑归还朝廷、记编年与档案。
+ * 由 designate_heir 调用；不改变爵位/封号本身。
+ */
+export function recallPrinceFromFief(state: GameState, prince: RoyalMember): string | null {
+  const peerage = prince.peerage;
+  if (!peerage) return null;
+  const countyId = peerage.residenceCountyId ?? peerage.fiefCountyId;
+  if (!peerage.residenceCountyId && !peerage.residencePrefectureId && !peerage.fiefCountyId) return null;
+  const county = countyId ? state.counties[countyId] : undefined;
+  if (county && county.fiefOwnerRoyalId === prince.id) {
+    delete county.fiefOwnerRoyalId;
+    delete county.fiefLeakRate;
+  }
+  const place = county?.name ?? '';
+  delete peerage.residenceCountyId;
+  delete peerage.residencePrefectureId;
+  delete peerage.residenceKind;
+  delete peerage.fiefCountyId;
+  peerage.residencePlan = 'stay';
+  const note = place
+    ? `钦召回京：${prince.name}罢${place}就藩，原食邑归还朝廷，入东宫。`
+    : `钦召回京：${prince.name}罢就藩，入东宫。`;
+  addChronicle(state, '宗室', note, true);
+  recordPersonageEvent(state, prince.id, '奉诏召回京师，原食邑归还朝廷，正位东宫。', '立储');
+  return note;
+}
+
+export const RESIDENCE_PLAN_CHOICES = { PLAN_PREFIX, SUCCEED_PREFIX };

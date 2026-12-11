@@ -1,0 +1,454 @@
+// ===== 官员上下级/同僚关系映射（2026-11-22 最终版）=====
+// 供召见问答"问上官/同僚/下属"使用：按用户逐条确认的官制推导真实对象。
+//
+// 【内廷与特例——不走外廷映射】
+//  - 宦官：属内廷，常驻紫宸殿，互不统属、皆为同级，无上下级；监军督公定期密折另见密折系统。
+//  - 提举皇城司：独属皇权，不入官员序列，不朝会、不单独召见，常驻皇城司（存 intelligence.chiefId）。
+//  - 观风参议：豪强列席廷议，仅具三级品级、无实权、无上下级；不入召见列表与上下级映射。
+//  - 三师（太尉/司徒/司空）：一级荣誉虚衔，与二级无上下级，唯同列相见。
+//
+// 【外廷两系五级】同级同品；一至三级在京可廷议，四、五级为地方官、回京述职不廷议。
+//  经略/防御/安抚/观察为例外：三级而驻地方，述职当季可廷议；京畿观察/防御常驻可廷议、不述职。
+//  文系：一级三师；二级 侍中/尚书令/中书令（无上级）；
+//        三级 六部尚书(→尚书令)、翰林学士(→侍中)、御史中丞(→中书令)、
+//             宗正寺卿(无上级，直隶皇室)、各道观察/安抚(→尚书令)；
+//        四级 知府/知州(→本道观察/安抚)；五级 知县(→本府知州/知府)。
+//  武系：一级三师；二级 枢密使/同知枢密院事（无上级）；
+//        三级 殿前司都指挥使(直属皇帝)、各道经略/防御(双上级：枢密使主令+同知副署)；
+//        四级 钤辖/都监/知军(→本道经略/防御)；五级 县尉/寨主/堡监押(军下→知军，府州下→钤辖/都监)。
+//  同僚：中央同品级互为同级；地方只在本辖区内文武互为同级，不跨辖区。
+//  知军特例：军无同级文官，改报同道四级武官（钤辖/都监/知军）1-2 人。
+import { FactionId, GameState, Official } from '../types/game';
+
+export type RelationKind = 'superior' | 'peer' | 'subordinate';
+export interface RelationTarget {
+  officialId?: string;
+  name: string;
+  label: string;       // 对方官职名
+  faction?: FactionId;
+  /** 是否文官（用于措辞） */
+  civil: boolean;
+}
+
+/** 供紫宸殿召见列表使用的层级判定（保留原 level 语义，新增特例层级供剔除） */
+export type Level = 'central' | 'eunuch' | 'dao' | 'prefecture' | 'county' | 'observer' | 'sanshi' | 'huangchengsi';
+export type Line = 'civil' | 'military';
+type Sphere = 'inner' | 'huangcheng' | 'observer' | 'sanshi' | 'outer';
+type Rank = 1 | 2 | 3 | 4 | 5;
+
+interface OfficeInfo {
+  sphere: Sphere;
+  level: Level;
+  rank: Rank;
+  /** 同品内的官序：转运使为 3.5，低于观察/安抚使(3)、高于知州(4) */
+  rankOrder?: number;
+  line: Line;
+  daoId?: string;
+  prefId?: string;
+  countyId?: string;
+  /** 该道/府/军专属标记：identifies 知军所在军（type=军，无同级文官） */
+  isJun?: boolean;
+  /** 户部差遣驻道办事的转运使 */
+  isTransport?: boolean;
+}
+
+/** 内廷宦官官职：属内廷，不属于中央官，也不参与地方三级体系 */
+const EUNUCH_OFFICE_IDS = new Set([
+  'bingbi_taijian', 'jianjun_dugong', 'suwei_taijian', 'xuncha_zhongshi',
+]);
+/** 二级中央官 */
+const RANK2_CIVIL = new Set(['shangshuling', 'zhongshuling', 'shizhong']);
+const RANK2_MIL = new Set(['shumishi', 'shumi_fushi']);
+/** 三级中央文官与其直属上级 */
+const RANK3_CIVIL_SUPERIOR: Record<string, string> = {
+  libu_personnel: 'shangshuling', hubu: 'shangshuling', libu_rites: 'shangshuling',
+  bingbu: 'shangshuling', xingbu: 'shangshuling', gongbu: 'shangshuling',
+  hanlin_xueshi: 'shizhong', yushi_zhongcheng: 'zhongshuling',
+  dasinong_qing: 'shangshuling', // 司农寺卿名义统于尚书令，财赋事务咨户部尚书主议
+  // 宗正寺卿无上级（直隶皇室），故不列入此表
+};
+const RANK3_CIVIL_IDS = new Set([...Object.keys(RANK3_CIVIL_SUPERIOR), 'zongzheng_qing']);
+const RANK3_MIL_IDS = new Set(['dianqiansi']);
+/** 一级虚衔 */
+const SANSHI_TITLES = new Set(['太尉', '司徒', '司空']);
+
+function toTarget(t: RelationTarget | undefined): RelationTarget[] { return t ? [t] : []; }
+
+function holderName(state: GameState, officeId: string | null | undefined): RelationTarget | undefined {
+  if (!officeId) return undefined;
+  const holderId = state.localOffices[officeId]?.holderId ?? state.centralOffices[officeId as keyof typeof state.centralOffices]?.holderId;
+  const off = holderId ? state.officials[holderId] : undefined;
+  if (!off) return undefined;
+  return { officialId: off.id, name: off.name, label: off.officeLabel, faction: off.faction, civil: !off.military || off.military < 55 };
+}
+
+function officialFromId(state: GameState, id: string | null | undefined): RelationTarget | undefined {
+  if (!id) return undefined;
+  const off = state.officials[id];
+  if (!off) return undefined;
+  return { officialId: off.id, name: off.name, label: off.officeLabel, faction: off.faction, civil: (off.military ?? 0) < 55 };
+}
+
+/** 县级官（知县/寨主/堡监押）不在 officials 字典，按姓名/存档 id 反查其 county */
+function countyTarget(state: GameState, countyId: string): RelationTarget | undefined {
+  const c = state.counties[countyId];
+  if (!c) return undefined;
+  const id = c.magistrateOfficialId || c.magistrateId;
+  if (!id || !c.magistrateName) return undefined;
+  const off = state.officials[id];
+  const title = c.type === '寨' ? '寨主' : c.type === '堡' ? '堡监押' : '知县';
+  return {
+    officialId: off?.id,
+    name: c.magistrateName,
+    label: `${c.name}${title}`,
+    faction: off?.faction ?? (c.type === '寨' || c.type === '堡' ? 'xungui' : c.magistrateFaction),
+    civil: c.type === '县',
+  };
+}
+
+/** 县尉（县级武官，平铺字段，不在 officials 字典）作为"被问及的同僚"目标 */
+function marshalTarget(state: GameState, countyId: string): RelationTarget | undefined {
+  const c = state.counties[countyId];
+  if (!c || c.type !== '县' || !c.marshalName) return undefined;
+  const off = c.marshalId ? state.officials[c.marshalId] : undefined;
+  return {
+    officialId: off?.id,
+    name: c.marshalName,
+    label: `${c.name}县尉`,
+    faction: off?.faction ?? c.marshalFaction ?? undefined,
+    civil: false,
+  };
+}
+
+function findCountyByOfficial(state: GameState, off: Official) {
+  return Object.values(state.counties).find((c) =>
+    (c.magistrateOfficialId && c.magistrateOfficialId === off.id) ||
+    (c.magistrateId && c.magistrateId === off.id) ||
+    (c.magistrateName && c.magistrateName === off.name) ||
+    // 2026-12-09 县尉实体化：县尉按 id/姓名反查本县，供上下级与辖区判定
+    (c.marshalOfficialId && c.marshalOfficialId === off.id) ||
+    (c.marshalId && c.marshalId === off.id) ||
+    (c.marshalName && c.marshalName === off.name)
+  );
+}
+
+/** 判定官员所属体系、品级、文武线、辖区 */
+function classify(off: Official, state: GameState): OfficeInfo {
+  const oid = off.officeId ?? '';
+
+  // 提举皇城司：不入序列（通常不在 officials 字典，此处兜底）
+  if (oid === 'chenghuangsi') return { sphere: 'huangcheng', level: 'huangchengsi', rank: 3, line: 'civil' };
+  // 职位优先于个人出身：开局暂署殿前司的宿卫太监虽为宦官，此职仍是外廷三级武官、直属皇帝
+  if (oid === 'dianqiansi') return { sphere: 'outer', level: 'central', rank: 3, line: 'military' };
+  // 宦官：内廷
+  if (EUNUCH_OFFICE_IDS.has(oid) || off.faction === 'eunuch') return { sphere: 'inner', level: 'eunuch', rank: 3, line: 'civil' };
+  // 观风参议：列席廷议、无上下级
+  if (oid.startsWith('guanfeng')) return { sphere: 'observer', level: 'observer', rank: 3, line: 'civil' };
+  // 三师虚衔：荣誉一级
+  const isSanshi = !!off.honoraryTitle && SANSHI_TITLES.has(off.honoraryTitle)
+    || (state.sanshi ?? []).some((r) => r.officialId === off.id && !r.restoredTurn);
+  if (isSanshi) return { sphere: 'sanshi', level: 'sanshi', rank: 1, line: off.military >= 55 ? 'military' : 'civil' };
+
+  // 道级：dao:<daoId>:civil | defense | expedition
+  const daoMatch = oid.match(/^dao:([^:]+):(.+)$/);
+  if (daoMatch) {
+    const daoId = daoMatch[1];
+    const role = daoMatch[2];
+    const mil = /defense|expedition/.test(role);
+    if (role === 'transport') {
+      // 转运使隶属户部、驻道办事：品秩仍列三级，官序压观察/安抚使半级。
+      return {
+        sphere: 'outer', level: 'dao', rank: 3, rankOrder: 3.5, line: 'civil', daoId, isTransport: true,
+      };
+    }
+    return { sphere: 'outer', level: 'dao', rank: 3, line: mil ? 'military' : 'civil', daoId };
+  }
+  // 府/州/军级：pf:<pfId>:gov | mil
+  const pfMatch = oid.match(/^pf:([^:]+):(.+)$/);
+  if (pfMatch) {
+    const prefId = pfMatch[1];
+    const mil = /mil/.test(pfMatch[2]);
+    const pf = state.prefectures[prefId];
+    return {
+      sphere: 'outer', level: 'prefecture', rank: 4, line: mil ? 'military' : 'civil',
+      prefId, daoId: pf?.daoId, isJun: mil && pf?.type === '军',
+    };
+  }
+  // 县级：county:<type> 代理对象，或按姓名反查真实 county
+  if (oid.startsWith('county:')) {
+    const c = findCountyByOfficial(state, off);
+    const rawType = oid.split(':')[1];
+    // 2026-12-09：实体化后 officeId 为 county:${countyId}，split 所得是县ID而非"县/寨/堡"。
+    // 用 countyRole/平铺字段判定文武线：县尉与寨堡主为武，知县为文。
+    const isMarshal = off.countyRole === 'marshal'
+      || !!c && ((c.marshalOfficialId && c.marshalOfficialId === off.id) || (c.marshalId && c.marshalId === off.id) || (c.marshalName && c.marshalName === off.name));
+    const knownType = rawType === '县' || rawType === '寨' || rawType === '堡' ? rawType : c?.type || '县';
+    const line: 'civil' | 'military' = isMarshal || knownType === '寨' || knownType === '堡' ? 'military' : 'civil';
+    return {
+      sphere: 'outer', level: 'county', rank: 5, line,
+      daoId: c?.daoId, prefId: c?.prefectureId, countyId: c?.id,
+    };
+  }
+  const county = findCountyByOfficial(state, off);
+  if (county) {
+    return {
+      sphere: 'outer', level: 'county', rank: 5, line: county.type === '县' ? 'civil' : 'military',
+      daoId: county.daoId, prefId: county.prefectureId, countyId: county.id,
+    };
+  }
+
+  // 中央官：按 id 定品级与文武线
+  if (RANK2_CIVIL.has(oid)) return { sphere: 'outer', level: 'central', rank: 2, line: 'civil' };
+  if (RANK2_MIL.has(oid)) return { sphere: 'outer', level: 'central', rank: 2, line: 'military' };
+  if (RANK3_CIVIL_IDS.has(oid)) return { sphere: 'outer', level: 'central', rank: 3, line: 'civil' };
+  if (RANK3_MIL_IDS.has(oid)) return { sphere: 'outer', level: 'central', rank: 3, line: 'military' };
+  // 兜底：未知中央官按武略分线、三级
+  return { sphere: 'outer', level: 'central', rank: 3, line: off.military >= 55 ? 'military' : 'civil' };
+}
+
+const pickFew = <T,>(arr: T[], max: number, seed: number): T[] => {
+  if (arr.length <= max) return arr;
+  const out: T[] = [];
+  const used = new Set<number>();
+  let s = seed || 1;
+  while (out.length < max && used.size < arr.length) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    const i = s % arr.length;
+    if (!used.has(i)) { used.add(i); out.push(arr[i]); }
+  }
+  return out;
+};
+
+const uniq = (arr: RelationTarget[]) => arr.filter((t, i) => t.officialId && arr.findIndex((x) => x.officialId === t.officialId) === i);
+
+/** 本道三级武官上级：枢密使主令 + 同知副署（双上级），枢密使列前 */
+function daoMilitarySuperiors(state: GameState): RelationTarget[] {
+  return uniq([
+    holderName(state, 'shumishi'),
+    holderName(state, 'shumi_fushi'),
+  ].filter((t): t is RelationTarget => !!t));
+}
+
+/** 中央二级同僚：三省长官 + 枢密院二使，同品级互为同级 */
+function rank2Peers(state: GameState, selfId?: string): RelationTarget[] {
+  const ids = [...RANK2_CIVIL, ...RANK2_MIL];
+  return uniq(ids.map((id) => holderName(state, id)).filter((t): t is RelationTarget => !!t && t.officialId !== selfId));
+}
+
+/** 中央三级同僚：三级文官 + 三级武官（殿前司都指挥使），同品级互为同级 */
+function rank3CentralPeers(state: GameState, selfId?: string): RelationTarget[] {
+  const ids = [...RANK3_CIVIL_IDS, ...RANK3_MIL_IDS];
+  return uniq(ids.map((id) => holderName(state, id)).filter((t): t is RelationTarget => !!t && t.officialId !== selfId));
+}
+
+/** 某道下辖的府级武官（钤辖/都监/知军） */
+function prefectureMilOfDao(state: GameState, daoId: string | undefined): RelationTarget[] {
+  return Object.values(state.prefectures)
+    .filter((p) => p.daoId === daoId && p.militaryOfficeId)
+    .map((p) => holderName(state, state.localOffices[p.militaryOfficeId]?.holderId ? p.militaryOfficeId : undefined))
+    .filter((t): t is RelationTarget => !!t);
+}
+
+/** 某道下辖的府级文官（知府/知州） */
+function prefectureGovOfDao(state: GameState, daoId: string | undefined): RelationTarget[] {
+  return Object.values(state.prefectures)
+    .filter((p) => p.daoId === daoId && p.governorOfficeId)
+    .map((p) => holderName(state, p.governorOfficeId))
+    .filter((t): t is RelationTarget => !!t);
+}
+
+/** 某府下辖的县级官（按文武线取） */
+function countiesOfPref(state: GameState, prefId: string | undefined, civil: boolean): RelationTarget[] {
+  return Object.values(state.counties)
+    .filter((c) => c.prefectureId === prefId && (civil ? c.type === '县' : c.type !== '县'))
+    .map((c) => countyTarget(state, c.id))
+    .filter((t): t is RelationTarget => !!t);
+}
+
+/**
+ * 供致仕规则使用：暴露 classify 的 rank(1~5)/sphere/辖区，不改既有关系逻辑。
+ * 三师 rank=1、观风参议 sphere='observer'，致仕规则据此做例外判定。
+ */
+export function classifyForRetirement(off: Official, state: GameState): {
+  rank: number; sphere: string; daoId?: string; prefId?: string; countyId?: string;
+} {
+  const info = classify(off, state);
+  return { rank: info.rank, sphere: info.sphere, daoId: info.daoId, prefId: info.prefId, countyId: info.countyId };
+}
+
+/** 供 ZichenHall 判定召见范围：中央官(1-3级在京) + 京畿道长官；特例层级供剔除 */
+export function resolveLevel(off: Official, state: GameState): { level: Level; line: Line; daoId?: string; prefId?: string; countyId?: string } {
+  const info = classify(off, state);
+  return { level: info.level, line: info.line, daoId: info.daoId, prefId: info.prefId, countyId: info.countyId };
+}
+
+/** 取某官员的上官/同僚/下属真实对象（严格按最终官制规则） */
+export function resolveRelationTargets(off: Official, state: GameState, kind: RelationKind): RelationTarget[] {
+  const info = classify(off, state);
+  const seed = state.turn * 7 + off.id.length * 13 + (off.name?.length ?? 1);
+
+  // —— 内廷/特例 ——
+  if (info.sphere === 'huangcheng' || info.sphere === 'observer') return []; // 不入序列、无上下级
+  if (info.sphere === 'inner') {
+    // 宦官互不统属，皆为同级；无上下级。召见列表已剔除，此处仅保留同级以防别处调用。
+    if (kind === 'peer') {
+      const pool = [...EUNUCH_OFFICE_IDS].map((oid) => holderName(state, oid)).filter((t): t is RelationTarget => !!t && t.officialId !== off.id);
+      return pickFew(pool, 2, seed);
+    }
+    return [];
+  }
+  if (info.sphere === 'sanshi') {
+    // 三师荣誉虚衔，与二级无上下级；仅同列（其他三师）为同级
+    if (kind === 'peer') {
+      const pool = uniq((state.sanshi ?? [])
+        .filter((r) => r.officialId !== off.id)
+        .map((r) => officialFromId(state, r.officialId))
+        .filter((t): t is RelationTarget => !!t));
+      return pickFew(pool, 2, seed);
+    }
+    return [];
+  }
+
+  // —— 外廷 ——
+  const { rank, line, daoId, prefId, isJun } = info;
+
+  // 转运使：户部差遣、驻道办事，官序 3.5。无地方治权，不节制州县；
+  // 明确上官仅户部尚书；本道安抚/观察/经略/防御为同僚（低半级、非上下级）。
+  if (info.isTransport) {
+    if (kind === 'superior') return toTarget(holderName(state, 'hubu'));
+    if (kind === 'peer') {
+      const dao = daoId ? state.daos[daoId as keyof typeof state.daos] : undefined;
+      const pool = [dao?.civilOfficeId, dao?.expeditionOfficeId, dao?.militaryOfficeId]
+        .map((oid) => holderName(state, oid))
+        .filter((t): t is RelationTarget => !!t && t.officialId !== off.id);
+      return uniq(pool);
+    }
+    return [];
+  }
+
+  // 户部尚书为各道转运使的明确上官；司农寺卿在仓储赈济上可咨会转运使协办（双重节制）
+  if (kind === 'subordinate' && (off.officeId === 'hubu' || off.officeId === 'dasinong_qing')) {
+    const pool = Object.values(state.daos)
+      .map((d) => holderName(state, d.transportOfficeId))
+      .filter((t): t is RelationTarget => !!t);
+    return pickFew(uniq(pool), 2, seed);
+  }
+
+  if (kind === 'superior') {
+    // 一级三师：已被 sanshi 分支处理
+    if (rank === 2) return []; // 二级无上级
+    if (rank === 3) {
+      if (info.level === 'central') {
+        if (line === 'military' && oidIs(off, 'dianqiansi')) {
+          // 殿前司都指挥使直属皇帝——非官员对象
+          return [{ name: '陛下', label: '皇帝', civil: false }];
+        }
+        // 司农寺卿：名义上统于尚书令，钱粮主议又咨户部尚书（双线）
+        if (off.officeId === 'dasinong_qing') {
+          return [holderName(state, 'shangshuling'), holderName(state, 'hubu')]
+            .filter((t): t is RelationTarget => !!t);
+        }
+        const sup = RANK3_CIVIL_SUPERIOR[off.officeId ?? ''];
+        return toTarget(holderName(state, sup));
+      }
+      // 道级三级：文→尚书令；武→枢密使+同知（双上级）
+      if (line === 'military') return daoMilitarySuperiors(state);
+      return toTarget(holderName(state, 'shangshuling'));
+    }
+    if (rank === 4) {
+      // 四级→本道三级同线长官
+      if (line === 'military') {
+        const dao = daoId ? state.daos[daoId as keyof typeof state.daos] : undefined;
+        const milId = dao?.expeditionOfficeId ?? dao?.militaryOfficeId;
+        return toTarget(holderName(state, milId));
+      }
+      return toTarget(holderName(state, daoId ? state.daos[daoId as keyof typeof state.daos]?.civilOfficeId : undefined));
+    }
+    // 五级→本府四级同线长官
+    if (line === 'military') {
+      return toTarget(holderName(state, prefId ? state.prefectures[prefId]?.militaryOfficeId : undefined));
+    }
+    return toTarget(holderName(state, prefId ? state.prefectures[prefId]?.governorOfficeId : undefined));
+  }
+
+  if (kind === 'peer') {
+    if (info.level === 'central') {
+      return rank === 2
+        ? pickFew(rank2Peers(state, off.id), 2, seed)
+        : pickFew(rank3CentralPeers(state, off.id), 2, seed);
+    }
+    // 地方：只在本辖区内文武互为同级
+    if (info.level === 'dao') {
+      // 道级同僚=本道另一条线的长官 + 本道转运使（低半级、同为户部差遣，非上下级）
+      const dao = daoId ? state.daos[daoId as keyof typeof state.daos] : undefined;
+      const counterpart = line === 'military' ? holderName(state, dao?.civilOfficeId) : holderName(state, dao?.expeditionOfficeId ?? dao?.militaryOfficeId);
+      const pool = [...toTarget(counterpart), ...toTarget(holderName(state, dao?.transportOfficeId))];
+      return pickFew(uniq(pool), 2, seed);
+    }
+    if (info.level === 'prefecture') {
+      if (isJun) {
+        // 知军特例：军无同级文官，报同道其他四级武官（钤辖/都监/知军）1-2 人
+        const pool = prefectureMilOfDao(state, daoId).filter((t) => t.officialId !== off.id);
+        return pickFew(pool, 2, seed);
+      }
+      // 府/州：同僚=本府对应文/武长官
+      const pf = prefId ? state.prefectures[prefId] : undefined;
+      const counterpart = line === 'military' ? holderName(state, pf?.governorOfficeId) : holderName(state, pf?.militaryOfficeId);
+      return toTarget(counterpart);
+    }
+    // 县级：同僚=本县另一条线（知县↔县尉）；代理对象无辖区时为空
+    if (info.countyId) {
+      const c = state.counties[info.countyId];
+      if (c) {
+        const out: RelationTarget[] = [];
+        const otherId = c.magistrateOfficialId || c.magistrateId;
+        // 述职官为知县（文）时，同僚举县尉；为武职代理时，同僚举知县
+        if (info.line === 'civil') {
+          const m = marshalTarget(state, c.id);
+          if (m && m.name !== off.name) out.push(m);
+        } else if (otherId && otherId !== off.id) {
+          const t = countyTarget(state, c.id);
+          if (t) out.push(t);
+        }
+        return out;
+      }
+    }
+    return [];
+  }
+
+  // kind === 'subordinate'
+  if (rank === 1 || rank === 2) {
+    // 二级的下级=三级直属。
+    const out: RelationTarget[] = [];
+    if (off.officeId === 'shangshuling') {
+      ['libu_personnel', 'hubu', 'libu_rites', 'bingbu', 'xingbu', 'gongbu'].forEach((id) => out.push(...toTarget(holderName(state, id))));
+      Object.values(state.daos).forEach((d) => out.push(...toTarget(holderName(state, d.civilOfficeId))));
+    } else if (off.officeId === 'shizhong') {
+      out.push(...toTarget(holderName(state, 'hanlin_xueshi')));
+    } else if (off.officeId === 'zhongshuling') {
+      out.push(...toTarget(holderName(state, 'yushi_zhongcheng')));
+    } else if (RANK2_MIL.has(off.officeId ?? '')) {
+      out.push(...toTarget(holderName(state, 'dianqiansi')));
+      Object.values(state.daos).forEach((d) => {
+        out.push(...toTarget(holderName(state, d.expeditionOfficeId ?? d.militaryOfficeId)));
+      });
+    }
+    return pickFew(uniq(out), 2, seed);
+  }
+  if (rank === 3) {
+    // 三级→本辖区四级，举 1-2 人
+    if (info.level === 'dao') {
+      const pool = line === 'military' ? prefectureMilOfDao(state, daoId) : prefectureGovOfDao(state, daoId);
+      return pickFew(pool, 2, seed);
+    }
+    // 中央三级（六部尚书等）无下辖官员对象
+    return [];
+  }
+  if (rank === 4) {
+    // 四级→本辖区五级，举 1-2 人
+    return pickFew(countiesOfPref(state, prefId, line === 'civil'), 2, seed);
+  }
+  return []; // 五级无下级
+}
+
+function oidIs(off: Official, id: string): boolean { return (off.officeId ?? '') === id; }

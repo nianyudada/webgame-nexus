@@ -1,0 +1,134 @@
+/**
+ * 致仕规则（2026-11-23 用户定版）
+ *
+ * - 三级及以上（rank 1~3）：65 岁起每年递增概率，70 岁必致。
+ *   ramp: 65→10%、66→20%、67→30%、68→40%、69→50%、70→100%（渐进档）
+ * - 三级以下（rank 4~5）：60 岁起每年递增概率，65 岁必致。
+ *   ramp: 60→8%、61→16%、62→24%、63→32%、64→40%、65→100%（渐进档）
+ * - 三师（荣誉虚衔 rank 1）：只有 75 岁仍未去世才触发致仕（75→100%）。
+ * - 观风参议（observer）：不触发致仕；离任仅"任上死亡 / 三年届满换届 / 玩家罢免"。
+ * - 战争豁免：官员任职地（道/州府）正在战事或被占领、且事件未结束前，不触发致仕，不受年龄限制。
+ *
+ * 概率只在跨年（isNewYear）判定一次，非每季重复掷骰。
+ */
+import { GameState, Official } from '../types/game';
+import { classifyForRetirement } from './officialRelations';
+import { SANSHI_TITLES } from './sanshiSystem';
+
+export interface RetirementVerdict {
+  shouldRequest: boolean;
+  reason: 'rank3plus' | 'rank4minus' | 'sanshi' | 'none';
+  age: number;
+  chance: number;
+  mandatory: boolean;
+}
+
+/** 该官员是否处于战争/占领中的任职地（事件结束前一律豁免致仕） */
+export function isStationInWar(state: GameState, off: Official): boolean {
+  const info = classifyForRetirement(off, state);
+  const daoId = info.daoId;
+  const prefId = info.prefId;
+  // 本道有进行中的跨季战事（战事结束前一律豁免）
+  if (daoId && state.campaigns?.some((c) => c.daoId === daoId)) return true;
+  // 任职州府正被异族占领（收复前一律豁免）
+  if (prefId && state.prefectures[prefId]?.occupiedBy) return true;
+  return false;
+}
+
+/** 是否三师出身（在册虚衔，或已起复但仍按三师致仕线计） */
+export function isSanshiHolder(state: GameState, off: Official): boolean {
+  if (off.honoraryTitle && (SANSHI_TITLES as string[]).includes(off.honoraryTitle)) return true;
+  if (off.restoredFromSanshiTurn !== undefined) return true; // 起复老臣：仍走三师线
+  return (state.sanshi ?? []).some((r) => r.officialId === off.id && !r.restoredTurn);
+}
+
+/** 致仕年龄门槛：普通三师 75，起复后再延 2 年 → 77 */
+export function sanshiRetirementAge(off: Official): number {
+  return off.restoredFromSanshiTurn !== undefined ? 77 : 75;
+}
+
+/**
+ * 计算某官员本年是否应上致仕折。
+ * 只应在跨年（isNewYear）时调用，保证"逐年判定一次"。
+ */
+export function evaluateRetirement(state: GameState, off: Official): RetirementVerdict {
+  const none: RetirementVerdict = { shouldRequest: false, reason: 'none', age: off.age, chance: 0, mandatory: false };
+  if (off.status !== 'active') return none;
+
+  const info = classifyForRetirement(off, state);
+
+  // 观风参议：不入致仕序列（死亡/换届/罢免是唯一离任途径）
+  if (info.sphere === 'observer') return none;
+
+  // 战争豁免：不受年龄限制，事件结束前绝不触发
+  if (isStationInWar(state, off)) return none;
+
+  // 三师：75 岁触发；危难起复者再延 2 年（77 岁）
+  if (isSanshiHolder(state, off)) {
+    const threshold = sanshiRetirementAge(off);
+    if (off.age < threshold) return none;
+    return { shouldRequest: true, reason: 'sanshi', age: off.age, chance: 1, mandatory: true };
+  }
+
+  if (info.rank <= 3) {
+    // 三级及以上：65 起，70 必致
+    if (off.age < 65) return none;
+    if (off.age >= 70) return { shouldRequest: true, reason: 'rank3plus', age: off.age, chance: 1, mandatory: true };
+    const chance = (off.age - 65 + 1) * 0.1; // 65:0.1 ... 69:0.5
+    return { shouldRequest: true, reason: 'rank3plus', age: off.age, chance, mandatory: false };
+  }
+
+  // 三级以下：60 起，65 必致
+  if (off.age < 60) return none;
+  if (off.age >= 65) return { shouldRequest: true, reason: 'rank4minus', age: off.age, chance: 1, mandatory: true };
+  const chance = (off.age - 60 + 1) * 0.08; // 60:0.08 ... 64:0.40
+  return { shouldRequest: true, reason: 'rank4minus', age: off.age, chance, mandatory: false };
+}
+
+/**
+ * 致仕折文案：按规则来源给不同称谓，二级官员附"擢为三公"自选选项。
+ */
+export function buildRetirementMemorial(
+  state: GameState,
+  off: Official,
+  verdict: RetirementVerdict,
+  turn: number,
+  availableSanshiTitles: string[],
+): import('../types/game').Memorial {
+  const isRank2 = classifyForRetirement(off, state).rank === 2;
+  const styleNote =
+    verdict.reason === 'sanshi'
+      ? `臣犬马之齿已及${sanshiRetirementAge(off) === 77 ? '七十七' : '七十五'}，精神不逮，久忝荣养之列，恐负朝廷优礼，谨乞骸骨，归老林下。`
+      : verdict.mandatory
+      ? `臣年已${off.age}，受力就衰，依制当致仕归乡。犬马之力已竭，伏乞陛下恩准，赐半俸以终余年。`
+      : `臣年已${off.age}，精力渐衰，恐误公事，依制恳请致仕归乡，伏乞陛下恩准。`;
+  const choices: import('../types/game').MemorialChoice[] = [
+    { id: 'allow_retire', label: '准请致仕，赐半俸终老', costEnergy: 1, hint: '体面离任并腾出岗位，派系好感上升', style: 'primary' },
+    { id: 'retain', label: '下诏挽留继续任事', costEnergy: 1, hint: '留住熟手，然年老体衰且阻塞后进（隐性降效）', style: 'secondary' },
+  ];
+  // 二级官员（rank 2）：挽留之外，另可擢为三公以备顾问，延缓其致仕；具体官名由玩家自选。
+  if (isRank2 && availableSanshiTitles.length > 0) {
+    availableSanshiTitles.forEach((title) => {
+      choices.push({
+        id: `promote_sanshi:${title}`,
+        label: `不准致仕。擢为${title}，侍朕论道，赞襄国猷，毋辞。`,
+        costEnergy: 1,
+        hint: '清其原职、虚其权而优其禄；保留顾问之益，阻塞后进之弊仍在',
+        style: 'primary',
+      });
+    });
+  }
+  return {
+    id: `mem_ret_${turn}_${off.id}`,
+    turn,
+    kind: 'retirement_request',
+    title: `${off.officeLabel}${off.name}${verdict.reason === 'sanshi' ? '乞休' : '乞骸骨请致仕'}折`,
+    senderName: off.name,
+    senderOffice: off.officeLabel,
+    senderFaction: off.faction,
+    targetOfficialId: off.id,
+    body: `臣${off.name}谨奏：${styleNote}`,
+    resolved: false,
+    choices,
+  };
+}
