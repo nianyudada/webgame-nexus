@@ -14,6 +14,7 @@ import {
   ACTIVE_DEBATE_EVENTS, ActiveDebateDef, ActiveChoice, getActiveDebateEvent,
 } from '../data/activeDebateEventsData';
 import { resolveSeat } from './debateEvents';
+import { tuituiOfficeLabel } from './officeLabel';
 import { judgeAllStances, stanceSpeechLines } from './factionStanceAI';
 import { noteIdeologyTagStanceTrend } from './factionStanceTrend';
 import { mentorDebateNote } from './mentorNetwork';
@@ -101,7 +102,7 @@ export function buildActiveDebate(state: GameState, ev: ActiveDebateDef): CourtD
     proposalFull: ev.briefFull,
     proposal: ev.briefShort,
     proposerName: proposer?.name ?? '主议官',
-    proposerOffice: proposer?.officeLabel ?? ev.proposerSeat,
+    proposerOffice: proposer?.officeLabel ?? tuituiOfficeLabel(state, ev.proposerSeat),
     requestedSilver: 0,
     stanceTag: ev.module,
     stanceOverlay: mentorNote ? `${baseOverlay}${mentorNote}` : baseOverlay,

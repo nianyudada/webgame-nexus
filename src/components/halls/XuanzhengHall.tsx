@@ -14,6 +14,8 @@ import { CENTRAL_OFFICES, FACTION_META, getQualitativeLoyalty } from '../../core
 import { isXuanzhengMemorial } from '../../core/data/memorialRouting';
 import { AdditionalTaxId, CentralOfficeId, CourtDebate, CourtQuestionId, DaoId, GameState, MinistryId, NationalPolicyId, TuituiTarget } from '../../core/types/game';
 import { NATIONAL_POLICY_TEXT, nationalPolicyLine } from '../../core/engine/nationalPolicy';
+import { effectiveAppraisalStrictness } from '../../core/engine/governanceAppraisal';
+import { formatYear } from '../../core/utils/chrono';
 import { activeDebateUsedThisSeason } from '../../core/engine/activeDebateSystem';
 import { getMinistryEfficiency, MINISTRY_ORDERS, SIX_MINISTRIES } from '../../core/engine/ministrySystem';
 import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
@@ -57,8 +59,8 @@ interface XuanzhengHallProps {
   onResolveNationalPolicy?: (choice: NationalPolicyId | null) => void;
   /** 三法司定罪折裁决（弹劾案在刑狱页就地定罪） */
   onResolveImpeachmentVerdict?: (caseId: string, choiceId: string) => void;
-  /** 外部请求跳转的子视图（如结算框确认后跳到大朝会 / 顶栏久缺角标跳到铨政） */
-  focusSubView?: 'grandCourt' | 'debate' | 'impeachments' | 'vacancies' | null;
+  /** 外部请求跳转的子视图（结算框跳大朝会 / 顶栏久缺角标跳铨政 / 侧栏常驻树点视图） */
+  focusSubView?: XuanzhengSubView | null;
   focusToken?: number;
 }
 
@@ -68,6 +70,26 @@ const COURT_OFFICE_GROUPS: { title: string; ids: CentralOfficeId[] }[] = [
   { title: '监察与文教', ids: ['yushi_zhongcheng', 'hanlin_xueshi', 'zongzheng_qing', 'dasinong_qing'] },
   { title: '豪强列席（观风参议 · 无实权）', ids: ['guanfeng_1', 'guanfeng_2', 'guanfeng_3'] },
 ];
+
+const TURN_SEASONS = ['春', '夏', '秋', '冬'] as const;
+
+function turnPeriodLabel(turn: number): string {
+  const year = Math.max(1, Math.floor((turn - 1) / 4) + 1);
+  return `${formatYear(year)}${TURN_SEASONS[(turn - 1) % 4] ?? ''}`;
+}
+
+/** 朝班公问区展示当前殿最政策档位与三年窗口；旧档无窗口字段时按旧例显示。 */
+function appraisalPolicyLineOf(state: GameState): string {
+  const strictness = effectiveAppraisalStrictness(state);
+  const label = strictness === 'strict' ? '从严' : strictness === 'lenient' ? '从宽' : '仍旧贯';
+  const start = state.appraisalStrictnessStartTurn;
+  const until = state.appraisalStrictnessUntilTurn;
+  if (start === undefined || until === undefined) {
+    return `殿最政策：${label}（旧档未记起讫，沿用旧例）`;
+  }
+  const active = state.turn >= start && state.turn <= until;
+  return `殿最政策：${label}（${turnPeriodLabel(start)}—${turnPeriodLabel(until)}，${active ? '本届适用' : '窗口已过，本届照旧'}）`;
+}
 
 type XuanzhengSubView =
   | 'memorials'
@@ -105,6 +127,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
 }) => {
   const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor };
   const policyLine = nationalPolicyLine(state);
+  const appraisalLine = appraisalPolicyLineOf(state);
   const policyTag = state.nationalPolicy?.id ? NATIONAL_POLICY_TEXT[state.nationalPolicy.id] : '循旧制';
   const [subView, setSubView] = useState<XuanzhengSubView>('memorials');
   const [vacancyShowFilled, setVacancyShowFilled] = useState(false);
@@ -141,7 +164,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
         </div>
       </div>
 
-      <div className="tab-bar">
+      <div className="tab-bar hall-viewbar">
         <button type="button" onClick={() => setSubView('memorials')} className={tabClass('memorials')}>
           <ScrollText className="w-3.5 h-3.5 shrink-0" />
           面议军国（{pendingMemorialCount}）
@@ -263,6 +286,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
               onAsk={onAskGrandCourt}
               onDecision={onResolveGrandCourt}
               policyLine={policyLine}
+              appraisalPolicyLine={appraisalLine}
               onNationalPolicyChoice={onResolveNationalPolicy}
             />
             {(state.annualArchive?.length ?? 0) > 0 && (

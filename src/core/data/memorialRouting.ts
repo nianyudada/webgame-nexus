@@ -112,12 +112,15 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   county_recommendation: 13,
   county_impeachment: 12.5,
   recommendation_neglect: 12.2, // 道府怠于荐才风闻折：紫宸殿优先于县级弹劾
-  county_promotion: 13.5,
   court_event: 14,
   routine_ministry: 15,
   tuntian_report: 15,
   tuntian_deploy: 15.2, // 镇军移屯实边折：紧随屯田比例折之后
   appraisal_report: 16,
+  appraisal_censure: 16.1,   // v2.2 劾处折紧随优叙折
+  courtier_appraisal: 16.2,  // v2.2 近臣考课小折
+  rotation_report: 16.3,     // v2.1 秩满当迁折（补齐优先级）
+  merit_displacement: 16.4,  // v2.1 优等腾阙折：随考课三折之后
   retirement_request: 17,
   mourning_notice: 17,
   royal_naming: 18,
@@ -143,7 +146,6 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   guanfeng_recommendation: '观风荐举',
   county_recommendation: '县官举荐',
   county_impeachment: '弹劾知县',
-  county_promotion: '秩满请升',
   mutual_impeachment: '文武互劾',
   crisis_event: '朝堂急变',
   campaign_settlement: '边战凯旋',
@@ -154,7 +156,11 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   paired_vacancy_emergency: '文武并缺急递',
   mourning_notice: '丁忧请辞',
   retirement_request: '乞骸致仕',
-  appraisal_report: '吏部考课',
+  appraisal_report: '吏部优叙',
+  appraisal_censure: '吏部劾处',
+  courtier_appraisal: '近臣考课',
+  rotation_report: '秩满当迁',
+  merit_displacement: '优等腾阙',
   court_event: '朝政议事',
   royal_naming: '宗室赐名',
   minister_shiyi: '辅臣议谥',

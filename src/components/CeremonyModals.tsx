@@ -204,6 +204,11 @@ export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onName
             <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]">
               <div className="text-[11px] text-[var(--color-ink-muted)]">本季田赋征粮</div>
               <div className="font-mono text-sm text-[var(--color-ink)] mt-1">{formatGrain(next.lastSeasonGrainRevenue ?? 0)}</div>
+              {(next.lastSeasonOfficialSalaryGrain ?? 0) > 0 && (
+                <div className="text-[10px] text-[var(--color-ink-muted)] mt-1">
+                  其中禄米折俸支 {formatGrain(next.lastSeasonOfficialSalaryGrain!)}
+                </div>
+              )}
             </div>
             <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]">
               <div className="text-[11px] text-[var(--color-ink-muted)]">本季支出</div>
@@ -220,6 +225,11 @@ export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onName
               {(next.stipendArrears ?? 0) > 0 && (
                 <div className="text-[11px] text-[var(--color-ink-muted)] mt-1">
                   宗室欠禄 {formatSilver(next.stipendArrears!)}
+                </div>
+              )}
+              {(next.officialSalaryArrears ?? 0) > 0 && (
+                <div className="text-[11px] text-[var(--color-cinnabar)] mt-1">
+                  官俸积欠 {formatSilver(next.officialSalaryArrears!)}
                 </div>
               )}
             </div>

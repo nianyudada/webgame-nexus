@@ -27,6 +27,7 @@ interface SettingsModalProps {
   muted: boolean;
   onToggleMute: () => void;
   onToggleHideNoDoubt?: (value: boolean) => void;
+  onToggleDetailAppraisalReview?: (value: boolean) => void;
   onSaveAutoNow?: () => void;
   onOpenAnnals?: () => void;
   onLoadState: (state: GameState) => void;
@@ -48,6 +49,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   muted,
   onToggleMute,
   onToggleHideNoDoubt,
+  onToggleDetailAppraisalReview,
   onSaveAutoNow,
   onOpenAnnals,
   onLoadState,
@@ -64,6 +66,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   useEscapeClose(onClose);
 
   const hideNoDoubt = currentState?.settings.hideNoDoubtSummon ?? false;
+  const detailAppraisalReview = currentState?.detailAppraisalReview === true;
 
   const handleSaveNowClick = () => {
     if (!onSaveAutoNow) return;
@@ -216,6 +219,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     进入朝局后可在此调整紫宸殿召见筛选等局内偏好。
                   </p>
                 )}
+
+                {currentState && onToggleDetailAppraisalReview ? (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2 border-t border-[rgba(31,28,24,0.1)]">
+                    <div>
+                      <div className="text-sm font-medium text-[var(--color-ink)]">
+                        优叙详审（考课高分无阙亦呈折）
+                      </div>
+                      <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
+                        默认关闭：上上/上中若无实阙可迁，吏部后台记名加俸留任，不占奏折名额；
+                        开启后此类官员也进入优叙折，由你亲手敲定。当前：
+                        <span className="font-medium text-[var(--color-ink)] ml-1">
+                          {detailAppraisalReview ? '已开启' : '已关闭'}
+                        </span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onToggleDetailAppraisalReview(!detailAppraisalReview)}
+                      className={`btn-base btn-md ${detailAppraisalReview ? 'btn-accent' : 'btn-secondary'}`}
+                    >
+                      {detailAppraisalReview ? '关闭详审' : '开启详审'}
+                    </button>
+                  </div>
+                ) : null}
               </section>
 
               {/* Quick Actions */}

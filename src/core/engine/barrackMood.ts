@@ -12,6 +12,7 @@
  */
 import { GameState, ImperialGuardState } from '../types/game';
 import { clampP2Modifier, P2_FLAGS } from './p2Modifiers';
+import { eunuchGuardSecuritySource } from './factionEntrenchment';
 
 export type BarrackMood = 'disciplined' | 'idle' | 'nobleCrowded';
 
@@ -133,7 +134,8 @@ export function clampedBarrackCombat(state: GameState): number {
   return clampP2Modifier('guardCombat', barrackCombatModifier(state));
 }
 export function clampedBarrackSecurity(state: GameState): number {
-  return Math.round(clampP2Modifier('guardSecurity', barrackSecurityModifier(state)));
+  // 宦官坐大压低宫城安全，与营伍风气一并经 guardSecurity 通道钳位。
+  return Math.round(clampP2Modifier('guardSecurity', barrackSecurityModifier(state), eunuchGuardSecuritySource(state)));
 }
 
 /** 定性档位文案，不露内部漂移分。 */

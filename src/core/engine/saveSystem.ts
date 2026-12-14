@@ -3,6 +3,7 @@ import { GameState, SaveEnvelope, SaveSummary } from '../types/game';
 import { migrateDeficitLedger, migrateEconomyScale } from './economyScale';
 import { migratePopulationScale } from './populationScaleMigration';
 import { migrateTransportOffices } from './transportMigration';
+import { migrateCensorOffices } from './censorMigration';
 import { migrateCountyMarshals } from './countyMarshalMigration';
 import { migratePredecessorElder } from './predecessorElderMigration';
 import { migrateSanshiRestore } from './sanshiRestoreMigration';
@@ -97,6 +98,8 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
   // 2026-12-05：开发态在迁移前留一份快照，迁移后只记录"补了哪些字段"；正式版不快照、不记日志。
   const migrationBefore = snapshotForMigration(obj.state);
   const migrated = migratePopulationScale(migrateTransportOffices(migrateEconomyScale(obj.state as GameState)));
+  // v2.0：补建七道监察御史槽位（须在官员实体迁移前，避免被卷宗清洗覆盖 label）
+  migrateCensorOffices(migrated);
   ensureImperialGuard(migrated);
   migrateCountyMarshals(migrated);
   migratePredecessorElder(migrated);

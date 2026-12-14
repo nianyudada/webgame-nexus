@@ -101,6 +101,24 @@ export function migrateOfficeLabels(state: GameState): number {
   }
   state.currentAudits?.forEach((a) => { const v = cleanDerived(a.officeLabel); if (v !== a.officeLabel) { a.officeLabel = v; fixed++; } });
 
+  // 2026-12-12：廷议上奏人官衔的裸槽位 ID（如 hubu / dao:xxx:civil）译回中文。
+  // 中央槽位 ID 不匹配 isSlotIdLabel，需单独判断 CENTRAL_OFFICES / chenghuangsi。
+  const cleanProposerOffice = (label: string | null | undefined): string | null | undefined => {
+    if (!label) return label;
+    if (isSlotIdLabel(label) || label in CENTRAL_OFFICES || label === 'chenghuangsi') {
+      const v = tuituiOfficeLabel(state, label);
+      return v || label;
+    }
+    return label;
+  };
+  const cleanDebate = (d: { proposerOffice?: string } | null | undefined) => {
+    if (!d) return;
+    const v = cleanProposerOffice(d.proposerOffice);
+    if (typeof v === 'string' && v !== d.proposerOffice) { d.proposerOffice = v; fixed++; }
+  };
+  cleanDebate(state.courtDebate);
+  state.pendingDebates?.forEach((d) => cleanDebate(d));
+
   // 2026-12-10：文本固化类泄漏——ID 已被拼进 senderOffice / 正文 / 报告文本。
   // 用正则把文本中任何形如 pf:xxx:gov / dao:xxx:civil 的槽位 ID 就地译成中文；幂等、零 rng。
   const SLOT_ID_IN_TEXT = /(?:pf|dao):[^:：\s，。；、（）()]+:[A-Za-z]+/g;

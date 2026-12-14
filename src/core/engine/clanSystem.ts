@@ -194,6 +194,61 @@ export function applyClanReaction(
 }
 
 /**
+ * 后族精确判定（替代旧「派系相同即后族」的过宽口径，2026-12-12）。
+ * 后族 = 册立时选定的后妃之父（ConsortClan.fatherOfficialId）及其同族成员（clanId 相同）。
+ * 不构成同族的同派系官员、仅泛同姓者一律不算后族。
+ * 旧档无 fatherOfficialId 时回退为「在世后妃的同姓近亲」不再可用——为避免误伤，
+ * 旧档一律视为无后族成员（禁任红线不触发），待读档后首次册立后妃写入父亲字段即恢复。
+ */
+export function isConsortClanMember(state: GameState, official: Official | null | undefined): boolean {
+  if (!official) return false;
+  const clans = Object.values(state.consortClans ?? {});
+  if (clans.length === 0) return false;
+  const liveConsortIds = new Set(state.consorts.filter((c) => c.alive).map((c) => c.id));
+  for (const clan of clans) {
+    if (!liveConsortIds.has(clan.consortId)) continue;
+    const fatherId = clan.fatherOfficialId;
+    if (!fatherId) continue; // 旧档无父亲锚点：不判定，避免泛化误伤
+    const father = state.officials[fatherId];
+    // 父亲本人即后族
+    if (fatherId === official.id) return true;
+    if (father) {
+      // 同族（clanId 相同）成员即后族：父 + 兄弟 + 子嗣等家族图谱内的人
+      if (father.clanId && father.clanId === official.clanId) return true;
+      // 亲属链兜底（旧档 clanId 可能缺失）：fatherId / siblingIds / childrenIds 直系与手足
+      if (official.fatherId === fatherId) return true;
+      if (father.fatherId && father.fatherId === official.id) return true;
+      if (father.siblingIds?.includes(official.id)) return true;
+      if (father.childrenIds?.includes(official.id)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 为一位新册后妃确定父亲：从在册官员中取与该后妃同姓者，按确定性规则挑选（不消费 RNG）。
+ * 优先同族派系且年长者；取其家族 clanId 供 isConsortClanMember 精确识别。
+ * 返回 fatherOfficialId；无同姓在册官员时返回 undefined（该后族暂无父亲锚点，不触发禁任）。
+ */
+export function designateConsortFather(state: GameState, consortName: string, familyFaction: FactionId): string | undefined {
+  const surname = extractSurname(consortName);
+  const candidates = Object.values(state.officials).filter((o) => {
+    if (o.status === 'dead') return false;
+    return extractSurname(o.name) === surname;
+  });
+  if (candidates.length === 0) return undefined;
+  // 确定性排序：同派系优先 → 年龄长者优先 → id 字典序；全程不消费 RNG
+  candidates.sort((a, b) => {
+    const fa = a.faction === familyFaction ? 1 : 0;
+    const fb = b.faction === familyFaction ? 1 : 0;
+    if (fa !== fb) return fb - fa;
+    if (b.age !== a.age) return b.age - a.age;
+    return a.id.localeCompare(b.id);
+  });
+  return candidates[0].id;
+}
+
+/**
  * 将一名新入仕官员挂到父祖家族：写父祖链、父ID、家族归属，并双向挂接父的childrenIds与家族成员表。
  * 用于恩荫奏请入池、荫子补入候补池等运行时新增官员的场景。
  */

@@ -1,7 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeMorale, getQualitativeSecurity, getQualitativeArmyMorale, getShortMoraleLabel } from '../core/data/staticData';
 import { displayStationedTroops } from '../core/data/prefectureTroops';
 import { hasTerritory, isZoneInEmpire, isZoneReachable, ZONE_TERRITORY_SPECS } from '../core/data/zoneAdjacency';
+import {
+  MapPt,
+  ZONE_COORDS,
+  fractureEdge,
+  fractureClosedLoop,
+  buildClosedPolygonFromEdges,
+  buildOpenPolylineFromEdges,
+  buildZoneTerritoryPaths,
+  mapHash,
+  buildCountyCells,
+} from '../core/data/mapGeometry';
 import { DaoId, FrontierFactionId, FrontierZone, GameState } from '../core/types/game';
 import { formatSilver } from '../core/engine/economyScale';
 import { MemoTarget } from '../core/engine/memoNotes';
@@ -21,102 +32,103 @@ interface StrategicMapProps {
   onOpenMemo?: (target: MemoTarget) => void;
 }
 
-type Pt = readonly [number, number];
+type Pt = MapPt;
 type RiverNode = readonly [number, number, number]; // [x, y, halfWidth]
 
+/** v2.3 舆图视图模式：总览（全要素）/ 版籍（民政县界）/ 战守（边备战线） */
+type MapViewMode = 'overview' | 'census' | 'war';
+type MapFocus =
+  | { kind: 'all' }
+  | { kind: 'dao'; daoId: DaoId }
+  | { kind: 'prefecture'; pfId: string; daoId: DaoId }
+  | { kind: 'zone'; zoneId: string };
+
+const MAP_VIEW_MODES: ReadonlyArray<{ id: MapViewMode; label: string; hint: string }> = [
+  { id: 'overview', label: '总览舆图', hint: '全要素并陈，纵览七道与三方边疆' },
+  { id: 'census', label: '版籍舆图', hint: '点选府州放大，尽览辖内县界与田赋民情' },
+  { id: 'war', label: '战守舆图', hint: '突出长城关隘、边军分防与进军战线' },
+];
+
+/** 各视图内嵌凡例项（label + 图元种类），随视图切换，避免全要素堆叠。 */
+type LegendKind = 'swatch' | 'line' | 'dot' | 'oval' | 'diamond' | 'wave' | 'mountain' | 'hatch';
+interface LegendItem { label: string; kind: LegendKind; color?: string }
+const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
+  overview: [
+    { label: '京师 / 治所', kind: 'diamond', color: '#9E2A2B' },
+    { label: '七道竖牌', kind: 'oval' },
+    { label: '府州军界', kind: 'line', color: '#54483A' },
+    { label: '江河湖海', kind: 'wave' },
+    { label: '九边长城', kind: 'line', color: '#584836' },
+    { label: '笔架叠峰', kind: 'mountain' },
+    { label: '未通之地', kind: 'swatch', color: 'rgba(120,116,104,0.18)' },
+    { label: '敌境 / 新附', kind: 'swatch', color: 'rgba(146,96,58,0.26)' },
+  ],
+  census: [
+    { label: '府州军界', kind: 'line', color: '#54483A' },
+    { label: '县级政区界', kind: 'hatch', color: '#8A6A3C' },
+    { label: '县治点', kind: 'dot', color: '#9E2A2B' },
+    { label: '附郭 / 高赋县', kind: 'dot', color: '#8A6A3C' },
+    { label: '田赋 / 民情小注', kind: 'mountain' },
+    { label: '江河湖海', kind: 'wave' },
+    { label: '本道治所', kind: 'oval' },
+  ],
+  war: [
+    { label: '九边锯齿长城', kind: 'line', color: '#584836' },
+    { label: '玄朔关 / 隘口', kind: 'diamond', color: '#2B5B4E' },
+    { label: '边军据点', kind: 'dot', color: '#4F483E' },
+    { label: '交战 / 陷落', kind: 'dot', color: '#9E2A2B' },
+    { label: '羁縻 / 新附', kind: 'dot', color: '#2B5B4E' },
+    { label: '进军路线', kind: 'line', color: '#9E2A2B' },
+    { label: '域外未通之地', kind: 'swatch', color: 'rgba(120,116,104,0.18)' },
+  ],
+};
+
 /**
- * 确定性 3 层分形折线生成器（较原先 2 层细分顶点密度加倍）：
- * 将相邻两点按 3 层中点随机法向偏移细分为高度曲折繁复的古地图齿状疆界/海岸线，
- * 始终严格锁定首尾端点坐标，确保所有共享边正逆向完全咬合（零缝隙、零重叠）。
+ * v2.5 图层语义分层：宣纸底图恒显，民政 civil 与军政 military 按视图主次显隐。
+ * 府州多边形始终全显作空间定位，只淡化其附属指标，避免战守视图失去坐标感。
  */
-function fractureEdge(
-  pts: readonly Pt[],
-  seed: number,
-  roughness = 0.24,
-  iterations = 3
-): Pt[] {
-  if (pts.length < 2) return [...pts];
+type SemanticLayer = 'civil' | 'military';
+const LAYER_OPACITY: Record<MapViewMode, Record<SemanticLayer, number>> = {
+  overview: { civil: 1, military: 1 },
+  census: { civil: 1, military: 0.14 },
+  war: { civil: 0.14, military: 1 },
+};
+const MOUNTAIN_OPACITY: Record<MapViewMode, number> = {
+  overview: 1,
+  census: 0.45,
+  war: 0.28,
+};
 
-  let current: Pt[] = pts.map((p) => [p[0], p[1]] as Pt);
-  let state = seed >>> 0;
-  const nextRand = () => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return (state / 4294967296) * 2 - 1; // [-1, 1]
-  };
+/** 下钻缩放补偿：zoom 为相对全域的倍率，收敛系数让文字/线宽在屏幕上保持可读。 */
+function inkCompensation(animatedVb: string): number {
+  const parts = animatedVb.split(' ').map(Number);
+  const w = parts[2] || 1080;
+  return Math.min(1, 2 / (1080 / w));
+}
 
-  for (let iter = 0; iter < iterations; iter++) {
-    const scale = roughness * Math.pow(0.64, iter);
-    const nextPts: Pt[] = [current[0]];
-    for (let i = 0; i < current.length - 1; i++) {
-      const [x1, y1] = current[i];
-      const [x2, y2] = current[i + 1];
-      const dx = x2 - x1;
-      const dy = y2 - y1;
-      const len = Math.hypot(dx, dy);
-      if (len < 3.0) {
-        nextPts.push(current[i + 1]);
-        continue;
-      }
-      const along = 0.5 + nextRand() * 0.12;
-      const mx = x1 + dx * along;
-      const my = y1 + dy * along;
-      const nx = -dy / len;
-      const ny = dx / len;
-      const disp = nextRand() * len * scale;
-      nextPts.push([Number((mx + nx * disp).toFixed(1)), Number((my + ny * disp).toFixed(1))]);
-      nextPts.push(current[i + 1]);
-    }
-    current = nextPts;
+/** 单个视图的 SVG viewBox（下钻时放大到目标矩形，留 6% 页边）。 */
+function focusViewBox(focus: MapFocus, state: GameState): string {
+  if (focus.kind === 'all') return '0 0 1080 680';
+  if (focus.kind === 'dao') {
+    const meta = DAO_OUTLINE_META[focus.daoId];
+    if (!meta) return '0 0 1080 680';
+    const x = meta.ovalX - 118;
+    const y = meta.ovalY - 92;
+    return `${x} ${y} 236 184`;
   }
-
-  return current;
-}
-
-/**
- * 封闭环分形折线生成器（用于湖泊、海岛等非共边轮廓）
- */
-function fractureClosedLoop(
-  pts: readonly Pt[],
-  seed: number,
-  roughness = 0.24,
-  iterations = 3
-): string {
-  if (pts.length < 3) return '';
-  const closed = [...pts, pts[0]];
-  const fractured = fractureEdge(closed, seed, roughness, iterations);
-  const body = fractured.slice(0, -1);
-  return `M ${body[0][0]} ${body[0][1]} ${body.slice(1).map((p) => `L ${p[0]} ${p[1]}`).join(' ')} Z`;
-}
-
-function buildPolylineCommands(pts: readonly Pt[], includeMove = false): string {
-  if (pts.length === 0) return '';
-  const cmds: string[] = [];
-  if (includeMove) {
-    cmds.push(`M ${pts[0][0]} ${pts[0][1]}`);
+  if (focus.kind === 'prefecture') {
+    const spec = PREFECTURE_SPECS.find((s) => s.id === focus.pfId);
+    if (!spec) return '0 0 1080 680';
+    return `${spec.cx - 52} ${spec.cy - 42} 104 84`;
   }
-  for (let i = 1; i < pts.length; i++) {
-    cmds.push(`L ${pts[i][0]} ${pts[i][1]}`);
-  }
-  return cmds.join(' ');
+  const coord = ZONE_COORDS[focus.zoneId];
+  if (!coord) return '0 0 1080 680';
+  return `${coord.x - 96} ${coord.y - 76} 192 152`;
 }
 
-function buildClosedPolygonFromEdges(segments: Array<{ pts: readonly Pt[]; reverse?: boolean }>): string {
-  const parts: string[] = [];
-  segments.forEach((seg, idx) => {
-    const ordered = seg.reverse ? [...seg.pts].reverse() : seg.pts;
-    parts.push(buildPolylineCommands(ordered, idx === 0));
-  });
-  parts.push('Z');
-  return parts.join(' ');
-}
-
-function buildOpenPolylineFromEdges(segments: Array<{ pts: readonly Pt[]; reverse?: boolean }>): string {
-  const parts: string[] = [];
-  segments.forEach((seg, idx) => {
-    const ordered = seg.reverse ? [...seg.pts].reverse() : seg.pts;
-    parts.push(buildPolylineCommands(ordered, idx === 0));
-  });
-  return parts.join(' ');
+function viewBoxCenter(vb: string): [number, number, number, number] {
+  const [x, y, w, h] = vb.split(' ').map(Number);
+  return [x, y, w, h];
 }
 
 /**
@@ -1228,32 +1240,7 @@ const MING_MOUNTAIN_CHAINS: MingMountainChain[] = [
 ];
 
 // 三方异族据点与南蛮四大峒坐标及竖排标签错位方向（1080 x 680）
-interface ZonePinSpec {
-  x: number;
-  y: number;
-  labelSide: 'left' | 'right' | 'below';
-}
-
-const ZONE_COORDS: Record<string, ZonePinSpec> = {
-  bd_xuanheyuan: { x: 352, y: 76, labelSide: 'left' },
-  bd_dongying: { x: 452, y: 92, labelSide: 'left' },
-  bd_wall_pass: { x: 420, y: 142, labelSide: 'right' },
-  bd_wangting: { x: 544, y: 52, labelSide: 'right' },
-  bd_baicaoyuan: { x: 646, y: 82, labelSide: 'right' },
-  bd_xiaying: { x: 726, y: 44, labelSide: 'right' },
-  bd_tieyaochuan: { x: 800, y: 96, labelSide: 'right' },
-
-  xr_shazhou: { x: 58, y: 198, labelSide: 'left' },
-  xr_chiling_city: { x: 128, y: 134, labelSide: 'right' },
-  xr_hehuang: { x: 148, y: 224, labelSide: 'left' },
-  xr_chiling_tribe: { x: 96, y: 286, labelSide: 'left' },
-  xr_passes: { x: 204, y: 240, labelSide: 'left' },
-
-  nm_panhu: { x: 268, y: 560, labelSide: 'below' },
-  nm_heishui: { x: 454, y: 576, labelSide: 'below' },
-  nm_leigong: { x: 588, y: 578, labelSide: 'below' },
-  nm_baiyi: { x: 708, y: 562, labelSide: 'below' },
-};
+// 据点像素锚点已迁出至 core/data/mapGeometry.ts（ZONE_COORDS），与领地拼图种子共用同一份坐标。
 
 /**
  * 通用古地图竖排文字组件（逐字精确纵排，支持柔和宣纸护边确保压线亦清晰）
@@ -1383,20 +1370,22 @@ function VerticalOvalCartouche({
   name,
   isCapitalDao,
   isSelected,
+  scale = 1,
 }: {
   x: number;
   y: number;
   name: string;
   isCapitalDao: boolean;
   isSelected: boolean;
+  scale?: number;
 }) {
   const chars = Array.from(name);
-  const ry = Math.max(22, chars.length * 8.2 + 3);
-  const rx = 11.5;
+  const ry = (Math.max(22, chars.length * 8.2 + 3)) * scale;
+  const rx = 11.5 * scale;
   const strokeColor = isSelected ? '#9E2A2B' : isCapitalDao ? '#8E2F2B' : '#4C4236';
   const textColor = isSelected ? '#9E2A2B' : isCapitalDao ? '#8E2F2B' : '#1F1C18';
-  const charStep = 13;
-  const startY = y - ((chars.length - 1) * charStep) / 2 + 4;
+  const charStep = 13 * scale;
+  const startY = y - ((chars.length - 1) * charStep) / 2 + 4 * scale;
 
   return (
     <g>
@@ -1407,17 +1396,17 @@ function VerticalOvalCartouche({
         ry={ry}
         fill={isSelected ? '#FCF5EC' : '#FAF5E8'}
         stroke={strokeColor}
-        strokeWidth={isSelected ? 1.65 : isCapitalDao ? 1.3 : 1.05}
+        strokeWidth={(isSelected ? 1.65 : isCapitalDao ? 1.3 : 1.05) * scale}
       />
       {(isCapitalDao || isSelected) && (
         <ellipse
           cx={x}
           cy={y}
-          rx={rx - 2.1}
-          ry={ry - 2.3}
+          rx={rx - 2.1 * scale}
+          ry={ry - 2.3 * scale}
           fill="none"
           stroke={strokeColor}
-          strokeWidth="0.55"
+          strokeWidth={0.55 * scale}
           strokeOpacity="0.72"
         />
       )}
@@ -1427,7 +1416,7 @@ function VerticalOvalCartouche({
           x={x}
           y={startY + idx * charStep}
           textAnchor="middle"
-          fontSize="11"
+          fontSize={11 * scale}
           fontWeight="700"
           fill={textColor}
           className="font-serif"
@@ -1477,6 +1466,86 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   const [hoveredPfId, setHoveredPfId] = useState<string | null>(null);
   const [localSelectedPfId, setLocalSelectedPfId] = useState<string | null>(null);
   const [showDaoCartouches, setShowDaoCartouches] = useState<boolean>(true);
+  // v2.3 视图与下钻
+  const [viewMode, setViewMode] = useState<MapViewMode>('overview');
+  const [focus, setFocus] = useState<MapFocus>({ kind: 'all' });
+  const [legendOpen, setLegendOpen] = useState<boolean>(true);
+  const [animatedVb, setAnimatedVb] = useState<string>('0 0 1080 680');
+  const vbAnimRef = useRef<number | null>(null);
+
+  // v2.5：视图分层与下钻字号补偿。ink 随 viewBox 动画连续收敛，避免放大后文字爆量。
+  const layerOpacity = LAYER_OPACITY[viewMode];
+  const mountainOpacity = MOUNTAIN_OPACITY[viewMode];
+  const ink = inkCompensation(animatedVb);
+  const fs = (base: number) => Number((base * ink).toFixed(2));
+  const vbOrigin = animatedVb.split(' ').map(Number);
+  // v2.5：分级标签——下钻后只留该层级该看的注记，不再把全域标签硬塞进局部视野。
+  const showStatLabels = focus.kind === 'all' || focus.kind === 'dao';
+  const showWaterLabels = focus.kind === 'all';
+  const showZoneLabels = focus.kind === 'all' || focus.kind === 'zone';
+  const showDaoLabels = focus.kind === 'all' || focus.kind === 'dao';
+  const vbFromRef = useRef<string>('0 0 1080 680');
+
+  const targetVb = focusViewBox(focus, state);
+  useEffect(() => {
+    if (vbAnimRef.current !== null) window.clearTimeout(vbAnimRef.current);
+    const from = vbFromRef.current;
+    const [ax, ay, aw, ah] = viewBoxCenter(from);
+    const [bx, by, bw, bh] = viewBoxCenter(targetVb);
+    if (from === targetVb) {
+      setAnimatedVb(targetVb);
+      return;
+    }
+    const started = performance.now();
+    const duration = 280;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - started) / duration);
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const v = [ax + (bx - ax) * e, ay + (by - ay) * e, aw + (bw - aw) * e, ah + (bh - ah) * e]
+        .map((n) => Number(n.toFixed(2)))
+        .join(' ');
+      setAnimatedVb(v);
+      if (t < 1) vbAnimRef.current = window.setTimeout(() => tick(performance.now()), 16);
+      else vbFromRef.current = targetVb;
+    };
+    vbAnimRef.current = window.setTimeout(() => tick(performance.now()), 16);
+    return () => {
+      if (vbAnimRef.current !== null) window.clearTimeout(vbAnimRef.current);
+    };
+  }, [targetVb]);
+
+  // v2.3 完整县界：按府切分共享边县界，仅在版籍视图府级放大时绘制。
+  const countyGeometry = useMemo(() => {
+    const grouped: Record<string, typeof state.counties[string][]> = {};
+    Object.values(state.counties).forEach((c) => {
+      (grouped[c.prefectureId] ||= []).push(c);
+    });
+    const result: Record<string, Array<{ id: string; name: string; tax: number; type: string; path: string; cx: number; cy: number }>> = {};
+    PREFECTURE_SPECS.forEach((spec) => {
+      const cs = grouped[spec.id] ?? [];
+      if (cs.length === 0) return;
+      const ids = cs.map((c) => c.id);
+      const { paths, anchors } = buildCountyCells(
+        spec.edges,
+        ids,
+        mapHash(`county_${spec.id}`),
+        (pts, seed) => fractureEdge(pts, seed, 0.12, 2)
+      );
+      result[spec.id] = cs.map((c) => {
+        const anchor = anchors[c.id] ?? [spec.cx, spec.cy];
+        return {
+          id: c.id,
+          name: c.name,
+          tax: c.taxBase,
+          type: c.type,
+          path: paths[c.id] ?? '',
+          cx: anchor[0],
+          cy: anchor[1],
+        };
+      });
+    });
+    return result;
+  }, [state.counties]);
 
   const activePfId = selectedPrefectureId ?? localSelectedPfId;
   const inspectedPfId = hoveredPfId ?? activePfId;
@@ -1624,20 +1693,11 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       buildOpenPolylineFromEdges([{ pts: EDGES.ne_wild_ridge }]),
     ];
 
-    // 域外两族领地地块（各据点如我之一州府）；确定性分形闭环，与古地图笔意一致
-    const zoneTerritoryPaths: Record<string, string> = {};
-    Object.entries(ZONE_TERRITORY_SPECS).forEach(([zoneId, spec]) => {
-      const pts: Pt[] = [];
-      const steps = 10;
-      for (let i = 0; i < steps; i++) {
-        const angle = (Math.PI * 2 * i) / steps;
-        pts.push([
-          spec.cx + Math.cos(angle) * spec.rx,
-          spec.cy + Math.sin(angle) * spec.ry,
-        ]);
-      }
-      zoneTerritoryPaths[zoneId] = fractureClosedLoop(pts, spec.seed, 0.16, 2);
-    });
+    // 域外两族领地拼图（v2.3）：按 ZONE_ADJACENCY 拓扑选种子，Voronoi 共享边切成连片区块。
+    // 每条共享边只分形一次、两侧反向引用，故零缝隙；只用局部确定性 RNG，不消费主 RNG。
+    const zoneTerritoryPaths = buildZoneTerritoryPaths(
+      (pts, seed) => fractureEdge(pts, seed, 0.16, 2) as readonly MapPt[]
+    );
 
     // 复杂折线海岛与湖泊
     const islands = [
@@ -1722,6 +1782,29 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     setLocalSelectedPfId(pfId);
     onSelectDao(daoId);
     onSelectPrefecture?.(pfId, daoId);
+    // 版籍视图：点选府州即下钻到该府，展开完整县界；其余视图保留既有点选联动。
+    if (viewMode === 'census') setFocus({ kind: 'prefecture', pfId, daoId });
+  };
+
+  const handleSelectDaoPin = (daoId: DaoId) => {
+    onSelectDao(daoId);
+    if (viewMode === 'census') setFocus({ kind: 'dao', daoId });
+  };
+
+  const handleSelectZonePin = (z: FrontierZone) => {
+    onSelectZone(z);
+    if (viewMode === 'war' && ZONE_COORDS[z.id]) setFocus({ kind: 'zone', zoneId: z.id });
+  };
+
+  const handleViewMode = (mode: MapViewMode) => {
+    setViewMode(mode);
+    setFocus({ kind: 'all' });
+    vbFromRef.current = targetVb;
+  };
+
+  const handleResetView = () => {
+    setFocus({ kind: 'all' });
+    setLocalSelectedPfId(null);
   };
 
   const inspectedPf = inspectedPfId ? state.prefectures[inspectedPfId] : null;
@@ -1735,23 +1818,28 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       ? state.officials[state.localOffices[inspectedPf.militaryOfficeId].holderId!]
       : null;
 
+  // v2.5 下钻详情：县官槽位 ID 与 simulation.countySeatOfficeId 同规则，只读不改状态。
+  const countyOfficerName = (countyId: string, seat: 'magistrate' | 'marshal'): string | null => {
+    const oid = seat === 'marshal' ? `county:${countyId}:marshal` : `county:${countyId}`;
+    const holderId = state.localOffices[oid]?.holderId;
+    return holderId ? state.officials[holderId]?.name ?? null : null;
+  };
+  const drilledCounties = focus.kind === 'prefecture' ? (countyGeometry[focus.pfId] ?? []) : [];
+  const drilledZone = focus.kind === 'zone' ? state.frontierZones[focus.zoneId] : null;
+  const zoneStatusLabel: Record<string, string> = {
+    hostile: '敌对', raided: '侵扰', jimi: '羁縻', annexed: '新附', pacified: '平定',
+  };
+
   return (
     <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.14)] p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h3 className="font-serif text-base font-bold text-[var(--color-ink)]">九州七道二十五府州军舆图</h3>
           <p className="text-xs text-[var(--color-ink-muted)]">
-            全竖排刊刻体例，涵盖七道与二十五府/州/军二级地块；点选任意二级政区察看详数，点选边塞据点或大峒部署出征
+            {MAP_VIEW_MODES.find((m) => m.id === viewMode)?.hint}　·　点选政区/据点可下钻详察，凡例可随时收起
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--color-ink-soft)]">
-          <button
-            type="button"
-            onClick={() => setShowDaoCartouches((v) => !v)}
-            className="px-2 py-0.5 border border-[rgba(31,28,24,0.22)] bg-[var(--color-paper)] hover:border-[var(--color-cinnabar)] text-[var(--color-ink)] transition-colors cursor-pointer"
-          >
-            {showDaoCartouches ? '隐藏道牌（专察府州军）' : '显示七道竖排椭圆牌'}
-          </button>
           <span aria-hidden="true">·</span>
           <span>
             北狄：<strong className={state.frontiers.beidi.threatLevel >= 4 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}>
@@ -1773,10 +1861,49 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         </div>
       </div>
 
+      {/* v2.3 视图切换行（tab-bar 紧跟抬头之下）与下钻返回、道牌开关 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[rgba(31,28,24,0.12)] py-1.5">
+        <div className="tab-bar" role="tablist" aria-label="舆图视图模式">
+          {MAP_VIEW_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="tab"
+              aria-selected={viewMode === m.id}
+              className={`tab-item ${viewMode === m.id ? 'tab-item-active' : ''}`}
+              onClick={() => handleViewMode(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {focus.kind !== 'all' && (
+            <button type="button" className="btn-base btn-sm btn-secondary" onClick={handleResetView}>
+              ↩ 返回全域
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-base btn-sm btn-ghost"
+            onClick={() => setShowDaoCartouches((v) => !v)}
+          >
+            {showDaoCartouches ? '收起道牌' : '显示道牌'}
+          </button>
+          <button
+            type="button"
+            className="btn-base btn-sm btn-ghost"
+            onClick={() => setLegendOpen((v) => !v)}
+          >
+            {legendOpen ? '收起凡例' : '展开凡例'}
+          </button>
+        </div>
+      </div>
+
       <div className="w-full overflow-x-auto">
         <svg
-          viewBox="0 0 1080 680"
-          className="w-full h-auto min-w-[780px] select-none bg-[#EDE5D4] border border-[rgba(31,28,24,0.22)]"
+          viewBox={animatedVb}
+          className="w-full h-auto min-w-[780px] select-none bg-[#EDE5D4] border border-[rgba(31,28,24,0.22)] transition-[view-box] duration-200"
           role="img"
           aria-label="明代全竖排古舆图风格七道二十五府州军与三方边疆战略图"
         >
@@ -1960,7 +2087,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
               : wallZone ? '玄朔关' : '玄朔关址';
             return (
               <g
-                onClick={() => onSelectZone(wallZone ?? GREAT_WALL_PASS_ZONE_TEMPLATE)}
+                onClick={() => handleSelectZonePin(wallZone ?? GREAT_WALL_PASS_ZONE_TEMPLATE)}
                 className="cursor-pointer"
               >
                 <rect
@@ -2017,47 +2144,48 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
             return (
               <g
                 key={`terr_${z.id}`}
-                onClick={reachable ? () => onSelectZone(z) : undefined}
+                opacity={layerOpacity.military}
+                onClick={reachable ? () => handleSelectZonePin(z) : undefined}
                 className={reachable ? 'cursor-pointer' : 'cursor-default'}
               >
                 <path
                   d={pathD}
                   fill={fill}
                   stroke={stroke}
-                  strokeWidth={sel ? 1.7 : 0.9}
+                  strokeWidth={fs(sel ? 1.7 : 0.9)}
                   strokeDasharray={reachable ? undefined : '3.5 3'}
                   strokeLinejoin="miter"
                 />
-                {label && (
+                {label && showZoneLabels && (
                   <VerticalText
                     x={spec.cx}
                     y={spec.cy - 2}
                     text={label.length > 5 ? label.slice(0, 5) : label}
-                    fontSize={8.8}
-                    step={9.6}
+                    fontSize={fs(8.8)}
+                    step={fs(9.6)}
                     fontWeight={inEmpire ? '600' : '500'}
                     fill={inEmpire ? 'rgba(42, 84, 68, 0.88)' : 'rgba(84, 58, 40, 0.82)'}
                     halo
                   />
                 )}
-                {!reachable && !inEmpire && (
+                {!reachable && !inEmpire && showZoneLabels && (
                   <VerticalText
                     x={spec.cx}
                     y={spec.cy - 2}
                     text="未通"
-                    fontSize={8.6}
-                    step={9.4}
+                    fontSize={fs(8.6)}
+                    step={fs(9.4)}
                     fontWeight="400"
                     fill="rgba(112, 106, 94, 0.55)"
                   />
                 )}
-                {inEmpire && (
+                {inEmpire && showZoneLabels && (
                   <VerticalText
                     x={spec.cx + 15}
                     y={spec.cy + 9}
                     text="新附"
-                    fontSize={7.8}
-                    step={8.6}
+                    fontSize={fs(7.8)}
+                    step={fs(8.6)}
                     fill="rgba(42, 84, 68, 0.72)"
                   />
                 )}
@@ -2095,7 +2223,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                       ? 'rgba(130, 56, 48, 0.42)'
                       : 'rgba(84, 72, 58, 0.34)'
                   }
-                  strokeWidth={metrics?.occupiedBy ? 1.1 : isPfSelected ? 1.5 : isPfHovered ? 1.15 : 0.75}
+                  strokeWidth={fs(metrics?.occupiedBy ? 1.1 : isPfSelected ? 1.5 : isPfHovered ? 1.15 : 0.75)}
                   strokeDasharray={isPfSelected || isPfHovered ? undefined : '3.5 2.2'}
                   strokeLinejoin="miter"
                   strokeMiterlimit={3}
@@ -2108,6 +2236,54 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
             );
           })}
 
+          {/* === v2.3 版籍视图：府级下钻后展开辖内完整县界（共享边拼图 + 县治点 + 田赋小注） === */}
+          {viewMode === 'census' && focus.kind === 'prefecture' &&
+            (countyGeometry[focus.pfId] ?? []).map((cty) => {
+              const isFort = cty.type === '寨' || cty.type === '堡';
+              return (
+                <g key={`cty_${cty.id}`} className="cursor-default">
+                  <path
+                    d={cty.path}
+                    fill={isFort ? 'rgba(154,99,36,0.10)' : 'rgba(138,106,60,0.09)'}
+                    stroke="rgba(122, 92, 50, 0.66)"
+                    strokeWidth={fs(0.85)}
+                    strokeLinejoin="miter"
+                  />
+                  {/* 县治点：附郭/高赋县加深；半径随缩放收敛，避免下钻后变成大圆饼 */}
+                  <circle
+                    cx={cty.cx}
+                    cy={cty.cy}
+                    r={fs(cty.tax >= 500 ? 2.6 : 1.9)}
+                    fill={cty.tax >= 500 ? '#8A6A3C' : '#9E2A2B'}
+                    stroke="#FAF7F0"
+                    strokeWidth={fs(0.7)}
+                  />
+                  <text
+                    x={cty.cx + fs(4)}
+                    y={cty.cy - fs(1.5)}
+                    fontSize={fs(7.4)}
+                    fontWeight={cty.tax >= 500 ? '700' : '500'}
+                    fill="#4A3B2A"
+                    style={{ paintOrder: 'stroke', stroke: 'rgba(250,247,240,0.85)', strokeWidth: fs(1.5), strokeLinejoin: 'round' }}
+                  >
+                    {cty.name}
+                  </text>
+                  {!isFort && (
+                    <text
+                      x={cty.cx + fs(4)}
+                      y={cty.cy + fs(6.5)}
+                      fontSize={fs(6.2)}
+                      fontFamily="var(--font-mono)"
+                      fill="#6E5C46"
+                      style={{ paintOrder: 'stroke', stroke: 'rgba(250,247,240,0.85)', strokeWidth: fs(1.3) }}
+                    >
+                      赋 {cty.tax}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+
           {/* === 一级道界轮廓描边层 === */}
           <g className="pointer-events-none">
             {(Object.keys(DAO_OUTLINE_META) as DaoId[]).map((daoId) => {
@@ -2118,7 +2294,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                   d={geometry.daoPaths[daoId]}
                   fill="none"
                   stroke={isSelected ? 'rgba(158, 42, 43, 0.78)' : 'rgba(66, 56, 44, 0.56)'}
-                  strokeWidth={isSelected ? 1.9 : 1.25}
+                  strokeWidth={fs(isSelected ? 1.9 : 1.25)}
                   strokeLinejoin="miter"
                   strokeMiterlimit={3}
                 />
@@ -2188,14 +2364,14 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
             )}
 
             {/* 全部河流湖泊竖排题名（严格错开地区文字） */}
-            {WATER_LABELS.map((wl, idx) => (
+            {showWaterLabels && WATER_LABELS.map((wl, idx) => (
               <VerticalText
                 key={idx}
                 x={wl.x}
                 y={wl.y}
                 text={wl.name}
-                fontSize={wl.size ?? 8.2}
-                step={(wl.size ?? 8.2) + 1.4}
+                fontSize={fs(wl.size ?? 8.2)}
+                step={fs((wl.size ?? 8.2) + 1.4)}
                 fill="rgba(64, 94, 86, 0.62)"
                 italic
                 halo
@@ -2203,19 +2379,21 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
             ))}
           </g>
 
-          {/* === 明代笔架叠峰与披麻皴低对比度山脉（山名全竖排） === */}
-          {MING_MOUNTAIN_CHAINS.map((chain, idx) => (
-            <MingMountainGroup key={idx} chain={chain} />
-          ))}
+          {/* === 明代笔架叠峰与披麻皴低对比度山脉（战守视图淡出以突出防线） === */}
+          <g opacity={mountainOpacity} className="pointer-events-none">
+            {MING_MOUNTAIN_CHAINS.map((chain, idx) => (
+              <MingMountainGroup key={idx} chain={chain} />
+            ))}
+          </g>
 
-          {/* === 明代《广舆图》九边锯齿长城与敌台 === */}
-          <g className="pointer-events-none">
+          {/* === 明代《广舆图》九边锯齿长城与敌台（军政层：版籍视图淡出） === */}
+          <g opacity={layerOpacity.military} className="pointer-events-none">
             <path d={geometry.greatWall.wallBandPath} fill="rgba(122, 104, 80, 0.16)" />
             <path
               d={geometry.greatWall.baseLine}
               fill="none"
               stroke="rgba(88, 72, 54, 0.52)"
-              strokeWidth="1.05"
+              strokeWidth={fs(1.05)}
               strokeLinejoin="miter"
               strokeMiterlimit={3}
             />
@@ -2223,13 +2401,13 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
               d={geometry.greatWall.crenellationPath}
               fill="none"
               stroke="rgba(84, 68, 50, 0.62)"
-              strokeWidth="1.0"
+              strokeWidth={fs(1.0)}
               strokeLinejoin="miter"
               strokeMiterlimit={3}
             />
             {geometry.greatWall.towers.map((t, i) => (
               <g key={i} transform={`translate(${t.x.toFixed(1)}, ${t.y.toFixed(1)}) rotate(${t.angle.toFixed(1)})`}>
-                <rect x="-2.1" y="-2.1" width="4.2" height="4.2" fill="#EDE5D4" stroke="rgba(84, 68, 50, 0.65)" strokeWidth="0.9" />
+                <rect x={fs(-2.1)} y={fs(-2.1)} width={fs(4.2)} height={fs(4.2)} fill="#EDE5D4" stroke="rgba(84, 68, 50, 0.65)" strokeWidth={fs(0.9)} />
               </g>
             ))}
           </g>
@@ -2247,17 +2425,17 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
             const isSeat = metrics.isSeat;
 
             const nameChars = Array.from(metrics.name);
-            const nameSize = isCapital ? 10.6 : isFu || isJun ? 9.8 : 9.4;
-            const nameStep = isCapital ? 11.4 : 10.4;
+            const nameSize = fs(isCapital ? 10.6 : isFu || isJun ? 9.8 : 9.4);
+            const nameStep = fs(isCapital ? 11.4 : 10.4);
             const nameTotalH = (nameChars.length - 1) * nameStep;
-            const nameColX = spec.cx + 4.5;
-            const symbolY = spec.cy - nameTotalH / 2 - 8.5;
+            const nameColX = spec.cx + fs(4.5);
+            const symbolY = spec.cy - nameTotalH / 2 - fs(8.5);
 
             // 左列并行竖排小注（传统古籍由右向左读序：右列政区名、左列细字数值）
             // 2026-12-09：民心由数字改 2 字定性（归心/安堵/平顺/浮动/怨沸），左列略左移并缩字距以免与政区名挤压。
-            const statColX = spec.cx - 12.2;
-            const statStep = 7.6;
-            const statStartY = spec.cy - 1.5 * statStep + 2.2;
+            const statColX = spec.cx - fs(12.2);
+            const statStep = fs(7.6);
+            const statStartY = spec.cy - 1.5 * statStep + fs(2.2);
             const statRows = [
               { text: metrics.statRow1Label, isVal: false },
               { text: metrics.statRow1Val, isVal: true },
@@ -2268,6 +2446,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
             return (
               <g
                 key={`pf_lbl_${spec.id}`}
+                opacity={viewMode === 'war' ? 0.5 : 1}
                 onClick={() => handleClickPrefecture(spec.id, spec.daoId)}
                 onMouseEnter={() => setHoveredPfId(spec.id)}
                 onMouseLeave={() => setHoveredPfId(null)}
@@ -2324,8 +2503,8 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                   </g>
                 )}
                 {isSeat && !isOccupied && !isCapital && (
-                  <g transform={`translate(${spec.cx - 10}, ${spec.cy + 12})`} className="pointer-events-none">
-                    <text fontSize="7.4" fontFamily="var(--font-serif)" fill="#9E2A2B" style={{ paintOrder: 'stroke', stroke: '#FAF5E8', strokeWidth: 1.4 }}>治</text>
+                  <g transform={`translate(${spec.cx - fs(10)}, ${spec.cy + fs(12)})`} className="pointer-events-none">
+                    <text fontSize={fs(7.4)} fontFamily="var(--font-serif)" fill="#9E2A2B" style={{ paintOrder: 'stroke', stroke: '#FAF5E8', strokeWidth: fs(1.4) }}>治</text>
                   </g>
                 )}
 
@@ -2341,14 +2520,14 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                   halo
                 />
 
-                {/* 左列：竖排双项实时数值小注（赋/民 或 戍/城） */}
-                {statRows.map((row, idx) => (
+                {/* 左列：竖排双项实时数值小注（赋/民 或 戍/城）；下钻后按层级收敛，不再刷屏 */}
+                {showStatLabels && statRows.map((row, idx) => (
                   <text
                     key={idx}
                     x={statColX}
                     y={statStartY + idx * statStep}
                     textAnchor="middle"
-                    fontSize={row.isVal ? '6.3' : '6.8'}
+                    fontSize={fs(row.isVal ? 6.3 : 6.8)}
                     fontWeight={row.isVal ? '600' : '500'}
                     fill={
                       metrics.alertLow && idx >= 2
@@ -2361,7 +2540,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     style={{
                       paintOrder: 'stroke',
                       stroke: 'rgba(245, 238, 222, 0.78)',
-                      strokeWidth: 1.8,
+                      strokeWidth: fs(1.8),
                       strokeLinejoin: 'round',
                     }}
                   >
@@ -2373,7 +2552,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
           })}
 
           {/* === 七道竖排椭圆道名牌（置于二级地块交汇处，严格错开府州军） === */}
-          {showDaoCartouches &&
+          {showDaoCartouches && showDaoLabels &&
             (Object.keys(DAO_OUTLINE_META) as DaoId[]).map((daoId) => {
               const meta = DAO_OUTLINE_META[daoId];
               const dao = state.daos[daoId];
@@ -2381,7 +2560,8 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
               return (
                 <g
                   key={`dao_oval_${daoId}`}
-                  onClick={() => onSelectDao(daoId)}
+                  opacity={layerOpacity.civil}
+                  onClick={() => handleSelectDaoPin(daoId)}
                   className="cursor-pointer"
                 >
                   <VerticalOvalCartouche
@@ -2390,14 +2570,15 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     name={dao.name}
                     isCapitalDao={daoId === 'jingji'}
                     isSelected={isSelected}
+                    scale={ink}
                   />
                   {dao.disaster && (dao.disasterReported || dao.disasterVerified) && (
                     <VerticalText
-                      x={meta.ovalX + 18}
+                      x={meta.ovalX + fs(18)}
                       y={meta.ovalY}
                       text={`灾${dao.disaster}`}
-                      fontSize={8.5}
-                      step={9.6}
+                      fontSize={fs(8.5)}
+                      step={fs(9.6)}
                       fontWeight="700"
                       fill="#9E2A2B"
                       halo
@@ -2405,11 +2586,11 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                   )}
                   {dao.disaster && dao.disasterConcealed && !dao.disasterVerified && (
                     <VerticalText
-                      x={meta.ovalX + 18}
+                      x={meta.ovalX + fs(18)}
                       y={meta.ovalY}
                       text="风闻有异"
-                      fontSize={8.5}
-                      step={9.6}
+                      fontSize={fs(8.5)}
+                      step={fs(9.6)}
                       fontWeight="700"
                       fill="#8A7A5C"
                       halo
@@ -2419,7 +2600,8 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
               );
             })}
 
-          {/* === 在途跨季战事进军路线 === */}
+          {/* === 在途跨季战事进军路线（军政层：版籍视图淡出） === */}
+          <g opacity={layerOpacity.military}>
           {state.campaigns.map((cmp) => {
             const src = DAO_OUTLINE_META[cmp.daoId];
             const dst = ZONE_COORDS[cmp.zoneId];
@@ -2432,12 +2614,13 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                 d={`M ${src.ovalX} ${src.ovalY} Q ${midX} ${midY} ${dst.x} ${dst.y}`}
                 fill="none"
                 stroke="#9E2A2B"
-                strokeWidth="2.2"
-                strokeDasharray="6 3"
+                strokeWidth={fs(2.2)}
+                strokeDasharray={`${fs(6)} ${fs(3)}`}
                 markerEnd="url(#campaignArrow)"
               />
             );
           })}
+          </g>
 
           {/* === 异族据点、隘口防线与南蛮四大峒（全竖排标签且按方位错位防遮挡） === */}
           {zones.map((z) => {
@@ -2469,79 +2652,88 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
 
             const lblX =
               pt.labelSide === 'left'
-                ? pt.x - 13.5
+                ? pt.x - fs(13.5)
                 : pt.labelSide === 'right'
-                ? pt.x + 13.5
+                ? pt.x + fs(13.5)
                 : pt.x;
-            const lblY = pt.labelSide === 'below' ? pt.y + 11 : pt.y;
+            const lblY = pt.labelSide === 'below' ? pt.y + fs(11) : pt.y;
 
             return (
               <g
                 key={z.id}
-                onClick={() => onSelectZone(z)}
+                opacity={layerOpacity.military}
+                onClick={() => handleSelectZonePin(z)}
                 className="cursor-pointer"
               >
                 {z.id === 'xr_passes' ? (
                   <polygon
-                    points={`${pt.x},${pt.y - 6.5} ${pt.x + 6.5},${pt.y} ${pt.x},${pt.y + 6.5} ${pt.x - 6.5},${pt.y}`}
+                    points={`${pt.x},${pt.y - fs(6.5)} ${pt.x + fs(6.5)},${pt.y} ${pt.x},${pt.y + fs(6.5)} ${pt.x - fs(6.5)},${pt.y}`}
                     fill={z.status === 'hostile' ? '#9E2A2B' : '#2B5B4E'}
                     stroke="#FAF7F0"
-                    strokeWidth={isSel ? 2.2 : 1.4}
+                    strokeWidth={fs(isSel ? 2.2 : 1.4)}
                   />
                 ) : (
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r={isSel ? 7.0 : 5.0}
+                    r={fs(isSel ? 7.0 : 5.0)}
                     fill={fill}
                     stroke="#FAF7F0"
-                    strokeWidth={isSel ? 2.0 : 1.25}
+                    strokeWidth={fs(isSel ? 2.0 : 1.25)}
                   />
                 )}
-                <VerticalText
+                {showZoneLabels && <VerticalText
                   x={lblX}
                   y={lblY}
                   text={fullVerticalLabel}
-                  fontSize={9.2}
-                  step={10.2}
+                  fontSize={fs(9.2)}
+                  step={fs(10.2)}
                   fontWeight={isSel ? '700' : '600'}
                   fill={isSel ? '#9E2A2B' : '#1F1C18'}
                   halo
                   anchorTop={pt.labelSide === 'below'}
-                />
+                />}
               </g>
             );
           })}
 
-          {/* === 明代古籍四周双栏版框、四方方位铭与竖排图题榜书 === */}
+          {/* === 明代古籍双栏版框：跟随当前 viewBox，下钻后仍贴视野边缘而不被裁掉 === */}
           <g className="pointer-events-none">
-            <rect x="4" y="4" width="1072" height="672" fill="none" stroke="rgba(62, 52, 40, 0.54)" strokeWidth="1.8" />
-            <rect x="8.5" y="8.5" width="1063" height="663" fill="none" stroke="rgba(62, 52, 40, 0.28)" strokeWidth="0.8" />
+            <rect
+              x={vbOrigin[0] + fs(4)} y={vbOrigin[1] + fs(4)}
+              width={fs(vbOrigin[2] - 8)} height={fs(vbOrigin[3] - 8)}
+              fill="none" stroke="rgba(62, 52, 40, 0.54)" strokeWidth={fs(1.8)}
+            />
+            <rect
+              x={vbOrigin[0] + fs(8.5)} y={vbOrigin[1] + fs(8.5)}
+              width={fs(vbOrigin[2] - 17)} height={fs(vbOrigin[3] - 17)}
+              fill="none" stroke="rgba(62, 52, 40, 0.28)" strokeWidth={fs(0.8)}
+            />
 
             {[
-              { x: 540, y: 12, label: '北' },
-              { x: 540, y: 668, label: '南' },
-              { x: 13, y: 340, label: '西' },
-              { x: 1067, y: 340, label: '东' },
+              { x: vbOrigin[0] + vbOrigin[2] / 2, y: vbOrigin[1] + fs(12), label: '北' },
+              { x: vbOrigin[0] + vbOrigin[2] / 2, y: vbOrigin[1] + vbOrigin[3] - fs(12), label: '南' },
+              { x: vbOrigin[0] + fs(13), y: vbOrigin[1] + vbOrigin[3] / 2, label: '西' },
+              { x: vbOrigin[0] + vbOrigin[2] - fs(13), y: vbOrigin[1] + vbOrigin[3] / 2, label: '东' },
             ].map((dir) => (
               <g key={dir.label} transform={`translate(${dir.x}, ${dir.y})`}>
-                <rect x="-8" y="-8" width="16" height="16" fill="#F5EFE0" stroke="rgba(62, 52, 40, 0.45)" strokeWidth="0.9" />
-                <text x="0" y="3.5" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#3D342A" className="font-serif">
+                <rect x={fs(-8)} y={fs(-8)} width={fs(16)} height={fs(16)} fill="#F5EFE0" stroke="rgba(62, 52, 40, 0.45)" strokeWidth={fs(0.9)} />
+                <text x="0" y={fs(3.5)} textAnchor="middle" fontSize={fs(9.5)} fontWeight="700" fill="#3D342A" className="font-serif">
                   {dir.label}
                 </text>
               </g>
             ))}
 
-            <g transform="translate(1036, 26)">
-              <rect x="-14" y="0" width="28" height="132" fill="#F8F3E6" stroke="rgba(62, 52, 40, 0.55)" strokeWidth="1.2" />
-              <rect x="-11.5" y="2.5" width="23" height="127" fill="none" stroke="rgba(62, 52, 40, 0.28)" strokeWidth="0.6" />
+            <g transform={`translate(${vbOrigin[0] + vbOrigin[2] - fs(44)}, ${vbOrigin[1] + fs(26)})`}>
+              <rect x={fs(-14)} y="0" width={fs(28)} height={fs(132)} fill="#F8F3E6" stroke="rgba(62, 52, 40, 0.55)" strokeWidth={fs(1.2)} />
+              <rect x={fs(-11.5)} y={fs(2.5)} width={fs(23)} height={fs(127)} fill="none" stroke="rgba(62, 52, 40, 0.28)" strokeWidth={fs(0.6)} />
               {Array.from('九州七道舆图').map((ch, idx) => (
                 <text
                   key={idx}
                   x="0"
-                  y={20 + idx * 18.5}
+                  y={fs(20 + idx * 18.5)}
                   textAnchor="middle"
-                  fontSize="12.5"
+                  fontSize={fs(12.5)}
                   fontWeight="700"
                   fill="#2B241C"
                   className="font-serif"
@@ -2550,6 +2742,52 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                 </text>
               ))}
             </g>
+          </g>
+
+          {/* === 内嵌凡例牌：随视图切换图例项、随 viewBox 贴脚，下钻后仍可读 === */}
+          <g
+            transform={`translate(${vbOrigin[0] + fs(20)}, ${vbOrigin[1] + vbOrigin[3] - fs((legendOpen ? 22 + MAP_LEGENDS[viewMode].length * 17 + 10 : 24) + 20)})`}
+            className="cursor-default"
+          >
+            <rect x="0" y="0" width={fs(196)} height={fs(legendOpen ? 22 + MAP_LEGENDS[viewMode].length * 17 + 10 : 24)}
+              fill="rgba(250,247,240,0.94)" stroke="rgba(62,52,40,0.42)" strokeWidth={fs(0.9)} />
+            <g onClick={() => setLegendOpen((v) => !v)} className="cursor-pointer">
+              <rect x="0" y="0" width={fs(196)} height={fs(22)} fill="rgba(245,241,232,0.9)" />
+              <text x={fs(9)} y={fs(15)} fontSize={fs(10.5)} fontWeight="700" fill="#3D342A" className="font-serif">凡例 · {MAP_VIEW_MODES.find((m) => m.id === viewMode)?.label}</text>
+              <text x={fs(184)} y={fs(15)} fontSize={fs(11)} textAnchor="end" fill="#6E6456">{legendOpen ? '▾ 收起' : '▸ 展开'}</text>
+            </g>
+            {legendOpen && MAP_LEGENDS[viewMode].map((item, idx) => {
+              const y = fs(32 + idx * 17);
+              return (
+                <g key={idx}>
+                  {item.kind === 'swatch' && (
+                    <rect x={fs(9)} y={y - fs(8)} width={fs(14)} height={fs(10)} fill={item.color ?? '#999'} stroke="rgba(62,52,40,0.4)" strokeWidth={fs(0.5)} />
+                  )}
+                  {item.kind === 'line' && (
+                    <path d={`M ${fs(9)} ${y - fs(3)} L ${fs(23)} ${y - fs(3)}`} fill="none" stroke={item.color ?? '#54483A'} strokeWidth={fs(1.4)} strokeDasharray={`${fs(4)} ${fs(2)}`} />
+                  )}
+                  {item.kind === 'dot' && (
+                    <circle cx={fs(16)} cy={y - fs(3)} r={fs(3.6)} fill={item.color ?? '#9E2A2B'} stroke="#FAF7F0" strokeWidth={fs(0.7)} />
+                  )}
+                  {item.kind === 'diamond' && (
+                    <polygon points={`${fs(16)},${y - fs(8)} ${fs(20)},${y - fs(3)} ${fs(16)},${y + fs(2)} ${fs(12)},${y - fs(3)}`} fill={item.color ?? '#9E2A2B'} />
+                  )}
+                  {item.kind === 'oval' && (
+                    <rect x={fs(11)} y={y - fs(9)} width={fs(10)} height={fs(13)} rx={fs(5)} fill="#FAF5E8" stroke="#4C4236" strokeWidth={fs(0.8)} />
+                  )}
+                  {item.kind === 'wave' && (
+                    <path d={`M ${fs(9)} ${y - fs(3)} Q ${fs(12)} ${y - fs(6)} ${fs(16)} ${y - fs(3)} T ${fs(23)} ${y - fs(3)}`} fill="none" stroke="#4C6860" strokeWidth={fs(1)} />
+                  )}
+                  {item.kind === 'mountain' && (
+                    <path d={`M ${fs(9)} ${y - fs(2)} L ${fs(13)} ${y - fs(8)} L ${fs(16)} ${y - fs(3)} L ${fs(19)} ${y - fs(9)} L ${fs(23)} ${y - fs(2)}`} fill="none" stroke="#6E6456" strokeWidth={fs(0.9)} />
+                  )}
+                  {item.kind === 'hatch' && (
+                    <g><rect x={fs(9)} y={y - fs(8)} width={fs(14)} height={fs(10)} fill="rgba(138,106,60,0.16)" stroke="#8A6A3C" strokeWidth={fs(0.7)} /><path d={`M ${fs(11)} ${y + fs(1)} L ${fs(16)} ${y - fs(7)} M ${fs(16)} ${y + fs(1)} L ${fs(21)} ${y - fs(7)}`} stroke="#8A6A3C" strokeWidth={fs(0.5)} /></g>
+                  )}
+                  <text x={fs(30)} y={y} fontSize={fs(9.2)} fill="#463E34">{item.label}</text>
+                </g>
+              );
+            })}
           </g>
         </svg>
       </div>
@@ -2661,53 +2899,44 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         </div>
       )}
 
-      {/* 舆图图例（仿《广舆图》符号体系，无胶囊纯排版） */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--color-ink-muted)] pt-0.5">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-2.5 h-2.5 bg-[var(--color-cinnabar)]" />
-          京师双城 / 选中战线
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-2.5 h-3.5 rounded-full border border-[#4C4236] bg-[#FAF5E8]" />
-          竖排椭圆道牌
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-3.5 h-0 border-t border-dashed border-[#54483A]" />
-          二级府/州/军界（□府 · ○州 · ◇边军）
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-4 h-1.5 bg-[#DCE3DC] border-y border-[rgba(78,106,98,0.42)]" />
-          曲折带状江河湖海
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-4 h-0.5 border-t-2 border-dashed border-[#584836]" />
-          九边锯齿长城
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="font-serif text-[rgba(98,86,68,0.68)]">山</span>
-          笔架叠峰
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#2B5B4E]" />
-          隘口 / 羁縻归流
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#9A6324]" />
-          南蛮大峒（境内）
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-3 h-2.5 border border-dashed border-[#706A5E] bg-[rgba(120,116,104,0.10)]" />
-          域外未通之地（须逐块接壤进兵）
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-3 h-2.5 border border-[#704E34] bg-[rgba(146,96,58,0.26)]" />
-          域外敌境（前沿可攻）
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block w-3 h-2.5 border border-[#2C5C4A] bg-[rgba(76,118,96,0.24)]" />
-          新附之地（赐名后为州府）
-        </span>
-      </div>
+      {/* v2.5 下钻详情：版籍列辖县与县官，战守列据点边备实况 */}
+      {viewMode === 'census' && focus.kind === 'prefecture' && drilledCounties.length > 0 && (
+        <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] px-4 py-2.5">
+          <div className="flex items-center justify-between text-xs text-[var(--color-ink-soft)] mb-1.5">
+            <strong className="font-serif text-[var(--color-ink)]">
+              {state.daos[focus.daoId]?.name ?? ''} · {state.prefectures[focus.pfId]?.name ?? ''} 辖县详目
+            </strong>
+            <span>共 {drilledCounties.length} 县/寨堡</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-4 gap-y-1 text-[11px]">
+            {drilledCounties.map((c) => {
+              const isFort = c.type === '寨' || c.type === '堡';
+              const officer = countyOfficerName(c.id, isFort ? 'marshal' : 'magistrate');
+              return (
+                <div key={c.id} className="flex items-baseline justify-between gap-2 border-b border-dashed border-[rgba(31,28,24,0.1)] py-0.5">
+                  <span className="font-serif text-[var(--color-ink)]">{c.name}</span>
+                  <span className="font-mono tabular-nums text-[var(--color-ink-soft)]">
+                    赋{c.tax} · {officer ? `${isFort ? '寨' : '令'}${officer}` : '阙'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {viewMode === 'war' && drilledZone && (
+        <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] px-4 py-2.5 text-xs text-[var(--color-ink-soft)] flex flex-wrap items-center gap-x-5 gap-y-1">
+          <strong className="font-serif text-[var(--color-ink)]">{drilledZone.name} · {drilledZone.tierLabel}</strong>
+          <span>部族：{state.frontiers[drilledZone.factionId]?.name ?? drilledZone.factionId}</span>
+          <span>态势：{zoneStatusLabel[drilledZone.status] ?? drilledZone.status}</span>
+          <span>难度：{drilledZone.difficulty}/10</span>
+          <span>敌兵：{(drilledZone.enemyTroops ?? 0).toLocaleString()}</span>
+          <span>丁口：{(drilledZone.population ?? 0).toLocaleString()}</span>
+          <span>地望：{drilledZone.locationNote}</span>
+        </div>
+      )}
+
     </div>
   );
 };

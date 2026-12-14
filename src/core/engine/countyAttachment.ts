@@ -55,7 +55,7 @@ function holderOf(c: CountyData): string | null {
 export function advanceCountyAttachment(state: GameState, county: CountyData): void {
   if (!P2_FLAGS.countyAttachment) return;
   const holder = holderOf(county);
-  // 秩满升迁折只置 vacantSeasons，未清 magistrateId；缺官口径以 vacantSeasons 为准。
+  // 缺官口径以 vacantSeasons 为准（出缺的实体离任由 countySeatSync 统一清平铺字段）。
   if (!holder || county.vacantSeasons > 0) {
     county.magistrateAttachment = clamp((county.magistrateAttachment ?? 28) - 1, 10, COUNTY_ATTACHMENT_MAX);
     county.attachmentHolderId = null;
@@ -84,12 +84,16 @@ export function onCountyMagistrateAppointment(
   state: GameState,
   county: CountyData,
   previousHolderId: string | null | undefined,
+  /** 全员轮转是常规制度性换任，不制造全国同季的「突兀异地转任」民变脉冲。 */
+  suppressTransferShock = false,
 ): void {
   if (!P2_FLAGS.countyAttachment) return;
   const holder = holderOf(county);
   county.magistrateAttachment = initialCountyAttachment(county, state.officials[holder ?? '']);
   county.attachmentHolderId = holder;
-  county.attachmentTransferShockTurn = previousHolderId && previousHolderId !== holder ? state.turn : undefined;
+  county.attachmentTransferShockTurn = previousHolderId && previousHolderId !== holder && !suppressTransferShock
+    ? state.turn
+    : undefined;
 }
 
 /** 离任出缺：保留已积累的地方关系，只清空持有人，避免回任时凭空重算。 */

@@ -40,7 +40,7 @@ export const FACTION_META: Record<
     coreDemand: '依法治政，抑制军功与门阀',
     crisisName: '党同伐异',
     crisisDesc: '清流越线结党自重，以清议胁迫皇权、排斥异己，弹章满天。',
-    warningThreshold: 500,
+    warningThreshold: 600,
   },
   xungui: {
     name: '勋贵',
@@ -58,7 +58,7 @@ export const FACTION_META: Record<
     coreDemand: '守住封驳权与仕途垄断',
     crisisName: '封驳擅权',
     crisisDesc: '世家越线垄断封驳与清议，包庇隐田、阻挠改制，架空诏令。',
-    warningThreshold: 205,
+    warningThreshold: 260,
   },
   haoqiang: {
     name: '豪强',
@@ -275,7 +275,8 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
   },
   zongzheng_qing: {
     id: 'zongzheng_qing',
-    nominationRoute: 'other_civil',
+    // v2.2：宗正寺卿为皇帝直授的近臣职，只参与近臣考课、不生成常规荐举折；出缺由卷宗钦点。
+    nominationRoute: 'none',
     name: '宗正寺卿',
     department: '宗正寺',
     tier: 'central',
@@ -322,9 +323,25 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     riskNote: '与枢密使同派则枢密院上下一心，于皇权有碍；文臣佐枢，本为分勋贵之权，宜择谨重者任之。',
     nominationRoute: 'military',
   },
+  // v2.2：佥书枢密院事——武官入枢正途的必经台阶（三品，与六部尚书同品、低于同知 2.5 品）。
+  // 升迁链：边境经略使/京畿防御使(4) → 佥书(3) → 枢密使(2)；同知系文臣佐枢，禁升枢密使、不得转武职。
+  shumi_qianshu: {
+    id: 'shumi_qianshu',
+    name: '佥书枢密院事',
+    department: '枢密院',
+    tier: 'central',
+    preferredFactions: ['xungui'],
+    weight: 16,
+    isMilitary: true,
+    summary: '枢密院武职副贰，佐枢密使参议军务、掌军籍勘核与边情汇总，无统兵权、无封驳权，为武官入枢之正途。',
+    riskNote: '佥书参预军议而不典兵，与枢密使分权；久任勋贵则军议为其把持，宜择谨重武臣任之。',
+    nominationRoute: 'military',
+  },
   dianqiansi: {
     id: 'dianqiansi',
-    nominationRoute: 'military',
+    // v2.2：殿前司为皇室世掌的禁军职，只参与近臣考课、不生成常规荐举折；
+    // 出缺走 guardCommanderRules 的皇子/皇弟/宿卫太监暂署独立安置链。
+    nominationRoute: 'none',
     name: '殿前司都指挥使',
     department: '殿前司',
     tier: 'central',

@@ -1,9 +1,11 @@
 /**
  * 致仕规则（2026-11-23 用户定版）
  *
- * - 三级及以上（rank 1~3）：65 岁起每年递增概率，70 岁必致。
+ * v2.0（2026-12-12）品级编号改为 1~6，致仕按"职能层"锚定，与旧 rank1~5 的实际分档等价：
+ * - 一~四级（rank 1~4，含二级半同知、三级中央、四级道级/监察御史；四级半转运使随四级）：
+ *   65 岁起每年递增概率，70 岁必致。
  *   ramp: 65→10%、66→20%、67→30%、68→40%、69→50%、70→100%（渐进档）
- * - 三级以下（rank 4~5）：60 岁起每年递增概率，65 岁必致。
+ * - 五~六级（rank 5~6，府州与县）：60 岁起每年递增概率，65 岁必致。
  *   ramp: 60→8%、61→16%、62→24%、63→32%、64→40%、65→100%（渐进档）
  * - 三师（荣誉虚衔 rank 1）：只有 75 岁仍未去世才触发致仕（75→100%）。
  * - 观风参议（observer）：不触发致仕；离任仅"任上死亡 / 三年届满换届 / 玩家罢免"。
@@ -70,15 +72,15 @@ export function evaluateRetirement(state: GameState, off: Official): RetirementV
     return { shouldRequest: true, reason: 'sanshi', age: off.age, chance: 1, mandatory: true };
   }
 
-  if (info.rank <= 3) {
-    // 三级及以上：65 起，70 必致
+  if (info.rank <= 4) {
+    // 一~四级（含道级）：65 起，70 必致；避免道级因编号平移提前五年致仕
     if (off.age < 65) return none;
     if (off.age >= 70) return { shouldRequest: true, reason: 'rank3plus', age: off.age, chance: 1, mandatory: true };
     const chance = (off.age - 65 + 1) * 0.1; // 65:0.1 ... 69:0.5
     return { shouldRequest: true, reason: 'rank3plus', age: off.age, chance, mandatory: false };
   }
 
-  // 三级以下：60 起，65 必致
+  // 五~六级（府州、县）：60 起，65 必致
   if (off.age < 60) return none;
   if (off.age >= 65) return { shouldRequest: true, reason: 'rank4minus', age: off.age, chance: 1, mandatory: true };
   const chance = (off.age - 60 + 1) * 0.08; // 60:0.08 ... 64:0.40

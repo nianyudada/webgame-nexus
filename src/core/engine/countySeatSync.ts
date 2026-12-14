@@ -3,7 +3,7 @@
  *
  * 根因：县级官实体（officeId=`county:${countyId}`）在自然死亡/赐死/株连/致仕/丁忧/考课削职
  * 时，只把 Official 标为非在任、清 officeId，但 county 的知县/县尉平铺字段未被清空，
- * 造成"人已死、县里仍显示其在任、仍领吏治/巡辑加成"的幽灵。此前只有升迁折与核查罢免两处
+ * 造成"人已死、县里仍显示其在任、仍领吏治/巡辑加成"的幽灵。此前只有升迁折（v2.3.2 已废止）与核查罢免两处
  * 会清平铺字段。本模块提供统一回写出口，供所有实体离任入口调用。
  *
  * 幂等：仅当平铺字段仍指向该实体（id 或姓名一致）才清，避免批量处罚重复调用误伤继任者。
@@ -74,7 +74,7 @@ export function vacateCountySeat(
   c.magistrateFaction = null;
   c.magistrateTenure = 0;
   c.magistratePersonality = undefined;
-  // 出缺计数：仅 death/retirement/mourning/dismissal/execute 置 1；transfer 由升迁折自行置位
+  // 出缺计数：仅 death/retirement/mourning/dismissal/execute 置 1；transfer 不在此置位（旧升迁折已废止）
   if (reason !== 'transfer' && (c.vacantSeasons ?? 0) <= 0) c.vacantSeasons = 1;
   return true;
 }

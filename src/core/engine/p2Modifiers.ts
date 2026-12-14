@@ -85,6 +85,8 @@ export const P2_FLAGS = {
   eventTag: true,
   /** 第7项③ 鬻爵定向封顶例外；关闭时记账与豁免短路，回到 stain>=1 即封顶的旧行为。 */
   juannaEarmark: true,
+  /** v2.2 派系坐大硬后果；关闭时连续越线计数仍写，但所有实祸修正与质变折短路。 */
+  factionEntrenchment: true,
 } as const;
 
 export type P2ModuleId = keyof typeof P2_FLAGS;

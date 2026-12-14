@@ -14,7 +14,7 @@ import { judgeAllStances, stanceSpeechLines } from './factionStanceAI';
 import { noteDebateStanceTrend } from './factionStanceTrend';
 import { mentorDebateNote } from './mentorNetwork';
 import { noteHostageFromDebate } from './diplomaticRumor';
-import { displayOfficialLabel } from './officeLabel';
+import { displayOfficialLabel, tuituiOfficeLabel } from './officeLabel';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -445,7 +445,7 @@ export function buildEventDebate(state: GameState, event: DebateEventDef): Court
     stanceOverlay: mentorNote ? `${baseOverlay}${mentorNote}` : baseOverlay,
     mentorNote,
     proposerName: proposer?.name ?? '主管堂官',
-    proposerOffice: proposer?.officeLabel ?? event.proposerSeat,
+    proposerOffice: proposer?.officeLabel ?? tuituiOfficeLabel(state, event.proposerSeat),
     proposal: event.briefShort,
     requestedSilver: silverNeeded,
     stanceTag: event.category,

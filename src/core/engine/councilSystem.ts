@@ -36,7 +36,7 @@ function getCouncilLeader(state: GameState, mem?: Memorial): CouncilLeader {
     const title = mem.title ?? '';
     const isPenal = /刑|狱|劾|赃|罪|法司/.test(title);
     const isRitual = /礼|谥|庙|祀|赐名|册|科举/.test(title);
-    if (kind === 'county_recommendation' || kind === 'appraisal_report' || kind === 'retirement_request' || /荐|铨|考课|致仕/.test(title)) {
+    if (kind === 'county_recommendation' || kind === 'appraisal_report' || kind === 'merit_displacement' || kind === 'retirement_request' || /荐|铨|考课|致仕/.test(title)) {
       // 人事 → 吏部尚书 + 尚书令
       const list = pick(['libu_personnel', 'shangshuling']);
       primary = list[0] ?? null; cos = list.slice(1);

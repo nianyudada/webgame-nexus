@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, FileText, MessageSquare, ScrollText, Search, Send, Shield, UserCheck } from 'lucide-react';
 import { MemorialDesk } from './MemorialDesk';
 import { PersonNameLink } from '../PersonNameLink';
@@ -74,6 +74,9 @@ interface ZichenHallProps {
   onToggleHideNoDoubt?: (value: boolean) => void;
   /** 2026-12-05 御览备忘角标：五派朝堂态势逐派可批注 */
   onOpenMemo?: (target: MemoTarget) => void;
+  /** 侧栏常驻树点视图直达（focus token 触发，不改 GameState） */
+  focusView?: string | null;
+  focusToken?: number;
 }
 
 const EUNUCH_OFFICES: CentralOfficeId[] = [
@@ -109,9 +112,14 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
   onPublishSummonExchange,
   onToggleHideNoDoubt,
   onOpenMemo,
+  focusView,
+  focusToken,
 }) => {
   const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor };
   const [subTab, setSubTab] = useState<'memorials' | 'cases' | 'winds' | 'summon' | 'audience' | 'letter' | 'eunuchs'>('memorials');
+  useEffect(() => {
+    if (focusView) setSubTab(focusView as typeof subTab);
+  }, [focusView, focusToken]);
   const activeCases = useMemo(() => state.investigations.filter((i) => i.status !== 'closed'), [state.investigations]);
   const closedCases = useMemo(() => state.investigations.filter((i) => i.status === 'closed').slice(0, 15), [state.investigations]);
   const activeOfficials = useMemo(
@@ -206,7 +214,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
         </div>
       </div>
 
-      <div className="tab-bar">
+      <div className="tab-bar hall-viewbar">
         {TABS.map(([id, label, Icon]) => (
           <button
             key={id}

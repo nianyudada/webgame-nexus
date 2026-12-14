@@ -151,6 +151,21 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                       宗室欠禄 {formatSilver(state.stipendArrears!)}（亏空时缓发四成，有结余先补发）
                     </div>
                   )}
+                  {(state.officialSalaryArrears ?? 0) > 0 && (
+                    <div className="font-mono tabular-nums text-[var(--color-cinnabar)]">
+                      官俸积欠 {formatSilver(state.officialSalaryArrears!)}（亏空时缓发三成，有结余先补发）
+                    </div>
+                  )}
+                  {(state.lastSeasonOfficialSalarySilver ?? 0) > 0 && (
+                    <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
+                      上季官俸现银 {formatSilver(state.lastSeasonOfficialSalarySilver!)} · 禄米 {formatGrain(state.lastSeasonOfficialSalaryGrain ?? 0)}
+                    </div>
+                  )}
+                  {(state.lastSeasonDockedCount ?? 0) > 0 && (
+                    <div className="font-mono tabular-nums text-[var(--color-cinnabar)]">
+                      上季夺俸停发 {state.lastSeasonDockedCount} 员（夺俸期间本俸全停、加俸亦止）
+                    </div>
+                  )}
                   {(state.legacy?.deficitSeasons ?? 0) >= 3 && (
                     <div className="text-[var(--color-cinnabar)]">
                       已连续亏空 {state.legacy.deficitSeasons} 季：军心浮动、转运艰难，宜急筹银粮。
@@ -465,7 +480,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                         type="button"
                         onClick={() => setZhongshiPreview({ kind: 'disaster', daoId: selectedDaoId })}
                         className="btn-base btn-secondary btn-sm border-[var(--color-ochre)] text-[var(--color-ochre)]"
-                        title="中使当季可望得实据，然耗银不赀、本道停摆、宦官势盛"
+                        title="中使当季可望得实据，然耗内帑不赀、本道停摆、宦官势盛"
                       >
                         遣中使密查
                       </button>
@@ -620,7 +635,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                           </button>
                           <button
                             type="button"
-                            disabled={state.treasury < 36000}
+                            disabled={(state.imperialPurser?.balance ?? 0) < 24000}
                             onClick={() => setZhongshiPreview({ kind: 'county', countyId: c.id, countyName: c.name })}
                             className="text-[var(--color-cinnabar)] hover:underline disabled:opacity-40 inline-flex items-center gap-0.5"
                           >
@@ -647,8 +662,8 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
             <div className="font-serif text-lg font-bold text-[var(--color-ink)] mb-2">遣中使前 · 代价预览</div>
             <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
               {zhongshiPreview.kind === 'disaster'
-                ? '拟遣中使密查本道灾情。预计耗银不赀，当季可望得实据；本道政务暂滞一季，中使得势、宦官势力渐增，地方豪强闻之多生戒备。'
-                : `拟遣中使覆核${zhongshiPreview.countyName}钱粮。预计耗银不赀，当季可望回报；本道政务暂滞一季，宦官势力渐增，豪强多生戒备，日后查核更难。`}
+                ? '拟遣中使密查本道灾情。预计耗内帑不赀，当季可望得实据；本道政务暂滞一季，中使得势、宦官势力渐增，地方豪强闻之多生戒备。'
+                : `拟遣中使覆核${zhongshiPreview.countyName}钱粮。预计耗内帑不赀，当季可望回报；本道政务暂滞一季，宦官势力渐增，豪强多生戒备，日后查核更难。`}
             </p>
             <div className="mt-3 text-[11px] text-[var(--color-ink-muted)]">
               以上仅为定性预估，实际损益视地方情形与中使本领而定。

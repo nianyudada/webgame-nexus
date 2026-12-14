@@ -19,6 +19,7 @@ import {
 } from '../types/game';
 import { SeededRng } from './rng';
 import { getOfficialQuestionDoubts, getDossierStatus, isIntelStale } from './dossierView';
+import { eunuchFabricateChanceSource } from './factionEntrenchment';
 
 export const INTEL_INTEGRITY_FLAGS = {
   /** 总开关：关闭时 A/B/C 全部短路，诊断基线保持原样。 */
@@ -296,6 +297,8 @@ export function maybeFabricateOfficialIntel(state: GameState, command: string, o
   const fac = state.factions[off.faction];
   if (fac && (fac.favor <= 35 || (fac.eventModifier ?? 0) <= -3)) chance += 0.03;
   if (off.corruption >= 55) chance += 0.02;
+  // 宦官坐大：密报更易夹带构陷，仍用独立派生种子与 12% 硬上限，不碰主 RNG。
+  chance += eunuchFabricateChanceSource(state);
   chance = Math.min(FABRICATE_CAP, chance);
 
   const rng = localRng(state, 'fabricateIntel', officialId);

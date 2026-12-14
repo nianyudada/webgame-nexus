@@ -206,7 +206,7 @@ export function generateYinPetition(state: GameState, rng: SeededRng): Memorial 
       { id: 'approve', label: '准奏，授以起家官', costEnergy: 1, hint: '酬老臣、厚本派；寒门之路稍窄，清流或有议', style: 'primary' },
       { id: 'reject', label: '驳回所请', costEnergy: 1, hint: '清议称快，被驳者及其同派记怨', style: 'secondary' },
       { id: 'yushi_check', label: '遣御史查其家风', costEnergy: 1, hint: '明文核查家风行止，下季回报再定', style: 'secondary' },
-      { id: 'zhongshi_check', label: '遣中使密查家风', costEnergy: 1, costSilver: 24000, hint: '密折速查，当季见真章', style: 'danger' },
+      { id: 'zhongshi_check', label: '遣中使密查家风（动内帑）', costEnergy: 1, costSilver: 20000, payFrom: 'imperial', hint: '耗内帑，密折速查，当季见真章', style: 'danger' },
     ],
     yinPatronId: patron.id,
     yinCandidate: candidate,

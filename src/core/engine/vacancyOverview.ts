@@ -4,7 +4,7 @@
  * 纯函数，不修改 state，便于专项诊断与顶栏红点复用。
  */
 import { CENTRAL_OFFICES } from '../data/staticData';
-import type { CentralOfficeId, GameState, Official } from '../types/game';
+import type { CentralOfficeId, GameState } from '../types/game';
 import { eligibleCandidatesForOffice } from './nominationSystem';
 
 export type VacancyTier = 'central' | 'dao' | 'prefecture' | 'county';
@@ -85,12 +85,9 @@ function officeDisplayName(state: GameState, officeId: string): { name: string; 
   return { name: label ?? officeId, place: '' };
 }
 
-/** 县级可补人选：在野/致仕/贬谪可起复者 + 人才库待选 */
-function countyCandidateCount(state: GameState): number {
-  const reusable = Object.values(state.officials).filter((off: Official) =>
-    ['reserve', 'retired', 'demoted'].includes(off.status) && !off.neverReuse && !off.hanlinWaiting
-  ).length;
-  return reusable + (state.talentPool?.length ?? 0);
+/** 县级可补人选：与卷宗遴选、候补池完全同一口径（文武分轨、寨堡勋贵限定） */
+function countyCandidateCount(state: GameState, officeId: string): number {
+  return eligibleCandidatesForOffice(state, officeId).length;
 }
 
 /** 是否存在指向本阙的未决荐举折（中央/道/府州看 targetOfficeId，县级看 countyId） */
@@ -168,7 +165,7 @@ function diagnose(state: GameState, officeId: string, countyId: string | undefin
   if (countyId) {
     return {
       diagnosis: '县级荐举',
-      detail: '皇权不下县，知县由本府州按季荐举，通常下季具折；情急可自府州卷宗简授。',
+      detail: '知县由本府州按季荐举，折上朱批；亦可于此直接遴选合例候补简授，两途皆由圣裁。',
     };
   }
   // 6. 其余：铨选每季节流，尚未轮到
@@ -251,7 +248,7 @@ export function buildVacancyOverview(state: GameState, includeFilled = false): V
       continue;
     }
     const seasons = county.vacantSeasons ?? 0;
-    const candidateCount = countyCandidateCount(state);
+    const candidateCount = countyCandidateCount(state, officeId);
     const diag = diagnose(state, officeId, county.id, candidateCount);
     rows.push({
       officeId, countyId: county.id, name: `${county.name}${title}`, placeName: county.name,
@@ -276,12 +273,12 @@ export function buildVacancyOverview(state: GameState, includeFilled = false): V
       } else {
         const mDiag = hasPendingMemorial(state, `${officeId}:marshal`, county.id)
           ? { diagnosis: '折在御案' as VacancyDiagnosis, detail: '本县县尉荐举折已呈御案，钦点即可补位。' }
-          : { diagnosis: '县级荐举' as VacancyDiagnosis, detail: '县尉出缺，由本道武官按季荐举勋贵补授；情急可自卷宗简授。' };
+          : { diagnosis: '县级荐举' as VacancyDiagnosis, detail: '县尉由本道武官按季荐举勋贵，亦可于此遴选合例武官简授。' };
         rows.push({
           officeId: `${officeId}:marshal`, countyId: county.id, name: `${county.name}县尉`, placeName: county.name,
           tier: 'county', tierLabel: '县级武职', filled: false,
           vacantSeasons: 0, severity: 'normal',
-          diagnosis: mDiag.diagnosis, diagnosisDetail: mDiag.detail, candidateCount: countyCandidateCount(state),
+          diagnosis: mDiag.diagnosis, diagnosisDetail: mDiag.detail, candidateCount: countyCandidateCount(state, `${officeId}:marshal`),
         });
       }
     }

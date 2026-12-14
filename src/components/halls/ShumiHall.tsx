@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Handshake, Map, Shield, Swords } from 'lucide-react';
 import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeStat } from '../../core/data/staticData';
 import { ActiveCampaign, DaoId, FrontierFactionId, FrontierZone, GameState, GreatWallSegmentId } from '../../core/types/game';
@@ -53,6 +53,9 @@ interface ShumiHallProps {
   onGoHall?: (hall: 'zichen' | 'xuanzheng') => void;
   /** 2026-12-05 御览备忘角标：州府政区批注入口 */
   onOpenMemo?: (target: MemoTarget) => void;
+  /** 侧栏常驻树点视图直达（focus token 触发，不改 GameState） */
+  focusView?: string | null;
+  focusToken?: number;
 }
 
 type ShumiTab = 'war' | 'affairs' | 'diplomacy';
@@ -80,6 +83,8 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   onCloseWarCouncil,
   onGoHall,
   onOpenMemo,
+  focusView,
+  focusToken,
 }) => {
   const inspectors = { onInspectOfficial };
   // 出征性质：未宣战时自动回退为边界惩创，避免主出征按钮被卡死在禁用状态
@@ -90,6 +95,9 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   // 出征兵源：道 id 或 '__guard__'（殿前司直属禁军）
   const [expeditionSourceKey, setExpeditionSourceKey] = useState<string>('shuofang');
   const [activeTab, setActiveTab] = useState<ShumiTab>('war');
+  useEffect(() => {
+    if (focusView) setActiveTab(focusView as ShumiTab);
+  }, [focusView, focusToken]);
 
   const selectedDao = state.daos[selectedDaoId];
   const wallPassZone = state.frontierZones.bd_wall_pass;
@@ -147,7 +155,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
         </div>
       </div>
 
-      <div className="tab-bar">
+      <div className="tab-bar hall-viewbar">
         {([
           { id: 'war' as ShumiTab, label: '作战 · 舆图部署', Icon: Map },
           { id: 'affairs' as ShumiTab, label: '军务 · 禁军军需', Icon: Shield },
@@ -538,22 +546,25 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
                         );
                       })()}
 
-                      <div className="tab-bar">
-                        {(['punitive', 'conquest'] as const).map((p) => {
-                          const disabled = p === 'conquest' && !selectedZoneAtWar;
-                          return (
-                            <button
-                              key={p}
-                              type="button"
-                              disabled={disabled}
-                              onClick={() => setWarPurpose(p)}
-                              title={disabled ? '未宣战，不得征伐占地；须先下诏宣战' : undefined}
-                              className={`tab-item ${effectiveWarPurpose === p ? 'tab-item-active' : ''}`}
-                            >
-                              {p === 'punitive' ? '边界惩创（击溃不占）' : '宣战征伐（可羁縻/占领）'}
-                            </button>
-                          );
-                        })}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] text-[var(--color-ink-muted)] shrink-0">出兵用途</span>
+                        <div className="seg-control">
+                          {(['punitive', 'conquest'] as const).map((p) => {
+                            const disabled = p === 'conquest' && !selectedZoneAtWar;
+                            return (
+                              <button
+                                key={p}
+                                type="button"
+                                disabled={disabled}
+                                onClick={() => setWarPurpose(p)}
+                                title={disabled ? '未宣战，不得征伐占地；须先下诏宣战' : undefined}
+                                className={`seg-option ${effectiveWarPurpose === p ? 'seg-option-active' : ''}`}
+                              >
+                                {p === 'punitive' ? '边界惩创（击溃不占）' : '宣战征伐（可羁縻/占领）'}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                       <button
                         type="button"

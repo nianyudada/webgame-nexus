@@ -15,6 +15,7 @@ import {
 import { FACTION_META } from '../data/staticData';
 import { ECONOMY_SCALE } from './economyScale';
 import { effectiveStats, EffectiveStats } from './officialCapacity';
+import { chancelleryCoordinationFactor } from './officeDutySystem';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -265,14 +266,18 @@ export function issueMinistryOrderAction(prevState: GameState, id: MinistryId): 
     }
   }
 
+  // v2.2 尚书令中枢统筹：只缩短/延长部务指令冷却（章奏流转快慢），
+  // 不改上面各部尚书自带的效率 f——尚书懒政仍拖本部，中枢强只减少跨部阻滞与堆压。
+  const coord = chancelleryCoordinationFactor(state);
+  const finalCooldown = Math.max(1, def.cooldown - coord.cooldownCut);
   state.ministryAffairs[id] = {
     order: def.id,
     orderTurn: state.turn,
     lastOrderTurn: state.turn,
     effectNote: note,
-    cooldownUntil: state.turn + def.cooldown,
+    cooldownUntil: state.turn + finalCooldown,
   };
-  state.toastMessage = `敕${MINISTRY_NAMES[id]}：${def.name}。${note}`;
+  state.toastMessage = `敕${MINISTRY_NAMES[id]}：${def.name}。${note}${coord.note ? `（${coord.note}）` : ''}`;
   return state;
 }
 

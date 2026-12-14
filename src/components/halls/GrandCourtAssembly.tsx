@@ -9,22 +9,20 @@ import { CourtQaEntry, CourtQuestionId, GrandCourt, NationalPolicyId } from '../
 import { NATIONAL_POLICY_TEXT } from '../../core/engine/nationalPolicy';
 import { COURT_QUESTIONS } from '../../core/engine/courtCeremony';
 
-const QA_STANCE_LABEL: Record<CourtQaEntry['stance'], string> = {
-  support: '积极', oppose: '宽缓', neutral: '持中', evasive: '避责',
-};
-
 interface GrandCourtAssemblyProps {
   court: GrandCourt;
   onDecision: (choiceId: string) => void;
   onAsk?: (key: string, questionId?: CourtQuestionId) => void;
   /** P2-③：现行国是方针的定性一行 */
   policyLine?: string;
+  /** v2.2：现行殿最政策档位与三年生效期（朝班公问区展示） */
+  appraisalPolicyLine?: string;
   /** P2-③：国是大议裁决；不传则不渲染按钮（旧档/开关关闭） */
   onNationalPolicyChoice?: (choice: NationalPolicyId | null) => void;
 }
 
 export function GrandCourtAssembly({
-  court, onDecision, onAsk, policyLine, onNationalPolicyChoice,
+  court, onDecision, onAsk, policyLine, appraisalPolicyLine, onNationalPolicyChoice,
 }: GrandCourtAssemblyProps) {
   const [expanded, setExpanded] = React.useState<string | null>(null);
   const [selectedQuestion, setSelectedQuestion] = React.useState<CourtQuestionId>('decision');
@@ -191,11 +189,19 @@ export function GrandCourtAssembly({
             <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
               <div className="font-serif text-sm font-bold text-[var(--color-ink)]">宣政殿朝班 · 列席百官</div>
               <div className="text-[10px] text-[var(--color-ink-muted)]">
-                {court.courtQa
-                  ? '先择一题再点姓名下「问」：每人一场一题、全场至多六问。公开奏对仅供揣摩朝堂风向，不写卷宗'
-                  : '点姓名下「问」可询其对当前待定夺事的立场（旧档问答）'}
+                {court.resolved
+                  ? '朝会已定夺，公问已闭；已问记录可展开回看。'
+                  : court.courtQa
+                    ? '先择一题再点姓名下「问」：每人一场一题、全场至多六问。公开奏对仅供揣摩朝堂风向，不写卷宗'
+                    : '点姓名下「问」可询其对当前待定夺事的立场（旧档问答）'}
               </div>
             </div>
+
+            {appraisalPolicyLine && (
+              <div className="text-[11px] text-[var(--color-ink-soft)] bg-[var(--color-paper)] border border-[var(--color-paper-deep)] p-2 mb-3">
+                {appraisalPolicyLine}
+              </div>
+            )}
 
             {court.courtQa && (
               <div className="flex flex-wrap items-center gap-1.5 mb-3 p-2 bg-[var(--color-paper)] border border-[var(--color-paper-deep)]">
@@ -204,11 +210,14 @@ export function GrandCourtAssembly({
                   <button
                     key={q.id}
                     type="button"
-                    title={q.hint}
+                    title={court.resolved ? '朝会已定夺，公问已闭' : q.hint}
+                    disabled={court.resolved}
                     onClick={() => setSelectedQuestion(q.id)}
-                    className={`px-2 py-1 text-[10px] border ${selectedQuestion === q.id
-                      ? 'border-[var(--color-cinnabar)] bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)]'
-                      : 'border-[rgba(31,28,24,0.2)] text-[var(--color-ink-soft)] hover:border-[var(--color-cinnabar)]'}`}
+                    className={`px-2 py-1 text-[10px] border ${court.resolved
+                      ? 'border-[rgba(31,28,24,0.12)] text-[var(--color-ink-muted)] opacity-60 cursor-not-allowed'
+                      : selectedQuestion === q.id
+                        ? 'border-[var(--color-cinnabar)] bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)]'
+                        : 'border-[rgba(31,28,24,0.2)] text-[var(--color-ink-soft)] hover:border-[var(--color-cinnabar)]'}`}
                   >
                     {q.label}
                   </button>
@@ -238,13 +247,14 @@ export function GrandCourtAssembly({
                     {onAsk && canAsk && (
                       <button
                         type="button"
-                        disabled={asked || askedIds.length >= 6}
+                        title={court.resolved ? '朝会已定夺，公问已闭' : undefined}
+                        disabled={court.resolved || asked || askedIds.length >= 6}
                         onClick={() => onAsk(key, selectedQuestion)}
-                        className={`text-[9px] px-1.5 mt-0.5 border ${asked || askedIds.length >= 6
+                        className={`text-[9px] px-1.5 mt-0.5 border ${court.resolved || asked || askedIds.length >= 6
                           ? 'border-[rgba(31,28,24,0.12)] text-[var(--color-ink-muted)] opacity-60 cursor-not-allowed'
                           : 'border-[rgba(31,28,24,0.2)] text-[var(--color-ink-soft)] hover:border-[var(--color-cinnabar)]'}`}
                       >
-                        {asked ? '已问' : askedIds.length >= 6 ? '额满' : '问'}
+                        {court.resolved ? '已闭' : asked ? '已问' : askedIds.length >= 6 ? '额满' : '问'}
                       </button>
                     )}
                   </div>
@@ -265,18 +275,12 @@ export function GrandCourtAssembly({
                       <details key={q.id} className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed bg-[var(--color-paper)] p-2 border border-[var(--color-paper-deep)]">
                         <summary className="cursor-pointer list-none hover:text-[var(--color-cinnabar)]">
                           <span className="font-semibold text-[var(--color-ink)]">{q.label}</span>
-                          <span className="text-[var(--color-ink-muted)]"> · {entries.length} 人 · {q.hint} · 阅详 ▾</span>
+                          <span className="text-[var(--color-ink-muted)]"> · {entries.length} 人 · 阅详 ▾</span>
                         </summary>
                         <div className="mt-1 pt-1 border-t border-[var(--color-paper-deep)] space-y-1.5">
                           {entries.map((e) => (
-                            <div key={`${e.attendeeKey}:${e.questionId}`} className="pl-2 border-l-2 border-[var(--color-paper-deep)]">
-                              <div className="flex flex-wrap gap-1 mb-0.5">
-                                <span className="px-1 bg-[var(--color-paper-muted)] text-[var(--color-ink)]">{e.scope}</span>
-                                <span className="px-1 bg-[var(--color-paper-muted)] text-[var(--color-ink)]">{e.access}</span>
-                                <span className="px-1 bg-[var(--color-paper-muted)] text-[var(--color-ink)]">{QA_STANCE_LABEL[e.stance]}</span>
-                                <span className="px-1 bg-[var(--color-paper-muted)] text-[var(--color-ink)]">{e.reliability}</span>
-                              </div>
-                              <div className="whitespace-pre-line">{e.text}</div>
+                            <div key={`${e.attendeeKey}:${e.questionId}`} className="pl-2 border-l-2 border-[var(--color-paper-deep)] whitespace-pre-line">
+                              {e.text}
                             </div>
                           ))}
                         </div>

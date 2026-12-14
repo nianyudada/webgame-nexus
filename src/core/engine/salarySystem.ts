@@ -1,0 +1,109 @@
+/**
+ * 官员俸禄系统（2026-12-12 新增，v2.1）
+ *  - 标准档品级季俸表：品级 × 任地权重，逐人在任发放（取代原 5 万两固定行政池）。
+ *  - 本折兼支：一部分折色现银、一部分本色禄米；本色禄米按抵支价「3 石 = 1 两」折银入账，
+ *    粮自常平仓扣除——即「粮可以直接折银」，与 paySilver 的折粮口径完全一致。
+ *  - 本色比例差异化：品级越低本色占比越高（低级官吏近民、以粮为生），高级以折色为主。
+ *  - 三条安全阀：亏空折支（缓发三成记欠俸）、夺俸做实（夺俸季不发本俸）、账本单列。
+ *  纯规则计算，不消费 RNG。
+ */
+import { GameState } from '../types/game';
+import { getOfficialGrade } from './officialRelations';
+
+/** 抵支价：3 石粮 = 1 两银（与 simulation.ts 的 GRAIN_PER_SILVER 同口径） */
+export const SILVER_PER_GRAIN_UNIT = 3;
+
+/** 标准档名义季俸（两），一级三师走荣养、不在此表 */
+export const OFFICIAL_SALARY_BY_GRADE: Readonly<Record<number, number>> = {
+  2: 2200,
+  2.5: 1800,
+  3: 1200,
+  4: 700,
+  4.5: 550,
+  5: 380,
+  6: 150,
+};
+
+/** 差异化本色（禄米）比例：品级越低本色占比越高 */
+export const SALARY_GRAIN_RATIO: Readonly<Record<number, number>> = {
+  2: 0.30,
+  2.5: 0.30,
+  3: 0.35,
+  4: 0.40,
+  4.5: 0.40,
+  5: 0.45,
+  6: 0.50,
+};
+
+/** 任地权重：京畿 1.25 / 边境 1.10 / 内地 1.00；无任地（中枢）按 1.00 */
+export function salaryPostFactor(state: GameState, officeId: string | null): number {
+  if (!officeId) return 1;
+  const dm = /^dao:([^:]+):/.exec(officeId);
+  const pm = /^pf:([^:]+):/.exec(officeId);
+  const cm = /^county:([^:]+)/.exec(officeId);
+  let daoId: string | null = null;
+  if (dm) daoId = dm[1];
+  else if (pm) daoId = state.prefectures[pm[1]]?.daoId ?? null;
+  else if (cm) daoId = state.counties[cm[1]]?.daoId ?? null;
+  if (!daoId) return 1;
+  const dao = state.daos[daoId as keyof typeof state.daos];
+  return dao?.id === 'jingji' ? 1.25 : dao?.isFrontier ? 1.10 : 1;
+}
+
+export interface SalaryLine {
+  officialId: string;
+  name: string;
+  grade: number;
+  nominal: number;   // 名义季俸（两）
+  silver: number;    // 折色现银（两）
+  grain: number;     // 本色禄米（石）
+  docked: boolean;   // 夺俸中，当季不发
+}
+
+export interface SalaryBatch {
+  lines: SalaryLine[];
+  nominalTotal: number;   // 应发名义总额（两）
+  silverTotal: number;    // 折色现银（两）
+  grainTotal: number;     // 本色禄米（石）
+  grainAsSilver: number;  // 禄米折银入账（两）
+  dockedCount: number;    // 夺俸人数
+}
+
+/**
+ * 计算本季全体在任官俸禄明细。纯计算，不改 state、不消费 RNG。
+ * 夺俸中的官员本俸清零（安全阀②），但名义额仍计入 nominalTotal 供账本呈现。
+ */
+export function calculateOfficialSalaries(state: GameState): SalaryBatch {
+  const lines: SalaryLine[] = [];
+  let nominalTotal = 0, silverTotal = 0, grainTotal = 0, dockedCount = 0;
+  for (const [officialId, off] of Object.entries(state.officials)) {
+    if (off.status !== 'active' || !off.officeId) continue;
+    const grade = getOfficialGrade(off as any, state);
+    const nominal = Math.round((OFFICIAL_SALARY_BY_GRADE[grade] ?? 150) * salaryPostFactor(state, off.officeId));
+    nominalTotal += nominal;
+    if ((off.salaryDockSeasons ?? 0) > 0) {
+      lines.push({ officialId, name: off.name, grade, nominal, silver: 0, grain: 0, docked: true });
+      dockedCount++;
+      continue;
+    }
+    const ratio = SALARY_GRAIN_RATIO[grade] ?? 0.5;
+    const grain = Math.round(nominal * ratio * SILVER_PER_GRAIN_UNIT);
+    const silver = nominal - Math.round(grain / SILVER_PER_GRAIN_UNIT);
+    silverTotal += silver;
+    grainTotal += grain;
+    lines.push({ officialId, name: off.name, grade, nominal, silver, grain, docked: false });
+  }
+  return {
+    lines,
+    nominalTotal,
+    silverTotal,
+    grainTotal,
+    grainAsSilver: Math.floor(grainTotal / SILVER_PER_GRAIN_UNIT),
+    dockedCount,
+  };
+}
+
+/** 查询单个官员的名义季俸（供 UI/诊断调用） */
+export function quarterlySalaryOf(state: GameState, officialId: string): SalaryLine | null {
+  return calculateOfficialSalaries(state).lines.find((l) => l.officialId === officialId) ?? null;
+}

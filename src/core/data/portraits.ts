@@ -168,6 +168,7 @@ export const LOCAL_OFFICE_PORTRAITS: Record<string, string> = {
   jinglueshi: '/portraits/m_jinglueshi.webp',  // 经略使：边境道征伐统帅，L4青碧衬袍黑漆札甲凤翅兜鍪
   fangyushi: '/portraits/m_fangyushi.webp',    // 防御使：道级守备武官，L4青碧衬袍黑漆札甲简约兜鍪
   transportshi: '/portraits/m_zhuanyunshi.webp', // 转运使：户部差遣、驻道专司钱粮转运，青绿袍持算筹账册
+  censor: '/portraits/m_jiancha_yushi.webp',   // 监察御史：御史台派驻本道言官，四级石青袍獬豸冠持笏
   guanfushi: '/portraits/m_zhifu.webp',        // 知府：府级行政长官，L5墨绿单梁梁冠
   guanzhou: '/portraits/m_zhizhou.webp',       // 知州：州级行政长官，L5墨绿单梁梁冠
   zhijun: '/portraits/m_zhijun.webp',          // 知军：军级驻军长官，L5墨绿简易皮盔皮革甲
@@ -199,7 +200,8 @@ export function getLocalOfficePortrait(officeLabel: string, countyType?: string)
   if (officeLabel.endsWith('兵马钤辖') || officeLabel.endsWith('钤辖') || officeLabel.endsWith('兵马都监') || officeLabel.endsWith('都监')) {
     return LOCAL_OFFICE_PORTRAITS.zhijun;
   }
-  // 转运使为户部差遣，官序介于观察/安抚使与州府之间，专属立绘优先匹配
+  // 监察御史、转运使均有专属立绘，优先匹配
+  if (officeLabel.endsWith('监察御史')) return LOCAL_OFFICE_PORTRAITS.censor;
   if (officeLabel.endsWith('转运使')) return LOCAL_OFFICE_PORTRAITS.transportshi;
   if (officeLabel.endsWith('观察使')) return LOCAL_OFFICE_PORTRAITS.guanchashi;
   if (officeLabel.endsWith('安抚使')) return LOCAL_OFFICE_PORTRAITS.anfushi;
@@ -231,8 +233,10 @@ export const OFFICE_PORTRAITS: Record<string, string> = {
   hubu: '/portraits/m_cui_jue.webp',               // 户部尚书：崔珏，绿袍圆脸财臣
   libu_rites: '/portraits/m_wang_ya.webp',         // 礼部尚书：王涯，绯袍持笏
   yushi_zhongcheng: '/portraits/m_han_shan.webp',  // 御史中丞：韩山，素袍竹林清流
-  shumishi: '/portraits/m_gao_pian.webp',          // 枢密使：高骈，铠甲武将
+  shumishi: '/portraits/m_gao_pian.webp',          // 枢密使：高骈，黑漆札甲团龙护心、龙纹凤翅兜鍪、绛紫内衬佩剑
   shumi_fushi: '/portraits/m_shumi_fushi.webp',    // 同知枢密院事：青袍文臣持笏，制衡枢密使
+  // v2.2：佥书枢密院事（三品武职副贰）——仿枢密使立绘风格，去龙纹（上位规格）、改绯袍、持军籍文书，规格低于枢密使
+  shumi_qianshu: '/portraits/m_shumi_qianshu.webp',
   hanlin_xueshi: '/portraits/m_zheng_zhu.webp',    // 翰林学士：郑注，青袍年轻文士
   // —— 同风格生成补齐（12张）——
   shizhong: '/portraits/m_shizhong.webp',          // 侍中：绿袍圆脸文臣持笏
@@ -260,6 +264,7 @@ export const PENDING_OFFICES: { id: string; name: string; type: '文官' | '武�
 /** 取某官职的立绘路径（有专属则用专属，否则按类型/派系取通用占位） */
 export function getOfficePortrait(officeId: string): string {
   if (officeId.startsWith('dao:') && officeId.endsWith(':transport')) return LOCAL_OFFICE_PORTRAITS.transportshi;
+  if (officeId.startsWith('dao:') && officeId.endsWith(':censor')) return LOCAL_OFFICE_PORTRAITS.censor;
   return OFFICE_PORTRAITS[officeId] ?? '/portraits/m_zheng_zhu.webp';
 }
 
@@ -289,8 +294,9 @@ export function getOfficialDossierPortrait(opts: {
   if (!opts.officeId) return getOfficePortrait('');
   if (opts.officeId === 'chenghuangsi') return CHENGHUANGSI_PORTRAIT;
   if (opts.officeId in OFFICE_PORTRAITS) return OFFICE_PORTRAITS[opts.officeId];
-  // 转运使驻道办事、直属户部：即便在京畿道也用专属像，不随观察/防御使规格
+  // 转运使驻道办事、直属户部；监察御史直属中丞：即便在京畿道也用专属像，不随观察/防御使规格
   if (opts.officeId.startsWith('dao:') && opts.officeId.endsWith(':transport')) return LOCAL_OFFICE_PORTRAITS.transportshi;
+  if (opts.officeId.startsWith('dao:') && opts.officeId.endsWith(':censor')) return LOCAL_OFFICE_PORTRAITS.censor;
   // 京畿道道级文武（常驻京中，不走述职）
   if (opts.officeId.startsWith('dao:jingji:')) {
     const isMil = /防御|钤辖|武|经略/.test(opts.officeLabel ?? '');

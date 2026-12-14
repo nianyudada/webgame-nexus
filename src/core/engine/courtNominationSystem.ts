@@ -14,12 +14,27 @@ import {
 } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
 import { guardCommanderRestrictions, GUARD_COMMANDER_OFFICE_ID, isForbiddenHeirAppointment } from './royalPeerageSystem';
+import { isConsortClanMember } from './clanSystem';
+import { FORBIDDEN_EUNUCH_OFFICES } from './v12Systems';
 import { resolveSeat } from './debateEvents';
 import { SeededRng } from './rng';
 import { appraisalScoreBonus } from './governanceAppraisal';
 import { tuituiOfficeLabel } from './officeLabel';
 // 2026-12-09：官职显示名口径上移至 officeLabel.ts 统一维护，此处 re-export 保持既有调用点不变。
 export { tuituiOfficeLabel } from './officeLabel';
+
+/**
+ * v2.2：廷推候选的高野心风险提示（纯 UI 文案，不自动否决、不参与计票）。
+ * 阈值 72 与 personalitySystem 的 high 野心档一致；野心 + 声望同高者尤须留意。
+ */
+function ambitionRiskNoteOf(state: GameState, candidateId: string): string | undefined {
+  const off = state.officials[candidateId];
+  if (!off || (off.ambition ?? 0) < 72) return undefined;
+  const prestige = off.prestige ?? 50;
+  return prestige >= 70
+    ? '野心甚高且声望素著：恐结党揽权，授任后宜加防范。'
+    : '野心甚高：居重位恐生觊觎，宜择谨重者辅之。';
+}
 
 /** 原 11 席 + 三省长官中的中书令、侍中 + 御史中丞 = 14 席（尚书令本在 11 席内） */
 export const TUITUI_SEATS = [
@@ -38,6 +53,7 @@ const RECOMMEND_MEMORIAL_KINDS = new Set<Memorial['kind']>([
 const REASON_LABEL: Record<string, string> = {
   death: '病故出缺', retirement: '致仕出缺', mourning: '丁忧去官',
   demotion: '贬谪出缺', dismissal: '罢免出缺', transfer: '调任出缺',
+  rotation: '秩满出缺',
 };
 
 const EUNUCH_OFFICE_IDS = new Set([
@@ -181,6 +197,8 @@ export function tuituiCandidates(state: GameState, officeId: string): Official[]
     // 宦官暂署只在无血亲可用时由系统兜底安置，不列廷推候选。
     if (officeId === GUARD_COMMANDER_OFFICE_ID && off.faction === 'eunuch') return false;
     if (guardCommanderRestrictions(state, officeId, off)) return false;
+    // 2026-12-12：后妃之父同族不得入枢密/兵部/殿前司廷推名单，避免准奏撞外戚典兵红线。
+    if (FORBIDDEN_EUNUCH_OFFICES.includes(officeId) && isConsortClanMember(state, off)) return false;
     return true;
   });
 }
@@ -235,7 +253,9 @@ export function buildCourtNomination(
       const affinity = v.faction === c.faction ? 2.5 : 0;
       const preference = rules.preferredFactions.includes(c.faction) ? 3 : 0;
       // 2026-12-07：考等纳入廷推——优等者更易获推荐人首肯，与荐举折同口径。
-      const quality = ((c.prestige ?? 50) + (c.loyalty ?? 50)) / 70 + appraisalScoreBonus(c) / 12;
+      // v2.3.3：考等权重由 /12 提为 ×3（上上→下下差 72，远超亲和/偏好/噪声量级），
+      // 使考等事实上主导廷推；保留 rank 结构与 rng.next() 消费，RNG 轨迹零漂移。
+      const quality = ((c.prestige ?? 50) + (c.loyalty ?? 50)) / 70 + appraisalScoreBonus(c) * 3;
       return { candidate: c, rank: affinity + preference + quality + rng.next() * 3 };
     });
     ranked.sort((a, b) => b.rank - a.rank);
@@ -287,7 +307,10 @@ export function buildCourtNomination(
     officeLabel,
     fromGrandCourt,
     sourceMemorialId: target.memorialId,
-    candidates: sorted.slice(0, 3),
+    candidates: sorted.slice(0, 3).map((n) => {
+      const ambitionRiskNote = ambitionRiskNoteOf(state, n.candidateId);
+      return ambitionRiskNote ? { ...n, ambitionRiskNote } : { ...n };
+    }),
     otherCandidates: others.map((n) => ({
       candidateId: n.candidateId,
       candidateName: n.candidateName,

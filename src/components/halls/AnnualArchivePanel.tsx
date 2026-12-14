@@ -154,6 +154,21 @@ export function AnnualArchivePanel({ state }: AnnualArchivePanelProps) {
             </div>
           </Section>
 
+          <Section title="考课诫勉清单">
+            {(() => {
+              const records = (state.appraisalAdmonitionLedger ?? []).filter((r) => r.year === year);
+              const items = records.flatMap((r) => r.notes ?? r.entries.map((e) => `${e.officeLabel}${e.name}：中下，申饬留任。`));
+              return (
+                <>
+                  <div className="text-[11px] text-[var(--color-ink-muted)] mb-2">
+                    中下等只记档、不出折；本届共 {items.length} 员申饬留任，不占批折队列。
+                  </div>
+                  <LineList items={items} emptyText="是岁考课无中下等诫勉记录。" />
+                </>
+              );
+            })()}
+          </Section>
+
           <Section title="派系势力消长">
             <div className="space-y-1.5">
               {record.factionTrends.map((f) => (

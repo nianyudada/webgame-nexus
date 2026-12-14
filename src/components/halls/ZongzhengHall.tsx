@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Crown, Users, ScrollText, ChevronDown, ChevronRight, GitBranch } from 'lucide-react';
 import { FACTION_META, getQualitativeRoyalPower } from '../../core/data/staticData';
 import { resolvePersonagePortrait, ROYAL_PORTRAITS } from '../../core/data/portraits';
@@ -22,6 +22,9 @@ interface ZongzhengHallProps {
   onInspectOffice: (officeId: string) => void;
   onInspectPersonage?: (personId: string) => void;
   onInspectEmperor?: () => void;
+  /** 侧栏常驻树点视图直达（focus token 触发，不改 GameState） */
+  focusView?: string | null;
+  focusToken?: number;
 }
 
 export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
@@ -30,6 +33,8 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
   onInspectOffice,
   onInspectPersonage,
   onInspectEmperor,
+  focusView,
+  focusToken,
 }) => {
   const inspectors = { onInspectPersonage, onInspectEmperor };
   const qingHolder = state.centralOffices.zongzheng_qing.holderId
@@ -45,6 +50,9 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
   const branchCount = state.royals.filter((r) => r.relation === '远支宗室' && r.alive).length;
   const externalCount = (state.externalRelatives ?? []).filter((r) => r.alive).length;
   const [registryTab, setRegistryTab] = useState<'tree' | 'deceased' | 'external'>('tree');
+  useEffect(() => {
+    if (focusView) setRegistryTab(focusView as typeof registryTab);
+  }, [focusView, focusToken]);
   const [deceasedGroupBy, setDeceasedGroupBy] = useState<'cause' | 'year'>('cause');
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [tutorTargetId, setTutorTargetId] = useState<string | null>(null);
@@ -293,7 +301,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
         subtitle={`国姓：${state.emperor.surname}氏 · 可在此立储、封王、就藩、监国、择师、圈禁与赐婚`}
         flush
         right={
-          <div className="tab-bar bg-[var(--color-paper-bright)]">
+          <div className="tab-bar hall-viewbar bg-[var(--color-paper-bright)]">
             <button
               type="button"
               onClick={() => setRegistryTab('tree')}
@@ -352,11 +360,11 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
           <div className="divide-y divide-[rgba(31,28,24,0.08)]">
             <div className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-ink-soft)] bg-[var(--color-paper)]">
               <span>已故皇嗣共 {deceasedChildren.list.length} 人，附薨逝缘由与生母，供玉牒存照。</span>
-              <div className="tab-bar">
+              <div className="seg-control">
                 <button type="button" onClick={() => setDeceasedGroupBy('cause')}
-                  className={`tab-item ${deceasedGroupBy === 'cause' ? 'tab-item-active' : ''}`}>按死因</button>
+                  className={`seg-option ${deceasedGroupBy === 'cause' ? 'seg-option-active' : ''}`}>按死因</button>
                 <button type="button" onClick={() => setDeceasedGroupBy('year')}
-                  className={`tab-item ${deceasedGroupBy === 'year' ? 'tab-item-active' : ''}`}>按年份</button>
+                  className={`seg-option ${deceasedGroupBy === 'year' ? 'seg-option-active' : ''}`}>按年份</button>
               </div>
             </div>
             {deceasedChildren.list.length === 0 ? (

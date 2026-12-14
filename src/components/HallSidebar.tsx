@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { HALL_META } from '../core/data/staticData';
 import { HallId } from '../core/types/game';
+import { HALL_VIEWS } from './hallViews';
 
 export const HALL_ICONS: Record<HallId, LucideIcon> = {
   home: Castle,
@@ -45,10 +46,14 @@ const ALL_HALLS: HallId[] = HALL_NAV_GROUPS.flatMap((g) => g.halls);
 
 interface HallSidebarProps {
   activeHall: HallId;
+  /** 当前选中的子视图 id（仅用于侧栏高亮，实际切换由 onSelectView 的 focus token 驱动殿组件） */
+  activeView?: string | null;
   hallBadges: Partial<Record<HallId, number>>;
   activeDisasterCount: number;
   longVacancies: number;
   onSelectHall: (hall: HallId) => void;
+  /** 点击第三层视图：由 App 转成 { hall, view, token } 发给殿组件 */
+  onSelectView?: (hall: HallId, view: string) => void;
   onOpenVacancies: () => void;
 }
 
@@ -70,10 +75,12 @@ function getBadgeLabel(
  */
 export const HallSidebar: React.FC<HallSidebarProps> = ({
   activeHall,
+  activeView,
   hallBadges,
   activeDisasterCount,
   longVacancies,
   onSelectHall,
+  onSelectView,
   onOpenVacancies,
 }) => {
   return (
@@ -155,9 +162,10 @@ export const HallSidebar: React.FC<HallSidebarProps> = ({
                   const active = activeHall === hid;
                   const Icon = HALL_ICONS[hid];
                   const badgeText = getBadgeLabel(hid, hallBadges, activeDisasterCount);
+                  const subViews = HALL_VIEWS[hid];
                   return (
+                    <React.Fragment key={hid}>
                     <button
-                      key={hid}
                       type="button"
                       title={HALL_META[hid].subtitle}
                       aria-current={active ? 'page' : undefined}
@@ -207,6 +215,32 @@ export const HallSidebar: React.FC<HallSidebarProps> = ({
                         )}
                       </span>
                     </button>
+                    {/* 第三层：当前殿的子视图常驻树，点一次直达；仅展开 active 殿且注册了视图的情况 */}
+                    {active && subViews && subViews.length > 0 && (
+                      <div className="ml-3 pl-2 border-l border-[rgba(31,28,24,0.12)] space-y-px pb-1">
+                        {subViews.map((v) => {
+                      const viewActive = activeView === v.id;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          title={v.label}
+                          aria-current={viewActive ? 'page' : undefined}
+                          onClick={() => onSelectView?.(hid, v.id)}
+                          className={`w-full text-left flex items-center gap-1.5 px-2 py-1 rounded text-[12px] leading-snug transition-colors ${
+                            viewActive
+                              ? 'bg-[var(--color-cinnabar)]/10 text-[var(--color-cinnabar)] font-medium'
+                              : 'text-[var(--color-ink-muted)] hover:bg-[var(--color-paper-deep)]/40 hover:text-[var(--color-ink)]'
+                          }`}
+                        >
+                          <span className={`w-1 h-1 rounded-full shrink-0 ${viewActive ? 'bg-[var(--color-cinnabar)]' : 'bg-[var(--color-ink-muted)]/50'}`} />
+                          <span className="truncate">{v.label}</span>
+                        </button>
+                        );
+                        })}
+                      </div>
+                    )}
+                    </React.Fragment>
                   );
                 })}
               </div>

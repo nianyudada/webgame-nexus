@@ -16,6 +16,7 @@ import { buildClans } from './clanSystem';
 import { generatePersonality } from './personalitySystem';
 import { buildInitialYinLedger } from './yinSystem';
 import { getDifficultyConfig } from './difficulty';
+import { lockedFactionOfOffice } from './factionOfficeLock';
 import { CONSCRIPTION_RATE } from './frontierPopulationSystem';
 import { ECONOMY_SCALE } from './economyScale';
 import { POP_SCALE_VERSION } from './populationScaleMigration';
@@ -56,6 +57,7 @@ import { deriveCounterIntelTrait, deriveHiddenTrait, deriveHiddenSecrets } from 
 import { deriveExamCohort } from './mentorNetwork';
 import { ensureCountyOfficial } from './countyOfficialEntity';
 import { ensureCountyMarshal } from './countyMarshalEntity';
+import { careerLadderFor, gradeOfOffice } from './promotionRules';
 
 export interface NewDynastyConfig {
   dynastyName: string;
@@ -268,6 +270,28 @@ export function createOfficial(
     scandalFlag: corruption > 60 && rng.chance(0.45),
     cliqueTag: rng.pick(['同乡故旧', '座师门生', '世姻联宗', '旧部同袍']),
   };
+  // v2.0（2026-12-12）：三品以上高官按升迁路线逆推完整履历，使开局卷宗与升迁设定自洽。
+  // 用 id 派生每级任职季数（确定性、不消费 RNG，避免影响历史 AB 基线），末级年龄与季数相符。
+  // 此处只需按 officeId 的前缀/正则判品级，不依赖具体 state，故传最小空壳。
+  const gradeProbe = {} as import('../types/game').GameState;
+  if (official.officeId && gradeOfOffice(official.officeId, gradeProbe) <= 3) {
+    const ladder = careerLadderFor(official.officeId, gradeProbe);
+    if (ladder.length) {
+      // 依年龄把履历季数分摊到各级：从最初任官（约 age-总季数/4）至今。
+      const totalSeasons = Math.max(4, Math.floor((official.age - 20) * 4));
+      const perStep = Math.max(2, Math.floor(totalSeasons / ladder.length));
+      let cursor = 1;
+      const full: typeof official.careerHistory = [];
+      ladder.forEach((step, idx) => {
+        const seasons = perStep + ((official.id.charCodeAt(idx % official.id.length) + idx) % 3);
+        full.push({ officeId: step.officeId, officeLabel: step.officeLabel, startTurn: cursor, seasons, acting: idx === ladder.length - 1 });
+        cursor += seasons;
+      });
+      // 末段接当前实职
+      full.push({ officeId: official.officeId, officeLabel: official.officeLabel, startTurn: cursor, seasons: Math.max(1, official.tenureSeasons) });
+      official.careerHistory = full;
+    }
+  }
   // 2026-12-05：内部反侦察特质由 id 确定性派生，不额外消耗 rng，旧档自然缺省。
   official.counterIntel = deriveCounterIntelTrait(official.id, official.personality, official.corruption, official.faction);
   // 2026-12-09：隐秘特质/隐秘记录由 id 确定性派生，不消耗 rng，旧档自然缺省（供澄闻殿逐问递进披露）。
@@ -332,9 +356,16 @@ export function createCountyCandidate(
   };
 }
 
-/** 宦官势力不计官职权重：内廷诸职（内侍都知/监军督公/宿卫太监/巡察中使）为制度性常设岗，
- *  只能由宦官出任，不等于势力扩张。宦官势力改由「固定基数 + 行为修正(eventModifier)」驱动。 */
-const EUNUCH_BASE_POWER = 30;
+/** 锁派职位不计官职权重：这类职位（内廷诸职/边境武职/观风参议/皇城司）无论任谁都只能是该派、
+ *  罢免也只能补同派，计入势力只会让警戒线成为玩家无法通过人事改变的死数。
+ *  改由「制度性固定基数 + 可竞争职位权重 + 行为修正(eventModifier)」驱动：
+ *  固定基数代表该派不可撼动的基本盘（不随单个任命浮动），可竞争职位的增减仍能推动越线，
+ *  玩家「断然削夺」罢免可竞争要职即可真正降低势力。 */
+const BASE_POWER: Partial<Record<FactionId, number>> = {
+  eunuch: 30,   // 内廷四职制度性常设岗
+  xungui: 60,   // 边境武职（经略/防御/府州武官/县尉/边县）制度性基本盘
+  haoqiang: 50, // 三观风参议 + 乡绅基层制度性基本盘
+};
 
 export function calculateAllFactionPowers(state: GameState): void {
   const factionList: FactionId[] = ['imperial', 'qingliu', 'xungui', 'shijia', 'haoqiang', 'eunuch'];
@@ -348,11 +379,14 @@ export function calculateAllFactionPowers(state: GameState): void {
   };
 
   // 1. Central offices weight
+  // v2.2：锁派职位（观风参议/四宦官/皇城司等）不计势力——任谁都只能是该派、罢免也只能补同派，
+  // 计入只会让警戒线成为玩家无法通过人事改变的死数；宦官另走固定基数，口径一致。
   (Object.keys(state.centralOffices) as CentralOfficeId[]).forEach((oid) => {
     const slot = state.centralOffices[oid];
     if (slot.holderId) {
       const off = state.officials[slot.holderId];
       if (off && off.status === 'active') {
+        if (lockedFactionOfOffice(oid, state)) return;
         const def = CENTRAL_OFFICES[oid];
         totals[off.faction] += def.weight;
         totals[off.faction] += Math.round(off.prestige * 0.1);
@@ -360,11 +394,12 @@ export function calculateAllFactionPowers(state: GameState): void {
     }
   });
 
-  // 2. Dao & Prefecture offices weight
+  // 2. Dao & Prefecture offices weight（锁派职位同样不计）
   Object.entries(state.localOffices).forEach(([oid, slot]) => {
     if (!slot.holderId) return;
     const off = state.officials[slot.holderId];
     if (!off || off.status !== 'active') return;
+    if (lockedFactionOfOffice(oid, state)) return;
     const isDao = oid.startsWith('dao:');
     const weight = isDao ? 4.5 : 1.8;
     totals[off.faction] += weight;
@@ -372,8 +407,10 @@ export function calculateAllFactionPowers(state: GameState): void {
   });
 
   // 3. County-level weight (架构书第二章第二节：县级权重低于道府，但数量堆积可暗中抬高势力越线)
+  // 边境堡寨知县/县尉锁勋贵，不计势力；内地知县为可竞争职位照旧计入。
   Object.values(state.counties).forEach((c) => {
     if (c.magistrateFaction && c.magistrateName) {
+      if (lockedFactionOfOffice(`county:${c.id}`, state)) return;
       totals[c.magistrateFaction] += c.isFrontierFort ? 0.95 : 0.75;
     }
   });
@@ -381,9 +418,11 @@ export function calculateAllFactionPowers(state: GameState): void {
   // 4. Add event modifiers and update states
   factionList.forEach((fid) => {
     const f = state.factions[fid];
-    // 宦官：内廷常设职不计入势力，改用固定基数 + 行为修正；其余派系照旧按官职权重累计
-    const base = fid === 'eunuch' ? EUNUCH_BASE_POWER : 0;
-    const computed = Math.max(0, Math.round(base + (fid === 'eunuch' ? 0 : totals[fid]) + f.eventModifier));
+    // 锁派职位已在 1~3 步排除；totals 只剩可竞争职位权重。
+    // eunuch 仍完全不看职位权重（内廷职全锁），只用固定基数；勋贵/豪强用固定基数 + 可竞争职位权重。
+    const base = BASE_POWER[fid] ?? 0;
+    const competitive = fid === 'eunuch' ? 0 : totals[fid];
+    const computed = Math.max(0, Math.round(base + competitive + f.eventModifier));
     f.power = computed;
     if (fid === 'imperial') {
       f.crisisStage = 0;
@@ -530,6 +569,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     dasinong_qing: 'qingliu',
     shumishi: 'xungui',
     shumi_fushi: 'qingliu',
+    shumi_qianshu: 'xungui',
     dianqiansi: 'imperial',
     guanfeng_1: 'haoqiang',
     guanfeng_2: 'haoqiang',
@@ -579,7 +619,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     const civilOfficeId = `dao:${rawDao.id}:civil`;
     const milOfficeId = `dao:${rawDao.id}:defense`;
     const expOfficeId = rawDao.isFrontier ? `dao:${rawDao.id}:expedition` : undefined;
-    // 转运使：户部差遣、驻道办事，官序视观察/安抚使稍杀半级（rankOrder 3.5），高于州府。
+    // 转运使：户部差遣、驻道办事，品级四级半（rankOrder 4.5），低于观察/安抚使、高于州府。
     const transportOfficeId = `dao:${rawDao.id}:transport`;
 
     const civilFaction: FactionId = rng.chance(0.72) ? 'qingliu' : 'shijia';
@@ -624,6 +664,18 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     officials[transportOff.id] = transportOff;
     localOffices[transportOfficeId] = { officeId: transportOfficeId, holderId: transportOff.id, vacantSeasons: 0 };
 
+    // v2.0 监察御史：每道一员，清流/世家清望之臣，行政直属御史中丞，监察本道从县至道所有文武官。
+    const censorOfficeId = `dao:${rawDao.id}:censor`;
+    const censorFaction: FactionId = rng.chance(0.7) ? 'qingliu' : 'shijia';
+    const censorOff = createOfficial(rng, `off_${censorOfficeId}`, censorFaction, usedNames, config.surname, {
+      officeId: censorOfficeId,
+      officeLabel: `${rawDao.name}监察御史`,
+      hometownDaoId: rawDao.id,
+      minAdmin: 62,
+    });
+    officials[censorOff.id] = censorOff;
+    localOffices[censorOfficeId] = { officeId: censorOfficeId, holderId: censorOff.id, vacantSeasons: 0 };
+
     daos[rawDao.id] = {
       id: rawDao.id,
       name: rawDao.name,
@@ -633,6 +685,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       militaryOfficeId: milOfficeId,
       expeditionOfficeId: expOfficeId,
       transportOfficeId,
+      censorOfficeId,
       troops: rawDao.initialTroops,
       armyType: rawDao.armyType,
       armyMorale: rng.int(74, 86),
@@ -1006,7 +1059,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
         { id: 'reject', label: '驳回另举', costEnergy: 1, hint: '保留空缺令上级另荐，连驳则降其忠诚', style: 'secondary' },
         { id: 'yushi_quick_check', label: '遣御史当季快访', costEnergy: 1, costSilver: 0, hint: '当季即得公开家世乡评，不耗银、不涉隐案实据', style: 'secondary' },
         { id: 'yushi_check', label: '遣巡按御史明察', costEnergy: 1, costSilver: 0, hint: '不耗银两，下季回报，可查实隐案', style: 'secondary' },
-        { id: 'zhongshi_check', label: '遣巡察中使密查', costEnergy: 1, costSilver: 36000, hint: '当季得隐案实据，地方短期停摆且宦官势力抬升', style: 'danger' },
+        { id: 'zhongshi_check', label: '遣巡察中使密查（动内帑）', costEnergy: 1, costSilver: 24000, payFrom: 'imperial', hint: '耗内帑，当季得隐案实据，地方短期停摆且宦官势力抬升', style: 'danger' },
       ],
     },
     {
@@ -1031,7 +1084,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
         { id: 'reject', label: '驳回另举', costEnergy: 1, hint: '交还宣和道另择贤能', style: 'secondary' },
         { id: 'yushi_quick_check', label: '遣御史当季快访', costEnergy: 1, costSilver: 0, hint: '当季即得公开家世乡评，不耗银、不涉隐案实据', style: 'secondary' },
         { id: 'yushi_check', label: '遣巡按御史明察', costEnergy: 1, costSilver: 0, hint: '明文巡查，下季回报可查实隐案', style: 'secondary' },
-        { id: 'zhongshi_check', label: '遣巡察中使密查', costEnergy: 1, costSilver: 36000, hint: '当季得隐案实据，地方短期停摆且宦官势力抬升', style: 'danger' },
+        { id: 'zhongshi_check', label: '遣巡察中使密查（动内帑）', costEnergy: 1, costSilver: 24000, payFrom: 'imperial', hint: '耗内帑，当季得隐案实据，地方短期停摆且宦官势力抬升', style: 'danger' },
       ],
     },
     {

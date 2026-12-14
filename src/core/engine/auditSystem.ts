@@ -56,10 +56,11 @@ function candidatesFor(state: GameState, daoId: DaoId, level: AuditVisit['level'
   if (level === '道') {
     // 京畿道道级文武官（观察使/防御使）常驻京中上朝，不回京述职
     if (daoId === 'jingji') return [];
-    // 道级文武皆可述职（观察/安抚使、防御使、经略使、转运使）
-    // 转运使为户部差遣、驻道办事，官序低道级正官半级，但仍列道级述职序列。
+    // 道级文武皆可述职（观察/安抚使、防御使、经略使、转运使、监察御史）
+    // 转运使为户部差遣、驻道办事，官序四级半；监察御史四级、直属中丞但仍列道级述职序列。
+    // 京畿监察御史按京畿道长官惯例常驻上朝、不回京述职（上面 jingji 提前 return 已覆盖）。
     const milIds = [dao.militaryOfficeId, dao.expeditionOfficeId].filter((x): x is string => !!x);
-    const officeIds = [dao.civilOfficeId, ...milIds, dao.transportOfficeId].filter((x): x is string => !!x);
+    const officeIds = [dao.civilOfficeId, ...milIds, dao.transportOfficeId, dao.censorOfficeId].filter((x): x is string => !!x);
     for (const officeId of officeIds) {
       const holderId = state.localOffices[officeId]?.holderId;
       const off = holderId ? state.officials[holderId] : undefined;

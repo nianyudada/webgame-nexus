@@ -310,7 +310,7 @@ export function buildConcealmentRumor(state: GameState, daoId: DaoId): Memorial 
 }
 
 /**
- * 遣使勘灾：御史（0银，下季回报，可能被地方一致口径遮掩）／中使（16,000两，当季回报硬证据但抬宦官势力）。
+ * 遣使勘灾：御史（0银，下季回报，可能被地方一致口径遮掩）／中使（内帑 12,000两，当季回报硬证据但抬宦官势力）。
  * 精力系统已移除，改以银两与宦官好感为代价。
  */
 export function dispatchDisasterInquiry(
@@ -333,11 +333,16 @@ export function dispatchDisasterInquiry(
     return state;
   }
   if (method === 'zhongshi') {
-    if (state.treasury < 16000) {
-      state.toastMessage = '遣中使密查需库银 16,000两。';
-      return state;
+    // v2.0：中使差遣动用内帑（皇帝私财），金额下调至 12,000 两；内帑不足则只提示不阻断。
+    if (!state.imperialPurser) {
+      state.imperialPurser = { balance: 0, lastIncome: [], lastUpkeep: 0, totalBribes: 0 };
     }
-    state.treasury -= 16000;
+    if (state.imperialPurser.balance < 12000) {
+      state.toastMessage = '内帑不足：遣中使密查需 12,000 两，折子照常呈上，暂未扣款。';
+    } else {
+      state.imperialPurser.balance -= 12000;
+      state.imperialPurser.lastUpkeep = (state.imperialPurser.lastUpkeep ?? 0) + 12000;
+    }
     state.factions.eunuch.favor = clamp(state.factions.eunuch.favor + 3, 0, 100);
     state.factions.eunuch.eventModifier = (state.factions.eunuch.eventModifier ?? 0) + 2;
   }

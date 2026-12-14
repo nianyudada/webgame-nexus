@@ -9,6 +9,16 @@ const SEVERITY_STYLE: Record<string, { border: string; tone: string; label: stri
   normal: { border: 'border-[rgba(31,28,24,0.12)]', tone: 'text-[var(--color-ink-muted)]', label: '新缺' },
 };
 
+const VACANCY_REASON_LABEL: Record<string, string> = {
+  rotation: '秩满出缺',
+  retirement: '致仕出缺',
+  death: '病故出缺',
+  mourning: '丁忧出缺',
+  demotion: '贬官出缺',
+  dismissal: '罢免出缺',
+  transfer: '迁转出缺',
+};
+
 const DIAGNOSIS_COLOR: Record<string, string> = {
   '折在御案': 'text-[var(--color-jade)]',
   '荐举留中': 'text-[var(--color-jade)]',
@@ -69,6 +79,11 @@ export const VacancyOverviewPanel: React.FC<VacancyOverviewPanelProps> = ({
             </div>
             {!r.filled && (
               <div className="mt-1 text-xs text-[var(--color-ink-soft)] leading-relaxed">
+                {r.reason && VACANCY_REASON_LABEL[r.reason] && (
+                  <span className="mr-1 px-1.5 py-0.5 text-[10px] border border-[rgba(154,99,36,0.4)] text-[var(--color-ochre)]">
+                    {VACANCY_REASON_LABEL[r.reason]}
+                  </span>
+                )}
                 <span className={`font-medium ${DIAGNOSIS_COLOR[r.diagnosis] ?? ''}`}>【{r.diagnosis}】</span>
                 {r.diagnosisDetail}
                 <span className="ml-1 text-[var(--color-ink-muted)] font-mono tabular-nums">合例候选 {r.candidateCount} 人</span>
@@ -77,7 +92,7 @@ export const VacancyOverviewPanel: React.FC<VacancyOverviewPanelProps> = ({
           </div>
           <button
             type="button"
-            onClick={() => (r.countyId ? onInspectCounty?.(r.countyId) : onInspectOffice(r.officeId))}
+            onClick={() => onInspectOffice(r.officeId)}
             className={`btn-base btn-sm shrink-0 ${r.filled ? 'btn-secondary' : 'btn-accent'}`}
           >
             {r.filled ? '卷宗' : '遴选补位'}

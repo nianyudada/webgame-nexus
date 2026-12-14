@@ -36,6 +36,7 @@ export const OFFICE_DUTY_NOTE: Record<string, string> = {
   zongzheng_qing: '掌宗室谱牒与禄米；在任可核减虚冒禄米，然宗室有怨；缺员则禄米虚耗。',
   shumishi: '枢密院长官，主持作战议事；主战或持重视朝廷形势，可封驳出师之诏。',
   shumi_fushi: '佐枢密院议事，无封驳之权；枢密使缺员时权署主议。',
+  shumi_qianshu: '枢密院武职副贰，掌军议方略、兵籍勘核与军械采办稽核，并汇总边情军报（与皇城司主动密探分途）；无统兵权、无封驳权。吏治高则兵籍账清、军械成色足，操守差则采办虚冒。为武官由经略使/京畿防御使升入枢密使的必经台阶。',
   dianqiansi: '掌殿前司直属禁军，每预枢密院战议，常主战说；可校阅操练、与京畿互调兵额，禁军独立出征时由都指挥使统率。',
   guanfeng_1: '三年一任的地方乡绅代表；在席者按人数为朝廷访察隐田与民情，无行政任免权。',
   guanfeng_2: '三年一任的地方乡绅代表；在席者按人数为朝廷访察隐田与民情，无行政任免权。',
@@ -224,4 +225,139 @@ export function royalStipendEffect(state: GameState): { factor: number; favorDel
     return { factor: 1.06, favorDelta: 1 };
   }
   return { factor: clamp(1.06 - off.admin * 0.0015, 0.9, 1.02), favorDelta: -1 };
+}
+
+// ==================== E：中枢统筹与机要办事系数（v2.2）====================
+// 约定（用户 2026-12-14 拍板）：
+// 1. 只做「中枢统筹/机要」层面，不覆盖、不叠加各部尚书自带的 MINISTRY_ABILITY——
+//    尚书懒政仍拖本部，中枢强只减少跨部阻滞与奏议堆压。
+// 2. 全部为确定性纯函数、零 RNG、旧档缺员/缺字段一律按中性基准兜底。
+// 3. 不改考课公式、升迁规则、弹劾触发条件；只影响在岗办事系数。
+
+/**
+ * 尚书令中枢统筹：吏治 + 声望驱动的「章奏流转 / 六部积压消解」系数。
+ * 吏治 50、声望 50 为中性基准 1.0；高则流转提速、跨部阻滞减少，缺员按基准。
+ * 返回 flowFactor（>1 流转更快）与 cooldownCut（部务指令冷却减免季数，0~1）。
+ */
+export function chancelleryCoordinationFactor(state: GameState): {
+  flowFactor: number; cooldownCut: number; note: string;
+} {
+  const off = holder(state, 'shangshuling');
+  if (!off || off.status !== 'active') {
+    return { flowFactor: 1, cooldownCut: 0, note: '尚书令缺员，六部章奏无人总汇，流转如常' };
+  }
+  const s = effectiveStats(off);
+  const flowFactor = clamp(1 + (s.admin - 50) * 0.003 + (s.prestige - 50) * 0.002, 0.9, 1.1);
+  const cooldownCut = flowFactor >= 1.06 ? 1 : flowFactor >= 1.02 ? 0 : -1;
+  const note = flowFactor >= 1.06
+    ? `尚书令${off.name}总汇六部，章奏流转畅达、跨部推诿少`
+    : flowFactor <= 0.94
+      ? `尚书令${off.name}调度迟滞，六部章奏多所积压`
+      : '尚书令总领如常';
+  return { flowFactor, cooldownCut, note };
+}
+
+/**
+ * 监察线查实准确度：御史中丞（+本道监察御史）吏治越高越能查实、不易诬告成案；
+ * 贪腐越高越徇私、压下实据。返回送入 judgeImpeachment 的确定性分数修正，不掷骰。
+ * 只影响「查得准不准」，不改 isImpeachmentWorthy 的弹劾触发门槛。
+ */
+export function censorVerificationBonus(state: GameState, daoId?: string): { bonus: number; note: string } {
+  const yushi = holder(state, 'yushi_zhongcheng');
+  if (!yushi || yushi.status !== 'active') return { bonus: 0, note: '' };
+  const base = effectiveStats(yushi);
+  let admin = base.admin;
+  let corruption = base.corruption;
+  let names = yushi.name;
+  if (daoId) {
+    const censorOid = state.daos[daoId as keyof GameState['daos']]?.censorOfficeId;
+    const censorId = censorOid ? state.localOffices[censorOid]?.holderId : undefined;
+    const censor = censorId ? state.officials[censorId] : undefined;
+    if (censor && censor.status === 'active') {
+      const cs = effectiveStats(censor);
+      admin = (admin + cs.admin) / 2;
+      corruption = (corruption + cs.corruption) / 2;
+      names += `、${censor.name}`;
+    }
+  }
+  const bonus = clamp((admin - 50) * 0.24 - (corruption - 50) * 0.24, -12, 12);
+  const note = Math.abs(bonus) < 2 ? '' : bonus > 0
+    ? `御史台${names}按验得力，实据易明`
+    : `御史台${names}徇私，实据多被压下`;
+  return { bonus, note };
+}
+
+/**
+ * 内地观察使民情预警：吏治驱动的民情上报及时性、流民预警敏感度（与边境安抚使对称，
+ * 安抚使管清丈追征，观察使管风闻民情；不侵入转运使的钱粮途耗脚价）。
+ * 返回乘入「新增流民」的系数：吏治高→<1（预警先觉、增长被抚平）；吏治低→>1（风闻迟滞、酿成流民）。
+ */
+export function observerIntelFactor(state: GameState, daoId: string): { factor: number; note: string } {
+  const dao = state.daos[daoId as keyof GameState['daos']];
+  if (!dao || dao.isFrontier) return { factor: 1, note: '' }; // 边境道归安抚使，不重复
+  const oid = dao.civilOfficeId;
+  const hid = oid ? state.localOffices[oid]?.holderId : undefined;
+  const off = hid ? state.officials[hid] : undefined;
+  if (!off || off.status !== 'active') return { factor: 1, note: '' };
+  const factor = clamp(1 - (effectiveStats(off).admin - 50) * 0.006, 0.85, 1.15);
+  const note = factor <= 0.94 ? `${dao.name}观察使${off.name}民情上报及时、流民预警先觉`
+    : factor >= 1.06 ? `${dao.name}观察使${off.name}风闻迟滞、民情壅于上闻` : '';
+  return { factor, note };
+}
+
+/**
+ * 侍中门下认可度：声望为主、吏治为辅，影响朝臣对制敕的认可度、无故抵制概率。
+ * 与中书令草诏质量（文本）分工不同——此处是「朝臣认不认、抵不抵制」，不碰草诏文字，
+ * 也不参与军事封驳（仍归枢密使）。返回抗旨额外概率的抵减量（>0 表示更不易抗旨）。
+ */
+export function menxiaEdictAcceptanceFactor(state: GameState): { relief: number; note: string } {
+  const off = holder(state, 'shizhong');
+  if (!off || off.status !== 'active') return { relief: 0, note: '' };
+  const s = effectiveStats(off);
+  const relief = clamp((s.prestige - 50) * 0.0012 + (s.admin - 50) * 0.0006, -0.04, 0.06);
+  return { relief, note: '' };
+}
+
+/**
+ * 入内内侍省都知中旨传递：吏治高则中旨传递顺畅、执行不走样；贪腐高则内廷采办虚耗、
+ * 传递失真。返回乘入中旨执行系数的倍率（0.9~1.0，越接近 1 越不走样）。
+ * 忠诚仍走「会不会泄密勾结外廷」的事件触发，不进此处日常产出。
+ */
+export function neishiEdictDistortionFactor(state: GameState): { factor: number; note: string } {
+  const off = holder(state, 'bingbi_taijian');
+  if (!off || off.status !== 'active') return { factor: 1, note: '' };
+  const s = effectiveStats(off);
+  const factor = clamp(1 + (s.admin - 50) * 0.002 - Math.max(0, s.corruption - 45) * 0.003, 0.9, 1);
+  return { factor, note: '' };
+}
+
+/**
+ * 军议方略：兵略为主、声望为辅，影响军械调拨成色与出师士气（经军议提出更有利方略）。
+ * v2.2：佥书枢密院事为武官入枢正途、掌兵谋，军议方略优先读佥书；
+ * 佥书空缺（旧档/未补）时回退枢密使，保证旧档数值口径不变。
+ * 不碰主将战力 commanderFactor、不改调兵统兵分离——枢密使仍只掌调度文书/军议/封驳。
+ * 返回乘入军械/士气系数的倍率（0.95~1.08）。
+ */
+export function shumishiStrategyFactor(state: GameState): { factor: number; note: string } {
+  const qianshu = holder(state, 'shumi_qianshu');
+  const off = qianshu && qianshu.status === 'active' ? qianshu : holder(state, 'shumishi');
+  if (!off || off.status !== 'active') return { factor: 1, note: '' };
+  const s = effectiveStats(off);
+  const factor = clamp(1 + (s.military - 50) * 0.0022 + (s.prestige - 50) * 0.0008, 0.95, 1.08);
+  return { factor, note: '' };
+}
+
+/**
+ * v2.2 佥书枢密院事「兵籍稽核 / 军械采办虚冒」职权：
+ * - 吏治（admin）高：兵籍勘核较严，边镇兵马虚实不易漏报，军械账目清；
+ * - 操守（corruption）差：军械采办虚冒、成色下降、军费虚耗。
+ * 本函数只返回军械成色的额外倍率（0.96~1.04），乘入 warfare 的 armoryFactor，
+ * 不碰主将战力、不改调兵统兵分离；与勋贵坐大军械通道（制度性）为两个独立来源，可叠加。
+ * 佥书空缺或旧档无此职时返回 1，不影响既有数值。
+ */
+export function qianshuArmoryAuditFactor(state: GameState): number {
+  const off = holder(state, 'shumi_qianshu');
+  if (!off || off.status !== 'active') return 1;
+  const s = effectiveStats(off);
+  return clamp(1 + (s.admin - 50) * 0.0008 - Math.max(0, s.corruption - 45) * 0.0012, 0.96, 1.04);
 }

@@ -135,13 +135,17 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
     return `臣${name}谨对：臣掌吏部铨选。今在任文武颇众，${vacantWord}，臣已按资历与才具开列补授名单。` +
       `近有若干员考课当升、贪墨者当黜，俱在臣部案牍。${factionNote}`;
   }
-  if (oid === 'bingbu' || oid === 'shumishi' || oid === 'shumi_fushi') {
+  if (oid === 'bingbu' || oid === 'shumishi' || oid === 'shumi_fushi' || oid === 'shumi_qianshu') {
     const sharp = Object.entries(state.frontiers).sort((a, b) => b[1].threatLevel - a[1].threatLevel)[0];
     const fname = sharp?.[0] === 'beidi' ? '北狄' : sharp?.[0] === 'xirong' ? '西戎' : '南蛮';
     const sharpWord = sharp ? sharp[1].threatLabels[sharp[1].threatLevel - 1] : '边情未明';
+    const roleLine = oid === 'shumi_fushi'
+      ? '臣为同知枢密院事，专司纠核枢密院兵籍粮饷，不敢使兵权偏于一隅。'
+      : oid === 'shumi_qianshu'
+        ? '臣为佥书枢密院事，佐军议、核兵籍军械、汇边情军报；调兵统兵分离，臣不敢越枢密使之权。'
+        : '若陛下有意进兵，请备足三季之储，臣当督率将士。';
     return `臣${name}谨对：臣掌军政。三军在籍不薄——边军善战而难制，禁军归殿前司统辖、可奉诏出征，镇军最众却易空饷。` +
-      `目下${fname}之势最急，边报称「${sharpWord}」，边军粮饷臣已催户部按期拨发。` +
-      (oid === 'shumi_fushi' ? '臣为同知枢密院事，专司纠核枢密院兵籍粮饷，不敢使兵权偏于一隅。' : '若陛下有意进兵，请备足三季之储，臣当督率将士。');
+      `目下${fname}之势最急，边报称「${sharpWord}」，边军粮饷臣已催户部按期拨发。` + roleLine;
   }
   if (oid === 'libu_rites') {
     return `臣${name}谨对：臣掌礼部。今岁崇元庙四时祭祀、先帝谥议、宗室赐名册封，皆由臣部稽古定仪。` +

@@ -175,6 +175,17 @@
     color: var(--color-paper-bright);
   }
 
+  /* 殿内主视图页签：桌面端由侧栏「域›殿›视图」常驻树接管，故隐藏；
+     移动端侧栏回退为紧凑横条、无第三层，故保留此页签作为视图切换入口。 */
+  .hall-viewbar {
+    display: flex;
+  }
+  @media (min-width: 768px) {
+    .hall-viewbar {
+      display: none;
+    }
+  }
+
   /* 统一分段页签容器与项（全站各殿与弹窗一致） */
   .tab-bar {
     display: flex;
@@ -213,6 +224,51 @@
     border-color: rgba(31, 28, 24, 0.14);
     color: var(--color-cinnabar);
     box-shadow: 0 1px 2px rgba(31, 28, 24, 0.06);
+  }
+
+  /* 就地分段控件：内容区内的二选一/档位开关，语义区别于导航页签 */
+  .seg-control {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    background-color: var(--color-paper-muted);
+    border: 1px solid rgba(31, 28, 24, 0.12);
+    border-radius: 3px;
+  }
+
+  .seg-option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 26px;
+    padding: 0.2rem 0.625rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    color: var(--color-ink-soft);
+    background-color: transparent;
+    transition: color 0.12s, background-color 0.12s;
+  }
+
+  .seg-option:hover:not(.seg-option-active):not(:disabled) {
+    color: var(--color-ink);
+    background-color: rgba(250, 247, 240, 0.7);
+  }
+
+  .seg-option:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .seg-option-active {
+    color: var(--color-cinnabar);
+    background-color: var(--color-paper-bright);
+    border-color: rgba(158, 42, 43, 0.3);
   }
 
   /* 左侧一级殿阁竖向导航项 */

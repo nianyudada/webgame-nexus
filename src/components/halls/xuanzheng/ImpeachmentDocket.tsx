@@ -108,7 +108,9 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
           </div>
           <div className="p-2.5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] space-y-1">
             <div className="flex items-center gap-1.5">
-              <span className="font-medium text-[var(--color-ink)]">御史中丞 {c.yushiName}</span>{stanceText(c.yushiStance)}
+              <span className="font-medium text-[var(--color-ink)]">
+                御史中丞 {c.yushiName}{c.jurisdiction === 'local' && c.censorName ? `、${c.censorName}（本道监察）` : ''}
+              </span>{stanceText(c.yushiStance)}
             </div>
             <div className="text-[var(--color-ink-soft)] leading-relaxed">{c.yushiNote}</div>
           </div>

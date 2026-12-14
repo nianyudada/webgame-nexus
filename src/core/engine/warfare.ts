@@ -11,6 +11,8 @@ import { enemyBattleFactor, enemyTerrainFactor, enemyTroopFactor } from './front
 import { ECONOMY_SCALE, isTreasuryDeficit, treasuryDeficitAmount } from './economyScale';
 import { isNanmanPacified } from './nanmanResponse';
 import { getMinistryEfficiency } from './ministrySystem';
+import { qianshuArmoryAuditFactor, shumishiStrategyFactor } from './officeDutySystem';
+import { xunguiArmoryFactor } from './factionEntrenchment';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -56,8 +58,13 @@ export function computeCombatPower(
 
   // 军械：兵部军械储备（以国库银两近似），缺口三成以上战力减两成；
   // 2026-12-10：兵部尚书兵略/操守经部务效率再作 ±15% 成色修正（军粮军饷固定公式不动）
+  // v2.2 枢密使军议方略：兵略高的枢密使调度军械更有方，军械成色再作微调；
+  // 只改军械/士气、不碰 commanderFactor（主将兵略），枢密使仍无统兵权（调兵统兵分离）。
   const baseArmory = isTreasuryDeficit(state) || state.treasury <= 0 ? 0.7 : state.treasury < 160000 ? 0.85 : 1;
-  const armoryFactor = baseArmory * clamp(getMinistryEfficiency(state, 'bingbu').factor, 0.85, 1.15);
+  const strategy = shumishiStrategyFactor(state).factor;
+  // v2.2 佥书兵籍稽核/军械采办：吏治高则军械账清、操守差则虚冒成色下降（旧档无此职返回 1）
+  const armoryFactor = baseArmory * clamp(getMinistryEfficiency(state, 'bingbu').factor, 0.85, 1.15)
+    * strategy * xunguiArmoryFactor(state) * qianshuArmoryAuditFactor(state);
 
   // 士气：低于40减三成，低于20溃散；禁军军心较稳，镇军遇挫更易溃
   const morale = guard ? guard.morale : (dao?.armyMorale ?? 60);
@@ -66,6 +73,8 @@ export function computeCombatPower(
   if (morale < 20) moraleFactor = 0.5;
   else if (morale < 40) moraleFactor = 0.7;
   moraleFactor = clamp(moraleFactor + (morale < 40 ? trait.lowMoraleBonus : 0), 0.4, 1.1);
+  // v2.2 枢密使军议方略：提出有利方略有助出师士气（同样不改主将兵略系数）
+  moraleFactor = clamp(moraleFactor * strategy, 0.4, 1.1);
 
   // 地形与天时：草原利骑、山地利步、城寨利守；冬季粮道损耗加倍
   let terrainFactor = 1;

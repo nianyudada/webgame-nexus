@@ -30,12 +30,14 @@ import { clampP2Modifier } from './p2Modifiers';
 import { tagRecentChronicle } from './eventTag';
 import { nationalPolicyModifierSource } from './nationalPolicy';
 import { stanceTrendModifierSource } from './factionStanceTrend';
+import { shijiaVetoChanceSource, xunguiVetoChanceSource } from './factionEntrenchment';
 import { P2_FLAGS } from './p2Modifiers';
 import { ECONOMY_SCALE } from './economyScale';
 import { FACTION_META } from '../data/staticData';
 import { effectiveStats } from './officialCapacity';
 import { flavorDebateLine, personalitySpeech, recordConduct, willSpeakUp } from './personalitySystem';
 import { ensureImperialGuard } from './imperialGuardSystem';
+import { neishiEdictDistortionFactor } from './officeDutySystem';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -122,6 +124,8 @@ export function shumishiWillVeto(state: GameState, rng: SeededRng, scale: 'conse
   const vetoMod = clampP2Modifier(
     'vetoChance',
     nationalPolicyModifierSource(state, 'vetoChance'),
+    xunguiVetoChanceSource(state),
+    shijiaVetoChanceSource(state),
     stance === 'cautious' ? stanceTrendModifierSource(state, 'vetoChance') : undefined,
   );
   const chance = clamp((stance === 'neutral' ? raw * 0.5 : raw) + vetoMod * 100, 3, 92);
@@ -274,7 +278,9 @@ export function settleWarEdictOutcome(state: GameState, victory: boolean, zoneNa
  */
 export function warEdictExecutionFactor(state: GameState): number {
   const caution = state.frontierEdictCaution ?? 0;
-  return clamp(1 - caution / 250, 0.6, 1);
+  // v2.2 入内内侍省都知：吏治高中旨传递不走样、贪腐高则内廷采办虚耗致执行打折。
+  const distortion = neishiEdictDistortionFactor(state).factor;
+  return clamp((1 - caution / 250) * distortion, 0.6, 1);
 }
 
 // ==================== 作战议事生成 ====================

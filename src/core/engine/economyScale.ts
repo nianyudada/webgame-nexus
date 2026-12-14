@@ -71,6 +71,13 @@ export function migrateDeficitLedger(state: GameState): GameState {
   if (typeof state.deficit !== 'number') state.deficit = 0;
   if (typeof state.stipendArrears !== 'number') state.stipendArrears = 0;
   if (typeof state.stipendArrearsSeasons !== 'number') state.stipendArrearsSeasons = 0;
+  if (typeof state.officialSalaryArrears !== 'number') state.officialSalaryArrears = 0;
+  if (typeof state.lastSeasonOfficialSalarySilver !== 'number') state.lastSeasonOfficialSalarySilver = 0;
+  if (typeof state.lastSeasonOfficialSalaryGrain !== 'number') state.lastSeasonOfficialSalaryGrain = 0;
+  if (typeof state.lastSeasonDockedCount !== 'number') state.lastSeasonDockedCount = 0;
+  // v2.2 考课分流缺省：优叙详审默认关（无阙高分静默加俸），诫勉台账默认空。
+  if (typeof state.detailAppraisalReview !== 'boolean') state.detailAppraisalReview = false;
+  if (!Array.isArray(state.appraisalAdmonitionLedger)) state.appraisalAdmonitionLedger = [];
   return state;
 }
 

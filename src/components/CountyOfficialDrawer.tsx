@@ -32,8 +32,8 @@ export const CountyOfficialDrawer: React.FC<CountyOfficialDrawerProps> = ({ stat
   const county = state.counties[countyId];
   // 2026-12-09：知县空缺但县尉在任时默认落在县尉 tab
   const [tab, setTab] = React.useState<'magistrate' | 'marshal'>(county && !county.magistrateId && county.marshalName ? 'marshal' : 'magistrate');
-  // 2026-12-09：知县空缺但县尉在任时仍可打开台账看县尉
-  if (!county || (!county.magistrateId && !county.marshalName)) return null;
+  // 2026-12-12：知县、县尉俱缺时也要能打开县况台账，否则缺阙台点「县况」会毫无反应。
+  if (!county) return null;
 
   const civilTitle = county.type === '寨' ? '寨主' : county.type === '堡' ? '堡监押' : '知县';
   const hasMarshal = county.type === '县' && !!county.marshalName;

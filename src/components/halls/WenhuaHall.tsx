@@ -1,5 +1,5 @@
 import { formatYear } from '../../core/utils/chrono';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { GraduationCap, Scroll, Library, ScrollText, Crown, BookOpen, Landmark, UserRound } from 'lucide-react';
 import { FACTION_META, getQualitativeLoyalty, getQualitativeStat } from '../../core/data/staticData';
 import { getSanshiPortrait, getOfficePortrait } from '../../core/data/portraits';
@@ -30,6 +30,9 @@ interface WenhuaHallProps {
   onAppointDaizhi?: (officialId: string, officeId: string) => void;
   /** 2026-12-03：跨殿跳转——起复/议谥实际操作在宣政殿奏折里 */
   onGoHall?: (hall: 'xuanzheng') => void;
+  /** 侧栏常驻树点视图直达（focus token 触发，不改 GameState） */
+  focusView?: string | null;
+  focusToken?: number;
 }
 
 type WenhuaSubView = 'rites' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'daizhi';
@@ -82,9 +85,14 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
   onInspectOfficial,
   onAppointDaizhi,
   onGoHall,
+  focusView,
+  focusToken,
 }) => {
   const inspectors = { onInspectOfficial };
   const [subView, setSubView] = useState<WenhuaSubView>('rites');
+  useEffect(() => {
+    if (focusView) setSubView(focusView as WenhuaSubView);
+  }, [focusView, focusToken]);
   const [selectedDaizhiOffice, setSelectedDaizhiOffice] = useState<Record<string, string>>({});
   const libuHolder = state.centralOffices.libu_rites.holderId
     ? state.officials[state.centralOffices.libu_rites.holderId]
@@ -125,8 +133,8 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         </div>
       </div>
 
-      {/* 崇文殿子导航 */}
-      <div className="tab-bar">
+      {/* 崇文殿子导航：桌面端由侧栏树接管，移动端保留此页签 */}
+      <div className="tab-bar hall-viewbar">
         {([
           ['rites', '科举与起居注', GraduationCap],
           ['wenjiao', '刊书修史兴学', BookOpen],
@@ -488,14 +496,14 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                 <div key={key} className="action-card">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-serif font-bold text-sm text-[var(--color-ink)]">{title}</span>
-                    <div className="tab-bar bg-[var(--color-paper-bright)]">
+                    <div className="seg-control">
                       {ranks.map((r) => (
                         <button
                           key={r}
                           type="button"
                           disabled={p[key] === r}
                           onClick={() => onCultureAction('ritual_policy', undefined, undefined, { [key]: r })}
-                          className={`tab-item ${p[key] === r ? 'tab-item-active' : ''}`}
+                          className={`seg-option ${p[key] === r ? 'seg-option-active' : ''}`}
                         >
                           {r === '简' ? '简素' : r === '中' ? '旧制' : '隆盛'}
                         </button>

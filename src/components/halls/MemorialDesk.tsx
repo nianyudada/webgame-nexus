@@ -16,6 +16,18 @@ import { memorialIntelLine } from '../../core/engine/imperialIntelligence';
 import { displayOfficialLabel, displayOfficeText } from '../../core/engine/officeLabel';
 import ResidenceCountyPicker from '../ResidenceCountyPicker';
 
+/** 全员轮转：整组方案的类型与迁动口径（纯展示，不泄露内部槽位 ID） */
+const ROTATION_PLAN_TYPE_LABELS: Record<'swap' | 'chain' | 'vacancy', string> = {
+  swap: '两两对调',
+  chain: '短链互易',
+  vacancy: '空阙补授',
+};
+const ROTATION_MOVE_SCOPE_LABELS: Record<'same_dao' | 'cross_dao' | 'vacancy', string> = {
+  same_dao: '本道',
+  cross_dao: '外道',
+  vacancy: '补阙',
+};
+
 /** 内侍省录要朱批：中性计数不参可否；点击展开附议/中立/驳议分组名录 */
 const SignatureNote: React.FC<{
   summary: ReturnType<typeof buildSignatureSummary>;
@@ -172,6 +184,8 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
   const [grantAmounts, setGrantAmounts] = useState<Record<string, number>>({});
   /** 2026-12-03：分组册立——每组当前选中的候选序号 */
   const [consortPicks, setConsortPicks] = useState<Record<string, number[]>>({});
+  /** 全员轮转折：整折裁决、逐组展开详情；展开态只存本地 UI，不入存档 */
+  const [expandedRotationPlans, setExpandedRotationPlans] = useState<Record<string, boolean>>({});
   const selectedMemorial: Memorial | undefined =
     pendingMemorials.find((m) => m.id === selectedId) ?? pendingMemorials[0];
   const grantProposed = selectedMemorial?.proposedSilver ?? 0;
@@ -397,6 +411,178 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                     {/* 内侍省录要落款：只司传奏纪录，不参可否（与朱批汇总同一数据源） */}
                     <div className="text-right text-[11px] text-[var(--color-cinnabar)] font-serif border-t border-[rgba(31,28,24,0.08)] pt-2">
                       {buildSignatureSummary({}, [], state.tutorial?.eunuchName ?? '王谨').eunuchNote}
+                    </div>
+                  </div>
+                )}
+
+                {/* v2.2.2 考课折（优叙/劾处/近臣）结构化名单：正文之外逐人列考等、分数与拟补阙，姓名可点卷宗 */}
+                {(selectedMemorial.kind === 'appraisal_report' || selectedMemorial.kind === 'appraisal_censure' || selectedMemorial.kind === 'courtier_appraisal')
+                  && selectedMemorial.appraisalEntries && selectedMemorial.appraisalEntries.length > 0 && (
+                  <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
+                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
+                      {selectedMemorial.kind === 'appraisal_censure' ? '劾处名单 · 下下议处'
+                        : selectedMemorial.kind === 'courtier_appraisal' ? '近臣考课名单 · 殿前司/皇城司/宗正/内侍'
+                        : '优叙名单 · 有阙可迁者'}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
+                      {selectedMemorial.appraisalEntries.map((e) => (
+                        <div key={e.officialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)]">
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="text-[var(--color-ink)]">
+                              <PersonNameLink state={state} name={e.name} preferredId={e.officialId} kind="official" inspectors={inspectors} />
+                            </strong>
+                            <span className={e.grade === '下下' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}>{e.grade} · {e.score}分</span>
+                          </div>
+                          <div className="text-[11px] text-[var(--color-ink-muted)]">
+                            {e.officeLabel}
+                            {e.vacancyOfficeId ? ` → 拟补 ${displayOfficeText(state, e.vacancyOfficeId)}` : ''}
+                            {e.warExempt ? ' · 战地暂缓议处' : ''}
+                            {e.guardExempt ? ' · 宗室世掌禁军免议' : ''}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* v2.1 全员轮转：整组方案为主、逐组展开详情；旧档无方案时回退为秩满名单 */}
+                {selectedMemorial.kind === 'rotation_report' && selectedMemorial.rotationPlans && selectedMemorial.rotationPlans.length > 0 && (
+                  <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
+                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
+                      全员轮转方案 · {selectedMemorial.rotationPlans.length}组 /
+                      {selectedMemorial.rotationPlans.reduce((n, g) => n + g.moves.length, 0)}员
+                    </div>
+                    <div className="space-y-2">
+                      {selectedMemorial.rotationPlans.map((g, gi) => {
+                        const expandKey = `${selectedMemorial.id}:${g.id}`;
+                        const open = expandedRotationPlans[expandKey] ?? false;
+                        return (
+                          <div key={g.id} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)] space-y-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="font-medium text-[var(--color-ink)]">
+                                  {gi + 1}. {g.label}
+                                </div>
+                                <div className="text-[11px] text-[var(--color-ink-soft)]">{g.note}</div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setExpandedRotationPlans((prev) => ({ ...prev, [expandKey]: !prev[expandKey] }))}
+                                className="shrink-0 text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] underline whitespace-nowrap"
+                              >
+                                {open ? '收起详情' : `阅详情（${g.moves.length}）`}
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
+                              <span>{ROTATION_PLAN_TYPE_LABELS[g.type]}</span>
+                              <span>·</span>
+                              <span>{g.moves.length}员</span>
+                              {g.hasHeavier && <span className="text-[var(--color-jade)]">含同秩迁重</span>}
+                            </div>
+                            {open && (
+                              <div className="mt-1 pt-1 border-t border-[rgba(31,28,24,0.08)] space-y-1">
+                                {g.moves.map((mv, mi) => (
+                                  <div key={`${mv.officialId}:${mi}`} className="flex flex-wrap items-center gap-1 text-[11px] text-[var(--color-ink-soft)]">
+                                    <strong className="text-[var(--color-ink)]">
+                                      <PersonNameLink state={state} name={mv.name} preferredId={mv.officialId} kind="official" inspectors={inspectors} />
+                                    </strong>
+                                    <span>{mv.fromOfficeLabel}</span>
+                                    <span className="text-[var(--color-cinnabar)]">→</span>
+                                    <span>{mv.toOfficeLabel}</span>
+                                    <span className="text-[var(--color-ink-muted)]">
+                                      （{ROTATION_MOVE_SCOPE_LABELS[mv.scope]} · {mv.moveKind === 'heavier' ? '迁重' : '平调'}
+                                      {mv.appraisal ? ` · 上考${mv.appraisal}` : ''}）
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {selectedMemorial.rotationEntries && selectedMemorial.rotationEntries.length > 0 && (
+                      <details className="mt-2 border-t border-[rgba(31,28,24,0.08)] pt-2">
+                        <summary className="cursor-pointer text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] list-none">
+                          阅本届秩满全名单（{selectedMemorial.rotationEntries.length}）▾
+                        </summary>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 text-[var(--color-ink-soft)]">
+                          {selectedMemorial.rotationEntries.map((e) => (
+                            <div key={e.officialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)]">
+                              <div className="flex items-center justify-between gap-2">
+                                <strong className="text-[var(--color-ink)]">
+                                  <PersonNameLink state={state} name={e.name} preferredId={e.officialId} kind="official" inspectors={inspectors} />
+                                </strong>
+                                <span className="text-[11px] text-[var(--color-ink-muted)]">
+                                  {e.line === 'military' ? '武' : e.line === 'censor' ? '监察' : '文'} · 本任{e.tenureSeasons}季
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-[var(--color-ink-muted)]">
+                                {e.officeLabel}
+                                {e.warExempt ? ' · 战事暂缓' : ''}
+                                {e.lastAppraisal ? ` · 上考${e.lastAppraisal}` : ''}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                )}
+
+                {/* 旧档/旧折：没有结构化方案时仍能看到原秩满名单 */}
+                {selectedMemorial.kind === 'rotation_report'
+                  && (!selectedMemorial.rotationPlans || selectedMemorial.rotationPlans.length === 0)
+                  && selectedMemorial.rotationEntries && selectedMemorial.rotationEntries.length > 0 && (
+                  <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
+                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">秩满当迁名单 · 三年一迁</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
+                      {selectedMemorial.rotationEntries.map((e) => (
+                        <div key={e.officialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)]">
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="text-[var(--color-ink)]">
+                              <PersonNameLink state={state} name={e.name} preferredId={e.officialId} kind="official" inspectors={inspectors} />
+                            </strong>
+                            <span className="text-[11px] text-[var(--color-ink-muted)]">
+                              {e.line === 'military' ? '武' : e.line === 'censor' ? '监察' : '文'} · 本任{e.tenureSeasons}季
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[var(--color-ink-muted)]">
+                            {e.officeLabel}
+                            {e.warExempt ? ' · 战事暂缓' : ''}
+                            {e.lastAppraisal ? ` · 上考${e.lastAppraisal}` : ''}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* v2.1 优等腾阙折结构化名单：逐对列优等官与拟腾位者，姓名可点卷宗 */}
+                {selectedMemorial.kind === 'merit_displacement'
+                  && selectedMemorial.displacementEntries && selectedMemorial.displacementEntries.length > 0 && (
+                  <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
+                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
+                      优等腾阙名单 · 连两考上上而无阙
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
+                      {selectedMemorial.displacementEntries.map((e) => (
+                        <div key={e.meritOfficialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)] space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className="text-[var(--color-ink)]">
+                              <PersonNameLink state={state} name={e.meritName} preferredId={e.meritOfficialId} kind="official" inspectors={inspectors} />
+                            </strong>
+                            <span className="text-[11px] text-[var(--color-jade)]">连两考上上</span>
+                          </div>
+                          <div className="text-[11px] text-[var(--color-ink-muted)]">{e.meritOfficeLabel}</div>
+                          <div className="text-[11px] text-[var(--color-cinnabar)]">
+                            拟腾：
+                            <PersonNameLink state={state} name={e.targetName} preferredId={e.targetOfficialId} kind="official" inspectors={inspectors} />
+                            （{e.targetOfficeLabel} · 本任{e.targetTenure}季 · 年{e.targetAge}
+                            {e.targetGrade ? ` · 考${e.targetGrade}` : ''}{e.canRetireEarly ? ' · 可致仕' : ''}）
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}

@@ -23,6 +23,7 @@ import {
 import { SeededRng } from './rng';
 import { FACTION_META } from '../data/staticData';
 import { courtEdictCautionBonus } from './ministrySystem';
+import { menxiaEdictAcceptanceFactor } from './officeDutySystem';
 
 /** 按权重随机生成一种性格（合计100） */
 export function generatePersonality(rng: SeededRng): PersonalityType {
@@ -236,7 +237,10 @@ export function maybeTriggerDisobedience(
     // 已被强压多次者更易抗旨（提升一档概率后再判一次由 coercionPressure 体现为 +6%）
     const pressure = state.coercionPressure?.[off.id] ?? 0;
     // 中书草诏失当积累的朝中观望，使后续诏令更易被强硬之臣封还
-    const extra = Math.min(0.18, pressure * 0.02 + courtEdictCautionBonus(state));
+    // v2.2 侍中门下认可度：声望高的侍中主审核，朝臣对制敕认可度高、无故抵制少（抵减 extra）。
+    // 只改概率值、不改 rng.chance 调用次数与顺序（RNG 零漂移），不参与军事命令封驳（上方已排除）。
+    const menxiaRelief = menxiaEdictAcceptanceFactor(state).relief;
+    const extra = Math.max(0, Math.min(0.18, pressure * 0.02 + courtEdictCautionBonus(state)) - menxiaRelief);
     if ((pressure > 0 || (state.courtEdictCaution ?? 0) > 0) && !rng.chance(defianceProbability(tier) + extra)) continue;
 
     state.lastDisobedienceTurn = state.turn;

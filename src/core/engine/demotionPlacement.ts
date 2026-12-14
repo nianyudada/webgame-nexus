@@ -1,0 +1,40 @@
+/**
+ * v2.2 贬官择阙（口径统一）：弹劾贬官 `punishOfficial('demote')` 与考课下下
+ * `applyAppraisalConsequence('下下')` 共用本函数，杜绝两条链条各写一套降幅规则。
+ *
+ * 规则基线（用户拍板 2026-12-14）：
+ * - 贬官 = 降 1~2 级使用，从 `pendingVacancies` 找原职低 1~2 级的真实空阙直接降补、留官身；
+ *   无合例下位阙才清实职入候选池待复。
+ * - 只有「削职为民」才写 `wasCommoner=true`、起复须自县职始；普通贬官不起用该限制。
+ * - 排除县/三师/皇城司/内廷等专门通路与禁军祖制限制；不消费 RNG、不改传入 state。
+ */
+import { GameState, Official } from '../types/game';
+import { CENTRAL_OFFICES } from '../data/staticData';
+import { gradeOfOffice } from './promotionRules';
+import { guardCommanderRestrictions } from './royalPeerageSystem';
+
+/** 贬官降补不碰的空阙 prefix（县级/三师/皇城司/内廷等专门通路） */
+const DEMOTION_EXCLUDED_PREFIXES = ['county:', 'ct:', 'sanshi:', 'chenghuangsi', 'palace:', 'eunuch:'];
+
+/**
+ * 找原职低 1~2 级的真实空阙。品级数字越大越低，故区间为 (originGrade, originGrade+2]。
+ * 返回 null 表示无合例下位阙，调用方应清槽入候选池待复（而非自县职起复）。
+ */
+export function findDemotionVacancy(
+  state: GameState,
+  off: Official,
+  originGrade: number,
+): string | null {
+  for (const v of state.pendingVacancies ?? []) {
+    if (DEMOTION_EXCLUDED_PREFIXES.some((p) => v.officeId.startsWith(p))) continue;
+    if ((state.appointedOfficesThisTurn ?? []).includes(v.officeId)) continue;
+    const g = gradeOfOffice(v.officeId, state);
+    if (g <= originGrade || g > originGrade + 2) continue;
+    const isCentral = v.officeId in CENTRAL_OFFICES;
+    const isLocal = Boolean(state.localOffices?.[v.officeId]);
+    if (!isCentral && !isLocal) continue;
+    if (guardCommanderRestrictions(state, v.officeId, off)) continue;
+    return v.officeId;
+  }
+  return null;
+}

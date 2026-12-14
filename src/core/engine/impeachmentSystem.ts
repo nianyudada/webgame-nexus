@@ -11,8 +11,10 @@ import { clampP2Modifier } from './p2Modifiers';
 import { recommendationImpeachmentHeatSource, findRecommender } from './recommendationCredit';
 import { nationalPolicyModifierSource } from './nationalPolicy';
 import { stanceTrendModifierSource } from './factionStanceTrend';
+import { qingliuImpeachmentHeatSource } from './factionEntrenchment';
 import { evidenceScoreModifier, getDossierCorroborationLabelFor, refreshCaseIntegrityNote } from './evidenceIntegrity';
 import { buildMentorLinks, applyMentorLinkFavor, mentorLinkSentence } from './mentorNetwork';
+import { censorVerificationBonus } from './officeDutySystem';
 
 const CRIMES: ImpeachmentCase['crime'][] = ['贪墨', '结党', '失职', '酷虐', '枉法'];
 
@@ -36,24 +38,37 @@ export function deriveImpeachmentSeverity(
   return score >= 3 ? '重' : score >= 1 ? '中' : '轻';
 }
 
-/** 在任高官（中央或道级，非宦官、非先帝老臣）可作弹劾对象 */
+/**
+ * v2.0 可弹劾对象：中央、道、府州、县级在任官（非宦官、非先帝老臣、非监察御史自身）。
+ * 监察御史自身有问题时由中丞发起（走中央官口径），不在此自动池内。
+ */
 export function impeachableOfficials(state: GameState): Official[] {
   return Object.values(state.officials).filter((o) => {
     if (o.status !== 'active' || !o.officeId || o.faction === 'eunuch') return false;
     if (o.id === 'off_predecessor_elder') return false;
+    // 监察御史自身不入普通自动弹劾池：其纠劾权由上官（中丞）或皇城司密档处理
+    if (String(o.officeId).endsWith(':censor')) return false;
     const { level } = resolveLevel(o, state);
-    return level === 'central' || level === 'dao';
+    return level === 'central' || level === 'dao' || level === 'prefecture' || level === 'county';
   });
 }
 
-/** 自动弹劾：按贪腐、劣迹、派系对立挑目标；每季至多一件 */
+/**
+ * v2.0 自动弹劾门槛（避免乱弹、信息过载）：
+ * - 贪墨 ≥70：无条件触发（忠诚再高也纠劾）
+ * - 否则须 贪墨 ≥55 且 忠诚 ≤40 双条件同时成立
+ * 其他劣迹（卷宗密档）不再单独触发，只作为已触发者的影响因子。
+ */
+export function isImpeachmentWorthy(o: Official): boolean {
+  if (o.corruption >= 70) return true;
+  return o.corruption >= 55 && (o.loyalty ?? 60) <= 40;
+}
+
+/** 自动弹劾：按新门槛挑目标；每季至多一件 */
 export function pickAutoImpeachmentTarget(state: GameState, rng: SeededRng): Official | null {
   if (state.memorials.some((m) => !m.resolved && m.kind === 'official_impeachment')) return null;
   if (state.impeachments.some((c) => c.status !== 'closed' && state.turn - c.startTurn < 3)) return null;
-  const pool = impeachableOfficials(state).filter((o) => {
-    const bad = o.corruption >= 46 || (o.dossierNotes?.length ?? 0) > 0 || (o.hiddenSecrets?.length ?? 0) > 0;
-    return bad && o.status === 'active';
-  });
+  const pool = impeachableOfficials(state).filter((o) => isImpeachmentWorthy(o) && o.status === 'active');
   if (!pool.length) return null;
   const scored = pool.map((o) => ({
     o,
@@ -63,6 +78,7 @@ export function pickAutoImpeachmentTarget(state: GameState, rng: SeededRng): Off
         'impeachmentHeat',
         recommendationImpeachmentHeatSource(findRecommender(state, o)),
         nationalPolicyModifierSource(state, 'impeachmentHeat'),
+        qingliuImpeachmentHeatSource(state),
         stanceTrendModifierSource(state, 'impeachmentHeat'),
       ),
   })).sort((a, b) => b.score - a.score);
@@ -73,6 +89,44 @@ export function pickAutoImpeachmentTarget(state: GameState, rng: SeededRng): Off
 function findYushi(state: GameState): { name: string; id?: string } {
   const y = Object.values(state.officials).find((o) => o.officeId === 'yushi_zhongcheng' && o.status === 'active');
   return y ? { name: y.name, id: y.id } : { name: '御史台' };
+}
+
+/**
+ * v2.0：判定弹劾目标的所属道与辖区口径。
+ * - 中央官（level=central，含中丞本人、监察御史之外的京官）：jurisdiction=central，仅中丞署名
+ * - 地方官（道/府州/县）：jurisdiction=local，中丞+该道监察御史双署名
+ * 目标所属道：优先取 officeId 的 dao:<id>: 前缀；府州/县官按 prefecture/county 反查其 daoId。
+ */
+function targetJurisdiction(state: GameState, target: Official): {
+  jurisdiction: 'central' | 'local'; daoId?: string; censor?: { name: string; id?: string };
+} {
+  const { level } = resolveLevel(target, state);
+  if (level !== 'dao' && level !== 'prefecture' && level !== 'county') {
+    return { jurisdiction: 'central' };
+  }
+  let daoId: string | undefined;
+  const oid = String(target.officeId ?? '');
+  const m = oid.match(/^dao:([^:]+):/);
+  if (m) daoId = m[1];
+  if (!daoId) {
+    const pref = Object.values(state.prefectures).find((p) =>
+      p.governorOfficeId === oid || p.militaryOfficeId === oid);
+    daoId = pref?.daoId;
+  }
+  if (!daoId) {
+    const county = Object.values(state.counties).find((c) =>
+      c.magistrateOfficialId === target.id || c.magistrateId === target.id ||
+      c.marshalOfficialId === target.id || c.marshalId === target.id);
+    daoId = county?.daoId;
+  }
+  const dao = daoId ? state.daos[daoId as keyof typeof state.daos] : undefined;
+  const censorId = dao?.censorOfficeId ? state.localOffices[dao.censorOfficeId]?.holderId : undefined;
+  const censorOff = censorId ? state.officials[censorId] : undefined;
+  return {
+    jurisdiction: 'local',
+    daoId,
+    censor: censorOff ? { name: censorOff.name, id: censorOff.id } : undefined,
+  };
 }
 
 /**
@@ -230,6 +284,8 @@ export function createImpeachmentCase(
   const target = state.officials[targetId];
   if (!target || target.status !== 'active') return null;
   const accuser = findYushi(state);
+  // v2.0：地方官由中丞 + 该道监察御史双署名；中央官仅中丞（中丞自身案也归中央口径）。
+  const { jurisdiction, censor } = targetJurisdiction(state, target);
   const xingbu = stanceOf(Object.values(state.officials).find((o) => o.officeId === 'xingbu' && o.status === 'active'), '刑部尚书');
   const yushi = stanceOf(
     accuser.id ? state.officials[accuser.id] : undefined,
@@ -263,6 +319,9 @@ export function createImpeachmentCase(
     daliName: dali.name,
     daliStance: dali.stance,
     daliNote: dali.note,
+    jurisdiction,
+    censorName: censor?.name,
+    censorId: censor?.id,
     mentorLinks,
   };
   applyMentorLinkFavor(state, mentorLinks);
@@ -271,24 +330,28 @@ export function createImpeachmentCase(
   return c;
 }
 
-/** 弹劾折：三选项（付三法司 / 先停职待勘 / 留中） */
+/** 弹劾折：三选项（付三法司 / 先停职待勘 / 留中）；地方官案由中丞+本道监察御史双署名 */
 export function buildImpeachmentMemorial(state: GameState, c: ImpeachmentCase): Memorial {
+  const isLocal = c.jurisdiction === 'local';
+  const signers = isLocal && c.censorName
+    ? `御史中丞${c.accuserName}、${c.censorName}（本道监察御史）`
+    : `御史中丞${c.accuserName}`;
   return {
     id: `mem_impeach_${c.id}`,
     turn: state.turn,
     kind: 'official_impeachment',
     title: `御史纠劾${c.targetName}折`,
-    senderName: c.accuserName,
-    senderOffice: '御史台',
+    senderName: signers,
+    senderOffice: isLocal ? '御史台·本道监察' : '御史台',
     senderFaction: 'qingliu',
     targetOfficialId: c.targetOfficialId,
     impeachmentCaseId: c.id,
     impeachmentTargetLabel: c.targetLabel,
     impeachmentCrime: `${c.crime}：${c.evidence}`,
     body:
-      `臣${c.accuserName}谨按：${c.targetLabel}${c.targetName}，近有${c.crime}之嫌。\n` +
-      `风闻所据：${c.evidence}。臣愚以为，事涉朝纲，不可不明其是非。\n` +
-      `伏请陛下下付三法司，令刑部主持、御史台会签，按验虚实，然后论罪；` +
+      `${signers}谨按：${c.targetLabel}${c.targetName}，近有${c.crime}之嫌。\n` +
+      `风闻所据：${c.evidence}。臣等愚以为，事涉朝纲，不可不明其是非。\n` +
+      `伏请陛下下付三法司，令刑部主持、御史台${isLocal && c.censorName ? `并本道监察御史${c.censorName}` : ''}会签，按验虚实，然后论罪；` +
       `若遽加诛罚而事或无据，恐伤朝廷公信。抑或先行停职待勘，以安众议。` +
       `${mentorLinkSentence(c.mentorLinks) ? `\n${mentorLinkSentence(c.mentorLinks)}` : ''}`,
     resolved: false,
@@ -323,9 +386,14 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
   // 欺罔（大灾瞒报）证据来自勘灾硬据，事实分独立于官员贪腐，仍可被法司立场左右
   const fraudBoost = c.crime === '欺罔' ? 20 : 0;
   const integrity = evidenceScoreModifier(state, c);
+  // v2.2 监察线查实准确度：中丞/本道监察御史吏治高则实据更易采信、贪腐高则徇私压案。
+  // 纯确定性加分，不改弹劾触发条件、不消费 rng（rng.int 仍在原位原序），只改判决分。
+  const localDaoId = c.jurisdiction === 'local' ? targetJurisdiction(state, target).daoId : undefined;
+  const verify = censorVerificationBonus(state, localDaoId);
   let score =
     corruption * 0.55 + secretBoost * 0.55 + evidenceBoost * 0.55 + fraudBoost
-    + stanceBoost + yushiBoost + daliBoost + integrity.bonus + rng.int(-14, 14);
+    + stanceBoost + yushiBoost + daliBoost + integrity.bonus + verify.bonus + rng.int(-14, 14)
+    + qingliuImpeachmentHeatSource(state);
   // 孤证封顶只压证据分，不替换 45/18 硬阈值。
   if (typeof integrity.cap === 'number') score = Math.min(score, integrity.cap);
   if (score >= 45) return 'substantiated';
@@ -341,9 +409,13 @@ function resultLabel(r: ImpeachmentCase['result']): string {
 export function buildImpeachmentReportMemorial(state: GameState, c: ImpeachmentCase): Memorial {
   const result = c.result ?? 'insufficient';
   const report = c.reportText ?? '';
+  // v2.0：地方官案的御史台一票由中丞+本道监察御史联署；中央官案仅中丞。
+  const yushiSigner = c.jurisdiction === 'local' && c.censorName
+    ? `御史中丞${c.yushiName}、${c.censorName}（本道监察御史）`
+    : `御史中丞${c.yushiName}`;
   const stances =
     `刑部尚书${c.xingbuName}：${c.xingbuNote}\n` +
-    `御史中丞${c.yushiName}：${c.yushiNote}`;
+    `${yushiSigner}：${c.yushiNote}`;
   // 2026-12-05：查实回报折按罪名分档重排，choices[0] 即三省建议与默认处罚。
   // 轻→夺俸、中→贬官、重→依律赐死；全部选项仍保留，玩家可越档裁决。
   const dockLabel = c.severity === '轻' ? '夺俸一季' : c.severity === '重' ? '夺俸三季' : '夺俸两季';

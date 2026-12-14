@@ -41,6 +41,11 @@ export function NominationTally({ nomination }: Props) {
                   <span className="text-[var(--color-ink-muted)]">[{v.officeLabel} · {v.weight}票] </span>{v.note}
                 </div>
               ))}
+              {n.ambitionRiskNote && (
+                <div className="text-[11px] text-[var(--color-cinnabar)] leading-relaxed">
+                  〔风险〕{n.ambitionRiskNote}
+                </div>
+              )}
             </div>
           </div>
         ))}

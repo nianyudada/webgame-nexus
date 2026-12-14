@@ -6,6 +6,7 @@ import { createInitialGameState, NewDynastyConfig } from './core/engine/initGame
 import { AUTO_SLOT_ID, loadFromLocalSlot, saveToLocalSlot } from './core/engine/saveSystem';
 import {
   advanceSeason,
+  appointCountyOfficialAction,
   appointDaizhi,
   appointToOffice,
   askGrandCourtAction,
@@ -22,11 +23,13 @@ import {
   drillGuardAction,
   ensureAccessionMemorials,
   FinanceActionType,
+  getOfficeMeta,
   grantRemissionAction,
   guardRallyAction,
   intelligenceCommand,
   makePeaceWithFaction,
   markYuqinRulesSeen,
+  parseCountySeatOfficeId,
   openFrontierMarketAction,
   openRebellionCrisisAction,
   openRecoverWarCouncilAction,
@@ -87,7 +90,9 @@ import { TutorialScenarioModal } from './components/TutorialScenarioModal';
 import { SCENARIO_SEASONS } from './core/data/tutorialScenario';
 import { TopBar } from './components/TopBar';
 import { HallSidebar } from './components/HallSidebar';
+import { HallViewFocus } from './components/hallViews';
 import { TodoPanel } from './components/TodoPanel';
+import { DossierBreadcrumb, DossierEntry } from './components/DossierBreadcrumb';
 import { NamingPopup } from './components/NamingPopup';
 import { DasinongHall } from './components/halls/DasinongHall';
 import { ShumiHall } from './components/halls/ShumiHall';
@@ -124,7 +129,9 @@ type SummonDialogPayload = {
   extraLine?: string;
 };
 
-type XuanzhengFocusView = 'grandCourt' | 'debate' | 'impeachments' | 'vacancies' | null;
+type XuanzhengFocusView =
+  | 'memorials' | 'debate' | 'offices' | 'ministries' | 'vacancies'
+  | 'archive' | 'grandCourt' | 'activeConvening' | 'impeachments' | null;
 
 const MUTED_PREF_KEY = 'yuheng_muted_pref';
 
@@ -152,12 +159,18 @@ export default function App() {
   /** 巡殿引导：当前殿都知禀报弹窗是否开启（只读演示，不入殿） */
   const [tourDialogOpen, setTourDialogOpen] = useState(false);
 
-  /** 卷宗抽屉状态（官职/官员互斥，避免双抽屉叠层） */
-  const [inspectingOfficeId, setInspectingOfficeId] = useState<string | null>(null);
-  const [inspectingOfficialId, setInspectingOfficialId] = useState<string | null>(null);
-  const [inspectingCountyId, setInspectingCountyId] = useState<string | null>(null);
-  const [inspectingPersonageId, setInspectingPersonageId] = useState<string | null>(null);
-  const [showEmperorArchive, setShowEmperorArchive] = useState(false);
+  /**
+   * 卷宗下钻栈（纯 UI，不入 GameState）：栈顶即当前显示的卷宗抽屉。
+   * 从人物/官员/官职逐级点开时压栈，返回或 Esc 逐层出栈，面包屑显示整条路径。
+   * 下列 inspecting* 变量由栈顶派生，渲染层与既有回调零改动。
+   */
+  const [dossierTrail, setDossierTrail] = useState<DossierEntry[]>([]);
+  const dossierTop = dossierTrail[dossierTrail.length - 1] ?? null;
+  const inspectingOfficeId = dossierTop?.kind === 'office' ? dossierTop.id : null;
+  const inspectingOfficialId = dossierTop?.kind === 'official' ? dossierTop.id : null;
+  const inspectingCountyId = dossierTop?.kind === 'county' ? dossierTop.id : null;
+  const inspectingPersonageId = dossierTop?.kind === 'personage' ? dossierTop.id : null;
+  const showEmperorArchive = dossierTop?.kind === 'emperor';
 
   /** 召见/述职奏对弹窗（上问—回奏逐条展示） */
   const [summonDialog, setSummonDialog] = useState<SummonDialogPayload | null>(null);
@@ -166,6 +179,8 @@ export default function App() {
     view: null,
     token: 0,
   });
+  /** 侧栏常驻树点视图：以 focus token 驱动对应殿切换子视图（纯 UI，不改 GameState/存档） */
+  const [hallViewFocus, setHallViewFocus] = useState<HallViewFocus | null>(null);
   /** 换季结算确认框：保存"已算出但未提交"的下一状态，取消则直接丢弃 */
   const [pendingSeason, setPendingSeason] = useState<GameState | null>(null);
   /** 是否由大朝会内发起廷议：裁决后需返回大朝会 */
@@ -182,29 +197,65 @@ export default function App() {
 
   const { stateRef, persistAuto } = useAutoSave(state, pushToast);
 
-  /** 互斥打开官职或官员卷宗，防止两个 OfficialDrawer 同时堆叠 */
-  const openOfficeDrawer = useCallback((oid: string) => {
-    setInspectingOfficialId(null);
-    setInspectingOfficeId(oid);
+  /** 卷宗下钻标签：按类型取人名/官名/县名，供面包屑显示 */
+  const dossierLabel = useCallback(
+    (kind: DossierEntry['kind'], id: string): string => {
+      switch (kind) {
+        case 'official':
+          return state?.officials[id]?.name ?? '官员卷宗';
+        case 'office':
+          return state ? getOfficeMeta(id, state).label : '官职卷宗';
+        case 'county':
+          return state?.counties[id]?.name ? `${state.counties[id].name} · 县务` : '县务卷宗';
+        case 'personage': {
+          const consort = state?.consorts?.find((c) => c.id === id);
+          const royal = state?.royals?.find((r) => r.id === id)
+            ?? state?.externalRelatives?.find((r) => r.id === id);
+          return consort?.name ?? royal?.name ?? '人物卷宗';
+        }
+        case 'emperor':
+          return '御览本纪';
+        default:
+          return '卷宗';
+      }
+    },
+    [state]
+  );
+
+  /** 打开/下钻卷宗：压入栈顶；回到同类型同一实体时不重复堆叠 */
+  const pushDossier = useCallback(
+    (kind: DossierEntry['kind'], id: string) => {
+      setDossierTrail((prev) => {
+        const top = prev[prev.length - 1];
+        if (top && top.kind === kind && top.id === id) return prev;
+        return [...prev, { kind, id, label: dossierLabel(kind, id) }];
+      });
+    },
+    [dossierLabel]
+  );
+
+  /** 逐层返回一层 */
+  const popDossier = useCallback(() => {
+    setDossierTrail((prev) => prev.slice(0, -1));
   }, []);
 
-  const openOfficialDrawer = useCallback((offId: string) => {
-    setInspectingOfficeId(null);
-    setInspectingOfficialId(offId);
+  /** 面包屑点某层：回到该层（保留该层，丢弃其后的下钻） */
+  const jumpDossier = useCallback((index: number) => {
+    setDossierTrail((prev) => prev.slice(0, index + 1));
   }, []);
 
-  const closeOfficialDrawers = useCallback(() => {
-    setInspectingOfficeId(null);
-    setInspectingOfficialId(null);
-  }, []);
+  const clearDossier = useCallback(() => setDossierTrail([]), []);
+
+  /** 互斥打开官职或官员卷宗，防止两个 OfficialDrawer 同时堆叠（现由栈顶派生，天然互斥） */
+  const openOfficeDrawer = useCallback((oid: string) => pushDossier('office', oid), [pushDossier]);
+
+  const openOfficialDrawer = useCallback((offId: string) => pushDossier('official', offId), [pushDossier]);
+
+  const closeOfficialDrawers = useCallback(() => popDossier(), [popDossier]);
 
   /** 切档/新开/回标题时统一清空所有浮层与卷宗抽屉，防止残留旧档 ID */
   const closeAllOverlays = useCallback(() => {
-    setInspectingOfficeId(null);
-    setInspectingOfficialId(null);
-    setInspectingCountyId(null);
-    setInspectingPersonageId(null);
-    setShowEmperorArchive(false);
+    clearDossier();
     setSummonDialog(null);
     setShowTodos(false);
     setShowAnnals(false);
@@ -212,7 +263,7 @@ export default function App() {
     setShowMemoBook(false);
     setMemoTarget(null);
     setTourDialogOpen(false);
-  }, []);
+  }, [clearDossier]);
 
   const navigateToHall = useCallback((hall: HallId) => {
     setState((prev) => (prev ? { ...prev, activeHall: hall } : prev));
@@ -267,6 +318,10 @@ export default function App() {
     );
   }, []);
 
+  const handleToggleDetailAppraisalReview = useCallback((value: boolean) => {
+    setState((prev) => (prev ? { ...prev, detailAppraisalReview: value } : prev));
+  }, []);
+
   const {
     isScenarioActive,
     scenarioSeasonIdx,
@@ -319,13 +374,13 @@ export default function App() {
           openOfficialDrawer(id);
           break;
         case 'personage':
-          setInspectingPersonageId(id);
+          pushDossier('personage', id);
           break;
         case 'emperor':
-          setShowEmperorArchive(true);
+          pushDossier('emperor', 'emperor');
           break;
         case 'county':
-          setInspectingCountyId(id);
+          pushDossier('county', id);
           break;
         case 'faction':
           navigateToHall('zichen');
@@ -334,7 +389,7 @@ export default function App() {
           break;
       }
     },
-    [openOfficialDrawer, navigateToHall]
+    [openOfficialDrawer, pushDossier, navigateToHall]
   );
 
   const handleStartNew = (config: NewDynastyConfig, withScenario: boolean) => {
@@ -579,8 +634,27 @@ export default function App() {
     }
     if (!scenarioHallGuard(hid)) return;
     playSound('page', state.settings.muted);
+    setHallViewFocus(null); // 换殿时清空子视图高亮，避免残留到别的殿
     navigateToHall(hid);
   };
+
+  /** 侧栏三级树点视图：token 保证重复点同一视图也能触发殿内 useEffect */
+  const handleSelectView = (hid: HallId, view: string) => {
+    if (!scenarioHallGuard(hid)) return;
+    playSound('page', state.settings.muted);
+    const token = Date.now();
+    setHallViewFocus({ hall: hid, view, token });
+    // 宣政殿沿用现有 focus 链路（外部结算/角标也写它），保持一致
+    if (hid === 'xuanzheng') {
+      setXuanzhengFocus({ view: view as XuanzhengFocusView, token });
+    }
+    if (state.activeHall !== hid) navigateToHall(hid);
+  };
+
+  /** 当前殿的视图高亮（仅当 focus 属于 activeHall） */
+  const activeSideView = hallViewFocus && hallViewFocus.hall === state.activeHall ? hallViewFocus.view : null;
+  /** 供殿组件的 focus props（仅当 focus 属于该殿） */
+  const focusFor = (hid: HallId) => (hallViewFocus?.hall === hid ? hallViewFocus : null);
 
   const handleOpenVacanciesFromNav = () => {
     playSound('page', state.settings.muted);
@@ -694,10 +768,12 @@ export default function App() {
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
         <HallSidebar
           activeHall={state.activeHall}
+          activeView={activeSideView}
           hallBadges={hallBadges}
           activeDisasterCount={activeDisasterCount}
           longVacancies={longVacancies}
           onSelectHall={handleSelectHall}
+          onSelectView={handleSelectView}
           onOpenVacancies={handleOpenVacanciesFromNav}
         />
 
@@ -766,9 +842,9 @@ export default function App() {
             }
             onInspectOffice={openOfficeDrawer}
             onInspectOfficial={openOfficialDrawer}
-            onInspectPersonage={(pid) => setInspectingPersonageId(pid)}
-            onInspectCounty={(cid) => setInspectingCountyId(cid)}
-            onInspectEmperor={() => setShowEmperorArchive(true)}
+            onInspectPersonage={(pid) => pushDossier('personage', pid)}
+            onInspectCounty={(cid) => pushDossier('county', cid)}
+            onInspectEmperor={() => pushDossier('emperor', 'emperor')}
             onIssueMinistryOrder={(mid) =>
               applyTransition(
                 state,
@@ -838,9 +914,9 @@ export default function App() {
               openAuditDialogue(next, auditId);
               applyTransition(state, next, { kind: 'summon', actionKey: 'audit_question' }, 'page');
             }}
-            onInspectCounty={(cid) => setInspectingCountyId(cid)}
+            onInspectCounty={(cid) => pushDossier('county', cid)}
             onInspectOfficial={openOfficialDrawer}
-            onInspectPersonage={(pid) => setInspectingPersonageId(pid)}
+            onInspectPersonage={(pid) => pushDossier('personage', pid)}
             onPublishExchange={(auditId, index) => {
               const next = publishAuditExchangeAction(state, auditId, index);
               applyTransition(state, next, { kind: 'summon', actionKey: 'audit_publish' }, 'seal');
@@ -916,9 +992,9 @@ export default function App() {
             }
             onInspectOffice={openOfficeDrawer}
             onInspectOfficial={openOfficialDrawer}
-            onInspectPersonage={(pid) => setInspectingPersonageId(pid)}
-            onInspectCounty={(cid) => setInspectingCountyId(cid)}
-            onInspectEmperor={() => setShowEmperorArchive(true)}
+            onInspectPersonage={(pid) => pushDossier('personage', pid)}
+            onInspectCounty={(cid) => pushDossier('county', cid)}
+            onInspectEmperor={() => pushDossier('emperor', 'emperor')}
             onOpenMemo={openMemo}
             onToggleHideNoDoubt={handleToggleHideNoDoubt}
             onPublishSummonExchange={(officialId, index) => {
@@ -934,6 +1010,8 @@ export default function App() {
                 'seal'
               )
             }
+            focusView={focusFor('zichen')?.view ?? null}
+            focusToken={focusFor('zichen')?.token ?? 0}
           />
         )}
 
@@ -949,8 +1027,10 @@ export default function App() {
               )
             }
             onInspectOffice={openOfficeDrawer}
-            onInspectPersonage={(pid) => setInspectingPersonageId(pid)}
-            onInspectEmperor={() => setShowEmperorArchive(true)}
+            onInspectPersonage={(pid) => pushDossier('personage', pid)}
+            onInspectEmperor={() => pushDossier('emperor', 'emperor')}
+            focusView={focusFor('zongzheng')?.view ?? null}
+            focusToken={focusFor('zongzheng')?.token ?? 0}
           />
         )}
 
@@ -1064,6 +1144,8 @@ export default function App() {
               )
             }
             onGoHall={navigateToHall}
+            focusView={focusFor('shumi')?.view ?? null}
+            focusToken={focusFor('shumi')?.token ?? 0}
           />
         )}
 
@@ -1089,6 +1171,8 @@ export default function App() {
                 'chime'
               )
             }
+            focusView={focusFor('wenhua')?.view ?? null}
+            focusToken={focusFor('wenhua')?.token ?? 0}
           />
         )}
 
@@ -1162,13 +1246,22 @@ export default function App() {
               saveToLocalSlot(AUTO_SLOT_ID, next);
               setState(next);
             }}
-            onInspectPersonage={(pid) => setInspectingPersonageId(pid)}
-            onOpenEmperorArchive={() => setShowEmperorArchive(true)}
+            onInspectPersonage={(pid) => pushDossier('personage', pid)}
+            onOpenEmperorArchive={() => pushDossier('emperor', 'emperor')}
           />
         )}
           </div>
         </main>
       </div>
+
+      {/* 卷宗下钻面包屑：逐层返回，Esc 逐层出栈（单一栈的可视化） */}
+      {dossierTrail.length > 0 && (
+        <DossierBreadcrumb
+          trail={dossierTrail}
+          onBack={popDossier}
+          onJump={jumpDossier}
+        />
+      )}
 
       {/* 统一官员/官职卷宗抽屉（互斥渲染，避免双抽屉叠层） */}
       {hasOfficialDrawer && (
@@ -1178,14 +1271,14 @@ export default function App() {
           officialId={inspectingOfficialId}
           onOpenMemo={openMemo}
           onClose={closeOfficialDrawers}
-          onAppoint={(oid, candId, forceViolation) =>
-            applyTransition(
-              state,
-              appointToOffice(state, oid, candId, forceViolation),
-              { kind: 'appoint', forceViolation },
-              'seal'
-            )
-          }
+          onAppoint={(oid, candId, forceViolation) => {
+            const countySeat = parseCountySeatOfficeId(oid);
+            const next = countySeat
+              ? appointCountyOfficialAction(state, countySeat.countyId, candId, countySeat.seat, forceViolation)
+              // v2.4：县级以上亲授属破格拔擢——非上等考课者由核心层加「权」字，日后复奏去权
+              : appointToOffice(state, oid, candId, forceViolation, false, true);
+            applyTransition(state, next, { kind: 'appoint', forceViolation }, 'seal');
+          }}
           onPunish={(offId, action: PunishmentType) =>
             applyTransition(
               state,
@@ -1214,7 +1307,7 @@ export default function App() {
           state={state}
           countyId={inspectingCountyId}
           onOpenMemo={openMemo}
-          onClose={() => setInspectingCountyId(null)}
+          onClose={popDossier}
           onInspectOfficial={openOfficialDrawer}
         />
       )}
@@ -1225,9 +1318,9 @@ export default function App() {
           state={state}
           personId={inspectingPersonageId}
           onOpenMemo={openMemo}
-          onClose={() => setInspectingPersonageId(null)}
+          onClose={popDossier}
           onInspectOfficial={openOfficialDrawer}
-          onInspectPersonage={(pid) => setInspectingPersonageId(pid)}
+          onInspectPersonage={(pid) => pushDossier('personage', pid)}
         />
       )}
 
@@ -1236,7 +1329,7 @@ export default function App() {
         <EmperorDrawer
           state={state}
           onOpenMemo={openMemo}
-          onClose={() => setShowEmperorArchive(false)}
+          onClose={popDossier}
         />
       )}
 
@@ -1248,6 +1341,7 @@ export default function App() {
           muted={effectiveMuted}
           onToggleMute={handleToggleMute}
           onToggleHideNoDoubt={handleToggleHideNoDoubt}
+          onToggleDetailAppraisalReview={handleToggleDetailAppraisalReview}
           onSaveAutoNow={() => persistAuto(state, true)}
           onOpenAnnals={() => setShowAnnals(true)}
           onLoadState={handleLoadState}
