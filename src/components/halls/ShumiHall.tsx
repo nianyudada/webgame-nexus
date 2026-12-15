@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Handshake, Map, Shield, Swords } from 'lucide-react';
+import { AlertTriangle, Shield, Swords } from 'lucide-react';
 import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeStat } from '../../core/data/staticData';
 import { ActiveCampaign, DaoId, FrontierFactionId, FrontierZone, GameState, GreatWallSegmentId } from '../../core/types/game';
 import { assessGuardRally, assessRecoverPrefecture, occupiedPrefectures } from '../../core/engine/occupationSystem';
@@ -53,9 +53,10 @@ interface ShumiHallProps {
   onGoHall?: (hall: 'zichen' | 'xuanzheng') => void;
   /** 2026-12-05 御览备忘角标：州府政区批注入口 */
   onOpenMemo?: (target: MemoTarget) => void;
-  /** 侧栏常驻树点视图直达（focus token 触发，不改 GameState） */
+  /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
   focusView?: string | null;
   focusToken?: number;
+  onSubViewChange?: (view: string) => void;
 }
 
 type ShumiTab = 'war' | 'affairs' | 'diplomacy';
@@ -85,6 +86,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   onOpenMemo,
   focusView,
   focusToken,
+  onSubViewChange,
 }) => {
   const inspectors = { onInspectOfficial };
   // 出征性质：未宣战时自动回退为边界惩创，避免主出征按钮被卡死在禁用状态
@@ -94,9 +96,13 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>('bd_dongying');
   // 出征兵源：道 id 或 '__guard__'（殿前司直属禁军）
   const [expeditionSourceKey, setExpeditionSourceKey] = useState<string>('shuofang');
-  const [activeTab, setActiveTab] = useState<ShumiTab>('war');
+  const [activeTab, setActiveTabState] = useState<ShumiTab>('war');
+  const setActiveTab = (tab: ShumiTab) => {
+    setActiveTabState(tab);
+    onSubViewChange?.(tab);
+  };
   useEffect(() => {
-    if (focusView) setActiveTab(focusView as ShumiTab);
+    if (focusView) setActiveTabState(focusView as ShumiTab);
   }, [focusView, focusToken]);
 
   const selectedDao = state.daos[selectedDaoId];
@@ -127,6 +133,9 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   const shumiFushiHolder = state.centralOffices.shumi_fushi?.holderId
     ? state.officials[state.centralOffices.shumi_fushi.holderId]
     : null;
+  const shumiQianshuHolder = state.centralOffices.shumi_qianshu?.holderId
+    ? state.officials[state.centralOffices.shumi_qianshu.holderId]
+    : null;
   const shumiSameFaction = Boolean(shumishiHolder && shumiFushiHolder && shumishiHolder.faction === shumiFushiHolder.faction);
   const dianqianHolder = state.centralOffices.dianqiansi.holderId
     ? state.officials[state.centralOffices.dianqiansi.holderId]
@@ -145,7 +154,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 枢密院顶栏与页签条（标题在上、页签固定置于标题下方） */}
+      {/* 枢密院抬头（二级视图由左侧居中悬浮菜单承载） */}
       <div className="hall-header">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">枢密院</h2>
@@ -153,24 +162,6 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
             调兵与统兵分离 · 三军粮饷体系 · 边境武职限勋贵 · 跨季北伐西征与南蛮平叛
           </p>
         </div>
-      </div>
-
-      <div className="tab-bar hall-viewbar">
-        {([
-          { id: 'war' as ShumiTab, label: '作战 · 舆图部署', Icon: Map },
-          { id: 'affairs' as ShumiTab, label: '军务 · 禁军军需', Icon: Shield },
-          { id: 'diplomacy' as ShumiTab, label: '邦交 · 盟约离间', Icon: Handshake },
-        ]).map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setActiveTab(id)}
-            className={`tab-item ${activeTab === id ? 'tab-item-active' : ''}`}
-          >
-            <Icon className="w-3.5 h-3.5 shrink-0" />
-            {label}
-          </button>
-        ))}
       </div>
 
       {/* 枢密院主官态势条 */}
@@ -189,6 +180,15 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
         >
           同知枢密院事（文官佐议）：<strong>{shumiFushiHolder ? <><PersonNameLink state={state} name={shumiFushiHolder.name} preferredId={shumiFushiHolder.id} kind="official" inspectors={inspectors} />·{FACTION_META[shumiFushiHolder.faction].name}</> : '空缺'}</strong>
         </button>
+        {state.centralOffices.shumi_qianshu && (
+          <button
+            type="button"
+            onClick={() => onInspectOffice('shumi_qianshu')}
+            className="office-chip"
+          >
+            佥书枢密院事（兵籍方略）：<strong>{shumiQianshuHolder ? <><PersonNameLink state={state} name={shumiQianshuHolder.name} preferredId={shumiQianshuHolder.id} kind="official" inspectors={inspectors} />·{FACTION_META[shumiQianshuHolder.faction].name}</> : '空缺'}</strong>
+          </button>
+        )}
         <span className={`px-3 py-1.5 border text-[11px] ${
           shumishiHolder
             ? 'bg-[var(--color-paper-muted)] border-[var(--color-paper-deep)] text-[var(--color-ink-soft)]'
@@ -204,7 +204,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
         </span>
         {shumiSameFaction && (
           <span className="px-3 py-1.5 bg-[var(--color-paper-muted)] border border-[var(--color-ochre)] text-[var(--color-ochre)]">
-            枢密院两职皆出{FACTION_META[shumishiHolder!.faction].name}，上下一心——每次军议皇权-3、该派势焰+3
+            枢密使与同知皆出{FACTION_META[shumishiHolder!.faction].name}，上下一心——每次军议皇权-3、该派势焰+3
           </span>
         )}
         <button

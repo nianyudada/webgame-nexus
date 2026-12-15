@@ -26,25 +26,42 @@ export interface GreatWallSegmentSpec {
 
 export const GREAT_WALL_SEGMENTS: Record<GreatWallSegmentId, GreatWallSegmentSpec> = {
   east: {
-    id: 'east', name: '东段·镇戎塞', short: '东段',
+    id: 'east', name: '东段·怀朔塞', short: '东段',
     cost: 400000, seasons: 6, repairCost: 270000, repairSeasons: 4, delayFee: 40000,
-    note: '接镇戎军北堡，先断北狄东翼牧道。',
+    note: '接怀朔军北界，成则阻断铁鹞川敌骑接壤南犯。',
   },
   middle: {
     id: 'middle', name: '中段·安朔障', short: '中段',
     cost: 470000, seasons: 7, repairCost: 330000, repairSeasons: 5, delayFee: 48000,
-    note: '横亘安朔军正面，工费最巨而屏蔽最厚。',
+    note: '横亘安朔军正面，成则屏蔽白草原铁骑南侵。',
   },
   west: {
-    id: 'west', name: '西段·怀朔垣', short: '西段',
+    id: 'west', name: '西段·瀚宁垣', short: '西段',
     cost: 530000, seasons: 8, repairCost: 390000, repairSeasons: 6, delayFee: 56000,
-    note: '依山为堑，施工艰缓，成则西翼无患。',
+    note: '依山连绵宣威、靖瀚北缘，成则玄河源不得接壤犯边。',
   },
   gate: {
     id: 'gate', name: '关城·玄朔关', short: '关城',
     cost: 670000, seasons: 10, repairCost: 450000, repairSeasons: 7, delayFee: 80000,
-    note: '四段合拢处建关，关成则北狄只剩玄朔一门。',
+    note: '镇戎军北口筑关，关成则北狄不得径犯镇戎，只余玄朔一门。',
   },
+};
+
+/** 北疆府州军 ↔ 对应长城段的一一映射（与舆图北疆实界完全对齐） */
+export const GREAT_WALL_PREFECTURE_SEGMENT: Readonly<Record<string, GreatWallSegmentId>> = {
+  pf_huaishuo: 'east',
+  pf_anshuo: 'middle',
+  pf_zhenrong: 'gate',
+  pf_xuanwei: 'west',
+  pf_jinghan: 'west',
+};
+
+/** 某长城段对应的正面北狄领地（与舆图北疆共边一一对应） */
+export const GREAT_WALL_SEGMENT_ENEMY_ZONE: Readonly<Record<GreatWallSegmentId, string>> = {
+  east: 'bd_tieyaochuan',
+  middle: 'bd_baicaoyuan',
+  west: 'bd_xuanheyuan',
+  gate: 'bd_dongying',
 };
 
 export const GREAT_WALL_SEGMENT_ORDER: readonly GreatWallSegmentId[] = ['east', 'middle', 'west', 'gate'];
@@ -119,6 +136,40 @@ export function isGreatWallGateOpen(state: GameState): boolean {
   return state.turn > lost;
 }
 
+/** 单段长城是否已修成（含战损仍立） */
+export function isGreatWallSegmentBuilt(state: GameState, segId: GreatWallSegmentId): boolean {
+  const status = getGreatWallState(state).segments[segId]?.status;
+  return status === 'built' || status === 'damaged';
+}
+
+/**
+ * 某北疆州府正面是否已被对应段长城屏蔽（玄朔关若失守并过反应窗口则全线洞开）。
+ * 只要对应段长城建成且未破口，敌方即不可沿该段北疆接壤南犯。
+ */
+export function isPrefectureShieldedByGreatWall(state: GameState, pfId: string): boolean {
+  const segId = GREAT_WALL_PREFECTURE_SEGMENT[pfId];
+  if (!segId) return false;
+  if (isGreatWallGateOpen(state)) return false;
+  if (!isGreatWallSegmentBuilt(state, segId)) return false;
+  if (segId === 'gate' && !isGreatWallPassHeld(state)) return false;
+  return true;
+}
+
+/**
+ * 查询某北疆州府 ↔ 北狄域外领地的跨界攻势是否被已建长城阻断；
+ * 若阻断返回对应长城段 ID，否则返回 null。
+ */
+export function getBlockingGreatWallSegmentForBorder(
+  state: GameState,
+  pfId: string,
+  zoneId: string
+): GreatWallSegmentId | null {
+  const segId = GREAT_WALL_PREFECTURE_SEGMENT[pfId];
+  if (!segId) return null;
+  if (GREAT_WALL_SEGMENT_ENEMY_ZONE[segId] !== zoneId) return null;
+  return isPrefectureShieldedByGreatWall(state, pfId) ? segId : null;
+}
+
 /** 长城对朔方守备的渐进加成：每段建成 +6，受损仅存 +2；关陷则体系反噬 -14。 */
 export function greatWallDefenseBonus(state: GameState): number {
   const wall = getGreatWallState(state);
@@ -161,7 +212,7 @@ export function finishGreatWallSegment(state: GameState, id: GreatWallSegmentId)
       ? `${label}告成，四段长城合拢；玄朔关新立，北狄南下只剩此一门。`
       : `${label}告成，玄朔关长城体系复完。`;
   }
-  return `${label}告成，北境又添一层屏蔽；余段未合，三寨仍须分守。`;
+  return `${label}告成，该段北疆已成墙垣屏蔽，敌骑不可再由此接壤南犯。`;
 }
 
 export interface GreatWallDelayRecord {

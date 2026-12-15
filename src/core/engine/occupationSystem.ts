@@ -34,6 +34,7 @@ import {
   isGreatWallGateOpen,
   isGreatWallPassHeld,
   isGreatWallStructurallyComplete,
+  isPrefectureShieldedByGreatWall,
   greatWallDefenseBonus,
   loseGreatWallPass,
   recoverGreatWallPass,
@@ -248,10 +249,11 @@ export function isFrontlineFor(state: GameState, pfId: string, faction: Frontier
   if (faction === 'xirong' && XIRONG_PASS_GATE_PREFECTURES.includes(pfId)) {
     return isXirongPassGateOpen(state);
   }
-  // 北狄三寨：长城未合拢时仍为前沿；合拢后由玄朔关门控，关在手即闭、失守过一季才复开。
+  // 北狄三寨：对应段长城未筑时直当敌锋；该段长城建成且未破口后阻断正面接壤南犯（仅若邻府失陷敌已入塞方从侧翼受攻）。
   if (faction === 'beidi' && BEIDI_WALL_GATE_PREFECTURES.includes(pfId)) {
-    if (!isGreatWallStructurallyComplete(state)) return true;
-    return isGreatWallGateOpen(state);
+    if (!isPrefectureShieldedByGreatWall(state, pfId)) return true;
+    const neighbors = PREFECTURE_ADJACENCY[pfId] ?? [];
+    return neighbors.some((n) => state.prefectures[n]?.occupiedBy === faction);
   }
 
   const entry = INVASION_ENTRY_PREFECTURES[faction];
@@ -734,8 +736,7 @@ function siegeSourceDistance(state: GameState, fid: FrontierFactionId): Record<s
   });
   const entries = INVASION_ENTRY_PREFECTURES[fid].filter((id) => {
     if (fid !== 'beidi' || !BEIDI_WALL_GATE_PREFECTURES.includes(id)) return true;
-    if (!isGreatWallStructurallyComplete(state)) return true;
-    return isGreatWallGateOpen(state);
+    return !isPrefectureShieldedByGreatWall(state, id);
   });
   entries.forEach(seed);
   // 三隘失守后，宣威/威远才成为西戎的 0 跳兵源；隘口在手时二军不参与排序。

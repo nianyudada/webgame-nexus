@@ -30,9 +30,10 @@ interface WenhuaHallProps {
   onAppointDaizhi?: (officialId: string, officeId: string) => void;
   /** 2026-12-03：跨殿跳转——起复/议谥实际操作在宣政殿奏折里 */
   onGoHall?: (hall: 'xuanzheng') => void;
-  /** 侧栏常驻树点视图直达（focus token 触发，不改 GameState） */
+  /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
   focusView?: string | null;
   focusToken?: number;
+  onSubViewChange?: (view: string) => void;
 }
 
 type WenhuaSubView = 'rites' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'daizhi';
@@ -89,9 +90,9 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
   focusToken,
 }) => {
   const inspectors = { onInspectOfficial };
-  const [subView, setSubView] = useState<WenhuaSubView>('rites');
+  const [subView, setSubViewState] = useState<WenhuaSubView>('rites');
   useEffect(() => {
-    if (focusView) setSubView(focusView as WenhuaSubView);
+    if (focusView) setSubViewState(focusView as WenhuaSubView);
   }, [focusView, focusToken]);
   const [selectedDaizhiOffice, setSelectedDaizhiOffice] = useState<Record<string, string>>({});
   const libuHolder = state.centralOffices.libu_rites.holderId
@@ -131,29 +132,6 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
             翰林院学士：<strong>{hanlinHolder ? `${hanlinHolder.name}·${FACTION_META[hanlinHolder.faction].name}` : '空缺'}</strong>
           </button>
         </div>
-      </div>
-
-      {/* 崇文殿子导航：桌面端由侧栏树接管，移动端保留此页签 */}
-      <div className="tab-bar hall-viewbar">
-        {([
-          ['rites', '科举与起居注', GraduationCap],
-          ['wenjiao', '刊书修史兴学', BookOpen],
-          ['ritual', '礼乐典仪', Landmark],
-          ['starchives', `辅臣录 (${(state.starchives ?? []).length})`, Scroll],
-          ['shame', `佞臣录 (${(state.shameArchives ?? []).length})`, Library],
-          ['sanshi', '三公优礼', Crown],
-          ['daizhi', `待制录 (${daizhiList(state).length}/${DAIZHI_CAP})`, UserRound],
-        ] as const).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setSubView(key)}
-            className={`tab-item ${subView === key ? 'tab-item-active' : ''}`}
-          >
-            <Icon className="w-3.5 h-3.5 shrink-0" />
-            {label}
-          </button>
-        ))}
       </div>
 
       {subView === 'rites' && (() => {

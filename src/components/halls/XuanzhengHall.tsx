@@ -1,19 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Archive,
-  Building2,
-  Gavel,
-  Landmark,
-  Megaphone,
-  MessageSquare,
-  ScrollText,
-  UserPlus,
-  Users,
-} from 'lucide-react';
+import { Users } from 'lucide-react';
 import { CENTRAL_OFFICES, FACTION_META, getQualitativeLoyalty } from '../../core/data/staticData';
 import { isXuanzhengMemorial } from '../../core/data/memorialRouting';
 import { AdditionalTaxId, CentralOfficeId, CourtDebate, CourtQuestionId, DaoId, GameState, MinistryId, NationalPolicyId, TuituiTarget } from '../../core/types/game';
-import { NATIONAL_POLICY_TEXT, nationalPolicyLine } from '../../core/engine/nationalPolicy';
+import { nationalPolicyLine } from '../../core/engine/nationalPolicy';
 import { effectiveAppraisalStrictness } from '../../core/engine/governanceAppraisal';
 import { formatYear } from '../../core/utils/chrono';
 import { activeDebateUsedThisSeason } from '../../core/engine/activeDebateSystem';
@@ -59,9 +49,10 @@ interface XuanzhengHallProps {
   onResolveNationalPolicy?: (choice: NationalPolicyId | null) => void;
   /** 三法司定罪折裁决（弹劾案在刑狱页就地定罪） */
   onResolveImpeachmentVerdict?: (caseId: string, choiceId: string) => void;
-  /** 外部请求跳转的子视图（结算框跳大朝会 / 顶栏久缺角标跳铨政 / 侧栏常驻树点视图） */
+  /** 外部请求跳转的子视图（结算框跳大朝会 / 顶栏久缺角标跳铨政 / 左侧二级悬浮菜单点击） */
   focusSubView?: XuanzhengSubView | null;
   focusToken?: number;
+  onSubViewChange?: (view: string) => void;
 }
 
 const COURT_OFFICE_GROUPS: { title: string; ids: CentralOfficeId[] }[] = [
@@ -124,37 +115,33 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
   onResolveImpeachmentVerdict,
   focusSubView,
   focusToken,
+  onSubViewChange,
 }) => {
   const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor };
   const policyLine = nationalPolicyLine(state);
   const appraisalLine = appraisalPolicyLineOf(state);
-  const policyTag = state.nationalPolicy?.id ? NATIONAL_POLICY_TEXT[state.nationalPolicy.id] : '循旧制';
-  const [subView, setSubView] = useState<XuanzhengSubView>('memorials');
+  const [subView, setSubViewState] = useState<XuanzhengSubView>('memorials');
+  const setSubView = (view: XuanzhengSubView) => {
+    setSubViewState(view);
+    onSubViewChange?.(view);
+  };
   const [vacancyShowFilled, setVacancyShowFilled] = useState(false);
 
   const vacancyOverview = useMemo(() => buildVacancyOverview(state, vacancyShowFilled), [state, vacancyShowFilled]);
   const activeUsed = activeDebateUsedThisSeason(state);
 
   useEffect(() => {
-    if (focusSubView) setSubView(focusSubView);
+    if (focusSubView) setSubViewState(focusSubView);
   }, [focusSubView, focusToken]);
 
-  const pendingMemorialCount = useMemo(
-    () => state.memorials.filter((m) => !m.resolved && isXuanzhengMemorial(m)).length,
-    [state.memorials],
-  );
   const resolvedMemorials = useMemo(
     () => state.memorials.filter((m) => m.resolved && isXuanzhengMemorial(m)).slice(0, 24),
     [state.memorials],
   );
-  const openImpeachmentCount = (state.impeachments ?? []).filter((c) => c.status !== 'closed').length;
-
-  const tabClass = (id: XuanzhengSubView) =>
-    `tab-item ${subView === id ? 'tab-item-active' : ''}`;
 
   return (
     <div className="space-y-6">
-      {/* 宣政殿抬头与二级页签（页签固定置于标题栏下方） */}
+      {/* 宣政殿抬头（二级视图由左侧居中悬浮菜单承载） */}
       <div className="hall-header">
         <div>
           <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">宣政殿</h2>
@@ -162,50 +149,6 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
             正衙临朝 · 军国大事面议：谥号 · 立后 · 战争 · 灾异，朝臣在侧以备咨询
           </p>
         </div>
-      </div>
-
-      <div className="tab-bar hall-viewbar">
-        <button type="button" onClick={() => setSubView('memorials')} className={tabClass('memorials')}>
-          <ScrollText className="w-3.5 h-3.5 shrink-0" />
-          面议军国（{pendingMemorialCount}）
-        </button>
-        <button type="button" onClick={() => setSubView('debate')} className={tabClass('debate')}>
-          <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-          常朝廷议{state.courtDebate && !state.courtDebate.resolved ? ' · 进行中' : ''}
-        </button>
-        <button type="button" onClick={() => setSubView('activeConvening')} className={tabClass('activeConvening')}>
-          <Megaphone className="w-3.5 h-3.5 shrink-0" />
-          诏开廷议{activeUsed ? ' · 本季已用' : ''}
-        </button>
-        <button type="button" onClick={() => setSubView('grandCourt')} className={tabClass('grandCourt')}>
-          <Landmark className="w-3.5 h-3.5 shrink-0" />
-          {state.grandCourt ? `大朝会${!state.grandCourt.resolved ? ' · 进行中' : ''}` : '岁计总录'} · {policyTag}
-        </button>
-        <button type="button" onClick={() => setSubView('impeachments')} className={tabClass('impeachments')}>
-          <Gavel className="w-3.5 h-3.5 shrink-0" />
-          刑狱 · 三法司（{openImpeachmentCount}）
-        </button>
-        <button type="button" onClick={() => setSubView('offices')} className={tabClass('offices')}>
-          <Users className="w-3.5 h-3.5 shrink-0" />
-          三省六部与观风参议
-        </button>
-        <button type="button" onClick={() => setSubView('ministries')} className={tabClass('ministries')}>
-          <Building2 className="w-3.5 h-3.5 shrink-0" />
-          六部堂上
-        </button>
-        <button type="button" onClick={() => setSubView('vacancies')} className={`${tabClass('vacancies')} relative`}>
-          <UserPlus className="w-3.5 h-3.5 shrink-0" />
-          铨政 · 缺阙台（{vacancyOverview.total}）
-          {vacancyOverview.criticalCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] font-bold text-white bg-[var(--color-cinnabar)] rounded-full">
-              {vacancyOverview.criticalCount}
-            </span>
-          )}
-        </button>
-        <button type="button" onClick={() => setSubView('archive')} className={tabClass('archive')}>
-          <Archive className="w-3.5 h-3.5 shrink-0" />
-          已批卷宗（{resolvedMemorials.length}）
-        </button>
       </div>
 
       {subView === 'memorials' && (

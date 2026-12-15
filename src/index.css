@@ -17,6 +17,8 @@
   --color-jade: #2B5B4E;
   --color-ochre: #9A6324;
   --color-indigo-ink: #2C3E55;
+
+  --dock-height: 76px;
 }
 
 @layer base {
@@ -175,18 +177,7 @@
     color: var(--color-paper-bright);
   }
 
-  /* 殿内主视图页签：桌面端由侧栏「域›殿›视图」常驻树接管，故隐藏；
-     移动端侧栏回退为紧凑横条、无第三层，故保留此页签作为视图切换入口。 */
-  .hall-viewbar {
-    display: flex;
-  }
-  @media (min-width: 768px) {
-    .hall-viewbar {
-      display: none;
-    }
-  }
-
-  /* 统一分段页签容器与项（全站各殿与弹窗一致） */
+  /* 统一分段页签容器与项（殿内局部组件与弹窗使用） */
   .tab-bar {
     display: flex;
     flex-wrap: wrap;
@@ -271,32 +262,100 @@
     border-color: rgba(158, 42, 43, 0.3);
   }
 
-  /* 左侧一级殿阁竖向导航项 */
-  .hall-nav-item {
-    width: 100%;
+  /* 底部居中一体化直角悬浮 Dock（左：舆图｜中：宫城十殿｜右：政况与结束本季） */
+  .dock-shell {
     display: flex;
+    align-items: stretch;
+    height: var(--dock-height);
+    padding: 0;
+    border-radius: 0;
+    background-color: rgba(250, 247, 240, 0.95);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(31, 28, 24, 0.22);
+    box-shadow:
+      0 12px 32px rgba(24, 21, 18, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  }
+
+  .dock-item {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.625rem;
-    min-height: 40px;
-    padding: 0.4375rem 0.625rem;
+    justify-content: center;
+    min-width: 56px;
+    height: 100%;
+    padding: 0 0.5625rem;
+    border-radius: 0;
     border: 1px solid transparent;
     background-color: transparent;
     color: var(--color-ink-soft);
-    text-align: left;
     white-space: nowrap;
     flex-shrink: 0;
+    transition:
+      background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 150ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .hall-nav-item:hover:not(.hall-nav-item-active) {
-    background-color: rgba(250, 247, 240, 0.65);
+  .dock-item:hover:not(.dock-item-active) {
+    background-color: rgba(235, 228, 214, 0.85);
     color: var(--color-ink);
   }
 
-  .hall-nav-item-active {
+  .dock-item-active {
+    background-color: var(--color-cinnabar-dark);
+    border-color: var(--color-cinnabar-dark);
+    color: #FFFFFF;
+  }
+
+  /* 殿内二级视图左侧直角占位菜单（深红白字高亮，与右侧正文左右并排布局） */
+  .subnav-shell {
+    width: 156px;
+    padding: 0.375rem;
+    border-radius: 0;
     background-color: var(--color-paper-bright);
-    border-color: rgba(158, 42, 43, 0.34);
-    color: var(--color-cinnabar);
-    box-shadow: 0 1px 2px rgba(31, 28, 24, 0.05);
+    border: 1px solid rgba(31, 28, 24, 0.18);
+    box-shadow: 0 4px 16px rgba(24, 21, 18, 0.06);
+  }
+
+  @media (min-width: 640px) {
+    .subnav-shell {
+      width: 180px;
+    }
+  }
+
+  .subnav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 38px;
+    padding: 0.4375rem 0.625rem;
+    border-radius: 0;
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--color-ink-soft);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: left;
+    white-space: nowrap;
+    transition:
+      background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .subnav-item:hover:not(.subnav-item-active) {
+    background-color: rgba(235, 228, 214, 0.85);
+    color: var(--color-ink);
+  }
+
+  .subnav-item-active {
+    background-color: var(--color-cinnabar-dark);
+    border-color: var(--color-cinnabar-dark);
+    color: #FFFFFF;
+    font-weight: 600;
   }
 
   /* 统一殿阁抬头栏与官职检视入口 */

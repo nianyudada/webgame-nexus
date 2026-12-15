@@ -1,0 +1,185 @@
+import React, { useState } from 'react';
+import { BookOpen, Compass, Swords, X } from 'lucide-react';
+import { DaoId, FrontierZone, GameState, GreatWallSegmentId } from '../core/types/game';
+import { MemoTarget } from '../core/engine/memoNotes';
+import { useEscapeClose } from '../hooks/useEscapeClose';
+import { MAP_VIEW_MODES, MapSelectionKind, MapViewMode, StrategicMap } from './StrategicMap';
+
+interface StrategicMapOverlayProps {
+  state: GameState;
+  onClose: () => void;
+  onGoShumi: () => void;
+  onGoDasinong?: () => void;
+  onInspectOffice?: (officeId: string) => void;
+  onOpenMemo?: (target: MemoTarget) => void;
+  onRecruit?: (daoId: DaoId, source: 'stream' | 'cross_stream' | 'civilian', count?: number) => void;
+  onRequestTuntianDeploy?: (fromDaoId: DaoId, toDaoId: DaoId, troops: number, seasons: number) => void;
+  onDispatchReinforcement?: (siegeId: string, fromDaoId: DaoId) => void;
+  onTransferGuard?: (toGuard: boolean) => void;
+  onDrillGuard?: () => void;
+  onOrderGreatWallSegment?: (segmentId: GreatWallSegmentId) => void;
+  onOpenWarCouncil?: (
+    zoneId: string,
+    sourceDaoId: DaoId,
+    armySource: 'dao' | 'guard',
+    purpose: 'conquest' | 'punitive'
+  ) => void;
+  onOpenRecoverCouncil?: (pfId: string, sourceDaoId: DaoId) => void;
+}
+
+const VIEW_MODE_ICONS: Record<MapViewMode, React.ComponentType<{ className?: string }>> = {
+  overview: Compass,
+  census: BookOpen,
+  war: Swords,
+};
+
+/**
+ * 全局九州舆图浮层（由底部 Dock 最左侧独立「舆图」入口唤起）：
+ * - 全屏黑色半透明遮罩覆盖整个画面（含顶栏与底部 Dock）
+ * - 左上角悬浮「关闭舆图」按钮（不独占行高，画布通顶）
+ * - 左侧悬浮三类舆图切换菜单（总览 / 版籍 / 战守），完全复用各殿左侧二级菜单直角深红白字样式
+ * - 右侧图情信息浮层默认隐藏，仅在点击选中政区、道牌或边疆据点后浮现，并随视图呈现行政版籍或战守实操功能
+ */
+export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
+  state,
+  onClose,
+  onGoShumi,
+  onGoDasinong,
+  onInspectOffice,
+  onOpenMemo,
+  onRecruit,
+  onRequestTuntianDeploy,
+  onDispatchReinforcement,
+  onTransferGuard,
+  onDrillGuard,
+  onOrderGreatWallSegment,
+  onOpenWarCouncil,
+  onOpenRecoverCouncil,
+}) => {
+  const [viewMode, setViewMode] = useState<MapViewMode>('overview');
+  const [selectionKind, setSelectionKind] = useState<MapSelectionKind>(null);
+  const [selectedDaoId, setSelectedDaoId] = useState<DaoId | null>(null);
+  const [selectedPrefectureId, setSelectedPrefectureId] = useState<string | null>(null);
+  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
+
+  useEscapeClose(onClose, true);
+
+  const handleClearSelection = () => {
+    setSelectionKind(null);
+    setSelectedDaoId(null);
+    setSelectedPrefectureId(null);
+    setSelectedZoneId(null);
+  };
+
+  const handleSelectDao = (id: DaoId) => {
+    setSelectedDaoId(id);
+    setSelectedPrefectureId(null);
+    setSelectedZoneId(null);
+    setSelectionKind('dao');
+  };
+
+  const handleSelectPrefecture = (pfId: string, daoId: DaoId) => {
+    setSelectedDaoId(daoId);
+    setSelectedPrefectureId(pfId);
+    setSelectedZoneId(null);
+    setSelectionKind('prefecture');
+  };
+
+  const handleSelectZone = (zone: FrontierZone) => {
+    setSelectedZoneId(zone.id);
+    setSelectedDaoId(zone.linkedDaoId);
+    setSelectedPrefectureId(null);
+    setSelectionKind('zone');
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="九州舆图"
+      className="fixed inset-0 z-40 bg-black/75 backdrop-blur-[2px] overflow-hidden"
+    >
+      {/* 左上角悬浮关闭按钮：不独立占据行高，舆图画布直抵顶部与底部 */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
+        className="fixed top-3.5 left-3 sm:left-5 z-30 inline-flex items-center gap-1.5 h-10 px-4 bg-[var(--color-paper-bright)]/95 hover:bg-[var(--color-cinnabar-dark)] text-[var(--color-ink)] hover:text-white border border-[rgba(31,28,24,0.32)] hover:border-[var(--color-cinnabar-dark)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] text-xs sm:text-[13px] font-serif font-semibold rounded-none transition-colors shrink-0"
+      >
+        <X className="w-4 h-4 shrink-0" />
+        <span>关闭舆图</span>
+      </button>
+
+      {/* 左侧悬浮三类舆图切换菜单（与殿内左侧二级菜单保持完全一致的直角深红白字样式） */}
+      <aside
+        aria-label="舆图类型切换"
+        onClick={(e) => e.stopPropagation()}
+        className="fixed left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30"
+      >
+        <nav
+          role="tablist"
+          aria-label="舆图类型切换"
+          className="subnav-shell flex flex-col gap-1 shadow-[0_14px_36px_rgba(0,0,0,0.42)]"
+        >
+          {MAP_VIEW_MODES.map((m) => {
+            const Icon = VIEW_MODE_ICONS[m.id];
+            const active = viewMode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setViewMode(m.id)}
+                className={`subnav-item group ${active ? 'subnav-item-active' : ''}`}
+              >
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
+                    active
+                      ? 'text-white'
+                      : 'text-[var(--color-ink-muted)] group-hover:text-[var(--color-ink)]'
+                  }`}
+                />
+                <span className={`flex-1 truncate font-serif ${active ? 'text-white' : ''}`}>
+                  {m.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* 全视口通顶舆图画布 + 点击选中后浮现的右侧图情信息浮层 */}
+      <div className="relative w-full h-full">
+        <StrategicMap
+          state={state}
+          overlayMode
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          selectionKind={selectionKind}
+          selectedDaoId={selectedDaoId}
+          selectedPrefectureId={selectedPrefectureId}
+          selectedZoneId={selectedZoneId}
+          onSelectDao={handleSelectDao}
+          onSelectPrefecture={handleSelectPrefecture}
+          onSelectZone={handleSelectZone}
+          onClearSelection={handleClearSelection}
+          onInspectOffice={onInspectOffice}
+          onOpenMemo={onOpenMemo}
+          onGoShumi={onGoShumi}
+          onGoDasinong={onGoDasinong}
+          onRecruit={onRecruit}
+          onRequestTuntianDeploy={onRequestTuntianDeploy}
+          onDispatchReinforcement={onDispatchReinforcement}
+          onTransferGuard={onTransferGuard}
+          onDrillGuard={onDrillGuard}
+          onOrderGreatWallSegment={onOrderGreatWallSegment}
+          onOpenWarCouncil={onOpenWarCouncil}
+          onOpenRecoverCouncil={onOpenRecoverCouncil}
+        />
+      </div>
+    </div>
+  );
+};

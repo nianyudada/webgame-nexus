@@ -1,25 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  Coins,
   FolderDown,
   History,
   LogOut,
   Save,
+  Shield,
   SlidersHorizontal,
   Volume2,
   VolumeX,
+  Wheat,
+  Wrench,
   X,
 } from 'lucide-react';
 import {
   CURRENT_VERSION,
   VERSION_HISTORY,
 } from '../core/data/versionHistory';
+import { formatGrain, formatSilver } from '../core/engine/economyScale';
+import { greatWallStatusLabel, isGreatWallFullyRestored } from '../core/engine/greatWallSystem';
 import { GameState } from '../core/types/game';
 import { playSound, SoundKind } from '../core/utils/sound';
 import { SaveManagerPanel } from './SaveModal';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 
-export type SettingsTab = 'general' | 'saves' | 'changelog';
+export type SettingsTab = 'general' | 'saves' | 'changelog' | 'debug';
+
+const DEBUG_MODE_PREF_KEY = 'yuheng_debug_mode_v1';
 
 interface SettingsModalProps {
   currentState: GameState | null;
@@ -32,6 +40,9 @@ interface SettingsModalProps {
   onOpenAnnals?: () => void;
   onLoadState: (state: GameState) => void;
   onReturnToTitle?: () => void;
+  onDebugCompleteGreatWall?: () => void;
+  onDebugAddSilver?: () => void;
+  onDebugAddGrain?: () => void;
   onClose: () => void;
 }
 
@@ -54,10 +65,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenAnnals,
   onLoadState,
   onReturnToTitle,
+  onDebugCompleteGreatWall,
+  onDebugAddSilver,
+  onDebugAddGrain,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [debugEnabled, setDebugEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(DEBUG_MODE_PREF_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [debugNotice, setDebugNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -67,6 +89,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const hideNoDoubt = currentState?.settings.hideNoDoubtSummon ?? false;
   const detailAppraisalReview = currentState?.detailAppraisalReview === true;
+  const wallFullyBuilt = currentState ? isGreatWallFullyRestored(currentState) : false;
+
+  const handleToggleDebugMode = () => {
+    const next = !debugEnabled;
+    setDebugEnabled(next);
+    try {
+      window.localStorage.setItem(DEBUG_MODE_PREF_KEY, next ? '1' : '0');
+    } catch {
+      /* 隐私模式忽略 */
+    }
+  };
+
+  const triggerDebugNotice = (msg: string) => {
+    setDebugNotice(msg);
+    window.setTimeout(() => {
+      setDebugNotice((prev) => (prev === msg ? null : prev));
+    }, 2400);
+  };
 
   const handleSaveNowClick = () => {
     if (!onSaveAutoNow) return;
@@ -119,6 +159,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 ['general', '常规与偏好', SlidersHorizontal],
                 ['saves', '存档管理', FolderDown],
                 ['changelog', '版本历史', History],
+                ['debug', '调试模式', Wrench],
               ] as const
             ).map(([id, label, Icon]) => (
               <button
@@ -365,6 +406,132 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </article>
                 ))}
               </div>
+            </div>
+          )}
+
+          {activeTab === 'debug' && (
+            <div className="space-y-5">
+              {/* Debug Mode Master Switch */}
+              <section className="pb-5 border-b border-[rgba(31,28,24,0.1)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-serif text-base font-semibold text-[var(--color-ink)]">
+                    调试模式
+                  </h3>
+                  <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
+                    用于快速测试城防工程、军务与财政系统，开启后即可执行下方局内调试项；当前：
+                    <span className="font-medium text-[var(--color-ink)] ml-1">
+                      {debugEnabled ? '已开启' : '已关闭'}
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleDebugMode}
+                  className={`btn-base btn-md shrink-0 ${debugEnabled ? 'btn-accent' : 'btn-secondary'}`}
+                >
+                  <Wrench className="w-4 h-4" />
+                  {debugEnabled ? '关闭调试模式' : '开启调试模式'}
+                </button>
+              </section>
+
+              {!debugEnabled ? (
+                <p className="text-xs text-[var(--color-ink-muted)]">
+                  请先点击上方「开启调试模式」，以解锁城墙竣工与银粮增补调试项。
+                </p>
+              ) : !currentState ? (
+                <p className="text-xs text-[var(--color-ink-muted)]">
+                  当前尚未进入朝局，进入游戏后可在此使用全部调试功能。
+                </p>
+              ) : (
+                <section className="space-y-3">
+                  {debugNotice && (
+                    <div className="px-3 py-2 text-xs font-medium text-[var(--color-jade)] bg-[rgba(43,91,78,0.08)] border border-[rgba(43,91,78,0.28)]">
+                      {debugNotice}
+                    </div>
+                  )}
+
+                  {/* 1. 一键完成城墙和玄朔关 */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]/65">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-sm font-serif font-semibold text-[var(--color-ink)]">
+                        <Shield className="w-4 h-4 text-[var(--color-jade)] shrink-0" />
+                        <span>一键完成城墙和玄朔关</span>
+                      </div>
+                      <p className="text-xs text-[var(--color-ink-muted)] mt-1">
+                        立即竣工东、中、西三段北境长城与玄朔关城，并恢复全线完固状态；当前状态：
+                        <span className="font-medium text-[var(--color-ink)] ml-1">
+                          {greatWallStatusLabel(currentState)}
+                        </span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!onDebugCompleteGreatWall || wallFullyBuilt}
+                      onClick={() => {
+                        onDebugCompleteGreatWall?.();
+                        triggerDebugNotice('北境三段长城与玄朔关已全部竣工完固。');
+                      }}
+                      className="btn-base btn-accent btn-md shrink-0"
+                    >
+                      {wallFullyBuilt ? '已全线完固' : '立即竣工'}
+                    </button>
+                  </div>
+
+                  {/* 2. 增加 100 万两现银 */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]/65">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-sm font-serif font-semibold text-[var(--color-ink)]">
+                        <Coins className="w-4 h-4 text-[var(--color-ochre)] shrink-0" />
+                        <span>增加 100 万两现银</span>
+                      </div>
+                      <p className="text-xs text-[var(--color-ink-muted)] mt-1">
+                        向国库直接拨入现银 100 万两；当前国库现银：
+                        <span className="font-mono tabular-nums font-medium text-[var(--color-ink)] ml-1">
+                          {formatSilver(currentState.treasury)}
+                        </span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!onDebugAddSilver}
+                      onClick={() => {
+                        onDebugAddSilver?.();
+                        triggerDebugNotice('国库现银已增加 100.0 万两。');
+                      }}
+                      className="btn-base btn-primary btn-md shrink-0"
+                    >
+                      +100 万两
+                    </button>
+                  </div>
+
+                  {/* 3. 增加 100 万石粮食 */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]/65">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-sm font-serif font-semibold text-[var(--color-ink)]">
+                        <Wheat className="w-4 h-4 text-[var(--color-jade)] shrink-0" />
+                        <span>增加 100 万石粮食</span>
+                      </div>
+                      <p className="text-xs text-[var(--color-ink-muted)] mt-1">
+                        向国家仓廪直接拨入粮食 100 万石；当前国家仓廪：
+                        <span className="font-mono tabular-nums font-medium text-[var(--color-ink)] ml-1">
+                          {formatGrain(currentState.grain)}
+                        </span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!onDebugAddGrain}
+                      onClick={() => {
+                        onDebugAddGrain?.();
+                        triggerDebugNotice('国家仓廪已增加 100.0 万石粮食。');
+                      }}
+                      className="btn-base btn-primary btn-md shrink-0"
+                    >
+                      +100 万石
+                    </button>
+                  </div>
+                </section>
+              )}
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Eye, FileText, MessageSquare, ScrollText, Search, Send, Shield, UserCheck } from 'lucide-react';
+import { Eye, MessageSquare, ScrollText, Search, UserCheck } from 'lucide-react';
 import { MemorialDesk } from './MemorialDesk';
 import { PersonNameLink } from '../PersonNameLink';
 import { HallSection } from '../HallSection';
@@ -74,9 +74,10 @@ interface ZichenHallProps {
   onToggleHideNoDoubt?: (value: boolean) => void;
   /** 2026-12-05 御览备忘角标：五派朝堂态势逐派可批注 */
   onOpenMemo?: (target: MemoTarget) => void;
-  /** 侧栏常驻树点视图直达（focus token 触发，不改 GameState） */
+  /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
   focusView?: string | null;
   focusToken?: number;
+  onSubViewChange?: (view: string) => void;
 }
 
 const EUNUCH_OFFICES: CentralOfficeId[] = [
@@ -116,9 +117,9 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
   focusToken,
 }) => {
   const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor };
-  const [subTab, setSubTab] = useState<'memorials' | 'cases' | 'winds' | 'summon' | 'audience' | 'letter' | 'eunuchs'>('memorials');
+  const [subTab, setSubTabState] = useState<'memorials' | 'cases' | 'winds' | 'summon' | 'audience' | 'letter' | 'eunuchs'>('memorials');
   useEffect(() => {
-    if (focusView) setSubTab(focusView as typeof subTab);
+    if (focusView) setSubTabState(focusView as typeof subTab);
   }, [focusView, focusToken]);
   const activeCases = useMemo(() => state.investigations.filter((i) => i.status !== 'closed'), [state.investigations]);
   const closedCases = useMemo(() => state.investigations.filter((i) => i.status === 'closed').slice(0, 15), [state.investigations]);
@@ -191,16 +192,6 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
   const selectedOff = selectedOffId ? state.officials[selectedOffId] : undefined;
   const selectedRecord = selectedOffId ? state.summons?.[selectedOffId] : undefined;
 
-  const TABS = [
-    ['memorials', `内廷批折（${state.memorials.filter((m) => !m.resolved && !isXuanzhengMemorial(m)).length}）`, ScrollText],
-    ['cases', `核查事务（${activeCases.length}）`, Search],
-    ['winds', '派系风闻密报', Eye],
-    ['summon', '单独召见朝臣', UserCheck],
-    ['audience', '宣召面圣', Send],
-    ['letter', '先帝遗诏', FileText],
-    ['eunuchs', '内廷宦官官职', Shield],
-  ] as const;
-
   const hasReadyCase = activeCases.some((inv) => inv.status !== 'in_progress');
 
   return (
@@ -212,20 +203,6 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
             内廷独断 · 无外臣无起居注：常折密奏 · 密折核查 · 单独召见 · 先帝遗诏
           </p>
         </div>
-      </div>
-
-      <div className="tab-bar hall-viewbar">
-        {TABS.map(([id, label, Icon]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSubTab(id)}
-            className={`tab-item ${subTab === id ? 'tab-item-active' : ''}`}
-          >
-            <Icon className="w-3.5 h-3.5 shrink-0" />
-            {label}
-          </button>
-        ))}
       </div>
 
       {subTab === 'memorials' && (

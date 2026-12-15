@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Crown, Users, ScrollText, ChevronDown, ChevronRight, GitBranch } from 'lucide-react';
+import { Crown, Users, ScrollText, ChevronDown, ChevronRight } from 'lucide-react';
 import { FACTION_META, getQualitativeRoyalPower } from '../../core/data/staticData';
 import { resolvePersonagePortrait, ROYAL_PORTRAITS } from '../../core/data/portraits';
 import { Portrait } from '../Portrait';
@@ -22,9 +22,10 @@ interface ZongzhengHallProps {
   onInspectOffice: (officeId: string) => void;
   onInspectPersonage?: (personId: string) => void;
   onInspectEmperor?: () => void;
-  /** 侧栏常驻树点视图直达（focus token 触发，不改 GameState） */
+  /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
   focusView?: string | null;
   focusToken?: number;
+  onSubViewChange?: (view: string) => void;
 }
 
 export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
@@ -48,10 +49,9 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
   const fiefOffset = Object.values(state.royalFiefIncome ?? {}).reduce((a, b) => a + b, 0);
   const stipendCost = Math.max(0, Math.round(stipendUnits * 500 * ECONOMY_SCALE * stipendFactor) - fiefOffset);
   const branchCount = state.royals.filter((r) => r.relation === '远支宗室' && r.alive).length;
-  const externalCount = (state.externalRelatives ?? []).filter((r) => r.alive).length;
-  const [registryTab, setRegistryTab] = useState<'tree' | 'deceased' | 'external'>('tree');
+  const [registryTab, setRegistryTabState] = useState<'tree' | 'deceased' | 'external'>('tree');
   useEffect(() => {
-    if (focusView) setRegistryTab(focusView as typeof registryTab);
+    if (focusView) setRegistryTabState(focusView as typeof registryTab);
   }, [focusView, focusToken]);
   const [deceasedGroupBy, setDeceasedGroupBy] = useState<'cause' | 'year'>('cause');
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -294,37 +294,12 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
         </div>
       </HallSection>
 
-      {/* 二、功能/展示区：皇家玉牒谱系与宗室处置 */}
+      {/* 二、功能/展示区：皇家玉牒谱系与宗室处置（二级切换由左侧悬浮菜单承载） */}
       <HallSection
         zone={registryTab === 'tree' ? 'action' : 'display'}
         title={`${state.emperor.dynastyName}皇家玉牒`}
         subtitle={`国姓：${state.emperor.surname}氏 · 可在此立储、封王、就藩、监国、择师、圈禁与赐婚`}
         flush
-        right={
-          <div className="tab-bar hall-viewbar bg-[var(--color-paper-bright)]">
-            <button
-              type="button"
-              onClick={() => setRegistryTab('tree')}
-              className={`tab-item ${registryTab === 'tree' ? 'tab-item-active' : ''}`}
-            >
-              <GitBranch className="w-3.5 h-3.5" /> 宗室谱牒
-            </button>
-            <button
-              type="button"
-              onClick={() => setRegistryTab('deceased')}
-              className={`tab-item ${registryTab === 'deceased' ? 'tab-item-active' : ''}`}
-            >
-              <ScrollText className="w-3.5 h-3.5" /> 已故皇嗣（{deceasedChildren.list.length}）
-            </button>
-            <button
-              type="button"
-              onClick={() => setRegistryTab('external')}
-              className={`tab-item ${registryTab === 'external' ? 'tab-item-active' : ''}`}
-            >
-              外戚另册（{externalCount}）
-            </button>
-          </div>
-        }
       >
         {registryTab === 'tree' ? (
           <div className="divide-y divide-[rgba(31,28,24,0.08)]">

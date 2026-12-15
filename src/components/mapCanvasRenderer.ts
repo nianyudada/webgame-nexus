@@ -1,0 +1,3418 @@
+import {
+  GREAT_WALL_PASS_ZONE_TEMPLATE,
+} from '../core/data/staticData';
+import {
+  hasTerritory,
+  isZoneInEmpire,
+  isZoneReachable,
+  ZONE_TERRITORY_SPECS,
+} from '../core/data/zoneAdjacency';
+import {
+  buildCountyCells,
+  fractureCartographicEdge,
+  mapHash,
+  MapPt,
+  ZONE_COORDS,
+} from '../core/data/mapGeometry';
+import {
+  DaoId,
+  FrontierFactionId,
+  FrontierZone,
+  GameState,
+  GreatWallSegmentId,
+} from '../core/types/game';
+import { GREAT_WALL_SEGMENT_ORDER, getGreatWallState } from '../core/engine/greatWallSystem';
+import { TacticalArrow } from '../core/data/mapTacticalAdjacency';
+
+export const MAP_WORLD_W = 1080;
+export const MAP_WORLD_H = 680;
+export const MAP_MIN_ZOOM = 1;
+export const MAP_MAX_ZOOM = 12;
+
+const SERIF_FONT = '"Noto Serif SC", "Songti SC", "STSong", Georgia, serif';
+const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+
+/** 玄朔关城楼锚点：紧贴朔方北疆 EDGES.sn_w 中段精确接点 */
+export const XUANSHUO_PASS_POS: readonly [number, number] = [418, 130];
+
+export type MapViewMode = 'overview' | 'census' | 'war';
+
+export type MapFocus =
+  | { kind: 'all' }
+  | { kind: 'dao'; daoId: DaoId }
+  | { kind: 'prefecture'; pfId: string; daoId: DaoId }
+  | { kind: 'zone'; zoneId: string };
+
+export interface MapCamera {
+  cx: number;
+  cy: number;
+  zoom: number;
+}
+
+export type LegendKind = 'swatch' | 'line' | 'dot' | 'oval' | 'diamond' | 'wave' | 'mountain' | 'hatch' | 'citadel';
+
+export interface LegendItem {
+  label: string;
+  kind: LegendKind;
+  color?: string;
+}
+
+export interface PrefectureGeoSpec {
+  id: string;
+  daoId: DaoId;
+  edges: Array<{ pts: readonly MapPt[]; reverse?: boolean }>;
+  cx: number;
+  cy: number;
+  tint: string;
+}
+
+export interface DaoOutlineSpec {
+  edges: Array<{ pts: readonly MapPt[]; reverse?: boolean }>;
+  ovalX: number;
+  ovalY: number;
+}
+
+export interface MingMountainChain {
+  name?: string;
+  labelPos?: MapPt;
+  peaks: Array<{ x: number; y: number; w: number; h: number }>;
+}
+
+export interface PrefectureMetrics {
+  id: string;
+  name: string;
+  type: string;
+  daoId: DaoId;
+  isMilitaryZone: boolean;
+  countyCount: number;
+  taxTotal: number;
+  registeredPopTotal: number;
+  avgMorale: number;
+  avgSecurity: number;
+  avgHiddenPct: number;
+  avgHiddenPopPct: number;
+  avgCommerce: number;
+  totalArrears: number;
+  refugees: number;
+  garrisonShare: number;
+  armyMorale: number;
+  fortification: number;
+  underSiege: boolean;
+  daoUnderSiege: boolean;
+  statRow1Label: string;
+  statRow1Val: string;
+  statRow2Label: string;
+  statRow2Val: string;
+  alertLow: boolean;
+  occupiedBy?: FrontierFactionId | null;
+  isSeat: boolean;
+}
+
+export interface RawWallSegmentGeometry {
+  baseLine: string;
+  crenellationPath: string;
+  wallBandPath: string;
+  towers: Array<{ x: number; y: number; angle: number }>;
+  midX: number;
+  midY: number;
+}
+
+export interface CompiledWallSegmentGeometry {
+  baseLine: Path2D;
+  crenellationPath: Path2D;
+  wallBandPath: Path2D;
+  towers: Array<{ x: number; y: number; angleRad: number }>;
+  midX: number;
+  midY: number;
+}
+
+export interface RawStaticMapGeometry {
+  pfPaths: Record<string, string>;
+  daoPaths: Record<DaoId, string>;
+  seaPath: string;
+  coastSegments: string[];
+  beidiPath: string;
+  neWildPath: string;
+  xirongPath: string;
+  swWildPath: string;
+  swRidgeLines: string[];
+  zoneTerritoryPaths: Record<string, string>;
+  islands: string[];
+  yunzeLakePath: string;
+  yunhuLakePath: string;
+  sourcePools: string[];
+  greatWallSegments: Record<GreatWallSegmentId, RawWallSegmentGeometry>;
+  rivers: Array<{
+    fillPath: string;
+    leftBankPath: string;
+    rightBankPath: string;
+    waveLines: string[];
+  }>;
+}
+
+export type RectBounds = readonly [number, number, number, number]; // [minX, minY, maxX, maxY]
+
+export interface CompiledMapGeometry {
+  pfPaths: Record<string, Path2D>;
+  pfBounds: Record<string, RectBounds>;
+  daoPaths: Record<DaoId, Path2D>;
+  seaPath: Path2D;
+  coastSegments: Path2D[];
+  beidiPath: Path2D;
+  neWildPath: Path2D;
+  xirongPath: Path2D;
+  swWildPath: Path2D;
+  swRidgeLines: Path2D[];
+  zoneTerritoryPaths: Record<string, Path2D>;
+  zoneTerritoryBounds: Record<string, RectBounds>;
+  islands: Path2D[];
+  yunzeLakePath: Path2D;
+  yunhuLakePath: Path2D;
+  sourcePools: Path2D[];
+  greatWallSegments: Record<GreatWallSegmentId, CompiledWallSegmentGeometry>;
+  rivers: Array<{
+    fillPath: Path2D;
+    leftBankPath: Path2D;
+    rightBankPath: Path2D;
+    waveLines: Path2D[];
+  }>;
+  mountainFill: Path2D;
+  mountainShadow: Path2D;
+  mountainOutline: Path2D;
+  mountainWrinkle: Path2D;
+}
+
+export interface CompiledCountyShape {
+  path2D: Path2D;
+  cx: number;
+  cy: number;
+}
+
+export type MapHitResult =
+  | { kind: 'zone'; zone: FrontierZone }
+  | { kind: 'dao'; daoId: DaoId }
+  | { kind: 'prefecture'; pfId: string; daoId: DaoId }
+  | { kind: 'legend_toggle' }
+  | null;
+
+export interface CameraTransform {
+  baseScale: number;
+  effScale: number;
+  offsetX: number;
+  offsetY: number;
+  viewMinX: number;
+  viewMinY: number;
+  viewMaxX: number;
+  viewMaxY: number;
+  frameLeft: number;
+  frameTop: number;
+  frameRight: number;
+  frameBottom: number;
+  frameW: number;
+  frameH: number;
+}
+
+export interface RenderStrategicMapParams {
+  state: GameState;
+  compiled: CompiledMapGeometry;
+  camera: MapCamera;
+  canvasW: number;
+  canvasH: number;
+  dpr: number;
+  overlayMode: boolean;
+  viewMode: MapViewMode;
+  focus: MapFocus;
+  prefectureSpecs: readonly PrefectureGeoSpec[];
+  daoOutlineMeta: Record<DaoId, DaoOutlineSpec>;
+  waterLabels: ReadonlyArray<{ name: string; x: number; y: number; size?: number }>;
+  mountainChains: readonly MingMountainChain[];
+  prefectureMetrics: Record<string, PrefectureMetrics>;
+  activePfId: string | null;
+  hoveredPfId: string | null;
+  selectedDaoId: DaoId | null;
+  selectedZoneId: string | null;
+  showDaoCartouches: boolean;
+  legendOpen: boolean;
+  mapLegends: Record<MapViewMode, LegendItem[]>;
+  viewModeLabel: string;
+  /** 战守视图下当前选中地块对应的严格接壤动态进攻箭头 */
+  tacticalArrows?: readonly TacticalArrow[];
+  /** 战守视图下当前选中地块正被长城屏蔽阻断的共边段 ID */
+  wallBlockedSegments?: readonly GreatWallSegmentId[];
+  /** 动画时钟（秒），驱动动态方向箭头流动与脉冲 */
+  animTime?: number;
+}
+
+/** 三类舆图整体氛围色谱：总览（古卷暖宣）、版籍（青白粉笺·民生）、战守（玄铁兵图·防务） */
+export interface MapAtmosphereTheme {
+  paperBg: string;
+  gridStroke: string;
+  seaLight: string;
+  seaDeep: string;
+  seaWashOuter: string;
+  seaWashInner: string;
+  coastStroke: string;
+  riverFill: string;
+  riverBankStroke: string;
+  riverWaveStroke: string;
+  islandFill: string;
+  beidiBaseFill: string;
+  neWildBaseFill: string;
+  xirongBaseFill: string;
+  swWildBaseFill: string;
+  outerBorderStroke: string;
+  outerSubStroke: string;
+  daoOutlineStroke: string;
+  pfBorderStroke: string;
+  pfHoverFill: string;
+  pfSelectedFill: string;
+  textHalo: string;
+  frameOuter: string;
+  frameInner: string;
+  cartoucheBg: string;
+  cartoucheInk: string;
+  titleText: string;
+  mountainFill: string;
+  mountainShadow: string;
+  mountainOutline: string;
+  mountainWrinkle: string;
+  waterLabelFill: string;
+  seaLabelFill: string;
+}
+
+export const MAP_THEMES: Record<MapViewMode, MapAtmosphereTheme> = {
+  overview: {
+    paperBg: '#EDE5D4',
+    gridStroke: 'rgba(46, 38, 28, 0.042)',
+    seaLight: '#DCE3DC',
+    seaDeep: '#CEDAD2',
+    seaWashOuter: 'rgba(76, 104, 96, 0.14)',
+    seaWashInner: 'rgba(76, 104, 96, 0.18)',
+    coastStroke: 'rgba(76, 104, 96, 0.48)',
+    riverFill: '#DCE3DC',
+    riverBankStroke: 'rgba(78, 106, 98, 0.38)',
+    riverWaveStroke: 'rgba(76, 106, 98, 0.16)',
+    islandFill: '#EAE2CF',
+    beidiBaseFill: '#E6DAC2',
+    neWildBaseFill: '#E4DFCE',
+    xirongBaseFill: '#E8DDD1',
+    swWildBaseFill: '#E1DFCA',
+    outerBorderStroke: 'rgba(76, 64, 48, 0.52)',
+    outerSubStroke: 'rgba(104, 88, 66, 0.34)',
+    daoOutlineStroke: 'rgba(66, 56, 44, 0.58)',
+    pfBorderStroke: 'rgba(84, 72, 58, 0.36)',
+    pfHoverFill: '#FAF2E3',
+    pfSelectedFill: '#FCF4E8',
+    textHalo: 'rgba(245, 238, 222, 0.85)',
+    frameOuter: 'rgba(62, 52, 40, 0.54)',
+    frameInner: 'rgba(62, 52, 40, 0.28)',
+    cartoucheBg: '#F8F3E6',
+    cartoucheInk: '#2B241C',
+    titleText: '九州七道舆图',
+    mountainFill: 'rgba(116, 108, 88, 0.14)',
+    mountainShadow: 'rgba(74, 64, 48, 0.20)',
+    mountainOutline: 'rgba(72, 60, 44, 0.44)',
+    mountainWrinkle: 'rgba(68, 56, 40, 0.28)',
+    waterLabelFill: 'rgba(64, 94, 86, 0.62)',
+    seaLabelFill: 'rgba(72, 98, 90, 0.50)',
+  },
+  census: {
+    paperBg: '#E7EFE4',
+    gridStroke: 'rgba(38, 72, 58, 0.055)',
+    seaLight: '#C9DFD7',
+    seaDeep: '#B7D2C9',
+    seaWashOuter: 'rgba(54, 98, 86, 0.15)',
+    seaWashInner: 'rgba(54, 98, 86, 0.20)',
+    coastStroke: 'rgba(52, 94, 82, 0.50)',
+    riverFill: '#C9DFD7',
+    riverBankStroke: 'rgba(56, 98, 86, 0.40)',
+    riverWaveStroke: 'rgba(56, 98, 86, 0.17)',
+    islandFill: '#E2EBE0',
+    beidiBaseFill: '#DEE4D8',
+    neWildBaseFill: '#DCE3DA',
+    xirongBaseFill: '#E1E4DB',
+    swWildBaseFill: '#D9E4D6',
+    outerBorderStroke: 'rgba(66, 84, 72, 0.44)',
+    outerSubStroke: 'rgba(78, 96, 84, 0.28)',
+    daoOutlineStroke: 'rgba(46, 72, 58, 0.58)',
+    pfBorderStroke: 'rgba(64, 86, 72, 0.36)',
+    pfHoverFill: '#F2F7EE',
+    pfSelectedFill: '#F7FBF4',
+    textHalo: 'rgba(241, 247, 238, 0.88)',
+    frameOuter: 'rgba(42, 70, 58, 0.58)',
+    frameInner: 'rgba(42, 70, 58, 0.28)',
+    cartoucheBg: '#F3F8F0',
+    cartoucheInk: '#20352B',
+    titleText: '九州版籍舆图',
+    mountainFill: 'rgba(84, 106, 88, 0.12)',
+    mountainShadow: 'rgba(56, 78, 62, 0.17)',
+    mountainOutline: 'rgba(56, 80, 64, 0.36)',
+    mountainWrinkle: 'rgba(52, 74, 58, 0.22)',
+    waterLabelFill: 'rgba(48, 90, 80, 0.64)',
+    seaLabelFill: 'rgba(52, 92, 82, 0.52)',
+  },
+  war: {
+    paperBg: '#D8DFE2',
+    gridStroke: 'rgba(34, 46, 56, 0.068)',
+    seaLight: '#B7C6CF',
+    seaDeep: '#A5B7C2',
+    seaWashOuter: 'rgba(52, 72, 86, 0.18)',
+    seaWashInner: 'rgba(52, 72, 86, 0.24)',
+    coastStroke: 'rgba(54, 72, 84, 0.54)',
+    riverFill: '#B7C6CF',
+    riverBankStroke: 'rgba(56, 76, 88, 0.42)',
+    riverWaveStroke: 'rgba(52, 72, 86, 0.18)',
+    islandFill: '#CFD7DB',
+    beidiBaseFill: '#D4CBC0',
+    neWildBaseFill: '#CED4D5',
+    xirongBaseFill: '#D5C9C4',
+    swWildBaseFill: '#CBD2CC',
+    outerBorderStroke: 'rgba(52, 60, 68, 0.58)',
+    outerSubStroke: 'rgba(74, 82, 88, 0.36)',
+    daoOutlineStroke: 'rgba(40, 50, 58, 0.68)',
+    pfBorderStroke: 'rgba(60, 70, 78, 0.40)',
+    pfHoverFill: '#E6ECEE',
+    pfSelectedFill: '#EEF3F5',
+    textHalo: 'rgba(232, 237, 240, 0.88)',
+    frameOuter: 'rgba(38, 48, 56, 0.64)',
+    frameInner: 'rgba(38, 48, 56, 0.32)',
+    cartoucheBg: '#EAEFF1',
+    cartoucheInk: '#1D252C',
+    titleText: '九州战守舆图',
+    mountainFill: 'rgba(70, 80, 88, 0.15)',
+    mountainShadow: 'rgba(42, 52, 60, 0.22)',
+    mountainOutline: 'rgba(46, 56, 64, 0.42)',
+    mountainWrinkle: 'rgba(42, 52, 60, 0.26)',
+    waterLabelFill: 'rgba(50, 72, 86, 0.64)',
+    seaLabelFill: 'rgba(54, 74, 88, 0.54)',
+  },
+};
+
+const MOUNTAIN_OPACITY: Record<MapViewMode, number> = {
+  overview: 1,
+  census: 0.45,
+  war: 0.35,
+};
+
+function formatCompactPop(pop: number): string {
+  if (pop >= 10000) return `${(pop / 10000).toFixed(1)}万`;
+  if (pop >= 1000) return `${(pop / 1000).toFixed(1)}千`;
+  return `${pop}`;
+}
+
+function formatCompactTroops(troops: number): string {
+  if (troops >= 10000) return `${(troops / 10000).toFixed(1)}万`;
+  if (troops >= 1000) return `${(troops / 1000).toFixed(1)}千`;
+  return `${troops}`;
+}
+
+function boundsFromEdges(edges: Array<{ pts: readonly MapPt[] }>): RectBounds {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const edge of edges) {
+    for (const pt of edge.pts) {
+      if (pt[0] < minX) minX = pt[0];
+      if (pt[1] < minY) minY = pt[1];
+      if (pt[0] > maxX) maxX = pt[0];
+      if (pt[1] > maxY) maxY = pt[1];
+    }
+  }
+  return [minX, minY, maxX, maxY];
+}
+
+function boundsFromSvgPath(d: string): RectBounds {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const nums = d.match(/-?\d+(?:\.\d+)?/g);
+  if (!nums) return [0, 0, MAP_WORLD_W, MAP_WORLD_H];
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    const x = Number(nums[i]);
+    const y = Number(nums[i + 1]);
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  return [minX, minY, maxX, maxY];
+}
+
+function rectsIntersect(a: RectBounds, minX: number, minY: number, maxX: number, maxY: number): boolean {
+  return a[2] >= minX && a[0] <= maxX && a[3] >= minY && a[1] <= maxY;
+}
+
+function pointInBounds(x: number, y: number, b: RectBounds): boolean {
+  return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+}
+
+let cachedCompiledGeometry: CompiledMapGeometry | null = null;
+
+function compileWallSegment(rawSeg: RawWallSegmentGeometry): CompiledWallSegmentGeometry {
+  return {
+    baseLine: new Path2D(rawSeg.baseLine),
+    crenellationPath: new Path2D(rawSeg.crenellationPath),
+    wallBandPath: new Path2D(rawSeg.wallBandPath),
+    towers: rawSeg.towers.map((t) => ({
+      x: t.x,
+      y: t.y,
+      angleRad: (t.angle * Math.PI) / 180,
+    })),
+    midX: rawSeg.midX,
+    midY: rawSeg.midY,
+  };
+}
+
+/** 模块级 Path2D 单例编译：全部高曲折多边形、水系、四段长城与 48 座山峰合并为原生 Path2D，仅编译一次 */
+export function getCompiledMapGeometry(
+  raw: RawStaticMapGeometry,
+  prefectureSpecs: readonly PrefectureGeoSpec[],
+  mountainChains: readonly MingMountainChain[]
+): CompiledMapGeometry {
+  if (cachedCompiledGeometry) return cachedCompiledGeometry;
+
+  const pfPaths: Record<string, Path2D> = {};
+  const pfBounds: Record<string, RectBounds> = {};
+  for (const spec of prefectureSpecs) {
+    pfPaths[spec.id] = new Path2D(raw.pfPaths[spec.id]);
+    pfBounds[spec.id] = boundsFromEdges(spec.edges);
+  }
+
+  const daoPaths = {} as Record<DaoId, Path2D>;
+  (Object.keys(raw.daoPaths) as DaoId[]).forEach((id) => {
+    daoPaths[id] = new Path2D(raw.daoPaths[id]);
+  });
+
+  const zoneTerritoryPaths: Record<string, Path2D> = {};
+  const zoneTerritoryBounds: Record<string, RectBounds> = {};
+  Object.entries(raw.zoneTerritoryPaths).forEach(([id, d]) => {
+    zoneTerritoryPaths[id] = new Path2D(d);
+    zoneTerritoryBounds[id] = boundsFromSvgPath(d);
+  });
+
+  const greatWallSegments = {} as Record<GreatWallSegmentId, CompiledWallSegmentGeometry>;
+  for (const segId of GREAT_WALL_SEGMENT_ORDER) {
+    greatWallSegments[segId] = compileWallSegment(raw.greatWallSegments[segId]);
+  }
+
+  // 合并全部山脉为 4 个批处理 Path2D：改用严肃苍劲的明代古刻“斧劈皴峻峰”（硬朗折线棱面、不对称主峰与断崖阴坡，彻底告别圆润山包）
+  const mountainFillParts: string[] = [];
+  const mountainShadowParts: string[] = [];
+  const mountainOutlineParts: string[] = [];
+  const mountainWrinkleParts: string[] = [];
+  const f1 = (v: number) => v.toFixed(1);
+  for (const chain of mountainChains) {
+    for (const pk of chain.peaks) {
+      let s = mapHash(`peak_${pk.x}_${pk.y}_${pk.w}_${pk.h}`);
+      const rand = () => {
+        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+
+      const hw = pk.w * 0.58;
+      const baseY = pk.y + pk.h * 0.36;
+      const topY = pk.y - pk.h * (0.82 + rand() * 0.16);
+      const tipX = pk.x + (rand() - 0.5) * hw * 0.22;
+
+      // 左侧险崖与副峰
+      const lfX = pk.x - hw;
+      const lStepX = pk.x - hw * (0.76 + rand() * 0.06);
+      const lStepY = pk.y + pk.h * (0.04 + rand() * 0.08);
+      const lSpurX = pk.x - hw * (0.54 + rand() * 0.08);
+      const lSpurY = pk.y - pk.h * (0.30 + rand() * 0.16);
+      const lNotchX = pk.x - hw * (0.34 + rand() * 0.05);
+      const lNotchY = pk.y - pk.h * (0.08 + rand() * 0.10);
+      const lUpperX = tipX - hw * (0.16 + rand() * 0.05);
+      const lUpperY = topY + pk.h * (0.34 + rand() * 0.08);
+
+      // 右侧陡崖与副峰
+      const rUpperX = tipX + hw * (0.15 + rand() * 0.05);
+      const rUpperY = topY + pk.h * (0.30 + rand() * 0.10);
+      const rNotchX = pk.x + hw * (0.34 + rand() * 0.05);
+      const rNotchY = pk.y - pk.h * (0.10 + rand() * 0.10);
+      const rSpurX = pk.x + hw * (0.55 + rand() * 0.08);
+      const rSpurY = pk.y - pk.h * (0.32 + rand() * 0.16);
+      const rStepX = pk.x + hw * (0.78 + rand() * 0.05);
+      const rStepY = pk.y + pk.h * (0.02 + rand() * 0.08);
+      const rfX = pk.x + hw;
+
+      // 硬朗折线山体轮廓（零贝塞尔圆弧）
+      const silhouette = [
+        `M ${f1(lfX)} ${f1(baseY)}`,
+        `L ${f1(lStepX)} ${f1(lStepY)}`,
+        `L ${f1(lSpurX)} ${f1(lSpurY)}`,
+        `L ${f1(lNotchX)} ${f1(lNotchY)}`,
+        `L ${f1(lUpperX)} ${f1(lUpperY)}`,
+        `L ${f1(tipX)} ${f1(topY)}`,
+        `L ${f1(rUpperX)} ${f1(rUpperY)}`,
+        `L ${f1(rNotchX)} ${f1(rNotchY)}`,
+        `L ${f1(rSpurX)} ${f1(rSpurY)}`,
+        `L ${f1(rStepX)} ${f1(rStepY)}`,
+        `L ${f1(rfX)} ${f1(baseY)}`,
+      ].join(' ');
+
+      // 折线主脊脉（由主峰顶下切至山麓，分割向阳坡与背阴斧劈面）
+      const sp1X = tipX + hw * (0.03 + rand() * 0.05);
+      const sp1Y = topY + pk.h * 0.42;
+      const sp2X = tipX - hw * 0.03 + hw * rand() * 0.09;
+      const sp2Y = pk.y + pk.h * 0.08;
+      const spFootX = tipX + hw * (0.08 + rand() * 0.08);
+
+      mountainFillParts.push(`${silhouette} Z`);
+      mountainOutlineParts.push(silhouette);
+
+      // 主峰东坡硬棱阴面 + 左侧副峰小阴面
+      const lSpurFootX = lSpurX + hw * 0.12;
+      mountainShadowParts.push(
+        [
+          `M ${f1(tipX)} ${f1(topY)}`,
+          `L ${f1(sp1X)} ${f1(sp1Y)}`,
+          `L ${f1(sp2X)} ${f1(sp2Y)}`,
+          `L ${f1(spFootX)} ${f1(baseY)}`,
+          `L ${f1(rfX)} ${f1(baseY)}`,
+          `L ${f1(rStepX)} ${f1(rStepY)}`,
+          `L ${f1(rSpurX)} ${f1(rSpurY)}`,
+          `L ${f1(rNotchX)} ${f1(rNotchY)}`,
+          `L ${f1(rUpperX)} ${f1(rUpperY)}`,
+          'Z',
+        ].join(' '),
+        [
+          `M ${f1(lSpurX)} ${f1(lSpurY)}`,
+          `L ${f1(lSpurX + hw * 0.06)} ${f1(pk.y + pk.h * 0.08)}`,
+          `L ${f1(lSpurFootX)} ${f1(baseY)}`,
+          `L ${f1(lNotchX + hw * 0.05)} ${f1(baseY)}`,
+          `L ${f1(lNotchX)} ${f1(lNotchY)}`,
+          'Z',
+        ].join(' ')
+      );
+
+      // 斧劈皴与断崖脊线（锐利斜向直笔皴纹，凸显峻拔肃穆山势）
+      const rSpurRidgeX = rSpurX + hw * 0.06;
+      const hatch1Y = topY + pk.h * 0.50;
+      const hatch2Y = pk.y - pk.h * 0.02;
+      mountainWrinkleParts.push(
+        // 主脊折线
+        `M ${f1(tipX)} ${f1(topY)} L ${f1(sp1X)} ${f1(sp1Y)} L ${f1(sp2X)} ${f1(sp2Y)} L ${f1(spFootX)} ${f1(baseY)}`,
+        // 左右副峰陡脊
+        `M ${f1(lSpurX)} ${f1(lSpurY)} L ${f1(lSpurX + hw * 0.06)} ${f1(pk.y + pk.h * 0.08)} L ${f1(lSpurFootX)} ${f1(baseY)}`,
+        `M ${f1(rSpurX)} ${f1(rSpurY)} L ${f1(rSpurRidgeX)} ${f1(pk.y + pk.h * 0.06)} L ${f1(rSpurX + hw * 0.14)} ${f1(baseY)}`,
+        // 东坡硬朗斧劈斜皴
+        `M ${f1(sp1X + hw * 0.04)} ${f1(hatch1Y)} L ${f1(rNotchX - hw * 0.02)} ${f1(hatch1Y + pk.h * 0.24)}`,
+        `M ${f1(sp2X + hw * 0.05)} ${f1(hatch2Y)} L ${f1(rSpurX - hw * 0.08)} ${f1(baseY - pk.h * 0.04)}`,
+        `M ${f1(rSpurX + hw * 0.02)} ${f1(rSpurY + pk.h * 0.22)} L ${f1(rStepX - hw * 0.02)} ${f1(baseY - pk.h * 0.06)}`
+      );
+    }
+  }
+
+  cachedCompiledGeometry = {
+    pfPaths,
+    pfBounds,
+    daoPaths,
+    seaPath: new Path2D(raw.seaPath),
+    coastSegments: raw.coastSegments.map((d) => new Path2D(d)),
+    beidiPath: new Path2D(raw.beidiPath),
+    neWildPath: new Path2D(raw.neWildPath),
+    xirongPath: new Path2D(raw.xirongPath),
+    swWildPath: new Path2D(raw.swWildPath),
+    swRidgeLines: raw.swRidgeLines.map((d) => new Path2D(d)),
+    zoneTerritoryPaths,
+    zoneTerritoryBounds,
+    islands: raw.islands.map((d) => new Path2D(d)),
+    yunzeLakePath: new Path2D(raw.yunzeLakePath),
+    yunhuLakePath: new Path2D(raw.yunhuLakePath),
+    sourcePools: raw.sourcePools.map((d) => new Path2D(d)),
+    greatWallSegments,
+    rivers: raw.rivers.map((r) => ({
+      fillPath: new Path2D(r.fillPath),
+      leftBankPath: new Path2D(r.leftBankPath),
+      rightBankPath: new Path2D(r.rightBankPath),
+      waveLines: r.waveLines.map((w) => new Path2D(w)),
+    })),
+    mountainFill: new Path2D(mountainFillParts.join(' ')),
+    mountainShadow: new Path2D(mountainShadowParts.join(' ')),
+    mountainOutline: new Path2D(mountainOutlineParts.join(' ')),
+    mountainWrinkle: new Path2D(mountainWrinkleParts.join(' ')),
+  };
+
+  return cachedCompiledGeometry;
+}
+
+/** 按需惰性缓存县界 Path2D（含去重内部虚线县界）：只在真正放大到某府或查看某府辖县时计算一次 */
+interface CompiledCountySet {
+  shapes: Record<string, CompiledCountyShape>;
+  internalBorderPath: Path2D;
+}
+const compiledCountyCache = new Map<string, CompiledCountySet>();
+
+export function getCompiledCountyShapes(
+  spec: PrefectureGeoSpec,
+  countyIds: string[]
+): CompiledCountySet {
+  const key = `${spec.id}:${countyIds.join(',')}`;
+  const hit = compiledCountyCache.get(key);
+  if (hit) return hit;
+
+  const { paths, anchors, internalBorderPath } = buildCountyCells(
+    spec.edges,
+    countyIds,
+    mapHash(`county_${spec.id}`),
+    (pts, seed) =>
+      fractureCartographicEdge(pts, seed, {
+        roughness: 0.26,
+        targetSegLen: 2.8,
+        minSegLen: 1.1,
+        maxIterations: 5,
+        decay: 0.72,
+      })
+  );
+  const shapes: Record<string, CompiledCountyShape> = {};
+  for (const cid of countyIds) {
+    const anchor = anchors[cid] ?? [spec.cx, spec.cy];
+    shapes[cid] = {
+      path2D: new Path2D(paths[cid] ?? ''),
+      cx: anchor[0],
+      cy: anchor[1],
+    };
+  }
+  const result: CompiledCountySet = {
+    shapes,
+    internalBorderPath: new Path2D(internalBorderPath),
+  };
+  compiledCountyCache.set(key, result);
+  return result;
+}
+
+/** 轻量离线纹理缓存（8x8 斜线与 44x16 海波），GPU 硬件加速无 SVG pattern 开销 */
+interface CachedPatterns {
+  seaWaves: CanvasPattern | null;
+  selectedHatch: CanvasPattern | null;
+}
+
+const patternCache = new WeakMap<CanvasRenderingContext2D, CachedPatterns>();
+
+function getCanvasPatterns(ctx: CanvasRenderingContext2D): CachedPatterns {
+  const cached = patternCache.get(ctx);
+  if (cached) return cached;
+
+  const waveCanvas = document.createElement('canvas');
+  waveCanvas.width = 44;
+  waveCanvas.height = 16;
+  const wctx = waveCanvas.getContext('2d');
+  if (wctx) {
+    wctx.strokeStyle = 'rgba(64, 92, 88, 0.14)';
+    wctx.lineWidth = 0.75;
+    wctx.beginPath();
+    wctx.moveTo(0, 8);
+    wctx.quadraticCurveTo(5.5, 4.5, 11, 8);
+    wctx.quadraticCurveTo(16.5, 11.5, 22, 8);
+    wctx.quadraticCurveTo(27.5, 4.5, 33, 8);
+    wctx.quadraticCurveTo(38.5, 11.5, 44, 8);
+    wctx.stroke();
+  }
+
+  const hatchCanvas = document.createElement('canvas');
+  hatchCanvas.width = 8;
+  hatchCanvas.height = 8;
+  const hctx = hatchCanvas.getContext('2d');
+  if (hctx) {
+    hctx.strokeStyle = 'rgba(158, 42, 43, 0.15)';
+    hctx.lineWidth = 1.15;
+    hctx.beginPath();
+    hctx.moveTo(0, 8);
+    hctx.lineTo(8, 0);
+    hctx.moveTo(-4, 4);
+    hctx.lineTo(4, -4);
+    hctx.moveTo(4, 12);
+    hctx.lineTo(12, 4);
+    hctx.stroke();
+  }
+
+  const patterns: CachedPatterns = {
+    seaWaves: ctx.createPattern(waveCanvas, 'repeat'),
+    selectedHatch: ctx.createPattern(hatchCanvas, 'repeat'),
+  };
+  patternCache.set(ctx, patterns);
+  return patterns;
+}
+
+export function clampCamera(cam: MapCamera, canvasW: number, canvasH: number): MapCamera {
+  const zoom = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, cam.zoom));
+  const safeW = Math.max(1, canvasW);
+  const safeH = Math.max(1, canvasH);
+  const baseScale = Math.min(safeW / MAP_WORLD_W, safeH / MAP_WORLD_H);
+  const effScale = baseScale * zoom;
+  const visibleWorldW = safeW / effScale;
+  const visibleWorldH = safeH / effScale;
+
+  let cx: number;
+  if (visibleWorldW >= MAP_WORLD_W) {
+    cx = MAP_WORLD_W / 2;
+  } else {
+    const halfW = visibleWorldW / 2;
+    cx = Math.max(halfW, Math.min(MAP_WORLD_W - halfW, cam.cx));
+  }
+
+  let cy: number;
+  if (visibleWorldH >= MAP_WORLD_H) {
+    cy = MAP_WORLD_H / 2;
+  } else {
+    const halfH = visibleWorldH / 2;
+    cy = Math.max(halfH, Math.min(MAP_WORLD_H - halfH, cam.cy));
+  }
+
+  return { cx, cy, zoom };
+}
+
+export function computeCameraTransform(cam: MapCamera, canvasW: number, canvasH: number): CameraTransform {
+  const safeW = Math.max(1, canvasW);
+  const safeH = Math.max(1, canvasH);
+  const baseScale = Math.min(safeW / MAP_WORLD_W, safeH / MAP_WORLD_H);
+  const effScale = baseScale * cam.zoom;
+  const offsetX = safeW / 2 - cam.cx * effScale;
+  const offsetY = safeH / 2 - cam.cy * effScale;
+
+  const mapLeft = offsetX;
+  const mapTop = offsetY;
+  const mapRight = offsetX + MAP_WORLD_W * effScale;
+  const mapBottom = offsetY + MAP_WORLD_H * effScale;
+
+  const frameLeft = Math.max(0, mapLeft);
+  const frameTop = Math.max(0, mapTop);
+  const frameRight = Math.min(safeW, mapRight);
+  const frameBottom = Math.min(safeH, mapBottom);
+
+  const viewMinX = Math.max(0, (frameLeft - offsetX) / effScale);
+  const viewMinY = Math.max(0, (frameTop - offsetY) / effScale);
+  const viewMaxX = Math.min(MAP_WORLD_W, (frameRight - offsetX) / effScale);
+  const viewMaxY = Math.min(MAP_WORLD_H, (frameBottom - offsetY) / effScale);
+
+  return {
+    baseScale,
+    effScale,
+    offsetX,
+    offsetY,
+    viewMinX,
+    viewMinY,
+    viewMaxX,
+    viewMaxY,
+    frameLeft,
+    frameTop,
+    frameRight,
+    frameBottom,
+    frameW: Math.max(1, frameRight - frameLeft),
+    frameH: Math.max(1, frameBottom - frameTop),
+  };
+}
+
+export function screenToWorld(
+  sx: number,
+  sy: number,
+  t: CameraTransform
+): [number, number] {
+  return [(sx - t.offsetX) / t.effScale, (sy - t.offsetY) / t.effScale];
+}
+
+export function focusToCamera(
+  focus: MapFocus,
+  canvasW: number,
+  canvasH: number,
+  prefectureSpecs: readonly PrefectureGeoSpec[],
+  daoOutlineMeta: Record<DaoId, DaoOutlineSpec>
+): MapCamera {
+  if (focus.kind === 'all') {
+    return { cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 };
+  }
+  if (focus.kind === 'dao') {
+    const meta = daoOutlineMeta[focus.daoId];
+    if (!meta) return { cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 };
+    const zoom = Math.min(MAP_MAX_ZOOM, Math.min(MAP_WORLD_W / 236, MAP_WORLD_H / 184));
+    return clampCamera({ cx: meta.ovalX, cy: meta.ovalY, zoom }, canvasW, canvasH);
+  }
+  if (focus.kind === 'prefecture') {
+    const spec = prefectureSpecs.find((s) => s.id === focus.pfId);
+    if (!spec) return { cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 };
+    const zoom = Math.min(MAP_MAX_ZOOM, Math.min(MAP_WORLD_W / 128, MAP_WORLD_H / 100));
+    return clampCamera({ cx: spec.cx, cy: spec.cy, zoom }, canvasW, canvasH);
+  }
+  const coord = focus.zoneId === 'bd_wall_pass'
+    ? { x: XUANSHUO_PASS_POS[0], y: XUANSHUO_PASS_POS[1] }
+    : ZONE_COORDS[focus.zoneId];
+  if (!coord) return { cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 };
+  const zoom = Math.min(MAP_MAX_ZOOM, Math.min(MAP_WORLD_W / 192, MAP_WORLD_H / 152));
+  return clampCamera({ cx: coord.x, cy: coord.y, zoom }, canvasW, canvasH);
+}
+
+/** 根据视图模式与实况指标决定府州地块底色（总览：古卷暖宣；版籍：民生隐田色谱；战守：防务兵备色谱） */
+function resolvePrefectureFill(
+  spec: PrefectureGeoSpec,
+  metrics: PrefectureMetrics | undefined,
+  viewMode: MapViewMode,
+  isSelected: boolean,
+  isHovered: boolean,
+  theme: MapAtmosphereTheme
+): string {
+  if (metrics?.occupiedBy) {
+    return viewMode === 'war' ? '#CA9E99' : '#D9B9B0';
+  }
+  if (isSelected) return theme.pfSelectedFill;
+  if (isHovered) return theme.pfHoverFill;
+
+  if (viewMode === 'census' && metrics) {
+    if (metrics.avgMorale < 50 || metrics.refugees >= 350) return '#EAD0C8';
+    if (metrics.avgHiddenPct >= 25) return '#EFE3C4';
+    if (metrics.avgMorale >= 72 && metrics.avgHiddenPct < 18) return '#D6E7D9';
+    return '#E8EFE2';
+  }
+
+  if (viewMode === 'war' && metrics) {
+    if (metrics.underSiege) return '#CFA39E';
+    if (metrics.daoUnderSiege || metrics.fortification < 55) return '#E0C4B8';
+    if (metrics.isMilitaryZone && metrics.fortification >= 65) return '#C5D5CE';
+    if (metrics.daoId === 'jingji' || metrics.garrisonShare >= 8000) return '#D2DCD8';
+    return '#E0E5E4';
+  }
+
+  return spec.tint;
+}
+
+/** 屏幕空间竖排古地图文字（高 DPI 抗锯齿、零浏览器最小字号钳制） */
+function drawVerticalTextScreen(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  text: string,
+  opts: {
+    fontSize: number;
+    step?: number;
+    fill?: string;
+    fontWeight?: string | number;
+    italic?: boolean;
+    halo?: boolean;
+    haloColor?: string;
+    haloWidth?: number;
+    anchorTop?: boolean;
+    fontFamily?: string;
+  }
+) {
+  const chars = Array.from(text);
+  if (chars.length === 0) return;
+  const fontSize = opts.fontSize;
+  const step = opts.step ?? fontSize * 1.15;
+  const startY = opts.anchorTop
+    ? sy + fontSize * 0.85
+    : sy - ((chars.length - 1) * step) / 2 + fontSize * 0.36;
+
+  ctx.font = `${opts.italic ? 'italic ' : ''}${opts.fontWeight ?? '500'} ${fontSize.toFixed(2)}px ${opts.fontFamily ?? SERIF_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  if (opts.halo) {
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = opts.haloColor ?? 'rgba(245, 238, 222, 0.85)';
+    ctx.lineWidth = opts.haloWidth ?? Math.max(1.8, fontSize * 0.24);
+    for (let i = 0; i < chars.length; i++) {
+      ctx.strokeText(chars[i], sx, startY + i * step);
+    }
+  }
+
+  ctx.fillStyle = opts.fill ?? '#2B241C';
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], sx, startY + i * step);
+  }
+}
+
+/**
+ * 重绘明代古刻风「玄朔关」关城城楼（屏幕空间高 DPI 矢量插画）：
+ * - 关成守固：梯形砖石敌台 + 券拱关门 + 女墙垛口 + 朱柱重檐歇山飞檐城楼 + 釉绿瓦顶 + 猎猎旗帜
+ * - 关陷敌手：焦墨残台 + 裂拱朱砂 + 敌旗告警
+ * - 在建：木架夯土台基 + 工役小旗 + 余季题注
+ * - 未筑：清雅关口双峰山口石碑小识（无丑陋虚线大框；版籍视图隐去）
+ */
+function drawXuanShuoPassScreen(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  s: number, // unit scale = ls(1)
+  mode: 'unbuilt' | 'building' | 'built' | 'hostile',
+  selected: boolean,
+  caption: string,
+  haloColor: string
+) {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (mode === 'unbuilt') {
+    // 未筑关城：清雅山口双峰石碑意象（不堆叠虚线矩形块）
+    if (selected) {
+      ctx.beginPath();
+      ctx.arc(sx, sy, s * 10.5, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(158, 42, 43, 0.10)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(158, 42, 43, 0.72)';
+      ctx.lineWidth = s * 1.1;
+      ctx.setLineDash([s * 2.4, s * 2]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 两侧山口陡崖线条
+    ctx.strokeStyle = selected ? '#9E2A2B' : 'rgba(84, 72, 56, 0.62)';
+    ctx.lineWidth = s * 1.15;
+    ctx.beginPath();
+    ctx.moveTo(sx - s * 9, sy + s * 3.5);
+    ctx.lineTo(sx - s * 4.2, sy - s * 3.2);
+    ctx.lineTo(sx - s * 1.6, sy + s * 1.8);
+    ctx.moveTo(sx + s * 9, sy + s * 3.5);
+    ctx.lineTo(sx + s * 4.2, sy - s * 3.2);
+    ctx.lineTo(sx + s * 1.6, sy + s * 1.8);
+    ctx.stroke();
+
+    // 居中关址界碑菱点
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - s * 4.2);
+    ctx.lineTo(sx + s * 2.6, sy);
+    ctx.lineTo(sx, sy + s * 4.2);
+    ctx.lineTo(sx - s * 2.6, sy);
+    ctx.closePath();
+    ctx.fillStyle = selected ? '#9E2A2B' : '#FAF5E8';
+    ctx.fill();
+    ctx.strokeStyle = selected ? '#FAF5E8' : 'rgba(72, 62, 48, 0.78)';
+    ctx.lineWidth = s * 0.95;
+    ctx.stroke();
+
+    drawVerticalTextScreen(ctx, sx, sy - s * 20, caption, {
+      fontSize: s * 8.2,
+      step: s * 9.2,
+      fontWeight: selected ? '700' : '500',
+      fill: selected ? '#9E2A2B' : 'rgba(82, 72, 58, 0.76)',
+      halo: true,
+      haloColor,
+    });
+    ctx.restore();
+    return;
+  }
+
+  if (mode === 'building') {
+    // 兴筑在役：夯土台基 + 竖木架 + 橙褐工役旗
+    if (selected) {
+      ctx.beginPath();
+      ctx.arc(sx, sy - s * 2, s * 14, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(158, 42, 43, 0.10)';
+      ctx.fill();
+      ctx.strokeStyle = '#9E2A2B';
+      ctx.lineWidth = s * 1.2;
+      ctx.stroke();
+    }
+
+    // 夯土梯形台基
+    ctx.beginPath();
+    ctx.moveTo(sx - s * 10.5, sy + s * 5.5);
+    ctx.lineTo(sx - s * 8.2, sy - s * 1.5);
+    ctx.lineTo(sx + s * 8.2, sy - s * 1.5);
+    ctx.lineTo(sx + s * 10.5, sy + s * 5.5);
+    ctx.closePath();
+    ctx.fillStyle = '#D9C5A3';
+    ctx.fill();
+    ctx.strokeStyle = '#6E5536';
+    ctx.lineWidth = s * 1.0;
+    ctx.stroke();
+
+    // 脚手木架
+    ctx.strokeStyle = '#7A5428';
+    ctx.lineWidth = s * 0.9;
+    ctx.beginPath();
+    ctx.moveTo(sx - s * 5.5, sy - s * 1.5);
+    ctx.lineTo(sx - s * 5.5, sy - s * 9.5);
+    ctx.moveTo(sx + s * 5.5, sy - s * 1.5);
+    ctx.lineTo(sx + s * 5.5, sy - s * 9.5);
+    ctx.moveTo(sx - s * 7.2, sy - s * 6.2);
+    ctx.lineTo(sx + s * 7.2, sy - s * 6.2);
+    ctx.stroke();
+
+    // 工役小旗
+    ctx.strokeStyle = '#6B3D14';
+    ctx.lineWidth = s * 0.9;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - s * 1.5);
+    ctx.lineTo(sx, sy - s * 12.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - s * 12.5);
+    ctx.lineTo(sx + s * 6.5, sy - s * 10.5);
+    ctx.lineTo(sx, sy - s * 8.2);
+    ctx.closePath();
+    ctx.fillStyle = '#B86E22';
+    ctx.fill();
+
+    drawVerticalTextScreen(ctx, sx, sy - s * 25, caption, {
+      fontSize: s * 8.6,
+      step: s * 9.6,
+      fontWeight: '600',
+      fill: '#8C5319',
+      halo: true,
+      haloColor,
+    });
+    ctx.restore();
+    return;
+  }
+
+  // built（完固）或 hostile（失陷）：明代重檐歇山飞檐关城楼
+  const isHostile = mode === 'hostile';
+  const stoneFill = isHostile ? '#C4ADA6' : '#E7DFCE';
+  const stoneStroke = isHostile ? '#6E221D' : '#334038';
+  const archFill = isHostile ? '#521A16' : '#26231F';
+  const pillarFill = isHostile ? '#6B201C' : '#8E2A26';
+  const roofFill = isHostile ? '#5E2420' : '#2C5347';
+  const roofStroke = isHostile ? '#3D1512' : '#1B362E';
+  const accentColor = isHostile ? '#A82622' : '#9E2A2B';
+
+  // 选中态外圈朱印框光晕
+  if (selected) {
+    ctx.beginPath();
+    ctx.arc(sx, sy - s * 2, s * 17.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(158, 42, 43, 0.12)';
+    ctx.fill();
+    ctx.strokeStyle = '#9E2A2B';
+    ctx.lineWidth = s * 1.35;
+    ctx.stroke();
+  }
+
+  // 底部淡墨投影，让城楼立在山脊上
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + s * 6.8, s * 13.5, s * 2.6, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(38, 32, 24, 0.16)';
+  ctx.fill();
+
+  // 1. 梯形砖石敌台基座
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 12.6, sy + s * 6.4);
+  ctx.lineTo(sx - s * 10.0, sy - s * 1.6);
+  ctx.lineTo(sx + s * 10.0, sy - s * 1.6);
+  ctx.lineTo(sx + s * 12.6, sy + s * 6.4);
+  ctx.closePath();
+  ctx.fillStyle = stoneFill;
+  ctx.fill();
+  ctx.strokeStyle = stoneStroke;
+  ctx.lineWidth = s * 1.1;
+  ctx.stroke();
+
+  // 砖石横缝肌理
+  ctx.strokeStyle = isHostile ? 'rgba(110, 34, 29, 0.32)' : 'rgba(51, 64, 56, 0.24)';
+  ctx.lineWidth = s * 0.55;
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 11.4, sy + s * 2.6);
+  ctx.lineTo(sx + s * 11.4, sy + s * 2.6);
+  ctx.moveTo(sx - s * 10.6, sy + s * 0.2);
+  ctx.lineTo(sx + s * 10.6, sy + s * 0.2);
+  ctx.stroke();
+
+  // 2. 券拱石门洞
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 3.1, sy + s * 6.4);
+  ctx.lineTo(sx - s * 3.1, sy + s * 2.2);
+  ctx.arc(sx, sy + s * 2.2, s * 3.1, Math.PI, 0, false);
+  ctx.lineTo(sx + s * 3.1, sy + s * 6.4);
+  ctx.closePath();
+  ctx.fillStyle = archFill;
+  ctx.fill();
+  ctx.strokeStyle = stoneStroke;
+  ctx.lineWidth = s * 0.7;
+  ctx.stroke();
+
+  // 3. 敌台女墙垛口（5 齿）
+  ctx.fillStyle = stoneFill;
+  ctx.strokeStyle = stoneStroke;
+  ctx.lineWidth = s * 0.75;
+  for (let i = -2; i <= 2; i++) {
+    const mx = sx + i * s * 4.1 - s * 1.25;
+    ctx.fillRect(mx, sy - s * 3.4, s * 2.5, s * 1.85);
+    ctx.strokeRect(mx, sy - s * 3.4, s * 2.5, s * 1.85);
+  }
+
+  // 4. 下层朱漆柱廊
+  ctx.fillStyle = pillarFill;
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.7;
+  ctx.fillRect(sx - s * 6.8, sy - s * 7.2, s * 13.6, s * 3.8);
+  ctx.strokeRect(sx - s * 6.8, sy - s * 7.2, s * 13.6, s * 3.8);
+  // 居中金字匾额
+  ctx.fillStyle = '#F6E8C8';
+  ctx.fillRect(sx - s * 2.1, sy - s * 6.4, s * 4.2, s * 1.9);
+
+  // 5. 下檐飞翘（重檐下层）
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 11.2, sy - s * 7.2);
+  ctx.quadraticCurveTo(sx - s * 8.4, sy - s * 7.8, sx - s * 6.4, sy - s * 9.8);
+  ctx.lineTo(sx + s * 6.4, sy - s * 9.8);
+  ctx.quadraticCurveTo(sx + s * 8.4, sy - s * 7.8, sx + s * 11.2, sy - s * 7.2);
+  ctx.quadraticCurveTo(sx, sy - s * 6.5, sx - s * 11.2, sy - s * 7.2);
+  ctx.closePath();
+  ctx.fillStyle = roofFill;
+  ctx.fill();
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.85;
+  ctx.stroke();
+
+  // 6. 上层阁身
+  ctx.fillStyle = pillarFill;
+  ctx.fillRect(sx - s * 4.5, sy - s * 12.0, s * 9.0, s * 2.3);
+  ctx.strokeRect(sx - s * 4.5, sy - s * 12.0, s * 9.0, s * 2.3);
+
+  // 7. 顶层歇山飞檐大屋顶 + 正脊鸱吻
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 8.8, sy - s * 11.8);
+  ctx.quadraticCurveTo(sx - s * 5.6, sy - s * 12.6, sx - s * 3.5, sy - s * 15.2);
+  ctx.lineTo(sx + s * 3.5, sy - s * 15.2);
+  ctx.quadraticCurveTo(sx + s * 5.6, sy - s * 12.6, sx + s * 8.8, sy - s * 11.8);
+  ctx.quadraticCurveTo(sx, sy - s * 11.2, sx - s * 8.8, sy - s * 11.8);
+  ctx.closePath();
+  ctx.fillStyle = roofFill;
+  ctx.fill();
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.9;
+  ctx.stroke();
+
+  // 正脊与两端翘脊
+  ctx.strokeStyle = isHostile ? '#D48A7E' : '#DCE4DB';
+  ctx.lineWidth = s * 0.75;
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 3.8, sy - s * 15.4);
+  ctx.lineTo(sx + s * 3.8, sy - s * 15.4);
+  ctx.stroke();
+
+  // 8. 关楼左侧帅旗（守固朱红小帜，失陷斜倾黑红敌旗）
+  const fx = sx + s * 9.6;
+  const fy = sy - s * 1.6;
+  ctx.strokeStyle = isHostile ? '#4A1512' : '#4C3D2E';
+  ctx.lineWidth = s * 0.9;
+  ctx.beginPath();
+  ctx.moveTo(fx, fy);
+  ctx.lineTo(isHostile ? fx + s * 2.2 : fx, fy - s * 11.5);
+  ctx.stroke();
+  ctx.beginPath();
+  const topX = isHostile ? fx + s * 2.2 : fx;
+  ctx.moveTo(topX, fy - s * 11.2);
+  ctx.lineTo(topX + s * 6.0, fy - s * 9.4);
+  ctx.lineTo(topX, fy - s * 7.2);
+  ctx.closePath();
+  ctx.fillStyle = accentColor;
+  ctx.fill();
+
+  // 关名竖排题字（立于城楼正上方，清爽不遮挡城檐）
+  drawVerticalTextScreen(ctx, sx, sy - s * 31, caption, {
+    fontSize: s * 9.2,
+    step: s * 10.4,
+    fontWeight: '700',
+    fill: isHostile ? '#9E2A2B' : selected ? '#9E2A2B' : '#1E463A',
+    halo: true,
+    haloColor,
+  });
+
+  ctx.restore();
+}
+
+/**
+ * 明代古刻风「皇城」（京兆府 · 紫禁重阙）：
+ * 与玄朔关同出一脉的矢量笔法与透视，升格为帝都礼制：
+ * 汉白玉须弥座 + 朱红宫墙三券拱御门 + 白玉女墙垛口 + 左右小阙楼 + 朱柱重檐鎏金琉璃瓦庑殿大顶 + 翘脊鸱吻 + 皇城龙纛旗
+ */
+function drawImperialCityScreen(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  s: number,
+  isHostile: boolean,
+  selected: boolean
+) {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  const plinthFill = isHostile ? '#C4B0AA' : '#F3EBDC';
+  const wallFill = isHostile ? '#9C7C76' : '#AE3E35';
+  const wallStroke = isHostile ? '#5C1E1A' : '#58251E';
+  const archFill = isHostile ? '#4A1815' : '#261D19';
+  const merlonFill = isHostile ? '#C9B5AE' : '#F4ECE0';
+  const pillarFill = isHostile ? '#6B201C' : '#962822';
+  const roofLowerFill = isHostile ? '#5E2420' : '#C68F27';
+  const roofUpperFill = isHostile ? '#6A2924' : '#D49E32';
+  const roofStroke = isHostile ? '#3D1512' : '#65410E';
+  const ridgeColor = isHostile ? '#D48A7E' : '#FCF1C8';
+  const flagFill = isHostile ? '#8C201C' : '#A62422';
+
+  // 选中态外圈朱印光晕
+  if (selected) {
+    ctx.beginPath();
+    ctx.arc(sx, sy - s * 2.2, s * 17.8, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(158, 42, 43, 0.13)';
+    ctx.fill();
+    ctx.strokeStyle = '#9E2A2B';
+    ctx.lineWidth = s * 1.35;
+    ctx.stroke();
+  }
+
+  // 底部淡墨投影
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + s * 6.8, s * 14.2, s * 2.6, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(38, 30, 22, 0.17)';
+  ctx.fill();
+
+  // 1. 梯形朱红宫城台基（下部镶汉白玉须弥座底线）
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 13.0, sy + s * 6.2);
+  ctx.lineTo(sx - s * 10.8, sy - s * 1.3);
+  ctx.lineTo(sx + s * 10.8, sy - s * 1.3);
+  ctx.lineTo(sx + s * 13.0, sy + s * 6.2);
+  ctx.closePath();
+  ctx.fillStyle = wallFill;
+  ctx.fill();
+  ctx.strokeStyle = wallStroke;
+  ctx.lineWidth = s * 1.05;
+  ctx.stroke();
+
+  // 底部汉白玉须弥石基条
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 13.0, sy + s * 6.2);
+  ctx.lineTo(sx - s * 12.4, sy + s * 4.5);
+  ctx.lineTo(sx + s * 12.4, sy + s * 4.5);
+  ctx.lineTo(sx + s * 13.0, sy + s * 6.2);
+  ctx.closePath();
+  ctx.fillStyle = plinthFill;
+  ctx.fill();
+  ctx.strokeStyle = wallStroke;
+  ctx.lineWidth = s * 0.7;
+  ctx.stroke();
+
+  // 宫墙砖石横缝肌理
+  ctx.strokeStyle = isHostile ? 'rgba(92, 30, 26, 0.30)' : 'rgba(248, 232, 204, 0.24)';
+  ctx.lineWidth = s * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 11.7, sy + s * 2.1);
+  ctx.lineTo(sx + s * 11.7, sy + s * 2.1);
+  ctx.moveTo(sx - s * 11.2, sy + s * 0.2);
+  ctx.lineTo(sx + s * 11.2, sy + s * 0.2);
+  ctx.stroke();
+
+  // 2. 承天三券拱御门（正中御门高阔，左右掖门对称）
+  // 中门
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 2.35, sy + s * 6.2);
+  ctx.lineTo(sx - s * 2.35, sy + s * 2.1);
+  ctx.arc(sx, sy + s * 2.1, s * 2.35, Math.PI, 0, false);
+  ctx.lineTo(sx + s * 2.35, sy + s * 6.2);
+  ctx.closePath();
+  ctx.fillStyle = archFill;
+  ctx.fill();
+  ctx.strokeStyle = plinthFill;
+  ctx.lineWidth = s * 0.65;
+  ctx.stroke();
+
+  // 左右掖门
+  for (const dir of [-1, 1]) {
+    const ax = sx + dir * s * 6.1;
+    ctx.beginPath();
+    ctx.moveTo(ax - s * 1.35, sy + s * 6.2);
+    ctx.lineTo(ax - s * 1.35, sy + s * 3.4);
+    ctx.arc(ax, sy + s * 3.4, s * 1.35, Math.PI, 0, false);
+    ctx.lineTo(ax + s * 1.35, sy + s * 6.2);
+    ctx.closePath();
+    ctx.fillStyle = archFill;
+    ctx.fill();
+    ctx.strokeStyle = plinthFill;
+    ctx.lineWidth = s * 0.55;
+    ctx.stroke();
+  }
+
+  // 3. 汉白玉女墙垛口（5 齿）
+  ctx.fillStyle = merlonFill;
+  ctx.strokeStyle = wallStroke;
+  ctx.lineWidth = s * 0.7;
+  for (let i = -2; i <= 2; i++) {
+    const mx = sx + i * s * 4.35 - s * 1.2;
+    ctx.fillRect(mx, sy - s * 2.95, s * 2.4, s * 1.65);
+    ctx.strokeRect(mx, sy - s * 2.95, s * 2.4, s * 1.65);
+  }
+
+  // 4. 左右宫城小阙楼（凸显紫禁重阙气势）
+  for (const dir of [-1, 1]) {
+    const kx = sx + dir * s * 8.6;
+    ctx.fillStyle = pillarFill;
+    ctx.strokeStyle = roofStroke;
+    ctx.lineWidth = s * 0.65;
+    ctx.fillRect(kx - s * 1.55, sy - s * 5.6, s * 3.1, s * 2.65);
+    ctx.strokeRect(kx - s * 1.55, sy - s * 5.6, s * 3.1, s * 2.65);
+
+    ctx.beginPath();
+    ctx.moveTo(kx - s * 3.0, sy - s * 5.5);
+    ctx.quadraticCurveTo(kx - s * 1.6, sy - s * 6.1, kx - s * 0.9, sy - s * 7.6);
+    ctx.lineTo(kx + s * 0.9, sy - s * 7.6);
+    ctx.quadraticCurveTo(kx + s * 1.6, sy - s * 6.1, kx + s * 3.0, sy - s * 5.5);
+    ctx.quadraticCurveTo(kx, sy - s * 5.1, kx - s * 3.0, sy - s * 5.5);
+    ctx.closePath();
+    ctx.fillStyle = roofLowerFill;
+    ctx.fill();
+    ctx.strokeStyle = roofStroke;
+    ctx.lineWidth = s * 0.7;
+    ctx.stroke();
+  }
+
+  // 5. 正殿下层朱漆柱廊 + 御笔金匾
+  ctx.fillStyle = pillarFill;
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.72;
+  ctx.fillRect(sx - s * 6.9, sy - s * 6.9, s * 13.8, s * 3.95);
+  ctx.strokeRect(sx - s * 6.9, sy - s * 6.9, s * 13.8, s * 3.95);
+  // 廊柱竖纹
+  ctx.strokeStyle = isHostile ? 'rgba(61, 21, 18, 0.55)' : 'rgba(250, 224, 152, 0.45)';
+  ctx.lineWidth = s * 0.55;
+  ctx.beginPath();
+  for (const px of [-4.4, -2.3, 2.3, 4.4]) {
+    ctx.moveTo(sx + s * px, sy - s * 6.8);
+    ctx.lineTo(sx + s * px, sy - s * 3.1);
+  }
+  ctx.stroke();
+  // 居中金字御匾
+  ctx.fillStyle = isHostile ? '#D4B09A' : '#FAE5A2';
+  ctx.fillRect(sx - s * 2.1, sy - s * 6.15, s * 4.2, s * 1.85);
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.45;
+  ctx.strokeRect(sx - s * 2.1, sy - s * 6.15, s * 4.2, s * 1.85);
+
+  // 6. 重檐下层鎏金琉璃飞檐
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 11.4, sy - s * 6.8);
+  ctx.quadraticCurveTo(sx - s * 8.4, sy - s * 7.5, sx - s * 6.4, sy - s * 9.7);
+  ctx.lineTo(sx + s * 6.4, sy - s * 9.7);
+  ctx.quadraticCurveTo(sx + s * 8.4, sy - s * 7.5, sx + s * 11.4, sy - s * 6.8);
+  ctx.quadraticCurveTo(sx, sy - s * 6.1, sx - s * 11.4, sy - s * 6.8);
+  ctx.closePath();
+  ctx.fillStyle = roofLowerFill;
+  ctx.fill();
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.85;
+  ctx.stroke();
+
+  // 7. 上层殿阁朱身
+  ctx.fillStyle = pillarFill;
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.7;
+  ctx.fillRect(sx - s * 4.7, sy - s * 11.9, s * 9.4, s * 2.3);
+  ctx.strokeRect(sx - s * 4.7, sy - s * 11.9, s * 9.4, s * 2.3);
+
+  // 8. 顶层鎏金重檐庑殿大顶 + 亮金正脊与两端翘脊鸱吻
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 9.1, sy - s * 11.7);
+  ctx.quadraticCurveTo(sx - s * 5.8, sy - s * 12.6, sx - s * 3.7, sy - s * 15.3);
+  ctx.lineTo(sx + s * 3.7, sy - s * 15.3);
+  ctx.quadraticCurveTo(sx + s * 5.8, sy - s * 12.6, sx + s * 9.1, sy - s * 11.7);
+  ctx.quadraticCurveTo(sx, sy - s * 11.0, sx - s * 9.1, sy - s * 11.7);
+  ctx.closePath();
+  ctx.fillStyle = roofUpperFill;
+  ctx.fill();
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.9;
+  ctx.stroke();
+
+  // 正脊与两端微翘鸱吻
+  ctx.strokeStyle = ridgeColor;
+  ctx.lineWidth = s * 0.85;
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 4.2, sy - s * 15.9);
+  ctx.lineTo(sx - s * 3.6, sy - s * 15.4);
+  ctx.lineTo(sx + s * 3.6, sy - s * 15.4);
+  ctx.lineTo(sx + s * 4.2, sy - s * 15.9);
+  ctx.stroke();
+
+  // 9. 右侧皇城龙纛旗（紧贴宫城东隅，留足与右侧竖排「京兆府」间距）
+  const fx = sx + s * 9.6;
+  const fy = sy - s * 1.3;
+  const topX = isHostile ? fx + s * 1.9 : fx;
+  ctx.strokeStyle = isHostile ? '#4A1512' : '#65410E';
+  ctx.lineWidth = s * 0.85;
+  ctx.beginPath();
+  ctx.moveTo(fx, fy);
+  ctx.lineTo(topX, fy - s * 11.6);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(topX, fy - s * 11.3);
+  ctx.lineTo(topX + s * 4.6, fy - s * 9.7);
+  ctx.lineTo(topX, fy - s * 7.8);
+  ctx.closePath();
+  ctx.fillStyle = flagFill;
+  ctx.fill();
+  ctx.strokeStyle = isHostile ? '#4A1512' : '#E2B44C';
+  ctx.lineWidth = s * 0.55;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * 明代古刻风「地方首府」（六道治所府城城楼）：
+ * 与玄朔关完全一致的砖石敌台、券拱城门、垛口、朱漆柱廊、双层歇山飞檐与帅旗笔法，
+ * 改以官式「黛青瓦顶」与略精炼尺幅区分于鎏金皇城与釉绿边关。
+ */
+function drawRegionalSeatScreen(
+  ctx: CanvasRenderingContext2D,
+  sx: number,
+  sy: number,
+  s: number,
+  isHostile: boolean,
+  selected: boolean
+) {
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  const stoneFill = isHostile ? '#C4ADA6' : '#E7E0CF';
+  const stoneStroke = isHostile ? '#6E221D' : '#363C40';
+  const archFill = isHostile ? '#521A16' : '#262320';
+  const pillarFill = isHostile ? '#6B201C' : '#8E2A26';
+  const roofFill = isHostile ? '#5E2420' : '#3B5260';
+  const roofStroke = isHostile ? '#3D1512' : '#202E38';
+  const ridgeColor = isHostile ? '#D48A7E' : '#DCE5EA';
+  const accentColor = isHostile ? '#A82622' : '#9E2A2B';
+
+  // 选中态外圈朱印光晕
+  if (selected) {
+    ctx.beginPath();
+    ctx.arc(sx, sy - s * 1.6, s * 14.0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(158, 42, 43, 0.12)';
+    ctx.fill();
+    ctx.strokeStyle = '#9E2A2B';
+    ctx.lineWidth = s * 1.2;
+    ctx.stroke();
+  }
+
+  // 底部淡墨投影
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + s * 5.4, s * 10.6, s * 2.1, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(38, 32, 24, 0.15)';
+  ctx.fill();
+
+  // 1. 梯形砖石府城台基
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 9.8, sy + s * 5.0);
+  ctx.lineTo(sx - s * 7.8, sy - s * 1.2);
+  ctx.lineTo(sx + s * 7.8, sy - s * 1.2);
+  ctx.lineTo(sx + s * 9.8, sy + s * 5.0);
+  ctx.closePath();
+  ctx.fillStyle = stoneFill;
+  ctx.fill();
+  ctx.strokeStyle = stoneStroke;
+  ctx.lineWidth = s * 0.95;
+  ctx.stroke();
+
+  // 砖石横缝肌理
+  ctx.strokeStyle = isHostile ? 'rgba(110, 34, 29, 0.30)' : 'rgba(54, 60, 64, 0.22)';
+  ctx.lineWidth = s * 0.48;
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 8.9, sy + s * 2.0);
+  ctx.lineTo(sx + s * 8.9, sy + s * 2.0);
+  ctx.moveTo(sx - s * 8.3, sy + s * 0.2);
+  ctx.lineTo(sx + s * 8.3, sy + s * 0.2);
+  ctx.stroke();
+
+  // 2. 券拱城门洞
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 2.35, sy + s * 5.0);
+  ctx.lineTo(sx - s * 2.35, sy + s * 1.75);
+  ctx.arc(sx, sy + s * 1.75, s * 2.35, Math.PI, 0, false);
+  ctx.lineTo(sx + s * 2.35, sy + s * 5.0);
+  ctx.closePath();
+  ctx.fillStyle = archFill;
+  ctx.fill();
+  ctx.strokeStyle = stoneStroke;
+  ctx.lineWidth = s * 0.6;
+  ctx.stroke();
+
+  // 3. 府城女墙垛口（4 齿）
+  ctx.fillStyle = stoneFill;
+  ctx.strokeStyle = stoneStroke;
+  ctx.lineWidth = s * 0.65;
+  for (let i = 0; i < 4; i++) {
+    const mx = sx + (-1.5 + i) * s * 3.9 - s * 1.05;
+    ctx.fillRect(mx, sy - s * 2.7, s * 2.1, s * 1.5);
+    ctx.strokeRect(mx, sy - s * 2.7, s * 2.1, s * 1.5);
+  }
+
+  // 4. 下层朱漆厅廊 + 府名匾额
+  ctx.fillStyle = pillarFill;
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.65;
+  ctx.fillRect(sx - s * 5.5, sy - s * 5.7, s * 11.0, s * 3.0);
+  ctx.strokeRect(sx - s * 5.5, sy - s * 5.7, s * 11.0, s * 3.0);
+  ctx.fillStyle = '#F6E8C8';
+  ctx.fillRect(sx - s * 1.7, sy - s * 5.05, s * 3.4, s * 1.55);
+
+  // 5. 下檐飞翘（重檐下层）
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 8.9, sy - s * 5.7);
+  ctx.quadraticCurveTo(sx - s * 6.7, sy - s * 6.2, sx - s * 5.1, sy - s * 7.8);
+  ctx.lineTo(sx + s * 5.1, sy - s * 7.8);
+  ctx.quadraticCurveTo(sx + s * 6.7, sy - s * 6.2, sx + s * 8.9, sy - s * 5.7);
+  ctx.quadraticCurveTo(sx, sy - s * 5.15, sx - s * 8.9, sy - s * 5.7);
+  ctx.closePath();
+  ctx.fillStyle = roofFill;
+  ctx.fill();
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.78;
+  ctx.stroke();
+
+  // 6. 上层阁身
+  ctx.fillStyle = pillarFill;
+  ctx.fillRect(sx - s * 3.55, sy - s * 9.5, s * 7.1, s * 1.8);
+  ctx.strokeRect(sx - s * 3.55, sy - s * 9.5, s * 7.1, s * 1.8);
+
+  // 7. 顶层歇山飞檐大屋顶 + 正脊
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 7.1, sy - s * 9.4);
+  ctx.quadraticCurveTo(sx - s * 4.5, sy - s * 10.1, sx - s * 2.8, sy - s * 12.1);
+  ctx.lineTo(sx + s * 2.8, sy - s * 12.1);
+  ctx.quadraticCurveTo(sx + s * 4.5, sy - s * 10.1, sx + s * 7.1, sy - s * 9.4);
+  ctx.quadraticCurveTo(sx, sy - s * 8.9, sx - s * 7.1, sy - s * 9.4);
+  ctx.closePath();
+  ctx.fillStyle = roofFill;
+  ctx.fill();
+  ctx.strokeStyle = roofStroke;
+  ctx.lineWidth = s * 0.82;
+  ctx.stroke();
+
+  ctx.strokeStyle = ridgeColor;
+  ctx.lineWidth = s * 0.68;
+  ctx.beginPath();
+  ctx.moveTo(sx - s * 3.0, sy - s * 12.3);
+  ctx.lineTo(sx + s * 3.0, sy - s * 12.3);
+  ctx.stroke();
+
+  // 8. 府城东隅官旗
+  const fx = sx + s * 7.5;
+  const fy = sy - s * 1.2;
+  const topX = isHostile ? fx + s * 1.6 : fx;
+  ctx.strokeStyle = isHostile ? '#4A1512' : '#4A3D2F';
+  ctx.lineWidth = s * 0.78;
+  ctx.beginPath();
+  ctx.moveTo(fx, fy);
+  ctx.lineTo(topX, fy - s * 9.2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(topX, fy - s * 9.0);
+  ctx.lineTo(topX + s * 4.2, fy - s * 7.6);
+  ctx.lineTo(topX, fy - s * 5.9);
+  ctx.closePath();
+  ctx.fillStyle = accentColor;
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function getEmbeddedLegendBox(
+  t: CameraTransform,
+  uiScale: number,
+  legendOpen: boolean,
+  itemCount: number
+): { x: number; y: number; w: number; h: number; headerH: number } {
+  const w = 196 * uiScale;
+  const headerH = 22 * uiScale;
+  const h = (legendOpen ? 22 + itemCount * 17 + 10 : 24) * uiScale;
+  const x = t.frameLeft + 20 * uiScale;
+  const y = t.frameBottom - h - 20 * uiScale;
+  return { x, y, w, h, headerH };
+}
+
+/** 渲染整幅九州七道舆图（向量层走 Path2D 矩阵变换，标注/符号/关城/版框走高 DPI 屏幕坐标） */
+export function renderStrategicMapCanvas(
+  ctx: CanvasRenderingContext2D,
+  params: RenderStrategicMapParams
+): void {
+  const {
+    state,
+    compiled,
+    camera,
+    canvasW,
+    canvasH,
+    dpr,
+    overlayMode,
+    viewMode,
+    focus,
+    prefectureSpecs,
+    daoOutlineMeta,
+    waterLabels,
+    mountainChains,
+    prefectureMetrics,
+    activePfId,
+    hoveredPfId,
+    selectedDaoId,
+    selectedZoneId,
+    showDaoCartouches,
+    legendOpen,
+    mapLegends,
+    viewModeLabel,
+    tacticalArrows = [],
+    wallBlockedSegments = [],
+    animTime = 0,
+  } = params;
+
+  const theme = MAP_THEMES[viewMode];
+  const t = computeCameraTransform(camera, canvasW, canvasH);
+  const { effScale, offsetX, offsetY, baseScale, viewMinX, viewMinY, viewMaxX, viewMaxY } = t;
+  const toSX = (wx: number) => wx * effScale + offsetX;
+  const toSY = (wy: number) => wy * effScale + offsetY;
+
+  const labelScale = Math.min(camera.zoom, 2) * baseScale;
+  const ink = Math.min(1, 2 / camera.zoom);
+  const ws = (base: number) => base * ink;
+  const ls = (base: number) => base * labelScale;
+
+  const mountainOpacity = MOUNTAIN_OPACITY[viewMode];
+  const showStatLabels = focus.kind !== 'prefecture' && camera.zoom < 3.2;
+  const showWaterLabels = focus.kind === 'all' && camera.zoom < 2.2;
+  const showZoneLabels = (focus.kind === 'all' || focus.kind === 'zone') && camera.zoom < 4.5;
+  const showDaoLabels = (focus.kind === 'all' || focus.kind === 'dao') && camera.zoom < 2.8;
+
+  const patterns = getCanvasPatterns(ctx);
+  const zones = Object.values(state.frontierZones);
+  const wall = getGreatWallState(state);
+
+  // 清空整块画布
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, canvasW, canvasH);
+
+  // 卷面裁剪
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(t.frameLeft, t.frameTop, t.frameW, t.frameH);
+  ctx.clip();
+
+  // =========================================================================
+  // 阶段 A：世界坐标矢量层（Path2D + 单次矩阵变换）
+  // =========================================================================
+  ctx.setTransform(dpr * effScale, 0, 0, dpr * effScale, dpr * offsetX, dpr * offsetY);
+
+  // 1. 视图氛围底纸 + 视口经纬格
+  ctx.fillStyle = theme.paperBg;
+  ctx.fillRect(0, 0, MAP_WORLD_W, MAP_WORLD_H);
+
+  ctx.strokeStyle = theme.gridStroke;
+  ctx.lineWidth = Math.max(0.25, 0.9 / Math.max(1, camera.zoom * 0.5));
+  ctx.beginPath();
+  const gxStart = Math.floor(viewMinX / 54) * 54;
+  for (let gx = gxStart; gx <= viewMaxX; gx += 54) {
+    ctx.moveTo(gx, viewMinY);
+    ctx.lineTo(gx, viewMaxY);
+  }
+  const gyStart = Math.floor(viewMinY / 54) * 54;
+  for (let gy = gyStart; gy <= viewMaxY; gy += 54) {
+    ctx.moveTo(viewMinX, gy);
+    ctx.lineTo(viewMaxX, gy);
+  }
+  ctx.stroke();
+
+  // 2. 沧溟东海与南溟海 + 海波纹理 + 海岸双层晕染
+  const seaGrad = ctx.createLinearGradient(0, 0, MAP_WORLD_W, 0);
+  seaGrad.addColorStop(0, theme.seaLight);
+  seaGrad.addColorStop(0.76, theme.seaLight);
+  seaGrad.addColorStop(1, theme.seaDeep);
+  ctx.fillStyle = seaGrad;
+  ctx.fill(compiled.seaPath);
+
+  if (patterns.seaWaves) {
+    ctx.fillStyle = patterns.seaWaves;
+    ctx.fill(compiled.seaPath);
+  }
+
+  ctx.save();
+  ctx.clip(compiled.seaPath);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = theme.seaWashOuter;
+  ctx.lineWidth = 14;
+  for (const seg of compiled.coastSegments) ctx.stroke(seg);
+  ctx.strokeStyle = theme.seaWashInner;
+  ctx.lineWidth = 5.5;
+  for (const seg of compiled.coastSegments) ctx.stroke(seg);
+  ctx.restore();
+
+  // 3. 海岛底色（海岸线移至水系层统一绘制）
+  ctx.fillStyle = theme.islandFill;
+  for (const isl of compiled.islands) {
+    ctx.fill(isl);
+  }
+
+  // 4. 域外大陆板块底色（严密共边拼合，仅铺底色，行政边界统移至水系之上以防河流遮挡）
+  ctx.fillStyle = theme.beidiBaseFill;
+  ctx.fill(compiled.beidiPath);
+  ctx.fillStyle = theme.neWildBaseFill;
+  ctx.fill(compiled.neWildPath);
+  ctx.fillStyle = theme.xirongBaseFill;
+  ctx.fill(compiled.xirongPath);
+  ctx.fillStyle = theme.swWildBaseFill;
+  ctx.fill(compiled.swWildPath);
+
+  // 5. 域外两族领地拼图底色（先铺底色，边界留待河流之后勾勒）
+  const visibleForeignZones: Array<{
+    z: FrontierZone;
+    path2D: Path2D;
+    reachable: boolean;
+    inEmpire: boolean;
+    sel: boolean;
+  }> = [];
+  ctx.save();
+  ctx.globalAlpha = viewMode === 'census' ? 0.62 : 1;
+  for (const z of zones) {
+    if (z.id === 'bd_wall_pass') continue; // 玄朔关以明代关城楼绘制，不切草原实土
+    const spec = ZONE_TERRITORY_SPECS[z.id];
+    const path2D = compiled.zoneTerritoryPaths[z.id];
+    const b = compiled.zoneTerritoryBounds[z.id];
+    if (!spec || !path2D || (b && !rectsIntersect(b, viewMinX, viewMinY, viewMaxX, viewMaxY))) continue;
+
+    const reachable = isZoneReachable(state, z.id);
+    const inEmpire = isZoneInEmpire(z);
+    const sel = selectedZoneId === z.id;
+    const atWar = state.campaigns.some((c) => c.zoneId === z.id);
+
+    ctx.fillStyle = inEmpire
+      ? viewMode === 'war'
+        ? 'rgba(54, 114, 92, 0.34)'
+        : 'rgba(76, 126, 102, 0.28)'
+      : atWar
+      ? 'rgba(158, 42, 43, 0.30)'
+      : reachable
+      ? z.factionId === 'beidi'
+        ? viewMode === 'war'
+          ? 'rgba(152, 92, 54, 0.30)'
+          : 'rgba(152, 102, 62, 0.22)'
+        : viewMode === 'war'
+        ? 'rgba(156, 72, 58, 0.28)'
+        : 'rgba(150, 78, 64, 0.20)'
+      : viewMode === 'war'
+      ? 'rgba(104, 108, 112, 0.14)'
+      : 'rgba(116, 110, 96, 0.10)';
+    ctx.fill(path2D);
+
+    if (sel && patterns.selectedHatch) {
+      ctx.fillStyle = patterns.selectedHatch;
+      ctx.fill(path2D);
+    }
+    visibleForeignZones.push({ z, path2D, reachable, inEmpire, sel });
+  }
+  ctx.restore();
+
+  // 6. 25 府/州/军二级地块底色（先铺底色，府界留待水系之上绘制以防河流压线）
+  const visiblePrefectures: PrefectureGeoSpec[] = [];
+  for (const spec of prefectureSpecs) {
+    const b = compiled.pfBounds[spec.id];
+    if (b && !rectsIntersect(b, viewMinX, viewMinY, viewMaxX, viewMaxY)) continue;
+    visiblePrefectures.push(spec);
+
+    const path2D = compiled.pfPaths[spec.id];
+    const metrics = prefectureMetrics[spec.id];
+    const isPfSelected = activePfId === spec.id;
+    const isPfHovered = hoveredPfId === spec.id;
+
+    ctx.fillStyle = resolvePrefectureFill(spec, metrics, viewMode, isPfSelected, isPfHovered, theme);
+    ctx.fill(path2D);
+
+    if (isPfSelected && patterns.selectedHatch) {
+      ctx.fillStyle = patterns.selectedHatch;
+      ctx.fill(path2D);
+    }
+  }
+
+  // 7. 版籍视图县级地块底色（先铺底色，县界留待水系之上描边，确保任何河流都不遮挡县界）
+  const countyLabelsToDraw: Array<{
+    name: string;
+    tax: number;
+    pop: number;
+    hiddenPct: number;
+    morale: number;
+    isFort: boolean;
+    cx: number;
+    cy: number;
+  }> = [];
+  const countyBorderPaths: Path2D[] = [];
+  if (viewMode === 'census') {
+    const targetPfSpecs: PrefectureGeoSpec[] = [];
+    if (camera.zoom >= 2.6) {
+      for (const spec of visiblePrefectures) targetPfSpecs.push(spec);
+    } else if (focus.kind === 'prefecture') {
+      const fSpec = prefectureSpecs.find((s) => s.id === focus.pfId);
+      if (fSpec) targetPfSpecs.push(fSpec);
+    }
+
+    if (targetPfSpecs.length > 0) {
+      const countiesByPf: Record<
+        string,
+        Array<{
+          id: string;
+          name: string;
+          taxBase: number;
+          registeredPop: number;
+          hiddenLandRate: number;
+          morale: number;
+          type: string;
+        }>
+      > = {};
+      const neededIds = new Set(targetPfSpecs.map((s) => s.id));
+      for (const c of Object.values(state.counties)) {
+        if (neededIds.has(c.prefectureId)) {
+          (countiesByPf[c.prefectureId] ||= []).push({
+            id: c.id,
+            name: c.name,
+            taxBase: c.taxBase,
+            registeredPop: c.registeredPop ?? Math.round(c.taxBase * 12),
+            hiddenLandRate: c.hiddenLandRate,
+            morale: c.morale,
+            type: c.type,
+          });
+        }
+      }
+
+      for (const spec of targetPfSpecs) {
+        const cs = countiesByPf[spec.id];
+        if (!cs || cs.length === 0) continue;
+        const compiledCounties = getCompiledCountyShapes(spec, cs.map((c) => c.id));
+        countyBorderPaths.push(compiledCounties.internalBorderPath);
+        for (const c of cs) {
+          const shape = compiledCounties.shapes[c.id];
+          if (!shape) continue;
+          const isFort = c.type === '寨' || c.type === '堡';
+          const highHidden = c.hiddenLandRate >= 0.25;
+          const lowMorale = c.morale < 50;
+          ctx.fillStyle = lowMorale
+            ? 'rgba(182, 74, 62, 0.14)'
+            : highHidden
+            ? 'rgba(184, 134, 48, 0.14)'
+            : isFort
+            ? 'rgba(122, 102, 62, 0.10)'
+            : 'rgba(68, 124, 96, 0.10)';
+          ctx.fill(shape.path2D);
+
+          if (
+            shape.cx >= viewMinX - 24 &&
+            shape.cx <= viewMaxX + 24 &&
+            shape.cy >= viewMinY - 24 &&
+            shape.cy <= viewMaxY + 24
+          ) {
+            countyLabelsToDraw.push({
+              name: c.name,
+              tax: c.taxBase,
+              pop: c.registeredPop,
+              hiddenPct: Math.round(c.hiddenLandRate * 100),
+              morale: c.morale,
+              isFort,
+              cx: shape.cx,
+              cy: shape.cy,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // 8. 底层自然水系层（江河湖泊与海岸线 —— 严格处于所有行政区界之下，永不遮挡道界、府界、县界与域外疆界）
+  ctx.save();
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 3;
+  ctx.strokeStyle = theme.coastStroke;
+  ctx.lineWidth = ws(1.2);
+  for (const seg of compiled.coastSegments) ctx.stroke(seg);
+  ctx.lineWidth = ws(0.9);
+  for (const isl of compiled.islands) ctx.stroke(isl);
+
+  ctx.strokeStyle = theme.riverBankStroke;
+  ctx.lineWidth = ws(1.15);
+  for (const r of compiled.rivers) {
+    ctx.stroke(r.leftBankPath);
+    ctx.stroke(r.rightBankPath);
+  }
+  ctx.lineWidth = ws(1.15);
+  ctx.stroke(compiled.yunzeLakePath);
+  ctx.stroke(compiled.yunhuLakePath);
+  ctx.lineWidth = ws(1.0);
+  for (const sp of compiled.sourcePools) ctx.stroke(sp);
+
+  ctx.fillStyle = theme.riverFill;
+  for (const r of compiled.rivers) ctx.fill(r.fillPath);
+  ctx.fill(compiled.yunzeLakePath);
+  ctx.fill(compiled.yunhuLakePath);
+  for (const sp of compiled.sourcePools) ctx.fill(sp);
+
+  ctx.strokeStyle = theme.riverWaveStroke;
+  ctx.lineWidth = ws(0.55);
+  ctx.setLineDash([ws(6), ws(4)]);
+  for (const r of compiled.rivers) {
+    for (const w of r.waveLines) ctx.stroke(w);
+  }
+  ctx.restore();
+
+  // 9. 古刻斧劈皴峻峰山脉（处于自然地理层，与水系同列于行政边界之下，苍劲肃穆不压线）
+  ctx.save();
+  ctx.globalAlpha = mountainOpacity;
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 2.4;
+  ctx.lineCap = 'butt';
+  ctx.fillStyle = theme.mountainFill;
+  ctx.fill(compiled.mountainFill);
+  ctx.fillStyle = theme.mountainShadow;
+  ctx.fill(compiled.mountainShadow);
+  ctx.strokeStyle = theme.mountainOutline;
+  ctx.lineWidth = ws(0.82);
+  ctx.stroke(compiled.mountainOutline);
+  ctx.strokeStyle = theme.mountainWrinkle;
+  ctx.lineWidth = ws(0.58);
+  ctx.stroke(compiled.mountainWrinkle);
+  ctx.restore();
+
+  // 10. 全局行政与疆域边界线层（完整压在江河山川之上，永不被水系切断）
+  // 10a. 域外荒原内部区划折线 + 域外两族领地内界
+  ctx.save();
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 3;
+  ctx.setLineDash([ws(3.5), ws(2.4)]);
+  ctx.strokeStyle = theme.outerSubStroke;
+  ctx.lineWidth = ws(0.8);
+  for (const rl of compiled.swRidgeLines) ctx.stroke(rl);
+
+  ctx.globalAlpha = viewMode === 'census' ? 0.62 : 1;
+  for (const item of visibleForeignZones) {
+    ctx.strokeStyle = item.sel
+      ? '#9E2A2B'
+      : item.inEmpire
+      ? 'rgba(42, 94, 74, 0.80)'
+      : item.reachable
+      ? viewMode === 'war'
+        ? 'rgba(108, 64, 44, 0.74)'
+        : 'rgba(98, 76, 56, 0.58)'
+      : theme.pfBorderStroke;
+    ctx.lineWidth = ws(item.sel ? 1.65 : item.reachable || item.inEmpire ? 1.0 : 0.8);
+    ctx.setLineDash(item.sel || item.inEmpire ? [] : [ws(3.5), ws(2.2)]);
+    ctx.stroke(item.path2D);
+  }
+  ctx.restore();
+
+  // 10b. 版籍视图县级行政界（去重后的跨县内部虚线折线，清晰压于河流之上、不与府界重影）
+  if (countyBorderPaths.length > 0) {
+    ctx.save();
+    ctx.lineJoin = 'miter';
+    ctx.miterLimit = 3;
+    ctx.strokeStyle = 'rgba(46, 86, 68, 0.72)';
+    ctx.lineWidth = ws(0.82);
+    ctx.setLineDash([ws(2.8), ws(2.2)]);
+    for (const cPath of countyBorderPaths) {
+      ctx.stroke(cPath);
+    }
+    ctx.restore();
+  }
+
+  // 10c. 25 府/州/军边界线
+  ctx.save();
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 3;
+  for (const spec of visiblePrefectures) {
+    const path2D = compiled.pfPaths[spec.id];
+    const metrics = prefectureMetrics[spec.id];
+    const isPfSelected = activePfId === spec.id;
+    const isPfHovered = hoveredPfId === spec.id;
+    const isParentDaoSelected = selectedDaoId === spec.daoId;
+
+    ctx.strokeStyle =
+      metrics?.occupiedBy || metrics?.underSiege
+        ? '#9E2A2B'
+        : isPfSelected
+        ? '#9E2A2B'
+        : isPfHovered
+        ? '#4E4438'
+        : isParentDaoSelected
+        ? 'rgba(130, 56, 48, 0.45)'
+        : theme.pfBorderStroke;
+    ctx.lineWidth = ws(
+      metrics?.occupiedBy || metrics?.underSiege ? 1.2 : isPfSelected ? 1.5 : isPfHovered ? 1.15 : 0.82
+    );
+    ctx.setLineDash(isPfSelected || isPfHovered || metrics?.underSiege ? [] : [ws(3.5), ws(2.2)]);
+    ctx.stroke(path2D);
+  }
+  ctx.restore();
+
+  // 10d. 域外四大板块外疆界 + 七道外廓大界（最高层级边界，统一压在江河与次级界线之上）
+  ctx.save();
+  ctx.lineJoin = 'miter';
+  ctx.miterLimit = 3;
+  ctx.setLineDash([]);
+  ctx.strokeStyle = theme.outerBorderStroke;
+  ctx.lineWidth = ws(1.1);
+  ctx.stroke(compiled.beidiPath);
+  ctx.stroke(compiled.neWildPath);
+  ctx.stroke(compiled.xirongPath);
+  ctx.stroke(compiled.swWildPath);
+
+  (Object.keys(daoOutlineMeta) as DaoId[]).forEach((daoId) => {
+    const isSel = selectedDaoId === daoId;
+    const daoSiege = (state.sieges ?? []).some((s) => s.daoId === daoId);
+    ctx.strokeStyle = isSel
+      ? 'rgba(158, 42, 43, 0.85)'
+      : daoSiege && viewMode === 'war'
+      ? 'rgba(158, 42, 43, 0.65)'
+      : theme.daoOutlineStroke;
+    ctx.lineWidth = ws(isSel ? 1.95 : daoSiege && viewMode === 'war' ? 1.55 : 1.25);
+    ctx.stroke(compiled.daoPaths[daoId]);
+  });
+  ctx.restore();
+
+  // 11. 明代九边锯齿长城与敌台 —— 仅渲染「已修成（built）」或「战损残段（damaged）」，未修不显示！
+  {
+    const builtOrDamaged = GREAT_WALL_SEGMENT_ORDER.filter((segId) => {
+      const st = wall.segments[segId]?.status;
+      return st === 'built' || st === 'damaged';
+    });
+    if (builtOrDamaged.length > 0) {
+      ctx.save();
+      ctx.globalAlpha = viewMode === 'census' ? 0.35 : 1;
+      ctx.lineJoin = 'miter';
+      ctx.miterLimit = 3;
+      const halfTower = ws(2.15);
+      const fullTower = ws(4.3);
+
+      for (const segId of builtOrDamaged) {
+        const segState = wall.segments[segId];
+        const segGeo = compiled.greatWallSegments[segId];
+        const isDamaged = segState.status === 'damaged';
+
+        ctx.fillStyle = isDamaged
+          ? 'rgba(148, 56, 46, 0.20)'
+          : viewMode === 'war'
+          ? 'rgba(42, 82, 68, 0.24)'
+          : 'rgba(116, 98, 74, 0.22)';
+        ctx.fill(segGeo.wallBandPath);
+
+        ctx.setLineDash(isDamaged ? [ws(4.2), ws(3.2)] : []);
+        ctx.strokeStyle = isDamaged
+          ? 'rgba(154, 48, 42, 0.72)'
+          : viewMode === 'war'
+          ? 'rgba(34, 68, 56, 0.82)'
+          : 'rgba(78, 62, 46, 0.68)';
+        ctx.lineWidth = ws(1.15);
+        ctx.stroke(segGeo.baseLine);
+
+        ctx.strokeStyle = isDamaged
+          ? 'rgba(154, 48, 42, 0.80)'
+          : viewMode === 'war'
+          ? 'rgba(28, 58, 48, 0.88)'
+          : 'rgba(72, 56, 40, 0.76)';
+        ctx.lineWidth = ws(1.05);
+        ctx.stroke(segGeo.crenellationPath);
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = isDamaged ? '#E8D5CF' : theme.paperBg;
+        ctx.strokeStyle = isDamaged ? 'rgba(154, 48, 42, 0.82)' : 'rgba(64, 52, 38, 0.78)';
+        ctx.lineWidth = ws(0.95);
+        for (const tw of segGeo.towers) {
+          if (tw.x < viewMinX - 8 || tw.x > viewMaxX + 8 || tw.y < viewMinY - 8 || tw.y > viewMaxY + 8) continue;
+          ctx.save();
+          ctx.translate(tw.x, tw.y);
+          ctx.rotate(tw.angleRad);
+          ctx.fillRect(-halfTower, -halfTower, fullTower, fullTower);
+          ctx.strokeRect(-halfTower, -halfTower, fullTower, fullTower);
+          ctx.restore();
+        }
+
+        // 战守视图下：当前选中的敌我边界正由此段长城阻断时，沿该共边段叠加石青脉冲防线光带
+        if (viewMode === 'war' && wallBlockedSegments.includes(segId)) {
+          const wPulse = 0.5 + 0.5 * Math.sin(animTime * 3.8);
+          ctx.save();
+          ctx.setLineDash([]);
+          ctx.fillStyle = `rgba(38, 122, 96, ${(0.22 + wPulse * 0.14).toFixed(3)})`;
+          ctx.fill(segGeo.wallBandPath);
+          ctx.strokeStyle = `rgba(30, 114, 88, ${(0.76 + wPulse * 0.22).toFixed(3)})`;
+          ctx.lineWidth = ws(2.1 + wPulse * 0.55);
+          ctx.stroke(segGeo.baseLine);
+          ctx.strokeStyle = `rgba(218, 246, 234, ${(0.65 + wPulse * 0.25).toFixed(3)})`;
+          ctx.lineWidth = ws(1.0);
+          ctx.stroke(segGeo.crenellationPath);
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // 12. 在途跨季战事进军路线
+  if (state.campaigns.length > 0 && viewMode !== 'census') {
+    ctx.save();
+    ctx.strokeStyle = '#9E2A2B';
+    ctx.fillStyle = '#9E2A2B';
+    ctx.lineWidth = ws(viewMode === 'war' ? 2.5 : 2.1);
+    ctx.setLineDash([ws(6), ws(3)]);
+    for (const cmp of state.campaigns) {
+      const src = daoOutlineMeta[cmp.daoId];
+      const dst = cmp.zoneId === 'bd_wall_pass'
+        ? { x: XUANSHUO_PASS_POS[0], y: XUANSHUO_PASS_POS[1] }
+        : ZONE_COORDS[cmp.zoneId];
+      if (!src || !dst) continue;
+      const midX = (src.ovalX + dst.x) / 2;
+      const midY = (src.ovalY + dst.y) / 2 - 22;
+      ctx.beginPath();
+      ctx.moveTo(src.ovalX, src.ovalY);
+      ctx.quadraticCurveTo(midX, midY, dst.x, dst.y);
+      ctx.stroke();
+
+      const ang = Math.atan2(dst.y - midY, dst.x - midX);
+      const arrowLen = ws(8.5);
+      const arrowHalf = ws(3.8);
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.translate(dst.x, dst.y);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-arrowLen, -arrowHalf);
+      ctx.lineTo(-arrowLen, arrowHalf);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // 12b. 战守视图：直接接壤可进攻目标地块脉冲高亮（严格接壤高亮，绝不跨区标红）
+  if (viewMode === 'war' && tacticalArrows.length > 0) {
+    const pulse = 0.5 + 0.5 * Math.sin(animTime * 4.2);
+    const drawnTargets = new Set<string>();
+    ctx.save();
+    ctx.lineJoin = 'miter';
+    ctx.miterLimit = 3;
+    for (const arrow of tacticalArrows) {
+      const targetKey = `${arrow.to.kind}:${arrow.to.id}`;
+      if (drawnTargets.has(targetKey)) continue;
+      drawnTargets.add(targetKey);
+
+      const isFriendlyStrike = arrow.stance === 'friendly_attack';
+      const targetPath =
+        arrow.to.kind === 'prefecture'
+          ? compiled.pfPaths[arrow.to.id]
+          : compiled.zoneTerritoryPaths[arrow.to.id];
+
+      if (targetPath) {
+        ctx.fillStyle = isFriendlyStrike
+          ? `rgba(182, 42, 32, ${(0.11 + pulse * 0.08).toFixed(3)})`
+          : `rgba(196, 86, 32, ${(0.11 + pulse * 0.08).toFixed(3)})`;
+        ctx.fill(targetPath);
+
+        ctx.strokeStyle = isFriendlyStrike
+          ? `rgba(176, 36, 28, ${(0.72 + pulse * 0.24).toFixed(3)})`
+          : `rgba(198, 68, 28, ${(0.74 + pulse * 0.22).toFixed(3)})`;
+        ctx.lineWidth = ws(1.7 + pulse * 0.45);
+        ctx.setLineDash(isFriendlyStrike ? [ws(6.5), ws(3.2)] : [ws(5.2), ws(3.2)]);
+        ctx.lineDashOffset = -(animTime * 18) * ink;
+        ctx.stroke(targetPath);
+      } else {
+        // 无领地多边形的点状据点（南蛮四大峒 / 玄朔关）：绘制脉冲战术标环
+        const baseR = ws(9.5 + pulse * 3.5);
+        ctx.beginPath();
+        ctx.arc(arrow.toX, arrow.toY, baseR, 0, Math.PI * 2);
+        ctx.fillStyle = isFriendlyStrike
+          ? `rgba(182, 42, 32, ${(0.14 + pulse * 0.08).toFixed(3)})`
+          : `rgba(196, 86, 32, ${(0.14 + pulse * 0.08).toFixed(3)})`;
+        ctx.fill();
+        ctx.setLineDash([ws(4.2), ws(2.6)]);
+        ctx.lineDashOffset = -(animTime * 16) * ink;
+        ctx.strokeStyle = isFriendlyStrike ? '#B0241C' : '#C6441C';
+        ctx.lineWidth = ws(1.45);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 阶段 B：屏幕坐标高 DPI 标注、治所符号、玄朔关城楼、县治点、道牌、据点与版框
+  // =========================================================================
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // 13. 海域与域外山原题名
+  if (camera.zoom < 3.0) {
+    drawVerticalTextScreen(ctx, toSX(1004), toSY(356), '沧溟东海', {
+      fontSize: ls(14.5),
+      step: ls(22),
+      fill: theme.seaLabelFill,
+    });
+    drawVerticalTextScreen(ctx, toSX(900), toSY(594), '南溟海', {
+      fontSize: ls(12),
+      step: ls(17),
+      fill: theme.seaLabelFill,
+    });
+    drawVerticalTextScreen(ctx, toSX(250), toSY(72), '北狄大漠草原', {
+      fontSize: ls(9.8),
+      step: ls(11.8),
+      fontWeight: '600',
+      fill: viewMode === 'census' ? 'rgba(92, 102, 92, 0.56)' : 'rgba(110, 82, 48, 0.72)',
+      halo: true,
+      haloColor: theme.textHalo,
+    });
+    drawVerticalTextScreen(ctx, toSX(908), toSY(66), '辽海荒原', {
+      fontSize: ls(9.4),
+      step: ls(11.2),
+      fontWeight: '600',
+      fill: viewMode === 'census' ? 'rgba(92, 102, 92, 0.52)' : 'rgba(94, 86, 68, 0.66)',
+      halo: true,
+      haloColor: theme.textHalo,
+    });
+    drawVerticalTextScreen(ctx, toSX(38), toSY(124), '西戎陇右高原', {
+      fontSize: ls(9.8),
+      step: ls(11.8),
+      fontWeight: '600',
+      fill: viewMode === 'census' ? 'rgba(92, 102, 92, 0.56)' : 'rgba(120, 56, 50, 0.72)',
+      halo: true,
+      haloColor: theme.textHalo,
+    });
+    drawVerticalTextScreen(ctx, toSX(78), toSY(442), '西南蛮荒山原', {
+      fontSize: ls(9.8),
+      step: ls(11.8),
+      fontWeight: '600',
+      fill: viewMode === 'census' ? 'rgba(84, 100, 86, 0.56)' : 'rgba(78, 90, 64, 0.72)',
+      halo: true,
+      haloColor: theme.textHalo,
+    });
+  }
+
+  // 14. 域外未通领地题字（可达/归附领地统一由步骤 21 据点标旁单一精绘，避免与据点圆点及邻府重叠双字）
+  if (showZoneLabels) {
+    ctx.save();
+    ctx.globalAlpha = viewMode === 'census' ? 0.32 : 1;
+    for (const z of zones) {
+      if (z.id === 'bd_wall_pass') continue;
+      const spec = ZONE_TERRITORY_SPECS[z.id];
+      if (!spec) continue;
+      if (spec.cx < viewMinX - 30 || spec.cx > viewMaxX + 30 || spec.cy < viewMinY - 40 || spec.cy > viewMaxY + 40) continue;
+      const reachable = isZoneReachable(state, z.id);
+      const inEmpire = isZoneInEmpire(z);
+      // 总览/版籍视图下未通领地标注「未通」；战守视图下由步骤 21 统一渲染真实地名与兵力，便于点选筹划
+      if (!reachable && !inEmpire && viewMode !== 'war') {
+        drawVerticalTextScreen(ctx, toSX(spec.cx), toSY(spec.cy - 2), '未通', {
+          fontSize: ls(8.4),
+          step: ls(9.2),
+          fontWeight: '400',
+          fill: 'rgba(104, 100, 92, 0.58)',
+        });
+      }
+    }
+    ctx.restore();
+  }
+
+  // 15. 山脉竖排题名
+  if (camera.zoom < 3.0) {
+    ctx.save();
+    ctx.globalAlpha = mountainOpacity;
+    for (const chain of mountainChains) {
+      if (!chain.name || !chain.labelPos) continue;
+      const [mx, my] = chain.labelPos;
+      if (mx < viewMinX - 24 || mx > viewMaxX + 24 || my < viewMinY - 36 || my > viewMaxY + 36) continue;
+      drawVerticalTextScreen(ctx, toSX(mx), toSY(my), chain.name, {
+        fontSize: ls(8.5),
+        step: ls(9.6),
+        fill: viewMode === 'war' ? 'rgba(64, 74, 82, 0.56)' : 'rgba(92, 80, 62, 0.56)',
+        halo: true,
+        haloColor: theme.textHalo,
+      });
+    }
+    ctx.restore();
+  }
+
+  // 16. 河湖竖排题名
+  if (showWaterLabels) {
+    for (const wl of waterLabels) {
+      if (wl.x < viewMinX - 20 || wl.x > viewMaxX + 20 || wl.y < viewMinY - 24 || wl.y > viewMaxY + 24) continue;
+      const baseSz = wl.size ?? 8.2;
+      drawVerticalTextScreen(ctx, toSX(wl.x), toSY(wl.y), wl.name, {
+        fontSize: ls(baseSz),
+        step: ls(baseSz + 1.4),
+        fill: theme.waterLabelFill,
+        italic: true,
+        halo: true,
+        haloColor: theme.textHalo,
+      });
+    }
+  }
+
+  // 17. 县治点 + 县名 + 人丁/田赋小注（版籍下钻或放大至县级时清晰呈献）
+  if (countyLabelsToDraw.length > 0) {
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'round';
+    const nameFs = ls(7.4);
+    const metaFs = ls(6.0);
+    for (const cty of countyLabelsToDraw) {
+      const sx = toSX(cty.cx);
+      const sy = toSY(cty.cy);
+      const r = ls(cty.tax >= 500 ? 2.7 : 2.0);
+      const warnDot = cty.morale < 50 || cty.hiddenPct >= 25;
+
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fillStyle = warnDot ? '#9E2A2B' : cty.tax >= 500 ? '#2E6B56' : '#6A5838';
+      ctx.fill();
+      ctx.strokeStyle = '#FAF7F0';
+      ctx.lineWidth = ls(0.75);
+      ctx.stroke();
+
+      const tx = sx + ls(4.2);
+      const ny = sy - ls(1.4);
+      ctx.font = `${cty.tax >= 500 ? '700' : '500'} ${nameFs.toFixed(2)}px ${SERIF_FONT}`;
+      ctx.strokeStyle = theme.textHalo;
+      ctx.lineWidth = ls(1.8);
+      ctx.strokeText(cty.name, tx, ny);
+      ctx.fillStyle = '#24352C';
+      ctx.fillText(cty.name, tx, ny);
+
+      if (!cty.isFort) {
+        const ty = sy + ls(6.4);
+        const metaText = `丁${formatCompactPop(cty.pop)} · 赋${cty.tax}`;
+        ctx.font = `500 ${metaFs.toFixed(2)}px ${MONO_FONT}`;
+        ctx.strokeStyle = theme.textHalo;
+        ctx.lineWidth = ls(1.5);
+        ctx.strokeText(metaText, tx, ty);
+        ctx.fillStyle = warnDot ? '#9E2A2B' : '#42594C';
+        ctx.fillText(metaText, tx, ty);
+      }
+    }
+    ctx.restore();
+  }
+
+  // 18. 25 府/州/军治所符号（皇城与六道首府绘制同款明代重檐城楼）+ 右列竖排政区名 + 左列视图专属数值小注
+  ctx.save();
+  for (const spec of visiblePrefectures) {
+    const metrics = prefectureMetrics[spec.id];
+    if (!metrics) continue;
+    const isSel = activePfId === spec.id;
+    const isHov = hoveredPfId === spec.id;
+    const isCapital = spec.id === 'pf_jingzhao';
+    const isFu = metrics.type === '府';
+    const isJun = metrics.type === '军';
+    const isOccupied = !!metrics.occupiedBy;
+    const isSeat = metrics.isSeat;
+    const isRegionalSeat = isSeat && !isCapital;
+    const hasArchitecturalCity = isCapital || isRegionalSeat;
+
+    const sxCenter = toSX(spec.cx);
+    const syCenter = toSY(spec.cy);
+    const nameChars = Array.from(metrics.name);
+    const nameSize = ls(isCapital ? 10.6 : isFu || isJun ? 9.8 : 9.4);
+    const nameStep = ls(isCapital ? 11.4 : 10.4);
+    const nameTotalH = (nameChars.length - 1) * nameStep;
+    const nameColX = isCapital
+      ? sxCenter + ls(17.2)
+      : isRegionalSeat
+      ? sxCenter + ls(14.8)
+      : sxCenter + ls(4.5);
+    const symbolY = syCenter - nameTotalH / 2 - ls(8.5);
+
+    // 治所符号 / 皇城重阙 / 地方首府城楼
+    if (isCapital) {
+      ctx.save();
+      if (viewMode === 'census' && camera.zoom >= 2.6) ctx.globalAlpha = 0.78;
+      drawImperialCityScreen(ctx, sxCenter - ls(4.5), syCenter + ls(2.2), ls(1), isOccupied, isSel);
+      ctx.restore();
+    } else if (isRegionalSeat) {
+      ctx.save();
+      if (viewMode === 'census' && camera.zoom >= 2.6) ctx.globalAlpha = 0.78;
+      drawRegionalSeatScreen(ctx, sxCenter - ls(3.5), syCenter + ls(2.2), ls(1), isOccupied, isSel);
+      ctx.restore();
+    } else if (isJun) {
+      const d = ls(4.2);
+      ctx.beginPath();
+      ctx.moveTo(nameColX, symbolY - d);
+      ctx.lineTo(nameColX + d, symbolY);
+      ctx.lineTo(nameColX, symbolY + d);
+      ctx.lineTo(nameColX - d, symbolY);
+      ctx.closePath();
+      ctx.fillStyle = isSel ? '#9E2A2B' : '#FAF5E8';
+      ctx.fill();
+      ctx.strokeStyle = isSel ? '#FAF5E8' : viewMode === 'war' ? '#2F434D' : '#6A5A46';
+      ctx.lineWidth = ls(1.05);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(nameColX, symbolY, ls(1.0), 0, Math.PI * 2);
+      ctx.fillStyle = isSel ? '#FAF5E8' : viewMode === 'war' ? '#2F434D' : '#6A5A46';
+      ctx.fill();
+    } else if (isFu) {
+      const s = ls(3.3);
+      ctx.fillStyle = isSel ? '#9E2A2B' : '#FAF6EC';
+      ctx.strokeStyle = isSel ? '#9E2A2B' : '#4E4438';
+      ctx.lineWidth = ls(1.15);
+      ctx.fillRect(nameColX - s, symbolY - s, s * 2, s * 2);
+      ctx.strokeRect(nameColX - s, symbolY - s, s * 2, s * 2);
+      ctx.beginPath();
+      ctx.arc(nameColX, symbolY, ls(1.0), 0, Math.PI * 2);
+      ctx.fillStyle = isSel ? '#FAF6EC' : '#4E4438';
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(nameColX, symbolY, ls(2.5), 0, Math.PI * 2);
+      ctx.fillStyle = isSel ? '#9E2A2B' : '#FAF6EC';
+      ctx.fill();
+      ctx.strokeStyle = isSel ? '#9E2A2B' : '#5A4F42';
+      ctx.lineWidth = ls(1.05);
+      ctx.stroke();
+    }
+
+    // 围城朱红「围」印标（战守/总览视图）
+    if (metrics.underSiege && viewMode !== 'census') {
+      const bx = hasArchitecturalCity ? nameColX : nameColX + ls(9.2);
+      const by = symbolY;
+      const br = ls(5.2);
+      ctx.fillStyle = '#9E2A2B';
+      ctx.strokeStyle = '#FAF7F0';
+      ctx.lineWidth = ls(0.85);
+      ctx.fillRect(bx - br, by - br, br * 2, br * 2);
+      ctx.strokeRect(bx - br, by - br, br * 2, br * 2);
+      ctx.font = `700 ${ls(7.2).toFixed(2)}px ${SERIF_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FAF7F0';
+      ctx.fillText('围', bx, by + ls(0.3));
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    // 占领旗标（皇城与首府已在城楼本体切换为失陷残楼与斜倾敌旗，避免叠旗）
+    if (isOccupied && !hasArchitecturalCity) {
+      const fx = sxCenter - ls(9);
+      const fy = syCenter - ls(16);
+      ctx.fillStyle = '#4A1B0C';
+      ctx.fillRect(fx, fy - ls(11), ls(0.9), ls(13));
+      ctx.beginPath();
+      ctx.moveTo(fx + ls(0.9), fy - ls(10.5));
+      ctx.lineTo(fx + ls(8), fy - ls(8.6));
+      ctx.lineTo(fx + ls(0.9), fy - ls(6.2));
+      ctx.closePath();
+      ctx.fillStyle = '#9E2A2B';
+      ctx.fill();
+      ctx.strokeStyle = '#4A1B0C';
+      ctx.lineWidth = ls(0.4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(fx + ls(0.45), fy - ls(11.4), ls(1), 0, Math.PI * 2);
+      ctx.fillStyle = '#9E2A2B';
+      ctx.fill();
+    }
+
+    // 本道治所「治」字（轻落于首府名列正上方，围城时让位于「围」印）
+    if (isRegionalSeat && !isOccupied && !(metrics.underSiege && viewMode !== 'census')) {
+      const zx = nameColX;
+      const zy = syCenter - nameTotalH / 2 - ls(6.4);
+      ctx.font = `600 ${ls(7.2).toFixed(2)}px ${SERIF_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = theme.textHalo;
+      ctx.lineWidth = ls(1.6);
+      ctx.strokeText('治', zx, zy);
+      ctx.fillStyle = '#9E2A2B';
+      ctx.fillText('治', zx, zy);
+    }
+
+    // 右列竖排政区名
+    drawVerticalTextScreen(ctx, nameColX, syCenter + ls(2), metrics.name, {
+      fontSize: nameSize,
+      step: nameStep,
+      fontWeight: isSel || isCapital || isFu ? '700' : '600',
+      fill: isOccupied
+        ? '#7A1F16'
+        : isSel || isCapital
+        ? '#9E2A2B'
+        : isHov
+        ? '#14120F'
+        : theme.cartoucheInk,
+      halo: true,
+      haloColor: theme.textHalo,
+    });
+
+    // 左列并行竖排小注（按视图语义切换：总览=赋/民或戍/城；版籍=丁/赋或隐；战守=兵/防）
+    if (showStatLabels) {
+      let r1Label = metrics.statRow1Label;
+      let r1Val = metrics.statRow1Val;
+      let r2Label = metrics.statRow2Label;
+      let r2Val = metrics.statRow2Val;
+      let row2Alert = metrics.alertLow;
+
+      if (viewMode === 'census') {
+        r1Label = '丁';
+        r1Val = formatCompactPop(metrics.registeredPopTotal);
+        if (metrics.avgHiddenPct >= 25) {
+          r2Label = '隐';
+          r2Val = `${metrics.avgHiddenPct}%`;
+          row2Alert = true;
+        } else {
+          r2Label = '赋';
+          r2Val = `${metrics.taxTotal}`;
+          row2Alert = metrics.avgMorale < 50;
+        }
+      } else if (viewMode === 'war') {
+        r1Label = '兵';
+        r1Val = formatCompactTroops(metrics.garrisonShare);
+        r2Label = '防';
+        r2Val = `${metrics.fortification}`;
+        row2Alert = metrics.fortification < 55 || metrics.underSiege;
+      }
+
+      const statColX = isCapital
+        ? sxCenter - ls(25.8)
+        : isRegionalSeat
+        ? sxCenter - ls(20.8)
+        : sxCenter - ls(12.2);
+      const statStep = ls(7.6);
+      const statStartY = syCenter - 1.5 * statStep + ls(2.2);
+      const statRows = [
+        { text: r1Label, isVal: false },
+        { text: r1Val, isVal: true },
+        { text: r2Label, isVal: false },
+        { text: r2Val, isVal: true },
+      ];
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = theme.textHalo;
+      ctx.lineWidth = ls(1.8);
+      for (let idx = 0; idx < statRows.length; idx++) {
+        const row = statRows[idx];
+        const ry = statStartY + idx * statStep;
+        ctx.font = `${row.isVal ? '600' : '500'} ${ls(row.isVal ? 6.2 : 6.7).toFixed(2)}px ${row.isVal ? MONO_FONT : SERIF_FONT}`;
+        ctx.strokeText(row.text, statColX, ry);
+        ctx.fillStyle =
+          row2Alert && idx >= 2
+            ? '#9E2A2B'
+            : row.isVal
+            ? viewMode === 'war'
+              ? '#24343D'
+              : viewMode === 'census'
+              ? '#244234'
+              : '#463E34'
+            : viewMode === 'war'
+            ? '#4C5E68'
+            : viewMode === 'census'
+            ? '#4D6B5B'
+            : '#6E6456';
+        ctx.fillText(row.text, statColX, ry);
+      }
+    }
+  }
+  ctx.restore();
+
+  // 19. 七道竖排椭圆道名牌（战守视图保持清晰并附本道兵力小注）
+  if (showDaoCartouches && showDaoLabels) {
+    ctx.save();
+    ctx.globalAlpha = viewMode === 'war' ? 0.92 : 1;
+    (Object.keys(daoOutlineMeta) as DaoId[]).forEach((daoId) => {
+      const meta = daoOutlineMeta[daoId];
+      if (meta.ovalX < viewMinX - 30 || meta.ovalX > viewMaxX + 30 || meta.ovalY < viewMinY - 40 || meta.ovalY > viewMaxY + 40) {
+        return;
+      }
+      const dao = state.daos[daoId];
+      const isSel = selectedDaoId === daoId;
+      const isCapitalDao = daoId === 'jingji';
+      const sx = toSX(meta.ovalX);
+      const sy = toSY(meta.ovalY);
+      const chars = Array.from(dao.name);
+      const rx = ls(11.5);
+      const ry = ls(Math.max(22, chars.length * 8.2 + 3));
+      const strokeColor = isSel
+        ? '#9E2A2B'
+        : isCapitalDao
+        ? '#8E2F2B'
+        : viewMode === 'war'
+        ? '#2E3D47'
+        : viewMode === 'census'
+        ? '#2F5242'
+        : '#4C4236';
+      const textColor = isSel
+        ? '#9E2A2B'
+        : isCapitalDao
+        ? '#8E2F2B'
+        : theme.cartoucheInk;
+
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = isSel ? theme.pfSelectedFill : theme.cartoucheBg;
+      ctx.fill();
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = ls(isSel ? 1.65 : isCapitalDao ? 1.3 : 1.05);
+      ctx.stroke();
+
+      if (isCapitalDao || isSel) {
+        ctx.save();
+        ctx.globalAlpha *= 0.72;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, Math.max(1, rx - ls(2.1)), Math.max(1, ry - ls(2.3)), 0, 0, Math.PI * 2);
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = ls(0.55);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const charStep = ls(13);
+      const startY = sy - ((chars.length - 1) * charStep) / 2 + ls(4);
+      ctx.font = `700 ${ls(11).toFixed(2)}px ${SERIF_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = textColor;
+      for (let i = 0; i < chars.length; i++) {
+        ctx.fillText(chars[i], sx, startY + i * charStep);
+      }
+
+      // 战守视图：在道牌旁清晰标注全道驻军规模（如「3.6万」）
+      if (viewMode === 'war') {
+        const badgeText = `${dao.armyType}${formatCompactTroops(dao.troops)}`;
+        ctx.font = `600 ${ls(6.6).toFixed(2)}px ${MONO_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = theme.textHalo;
+        ctx.lineWidth = ls(2.0);
+        const by = sy + ry + ls(8.2);
+        ctx.strokeText(badgeText, sx, by);
+        ctx.fillStyle = dao.fortification < 55 ? '#9E2A2B' : '#243640';
+        ctx.fillText(badgeText, sx, by);
+      }
+
+      if (dao.disaster && (dao.disasterReported || dao.disasterVerified)) {
+        drawVerticalTextScreen(ctx, sx + ls(18), sy, `灾${dao.disaster}`, {
+          fontSize: ls(8.5),
+          step: ls(9.6),
+          fontWeight: '700',
+          fill: '#9E2A2B',
+          halo: true,
+          haloColor: theme.textHalo,
+        });
+      } else if (dao.disaster && dao.disasterConcealed && !dao.disasterVerified) {
+        drawVerticalTextScreen(ctx, sx + ls(18), sy, '风闻有异', {
+          fontSize: ls(8.5),
+          step: ls(9.6),
+          fontWeight: '700',
+          fill: '#8A7A5C',
+          halo: true,
+          haloColor: theme.textHalo,
+        });
+      }
+    });
+    ctx.restore();
+  }
+
+  // 20. 玄朔关明代城楼（屏幕空间精绘：仅战守/总览显示未筑关址；已筑/在建清晰呈现）
+  {
+    const wallZone = state.frontierZones.bd_wall_pass;
+    const lost = wallZone?.status === 'hostile';
+    const gateSeg = wall.segments.gate;
+    const buildingSeg = GREAT_WALL_SEGMENT_ORDER.find((id) => wall.segments[id].status === 'building');
+    const remain = buildingSeg ? Math.max(0, (wall.segments[buildingSeg].dueTurn ?? state.turn) - state.turn) : 0;
+    const gateMode: 'unbuilt' | 'building' | 'built' | 'hostile' = lost
+      ? 'hostile'
+      : wallZone || gateSeg.status === 'built' || gateSeg.status === 'damaged'
+      ? 'built'
+      : gateSeg.status === 'building'
+      ? 'building'
+      : 'unbuilt';
+    const caption = lost
+      ? '玄朔关陷'
+      : buildingSeg && gateMode !== 'built'
+      ? `尚余${remain}季`
+      : gateMode === 'built'
+      ? '玄朔关'
+      : '玄朔关址';
+
+    const shouldRenderPass =
+      gateMode !== 'unbuilt' || viewMode === 'war' || (viewMode === 'overview' && selectedZoneId === 'bd_wall_pass');
+
+    const [px, py] = XUANSHUO_PASS_POS;
+    if (
+      shouldRenderPass &&
+      px >= viewMinX - 35 &&
+      px <= viewMaxX + 35 &&
+      py >= viewMinY - 45 &&
+      py <= viewMaxY + 35
+    ) {
+      drawXuanShuoPassScreen(
+        ctx,
+        toSX(px),
+        toSY(py),
+        ls(1),
+        gateMode,
+        selectedZoneId === 'bd_wall_pass',
+        caption,
+        theme.textHalo
+      );
+    }
+  }
+
+  // 21. 异族据点、隘口防线与南蛮四大峒（战守视图展示全部域外据点以支持点选敌境查看接壤攻防）
+  ctx.save();
+  ctx.globalAlpha = viewMode === 'census' ? 0.25 : 1;
+  for (const z of zones) {
+    if (z.id === 'bd_wall_pass') continue; // 已由上方明代关城楼精绘
+    const pt = ZONE_COORDS[z.id];
+    if (!pt) continue;
+    const reachable = isZoneReachable(state, z.id);
+    if (hasTerritory(z.id) && !reachable && viewMode !== 'war') continue;
+    if (pt.x < viewMinX - 30 || pt.x > viewMaxX + 30 || pt.y < viewMinY - 40 || pt.y > viewMaxY + 40) continue;
+
+    const sx = toSX(pt.x);
+    const sy = toSY(pt.y);
+    const isSel = selectedZoneId === z.id;
+    const isActiveCampaign = state.campaigns.some((c) => c.zoneId === z.id);
+    const isOwned = isZoneInEmpire(z);
+    const isDeepUnreachable = hasTerritory(z.id) && !reachable && !isOwned;
+    const fill = isActiveCampaign
+      ? '#9E2A2B'
+      : isOwned
+      ? '#2B5B4E'
+      : isDeepUnreachable
+      ? '#6E665C'
+      : z.factionId === 'nanman'
+      ? '#9A6324'
+      : '#4F483E';
+
+    if (z.id === 'xr_passes') {
+      const d = ls(6.5);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - d);
+      ctx.lineTo(sx + d, sy);
+      ctx.lineTo(sx, sy + d);
+      ctx.lineTo(sx - d, sy);
+      ctx.closePath();
+      ctx.fillStyle = z.status === 'hostile' ? '#9E2A2B' : '#2B5B4E';
+      ctx.fill();
+      ctx.strokeStyle = '#FAF7F0';
+      ctx.lineWidth = ls(isSel ? 2.2 : 1.4);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(sx, sy, ls(isSel ? 7.0 : isDeepUnreachable ? 4.2 : 5.0), 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = '#FAF7F0';
+      ctx.lineWidth = ls(isSel ? 2.0 : 1.25);
+      ctx.stroke();
+    }
+
+    if (showZoneLabels) {
+      const baseLabel =
+        z.id === 'xr_passes'
+          ? '石门三隘'
+          : z.name.length > 5
+          ? z.name.slice(0, 5)
+          : z.name;
+      const statusSuffix =
+        z.status === 'jimi'
+          ? '羁'
+          : z.status === 'annexed'
+          ? '归'
+          : z.id === 'xr_passes' && z.status === 'hostile'
+          ? '陷'
+          : '';
+      const fullVerticalLabel = `${baseLabel}${statusSuffix}`;
+      const lblX =
+        pt.labelSide === 'left'
+          ? sx - ls(13.5)
+          : pt.labelSide === 'right'
+          ? sx + ls(13.5)
+          : sx;
+      const lblY = pt.labelSide === 'below' ? sy + ls(11) : sy;
+
+      drawVerticalTextScreen(ctx, lblX, lblY, fullVerticalLabel, {
+        fontSize: ls(isDeepUnreachable ? 8.5 : 9.2),
+        step: ls(isDeepUnreachable ? 9.4 : 10.2),
+        fontWeight: isSel ? '700' : isDeepUnreachable ? '500' : '600',
+        fill: isSel ? '#9E2A2B' : isOwned ? '#1E4A3B' : isDeepUnreachable ? '#58524A' : '#1F1C18',
+        halo: true,
+        haloColor: theme.textHalo,
+        anchorTop: pt.labelSide === 'below',
+      });
+
+      // 战守视图：在敌方据点旁补充敌兵规模
+      if (viewMode === 'war' && !isOwned && (z.enemyTroops ?? 0) > 0) {
+        const troopTag = `敌${formatCompactTroops(z.enemyTroops ?? 0)}`;
+        ctx.font = `600 ${ls(6.4).toFixed(2)}px ${MONO_FONT}`;
+        ctx.textAlign = 'center';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = theme.textHalo;
+        ctx.lineWidth = ls(1.8);
+        const ty = pt.labelSide === 'below' ? sy - ls(8.5) : sy + ls(12.5);
+        ctx.strokeText(troopTag, sx, ty);
+        ctx.fillStyle = isDeepUnreachable ? '#7A4640' : '#8F2624';
+        ctx.fillText(troopTag, sx, ty);
+      }
+    }
+  }
+  ctx.restore();
+
+  // 22. 战守视图：动态接壤进攻方向箭头层（弯曲行军弧线 + 流光推进箭羽 + 脉冲锋镝 + 直角战术小签）
+  if (viewMode === 'war' && tacticalArrows.length > 0) {
+    ctx.save();
+    const pulse = 0.5 + 0.5 * Math.sin(animTime * 4.5);
+    const arrowCount = tacticalArrows.length;
+
+    tacticalArrows.forEach((arrow, idx) => {
+      const sx0 = toSX(arrow.fromX);
+      const sy0 = toSY(arrow.fromY);
+      const sx1 = toSX(arrow.toX);
+      const sy1 = toSY(arrow.toY);
+      const rawDx = sx1 - sx0;
+      const rawDy = sy1 - sy0;
+      const rawDist = Math.hypot(rawDx, rawDy);
+      if (rawDist < 6) return;
+
+      const ux = rawDx / rawDist;
+      const uy = rawDy / rawDist;
+
+      // 首尾智能缩进，避免遮挡起止政区/据点名牌（短距南蛮峒寨自适应保留可读箭身）
+      const trimStart = Math.min(rawDist * 0.24, ls(15));
+      const trimEnd = Math.min(rawDist * 0.26, ls(17));
+      const p0x = sx0 + ux * trimStart;
+      const p0y = sy0 + uy * trimStart;
+      const p2x = sx1 - ux * trimEnd;
+      const p2y = sy1 - uy * trimEnd;
+
+      const spanDx = p2x - p0x;
+      const spanDy = p2y - p0y;
+      const spanDist = Math.hypot(spanDx, spanDy);
+      if (spanDist < 6) return;
+
+      // 轻微拱起弧线：同向多箭略微交错曲率，绝不重叠打架
+      const nx = -spanDy / spanDist;
+      const ny = spanDx / spanDist;
+      const curveSign = idx % 2 === 0 ? 1 : -1;
+      const arcMag = Math.min(ls(28), Math.max(ls(7), spanDist * 0.16)) * curveSign;
+      const cpx = (p0x + p2x) * 0.5 + nx * arcMag;
+      const cpy = (p0y + p2y) * 0.5 + ny * arcMag;
+
+      const isFriendlyStrike = arrow.stance === 'friendly_attack';
+      const primaryColor = isFriendlyStrike ? '#B5261E' : '#C8471E';
+      const brightAccent = isFriendlyStrike ? '#F2B84B' : '#FF8A4C';
+      const ribbonFill = isFriendlyStrike ? 'rgba(181, 38, 30, 0.24)' : 'rgba(200, 71, 30, 0.24)';
+
+      // 1) 淡宣纸衬底光晕，保证穿越山脉/边界线时依然锐利清晰
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p0x, p0y);
+      ctx.quadraticCurveTo(cpx, cpy, p2x, p2y);
+      ctx.strokeStyle = 'rgba(246, 243, 236, 0.72)';
+      ctx.lineWidth = ls(6.4);
+      ctx.setLineDash([]);
+      ctx.stroke();
+
+      // 2) 半透明兵道底带
+      ctx.strokeStyle = ribbonFill;
+      ctx.lineWidth = ls(4.4);
+      ctx.stroke();
+
+      // 3) 动态流光虚线主干（沿进攻方向持续推进）
+      const dashLen = ls(7.5);
+      const gapLen = ls(5.5);
+      ctx.strokeStyle = primaryColor;
+      ctx.lineWidth = ls(2.25);
+      ctx.setLineDash([dashLen, gapLen]);
+      ctx.lineDashOffset = -(animTime * ls(28));
+      ctx.stroke();
+      ctx.restore();
+
+      // 4) 沿二次贝塞尔曲线流动的高亮方向推进楔（> > >）
+      const evalQuad = (u: number) => {
+        const inv = 1 - u;
+        const x = inv * inv * p0x + 2 * inv * u * cpx + u * u * p2x;
+        const y = inv * inv * p0y + 2 * inv * u * cpy + u * u * p2y;
+        const tx = 2 * inv * (cpx - p0x) + 2 * u * (p2x - cpx);
+        const ty = 2 * inv * (cpy - p0y) + 2 * u * (p2y - cpy);
+        return { x, y, ang: Math.atan2(ty, tx) };
+      };
+
+      const chevronCount = spanDist >= ls(68) ? 3 : 2;
+      const flowSpeed = 0.62; // 每秒推进 62% 箭身长度
+      const chevSize = ls(4.0);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'miter';
+      for (let ci = 0; ci < chevronCount; ci++) {
+        const rawU = (animTime * flowSpeed + ci / chevronCount) % 1;
+        const u = 0.08 + rawU * 0.78;
+        const fade = Math.sin(rawU * Math.PI);
+        const pt = evalQuad(u);
+        ctx.save();
+        ctx.globalAlpha = 0.35 + fade * 0.65;
+        ctx.translate(pt.x, pt.y);
+        ctx.rotate(pt.ang);
+        ctx.beginPath();
+        ctx.moveTo(-chevSize, -chevSize * 0.78);
+        ctx.lineTo(chevSize * 0.5, 0);
+        ctx.lineTo(-chevSize, chevSize * 0.78);
+        ctx.strokeStyle = brightAccent;
+        ctx.lineWidth = ls(1.85);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // 5) 起始锚环（标明出兵出发点）
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p0x, p0y, ls(2.8), 0, Math.PI * 2);
+      ctx.fillStyle = primaryColor;
+      ctx.fill();
+      ctx.strokeStyle = '#FAF7F0';
+      ctx.lineWidth = ls(1.0);
+      ctx.stroke();
+      ctx.restore();
+
+      // 6) 末端脉冲锋镝（随脉冲微幅前探，方向凌厉明确）
+      const tipAngle = Math.atan2(p2y - cpy, p2x - cpx);
+      const tipJitter = pulse * ls(2.2);
+      const tipX = p2x + Math.cos(tipAngle) * tipJitter;
+      const tipY = p2y + Math.sin(tipAngle) * tipJitter;
+      const headLen = ls(11.5);
+      const headHalf = ls(5.4);
+      const notchDepth = ls(3.0);
+
+      ctx.save();
+      ctx.translate(tipX, tipY);
+      ctx.rotate(tipAngle);
+      ctx.beginPath();
+      ctx.moveTo(ls(2.0), 0);
+      ctx.lineTo(-headLen, -headHalf);
+      ctx.lineTo(-headLen + notchDepth, 0);
+      ctx.lineTo(-headLen, headHalf);
+      ctx.closePath();
+      ctx.fillStyle = primaryColor;
+      ctx.fill();
+      ctx.strokeStyle = '#FAF7F0';
+      ctx.lineWidth = ls(1.25);
+      ctx.stroke();
+
+      // 锋镝内嵌明金/赤橙锐棱
+      ctx.beginPath();
+      ctx.moveTo(ls(0.2), 0);
+      ctx.lineTo(-headLen * 0.62, -headHalf * 0.42);
+      ctx.lineTo(-headLen * 0.45, 0);
+      ctx.lineTo(-headLen * 0.62, headHalf * 0.42);
+      ctx.closePath();
+      ctx.fillStyle = brightAccent;
+      ctx.fill();
+      ctx.restore();
+
+      // 7) 简洁直角战术印签（箭头不多于 6 条且箭身够长时显示，不挡字）
+      if (arrowCount <= 6 && spanDist >= ls(44)) {
+        const mid = evalQuad(0.5);
+        const tagText = arrow.tag;
+        const fontSize = ls(7.4);
+        ctx.save();
+        ctx.font = `700 ${fontSize.toFixed(2)}px ${SERIF_FONT}`;
+        const tw = ctx.measureText(tagText).width;
+        const padX = ls(3.6);
+        const boxW = tw + padX * 2;
+        const boxH = ls(11.4);
+        const bx = mid.x - boxW * 0.5;
+        const by = mid.y - boxH * 0.5;
+
+        ctx.fillStyle = isFriendlyStrike ? 'rgba(138, 28, 24, 0.92)' : 'rgba(156, 52, 22, 0.92)';
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeStyle = 'rgba(250, 245, 232, 0.85)';
+        ctx.lineWidth = ls(0.8);
+        ctx.strokeRect(bx, by, boxW, boxH);
+
+        ctx.fillStyle = '#FAF7F0';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, mid.x, mid.y + ls(0.4));
+        ctx.restore();
+      }
+    });
+
+    ctx.restore();
+  }
+
+  // 21c. 战守视图：正阻断敌军南犯的已筑长城共边段直角石青印签
+  if (viewMode === 'war' && wallBlockedSegments.length > 0) {
+    ctx.save();
+    const fontSize = ls(7.4);
+    ctx.font = `700 ${fontSize.toFixed(2)}px ${SERIF_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const segId of wallBlockedSegments) {
+      const segSt = wall.segments[segId]?.status;
+      if (segSt !== 'built' && segSt !== 'damaged') continue;
+      const segGeo = compiled.greatWallSegments[segId];
+      if (!segGeo) continue;
+      const mx = toSX(segGeo.midX);
+      const my = toSY(segGeo.midY) + (segId === 'gate' ? ls(18) : -ls(10));
+      const tagText = '长城阻隔';
+      const tw = ctx.measureText(tagText).width;
+      const padX = ls(4.0);
+      const boxW = tw + padX * 2;
+      const boxH = ls(11.6);
+      ctx.fillStyle = 'rgba(28, 76, 62, 0.94)';
+      ctx.fillRect(mx - boxW * 0.5, my - boxH * 0.5, boxW, boxH);
+      ctx.strokeStyle = 'rgba(220, 245, 235, 0.88)';
+      ctx.lineWidth = ls(0.85);
+      ctx.strokeRect(mx - boxW * 0.5, my - boxH * 0.5, boxW, boxH);
+      ctx.fillStyle = '#F4FBF8';
+      ctx.fillText(tagText, mx, my + ls(0.4));
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 阶段 C：明代古籍双栏版框、四方方位标、九州舆图题签（随视图变题）、嵌入式凡例牌
+  // =========================================================================
+  const uiScale = Math.max(0.75, Math.min(1.25, baseScale));
+  const u = (n: number) => n * uiScale;
+
+  ctx.save();
+  ctx.strokeStyle = theme.frameOuter;
+  ctx.lineWidth = u(1.8);
+  ctx.strokeRect(t.frameLeft + u(4), t.frameTop + u(4), Math.max(2, t.frameW - u(8)), Math.max(2, t.frameH - u(8)));
+
+  ctx.strokeStyle = theme.frameInner;
+  ctx.lineWidth = u(0.8);
+  ctx.strokeRect(
+    t.frameLeft + u(8.5),
+    t.frameTop + u(8.5),
+    Math.max(2, t.frameW - u(17)),
+    Math.max(2, t.frameH - u(17))
+  );
+
+  // 北 / 南 / 西 / 东四方标
+  const dirs = [
+    { x: t.frameLeft + t.frameW / 2, y: t.frameTop + u(12), label: '北' },
+    { x: t.frameLeft + t.frameW / 2, y: t.frameBottom - u(12), label: '南' },
+    { x: t.frameLeft + u(13), y: t.frameTop + t.frameH / 2, label: '西' },
+    { x: t.frameRight - u(13), y: t.frameTop + t.frameH / 2, label: '东' },
+  ];
+  ctx.font = `700 ${u(9.5).toFixed(2)}px ${SERIF_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  for (const dir of dirs) {
+    ctx.fillStyle = theme.cartoucheBg;
+    ctx.strokeStyle = theme.frameOuter;
+    ctx.lineWidth = u(0.9);
+    ctx.fillRect(dir.x - u(8), dir.y - u(8), u(16), u(16));
+    ctx.strokeRect(dir.x - u(8), dir.y - u(8), u(16), u(16));
+    ctx.fillStyle = theme.cartoucheInk;
+    ctx.fillText(dir.label, dir.x, dir.y + u(3.5));
+  }
+
+  // 右上竖排题签（按模式换题：九州七道舆图 / 九州版籍舆图 / 九州战守舆图）
+  const titleX = t.frameRight - u(44);
+  const titleY = t.frameTop + u(26);
+  ctx.fillStyle = theme.cartoucheBg;
+  ctx.strokeStyle = theme.frameOuter;
+  ctx.lineWidth = u(1.2);
+  ctx.fillRect(titleX - u(14), titleY, u(28), u(132));
+  ctx.strokeRect(titleX - u(14), titleY, u(28), u(132));
+  ctx.strokeStyle = theme.frameInner;
+  ctx.lineWidth = u(0.6);
+  ctx.strokeRect(titleX - u(11.5), titleY + u(2.5), u(23), u(127));
+  ctx.font = `700 ${u(12.5).toFixed(2)}px ${SERIF_FONT}`;
+  ctx.fillStyle = theme.cartoucheInk;
+  const titleChars = Array.from(theme.titleText);
+  for (let i = 0; i < titleChars.length; i++) {
+    ctx.fillText(titleChars[i], titleX, titleY + u(20 + i * 18.5));
+  }
+  ctx.restore();
+
+  // 非浮层模式（枢密院内嵌地图）：左下角经典可折叠凡例牌
+  if (!overlayMode) {
+    const items = mapLegends[viewMode];
+    const box = getEmbeddedLegendBox(t, uiScale, legendOpen, items.length);
+    ctx.save();
+    ctx.fillStyle = theme.cartoucheBg;
+    ctx.strokeStyle = theme.frameOuter;
+    ctx.lineWidth = u(0.9);
+    ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.strokeRect(box.x, box.y, box.w, box.h);
+
+    ctx.fillStyle = theme.paperBg;
+    ctx.fillRect(box.x, box.y, box.w, box.headerH);
+    ctx.font = `700 ${u(10.5).toFixed(2)}px ${SERIF_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = theme.cartoucheInk;
+    ctx.fillText(`凡例 · ${viewModeLabel}`, box.x + u(9), box.y + u(15));
+    ctx.font = `500 ${u(10.5).toFixed(2)}px ${SERIF_FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#5E584F';
+    ctx.fillText(legendOpen ? '▾ 收起' : '▸ 展开', box.x + box.w - u(10), box.y + u(15));
+
+    if (legendOpen) {
+      ctx.textAlign = 'left';
+      ctx.font = `500 ${u(9.2).toFixed(2)}px ${SERIF_FONT}`;
+      items.forEach((item, idx) => {
+        const iy = box.y + u(32 + idx * 17);
+        const ix = box.x;
+        if (item.kind === 'swatch') {
+          ctx.fillStyle = item.color ?? '#999';
+          ctx.strokeStyle = 'rgba(62,52,40,0.4)';
+          ctx.lineWidth = u(0.5);
+          ctx.fillRect(ix + u(9), iy - u(8), u(14), u(10));
+          ctx.strokeRect(ix + u(9), iy - u(8), u(14), u(10));
+        } else if (item.kind === 'line') {
+          ctx.save();
+          ctx.strokeStyle = item.color ?? '#54483A';
+          ctx.lineWidth = u(1.4);
+          ctx.setLineDash([u(4), u(2)]);
+          ctx.beginPath();
+          ctx.moveTo(ix + u(9), iy - u(3));
+          ctx.lineTo(ix + u(23), iy - u(3));
+          ctx.stroke();
+          ctx.restore();
+        } else if (item.kind === 'dot') {
+          ctx.beginPath();
+          ctx.arc(ix + u(16), iy - u(3), u(3.6), 0, Math.PI * 2);
+          ctx.fillStyle = item.color ?? '#9E2A2B';
+          ctx.fill();
+          ctx.strokeStyle = '#FAF7F0';
+          ctx.lineWidth = u(0.7);
+          ctx.stroke();
+        } else if (item.kind === 'diamond') {
+          ctx.beginPath();
+          ctx.moveTo(ix + u(16), iy - u(8));
+          ctx.lineTo(ix + u(20), iy - u(3));
+          ctx.lineTo(ix + u(16), iy + u(2));
+          ctx.lineTo(ix + u(12), iy - u(3));
+          ctx.closePath();
+          ctx.fillStyle = item.color ?? '#9E2A2B';
+          ctx.fill();
+        } else if (item.kind === 'oval') {
+          ctx.beginPath();
+          ctx.ellipse(ix + u(16), iy - u(2.5), u(5), u(6.5), 0, 0, Math.PI * 2);
+          ctx.fillStyle = theme.cartoucheBg;
+          ctx.fill();
+          ctx.strokeStyle = theme.cartoucheInk;
+          ctx.lineWidth = u(0.8);
+          ctx.stroke();
+        } else if (item.kind === 'wave') {
+          ctx.beginPath();
+          ctx.moveTo(ix + u(9), iy - u(3));
+          ctx.quadraticCurveTo(ix + u(12.5), iy - u(6), ix + u(16), iy - u(3));
+          ctx.quadraticCurveTo(ix + u(19.5), iy, ix + u(23), iy - u(3));
+          ctx.strokeStyle = '#4C6860';
+          ctx.lineWidth = u(1);
+          ctx.stroke();
+        } else if (item.kind === 'mountain') {
+          ctx.beginPath();
+          ctx.moveTo(ix + u(9), iy - u(2));
+          ctx.lineTo(ix + u(13), iy - u(8));
+          ctx.lineTo(ix + u(16), iy - u(3));
+          ctx.lineTo(ix + u(19), iy - u(9));
+          ctx.lineTo(ix + u(23), iy - u(2));
+          ctx.strokeStyle = '#6E6456';
+          ctx.lineWidth = u(0.9);
+          ctx.stroke();
+        } else if (item.kind === 'hatch') {
+          ctx.fillStyle = 'rgba(68,124,96,0.16)';
+          ctx.strokeStyle = '#36604C';
+          ctx.lineWidth = u(0.7);
+          ctx.fillRect(ix + u(9), iy - u(8), u(14), u(10));
+          ctx.strokeRect(ix + u(9), iy - u(8), u(14), u(10));
+          ctx.lineWidth = u(0.5);
+          ctx.beginPath();
+          ctx.moveTo(ix + u(11), iy + u(1));
+          ctx.lineTo(ix + u(16), iy - u(7));
+          ctx.moveTo(ix + u(16), iy + u(1));
+          ctx.lineTo(ix + u(21), iy - u(7));
+          ctx.stroke();
+        } else if (item.kind === 'citadel') {
+          const cx = ix + u(16);
+          const cy = iy - u(2);
+          ctx.fillStyle = '#E7E0CF';
+          ctx.strokeStyle = '#363C40';
+          ctx.lineWidth = u(0.65);
+          ctx.beginPath();
+          ctx.moveTo(cx - u(5.6), cy + u(2.8));
+          ctx.lineTo(cx - u(4.4), cy - u(0.6));
+          ctx.lineTo(cx + u(4.4), cy - u(0.6));
+          ctx.lineTo(cx + u(5.6), cy + u(2.8));
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#262320';
+          ctx.fillRect(cx - u(1.2), cy + u(0.5), u(2.4), u(2.3));
+          ctx.fillStyle = '#8E2A26';
+          ctx.fillRect(cx - u(3.2), cy - u(2.8), u(6.4), u(2.2));
+          ctx.beginPath();
+          ctx.moveTo(cx - u(6.0), cy - u(2.8));
+          ctx.quadraticCurveTo(cx - u(3.4), cy - u(3.4), cx - u(2.2), cy - u(5.4));
+          ctx.lineTo(cx + u(2.2), cy - u(5.4));
+          ctx.quadraticCurveTo(cx + u(3.4), cy - u(3.4), cx + u(6.0), cy - u(2.8));
+          ctx.closePath();
+          ctx.fillStyle = item.color ?? '#C68F27';
+          ctx.fill();
+          ctx.strokeStyle = '#3D2B14';
+          ctx.lineWidth = u(0.65);
+          ctx.stroke();
+        }
+        ctx.fillStyle = theme.cartoucheInk;
+        ctx.fillText(item.label, ix + u(30), iy);
+      });
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * 像素级精确命中检测（按严格自顶向下视觉层级）：
+ * 1. 非浮层模式凡例抬头
+ * 2. 玄朔关城楼（屏幕空间热区）
+ * 3. 边疆据点 / 隘口 / 南蛮峒寨标记
+ * 4. 七道竖排椭圆道牌
+ * 5. 25 府/州/军多边形（Path2D 精确判定）
+ * 6. 可达域外领地多边形
+ */
+export function hitTestStrategicMap(
+  ctx: CanvasRenderingContext2D,
+  params: RenderStrategicMapParams,
+  screenX: number,
+  screenY: number
+): MapHitResult {
+  const {
+    state,
+    compiled,
+    camera,
+    canvasW,
+    canvasH,
+    overlayMode,
+    viewMode,
+    focus,
+    prefectureSpecs,
+    daoOutlineMeta,
+    showDaoCartouches,
+    legendOpen,
+    mapLegends,
+  } = params;
+
+  const t = computeCameraTransform(camera, canvasW, canvasH);
+
+  if (
+    screenX < t.frameLeft ||
+    screenX > t.frameRight ||
+    screenY < t.frameTop ||
+    screenY > t.frameBottom
+  ) {
+    return null;
+  }
+
+  const uiScale = Math.max(0.75, Math.min(1.25, t.baseScale));
+
+  // 1. 嵌入式凡例栏抬头点击
+  if (!overlayMode) {
+    const box = getEmbeddedLegendBox(t, uiScale, legendOpen, mapLegends[viewMode].length);
+    if (
+      screenX >= box.x &&
+      screenX <= box.x + box.w &&
+      screenY >= box.y &&
+      screenY <= box.y + box.headerH
+    ) {
+      return { kind: 'legend_toggle' };
+    }
+    if (
+      legendOpen &&
+      screenX >= box.x &&
+      screenX <= box.x + box.w &&
+      screenY >= box.y &&
+      screenY <= box.y + box.h
+    ) {
+      return null;
+    }
+  }
+
+  const [wx, wy] = screenToWorld(screenX, screenY, t);
+  const toSX = (x: number) => x * t.effScale + t.offsetX;
+  const toSY = (y: number) => y * t.effScale + t.offsetY;
+  const labelScale = Math.min(camera.zoom, 2) * t.baseScale;
+  const ls = (base: number) => base * labelScale;
+
+  // 2. 玄朔关城楼（当关已修/在建或战守视图下关址可见时可点选）
+  {
+    const wall = getGreatWallState(state);
+    const passVisible =
+      Boolean(state.frontierZones.bd_wall_pass) ||
+      wall.segments.gate.status !== 'unbuilt' ||
+      viewMode === 'war';
+    if (passVisible) {
+      const psx = toSX(XUANSHUO_PASS_POS[0]);
+      const psy = toSY(XUANSHUO_PASS_POS[1]) - ls(4);
+      const hitRx = Math.max(14, ls(15));
+      const hitRy = Math.max(14, ls(14));
+      if (Math.abs(screenX - psx) <= hitRx && Math.abs(screenY - psy) <= hitRy) {
+        return {
+          kind: 'zone',
+          zone: state.frontierZones.bd_wall_pass ?? GREAT_WALL_PASS_ZONE_TEMPLATE,
+        };
+      }
+    }
+  }
+
+  // 3. 边疆据点 / 隘口 / 南蛮峒寨（战守视图下允许点选任意域外敌境据点）
+  const zones = Object.values(state.frontierZones);
+  const pinHitR = Math.max(10, ls(9));
+  if (viewMode !== 'census') {
+    for (const z of zones) {
+      if (z.id === 'bd_wall_pass') continue;
+      const pt = ZONE_COORDS[z.id];
+      if (!pt) continue;
+      if (hasTerritory(z.id) && !isZoneReachable(state, z.id) && viewMode !== 'war') continue;
+      const dx = screenX - toSX(pt.x);
+      const dy = screenY - toSY(pt.y);
+      if (dx * dx + dy * dy <= pinHitR * pinHitR) {
+        return { kind: 'zone', zone: z };
+      }
+    }
+  }
+
+  // 4. 七道竖排椭圆道牌
+  const showDaoLabels = (focus.kind === 'all' || focus.kind === 'dao') && camera.zoom < 2.8;
+  if (showDaoCartouches && showDaoLabels) {
+    for (const daoId of Object.keys(daoOutlineMeta) as DaoId[]) {
+      const meta = daoOutlineMeta[daoId];
+      const dao = state.daos[daoId];
+      const sx = toSX(meta.ovalX);
+      const sy = toSY(meta.ovalY);
+      const rx = ls(12.5);
+      const ry = ls(Math.max(22, Array.from(dao.name).length * 8.2 + 4));
+      const nx = (screenX - sx) / rx;
+      const ny = (screenY - sy) / ry;
+      if (nx * nx + ny * ny <= 1) {
+        return { kind: 'dao', daoId };
+      }
+    }
+  }
+
+  // 5. 25 府/州/军（先 O(1) 包围盒筛选，再原生 Path2D.isPointInPath 精确判定）
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (const spec of prefectureSpecs) {
+    const b = compiled.pfBounds[spec.id];
+    if (b && !pointInBounds(wx, wy, b)) continue;
+    const p2d = compiled.pfPaths[spec.id];
+    if (p2d && ctx.isPointInPath(p2d, wx, wy)) {
+      ctx.restore();
+      return { kind: 'prefecture', pfId: spec.id, daoId: spec.daoId };
+    }
+  }
+
+  // 6. 域外两族领地拼图（战守视图开放全部域外地块点选，支持查看敌方接壤可进犯方向）
+  if (viewMode !== 'census') {
+    for (const z of zones) {
+      if (z.id === 'bd_wall_pass') continue;
+      if (!ZONE_TERRITORY_SPECS[z.id]) continue;
+      if (!isZoneReachable(state, z.id) && viewMode !== 'war') continue;
+      const b = compiled.zoneTerritoryBounds[z.id];
+      if (b && !pointInBounds(wx, wy, b)) continue;
+      const p2d = compiled.zoneTerritoryPaths[z.id];
+      if (p2d && ctx.isPointInPath(p2d, wx, wy)) {
+        ctx.restore();
+        return { kind: 'zone', zone: z };
+      }
+    }
+  }
+  ctx.restore();
+
+  return null;
+}

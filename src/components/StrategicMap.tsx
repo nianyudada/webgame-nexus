@@ -1,23 +1,64 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  Eye,
+  EyeOff,
+  Landmark,
+  RotateCcw,
+  Shield,
+  Swords,
+  X,
+} from 'lucide-react';
 import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeMorale, getQualitativeSecurity, getQualitativeArmyMorale, getShortMoraleLabel } from '../core/data/staticData';
 import { displayStationedTroops } from '../core/data/prefectureTroops';
-import { hasTerritory, isZoneInEmpire, isZoneReachable, ZONE_TERRITORY_SPECS } from '../core/data/zoneAdjacency';
 import {
   MapPt,
   ZONE_COORDS,
   fractureEdge,
+  fractureCartographicEdge,
   fractureClosedLoop,
   buildClosedPolygonFromEdges,
   buildOpenPolylineFromEdges,
-  buildZoneTerritoryPaths,
-  mapHash,
-  buildCountyCells,
 } from '../core/data/mapGeometry';
-import { DaoId, FrontierFactionId, FrontierZone, GameState } from '../core/types/game';
-import { formatSilver } from '../core/engine/economyScale';
+import { DaoId, FrontierFactionId, FrontierZone, GameState, GreatWallSegmentId } from '../core/types/game';
+import { ECONOMY_SCALE, formatSilver } from '../core/engine/economyScale';
 import { MemoTarget } from '../core/engine/memoNotes';
+import { GREAT_WALL_SEGMENTS, GREAT_WALL_SEGMENT_ORDER, getGreatWallState, greatWallStatusLabel } from '../core/engine/greatWallSystem';
+import { GUARD_INITIAL_TROOPS, guardMoraleLabel } from '../core/engine/imperialGuardSystem';
+import { localGrainBurden } from '../core/engine/supplyTransfer';
+import { tuntianDeployVetoAssessment } from '../core/engine/powerSystem';
+import { turnActionUsed } from '../core/engine/turnScope';
+import { computeTacticalSelection, TacticalNodeRef } from '../core/data/mapTacticalAdjacency';
 import { MemoBadge } from './MemoBadge';
-import { GREAT_WALL_SEGMENT_ORDER, getGreatWallState } from '../core/engine/greatWallSystem';
+import {
+  clampCamera,
+  computeCameraTransform,
+  DaoOutlineSpec,
+  focusToCamera,
+  getCompiledMapGeometry,
+  hitTestStrategicMap,
+  LegendItem,
+  MAP_MAX_ZOOM,
+  MAP_MIN_ZOOM,
+  MAP_THEMES,
+  MAP_WORLD_H,
+  MAP_WORLD_W,
+  MapCamera,
+  MapFocus,
+  MapViewMode,
+  MingMountainChain,
+  PrefectureGeoSpec,
+  PrefectureMetrics,
+  RawStaticMapGeometry,
+  renderStrategicMapCanvas,
+  RenderStrategicMapParams,
+  screenToWorld,
+} from './mapCanvasRenderer';
+
+export type { MapViewMode };
+export type MapSelectionKind = 'prefecture' | 'dao' | 'zone' | null;
 
 interface StrategicMapProps {
   state: GameState;
@@ -30,106 +71,68 @@ interface StrategicMapProps {
   onInspectOffice?: (officeId: string) => void;
   /** 2026-12-05 御览备忘角标：批注系于二级政区 */
   onOpenMemo?: (target: MemoTarget) => void;
+  /** 全屏浮层模式：仅保留纯净舆图画布，右侧信息浮层在点击选中政区/道牌/据点后浮现 */
+  overlayMode?: boolean;
+  viewMode?: MapViewMode;
+  onViewModeChange?: (mode: MapViewMode) => void;
+  selectionKind?: MapSelectionKind;
+  onClearSelection?: () => void;
+  onGoShumi?: () => void;
+  onGoDasinong?: () => void;
+  /** 战守视图实操军务回调（全部直连既有核心引擎动作） */
+  onRecruit?: (daoId: DaoId, source: 'stream' | 'cross_stream' | 'civilian', count?: number) => void;
+  onRequestTuntianDeploy?: (fromDaoId: DaoId, toDaoId: DaoId, troops: number, seasons: number) => void;
+  onDispatchReinforcement?: (siegeId: string, fromDaoId: DaoId) => void;
+  onTransferGuard?: (toGuard: boolean) => void;
+  onDrillGuard?: () => void;
+  onOrderGreatWallSegment?: (segmentId: GreatWallSegmentId) => void;
+  onOpenWarCouncil?: (
+    zoneId: string,
+    sourceDaoId: DaoId,
+    armySource: 'dao' | 'guard',
+    purpose: 'conquest' | 'punitive'
+  ) => void;
+  onOpenRecoverCouncil?: (pfId: string, sourceDaoId: DaoId) => void;
 }
 
 type Pt = MapPt;
 type RiverNode = readonly [number, number, number]; // [x, y, halfWidth]
 
-/** v2.3 舆图视图模式：总览（全要素）/ 版籍（民政县界）/ 战守（边备战线） */
-type MapViewMode = 'overview' | 'census' | 'war';
-type MapFocus =
-  | { kind: 'all' }
-  | { kind: 'dao'; daoId: DaoId }
-  | { kind: 'prefecture'; pfId: string; daoId: DaoId }
-  | { kind: 'zone'; zoneId: string };
-
-const MAP_VIEW_MODES: ReadonlyArray<{ id: MapViewMode; label: string; hint: string }> = [
-  { id: 'overview', label: '总览舆图', hint: '全要素并陈，纵览七道与三方边疆' },
-  { id: 'census', label: '版籍舆图', hint: '点选府州放大，尽览辖内县界与田赋民情' },
-  { id: 'war', label: '战守舆图', hint: '突出长城关隘、边军分防与进军战线' },
+export const MAP_VIEW_MODES: ReadonlyArray<{ id: MapViewMode; label: string; hint: string }> = [
+  { id: 'overview', label: '总览舆图', hint: '暖宣全图，纵览七道山川、政区与三方边疆' },
+  { id: 'census', label: '版籍舆图', hint: '青白粉笺行政视图，核查田亩人丁、隐漏与辖县民情' },
+  { id: 'war', label: '战守舆图', hint: '玄铁兵要视图，检视驻军城防、长城关隘并直接调兵驰援' },
 ];
 
-/** 各视图内嵌凡例项（label + 图元种类），随视图切换，避免全要素堆叠。 */
-type LegendKind = 'swatch' | 'line' | 'dot' | 'oval' | 'diamond' | 'wave' | 'mountain' | 'hatch';
-interface LegendItem { label: string; kind: LegendKind; color?: string }
+/** 各视图内嵌凡例项（label + 图元种类），随视图切换。 */
 const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
   overview: [
-    { label: '京师 / 治所', kind: 'diamond', color: '#9E2A2B' },
+    { label: '皇城 / 首府', kind: 'citadel', color: '#C68F27' },
     { label: '七道竖牌', kind: 'oval' },
     { label: '府州军界', kind: 'line', color: '#54483A' },
     { label: '江河湖海', kind: 'wave' },
-    { label: '九边长城', kind: 'line', color: '#584836' },
-    { label: '笔架叠峰', kind: 'mountain' },
-    { label: '未通之地', kind: 'swatch', color: 'rgba(120,116,104,0.18)' },
-    { label: '敌境 / 新附', kind: 'swatch', color: 'rgba(146,96,58,0.26)' },
+    { label: '已筑长城', kind: 'line', color: '#4E3E2E' },
+    { label: '峻岭山脉', kind: 'mountain' },
+    { label: '敌境 / 新附', kind: 'swatch', color: 'rgba(152,102,62,0.24)' },
   ],
   census: [
-    { label: '府州军界', kind: 'line', color: '#54483A' },
-    { label: '县级政区界', kind: 'hatch', color: '#8A6A3C' },
-    { label: '县治点', kind: 'dot', color: '#9E2A2B' },
-    { label: '附郭 / 高赋县', kind: 'dot', color: '#8A6A3C' },
-    { label: '田赋 / 民情小注', kind: 'mountain' },
-    { label: '江河湖海', kind: 'wave' },
-    { label: '本道治所', kind: 'oval' },
+    { label: '丰阜安靖', kind: 'swatch', color: '#D6E7D9' },
+    { label: '隐田较重', kind: 'swatch', color: '#EFE3C4' },
+    { label: '民心/流民告警', kind: 'swatch', color: '#EAD0C8' },
+    { label: '县级政区界', kind: 'hatch', color: '#36604C' },
+    { label: '高赋 / 预警县', kind: 'dot', color: '#9E2A2B' },
+    { label: '丁口 / 田赋小注', kind: 'mountain' },
   ],
   war: [
-    { label: '九边锯齿长城', kind: 'line', color: '#584836' },
-    { label: '玄朔关 / 隘口', kind: 'diamond', color: '#2B5B4E' },
-    { label: '边军据点', kind: 'dot', color: '#4F483E' },
-    { label: '交战 / 陷落', kind: 'dot', color: '#9E2A2B' },
-    { label: '羁縻 / 新附', kind: 'dot', color: '#2B5B4E' },
-    { label: '进军路线', kind: 'line', color: '#9E2A2B' },
-    { label: '域外未通之地', kind: 'swatch', color: 'rgba(120,116,104,0.18)' },
+    { label: '边镇固守', kind: 'swatch', color: '#C5D5CE' },
+    { label: '城防吃紧', kind: 'swatch', color: '#E0C4B8' },
+    { label: '受围 / 失陷', kind: 'swatch', color: '#CFA39E' },
+    { label: '已筑长城', kind: 'line', color: '#224438' },
+    { label: '关城 / 首府', kind: 'citadel', color: '#2C5347' },
+    { label: '我方接壤可攻', kind: 'line', color: '#B5261E' },
+    { label: '敌方接壤可犯', kind: 'line', color: '#C8471E' },
   ],
 };
-
-/**
- * v2.5 图层语义分层：宣纸底图恒显，民政 civil 与军政 military 按视图主次显隐。
- * 府州多边形始终全显作空间定位，只淡化其附属指标，避免战守视图失去坐标感。
- */
-type SemanticLayer = 'civil' | 'military';
-const LAYER_OPACITY: Record<MapViewMode, Record<SemanticLayer, number>> = {
-  overview: { civil: 1, military: 1 },
-  census: { civil: 1, military: 0.14 },
-  war: { civil: 0.14, military: 1 },
-};
-const MOUNTAIN_OPACITY: Record<MapViewMode, number> = {
-  overview: 1,
-  census: 0.45,
-  war: 0.28,
-};
-
-/** 下钻缩放补偿：zoom 为相对全域的倍率，收敛系数让文字/线宽在屏幕上保持可读。 */
-function inkCompensation(animatedVb: string): number {
-  const parts = animatedVb.split(' ').map(Number);
-  const w = parts[2] || 1080;
-  return Math.min(1, 2 / (1080 / w));
-}
-
-/** 单个视图的 SVG viewBox（下钻时放大到目标矩形，留 6% 页边）。 */
-function focusViewBox(focus: MapFocus, state: GameState): string {
-  if (focus.kind === 'all') return '0 0 1080 680';
-  if (focus.kind === 'dao') {
-    const meta = DAO_OUTLINE_META[focus.daoId];
-    if (!meta) return '0 0 1080 680';
-    const x = meta.ovalX - 118;
-    const y = meta.ovalY - 92;
-    return `${x} ${y} 236 184`;
-  }
-  if (focus.kind === 'prefecture') {
-    const spec = PREFECTURE_SPECS.find((s) => s.id === focus.pfId);
-    if (!spec) return '0 0 1080 680';
-    return `${spec.cx - 52} ${spec.cy - 42} 104 84`;
-  }
-  const coord = ZONE_COORDS[focus.zoneId];
-  if (!coord) return '0 0 1080 680';
-  return `${coord.x - 96} ${coord.y - 76} 192 152`;
-}
-
-function viewBoxCenter(vb: string): [number, number, number, number] {
-  const [x, y, w, h] = vb.split(' ').map(Number);
-  return [x, y, w, h];
-}
 
 /**
  * 复杂曲折折线变宽河道生成器：
@@ -299,6 +302,8 @@ function buildMingGreatWall(polyline: readonly Pt[]): {
   crenellationPath: string;
   wallBandPath: string;
   towers: Array<{ x: number; y: number; angle: number }>;
+  midX: number;
+  midY: number;
 } {
   const dense: Pt[] = [];
   const step = 4.6;
@@ -363,7 +368,8 @@ function buildMingGreatWall(polyline: readonly Pt[]): {
     'Z',
   ].join(' ');
 
-  return { baseLine, crenellationPath, wallBandPath, towers };
+  const midPt = dense[Math.floor(dense.length / 2)] ?? polyline[Math.floor(polyline.length / 2)] ?? [0, 0];
+  return { baseLine, crenellationPath, wallBandPath, towers, midX: midPt[0], midY: midPt[1] };
 }
 
 // ============================================================================
@@ -428,10 +434,30 @@ const T_INT: Pt = [532, 480];
 const C_SW_MID: Pt = [232, 566];
 const C_INT: Pt = [288, 448];
 
-// 东北与西南域外非大靖大陆接点
+// 东北、西北与西南域外大陆严密共边接点（消除板块间任何缝隙）
 const NE_COAST_TOP: Pt = [1012, 12];
 const NE_DIV_TOP: Pt = [838, 22];
+const BD_XR_TOP: Pt = [238, 36];
+const XR_SW_WEST: Pt = [24, 306];
 const SW_COAST_BOT: Pt = [408, 668];
+
+// 北狄草原前排四部与大靖北疆四段长城 1:1 严密对齐接点（后排王庭/夏营地退居大漠深处，不与中土直接接壤）
+const BD_TOP_1: Pt = [386, 20];
+const BD_TOP_2: Pt = [628, 24];
+const BD_E_MID: Pt = [814, 96];
+const BD_INT_W: Pt = [380, 76];
+const BD_INT_M: Pt = [492, 74];
+const BD_INT_E1: Pt = [620, 74];
+const BD_INT_E2: Pt = [644, 84];
+
+// 西戎陇右五部严格共边接点（石门三隘东缘精确锁定 H_W_N → H_W_MID → H_SW，与宣威/威远严密 1:1 共边）
+const XR_NE_MID: Pt = [212, 148];
+const XR_W_NW: Pt = [24, 126];
+const XR_W_SW: Pt = [18, 250];
+const XR_INT_NW: Pt = [92, 166];
+const XR_INT_SW: Pt = [88, 244];
+const XR_INT_NE: Pt = [154, 174];
+const XR_INT_P: Pt = [152, 246];
 
 // --- 预生成所有 3 层高曲折规范边（折线复杂程度为原先 2 倍，共享边严格零缝隙） ---
 const EDGES = {
@@ -534,46 +560,148 @@ const EDGES = {
   ci_e: fractureEdge([C_INT, [362, 466], C_T_MID], 165, 0.2, 3),
   ci_sw: fractureEdge([C_INT, [260, 506], C_SW_MID], 166, 0.2, 3),
 
-  // --- 域外非大靖大陆复杂折线多边形（东北辽海荒原 / 北狄大漠 / 西戎高原 / 西南蛮荒山原） ---
+  // --- 域外非大靖大陆严密共边折线多边形（采用尺度自适应古舆图分形，外廓与内界锯齿密度与中土七道完全一致） ---
   // 东北域外海岸线（由朔方东北角延展至图框右上，岬角海湾交错）
-  ne_coast_outer: fractureEdge(
+  ne_coast_outer: fractureCartographicEdge(
     [S_NE, [798, 144], [826, 152], [860, 120], [894, 128], [924, 92], [954, 98], [978, 56], NE_COAST_TOP],
     201,
-    0.32,
-    3
+    { roughness: 0.28, targetSegLen: 5.8 }
   ),
-  // 北狄与东北辽海荒原分界
-  ne_steppe_div: fractureEdge([S_NE, [796, 118], [834, 72], NE_DIV_TOP], 202, 0.28, 3),
+  // 北狄与东北辽海荒原共享分界（拆分为南北两段，BD_E_MID 处接夏营地与铁鹞川分界）
+  ne_steppe_div_s: fractureCartographicEdge([S_NE, [792, 126], BD_E_MID], 202, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  ne_steppe_div_n: fractureCartographicEdge([BD_E_MID, [832, 66], NE_DIV_TOP], 222, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
   // 东北辽海荒原北缘
-  ne_north_edge: fractureEdge([NE_DIV_TOP, [926, 16], NE_COAST_TOP], 203, 0.22, 3),
-  // 北狄境外大漠草原外廓（西→北→东）
-  beidi_outer: fractureEdge(
-    [H_W_N, [224, 142], [250, 92], [268, 34], [386, 20], [546, 18], [708, 22], NE_DIV_TOP],
-    204,
-    0.3,
-    3
-  ),
-  // 西戎陇右高原外廓（南→西→北）
-  xirong_outer: fractureEdge(
-    [H_SW, [146, 326], [82, 314], [24, 276], [18, 204], [24, 126], [84, 92], [166, 112], [206, 148], H_W_N],
-    205,
-    0.3,
-    3
-  ),
+  ne_north_edge: fractureCartographicEdge([NE_DIV_TOP, [896, 18], [954, 15], NE_COAST_TOP], 203, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  // 北狄与西戎共享分界（拆分为南北两段，XR_NE_MID 处接赤岭盟城与河湟部分界，严丝合缝）
+  bd_xr_div_s: fractureCartographicEdge([H_W_N, XR_NE_MID], 212, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  bd_xr_div_n: fractureCartographicEdge([XR_NE_MID, [226, 94], BD_XR_TOP], 242, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  // 北狄境外大漠草原北缘（拆分为三段，严密对接玄河源 / 狼胥山单于庭 / 夏营地）
+  beidi_north_w: fractureCartographicEdge([BD_XR_TOP, [312, 26], BD_TOP_1], 204, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  beidi_north_m: fractureCartographicEdge([BD_TOP_1, [466, 22], [546, 18], BD_TOP_2], 224, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  beidi_north_e: fractureCartographicEdge([BD_TOP_2, [708, 22], [774, 24], NE_DIV_TOP], 225, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  // 北狄六部内部共边分界（与大靖北疆顶点 J_SH_N / S_N_1 / S_N_2 一一对齐，零缝咬合）
+  bd_div_wt_w: fractureCartographicEdge([BD_TOP_1, [382, 48], BD_INT_W], 231, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  bd_div_xh_dy: fractureCartographicEdge([BD_INT_W, [374, 116], J_SH_N], 232, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  bd_div_wt_sw: fractureCartographicEdge([BD_INT_W, [436, 74], BD_INT_M], 233, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  bd_div_dy_bc: fractureCartographicEdge([BD_INT_M, [482, 98], S_N_1], 234, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  bd_div_wt_se: fractureCartographicEdge([BD_INT_M, [556, 74], BD_INT_E1], 235, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  bd_div_wt_xy: fractureCartographicEdge([BD_TOP_2, [624, 48], BD_INT_E1], 236, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  bd_div_bc_xy: fractureCartographicEdge([BD_INT_E1, [632, 79], BD_INT_E2], 237, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  bd_div_bc_ty: fractureCartographicEdge([BD_INT_E2, [626, 112], S_N_2], 238, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  bd_div_xy_ty: fractureCartographicEdge([BD_INT_E2, [730, 90], BD_E_MID], 239, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  // 西戎与西南蛮荒共享分界（自瀚宁西南角 H_SW 向西直抵 XR_SW_WEST，彻底消除楔形缝隙）
+  xr_sw_div: fractureCartographicEdge([H_SW, [144, 326], [80, 318], XR_SW_WEST], 211, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  // 西戎陇右高原西缘与北缘（拆分为三段，严密对接赤岭部 / 沙州部 / 赤岭盟城）
+  xr_west_s: fractureCartographicEdge([XR_SW_WEST, XR_W_SW], 205, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  xr_west_m: fractureCartographicEdge([XR_W_SW, [18, 196], XR_W_NW], 245, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  xr_west_n: fractureCartographicEdge([XR_W_NW, [84, 82], [164, 58], BD_XR_TOP], 246, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  // 西戎五部内部严格共边分界（石门三隘与宣威/威远西界 H_W_N → H_W_MID → H_SW 精确对齐）
+  xr_div_sz_cc: fractureCartographicEdge([XR_W_NW, [58, 146], XR_INT_NW], 251, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  xr_div_sz_hh: fractureCartographicEdge([XR_INT_NW, [90, 206], XR_INT_SW], 252, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  xr_div_sz_ct: fractureCartographicEdge([XR_W_SW, [52, 248], XR_INT_SW], 253, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  xr_div_cc_hh_w: fractureCartographicEdge([XR_INT_NW, [122, 170], XR_INT_NE], 254, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  xr_div_cc_hh_e: fractureCartographicEdge([XR_INT_NE, [182, 160], XR_NE_MID], 255, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  xr_div_hh_ct: fractureCartographicEdge([XR_INT_SW, [120, 246], XR_INT_P], 256, {
+    roughness: 0.25,
+    targetSegLen: 5.8,
+  }),
+  xr_div_hh_ps: fractureCartographicEdge([H_W_N, [168, 200], XR_INT_P], 257, {
+    roughness: 0.22,
+    targetSegLen: 5.8,
+  }),
+  xr_div_ct_ps: fractureCartographicEdge([XR_INT_P, [166, 286], H_SW], 258, {
+    roughness: 0.22,
+    targetSegLen: 5.8,
+  }),
   // 南溟海西岸（承平/泰宁交界南延至底框的复杂半岛海岸线）
-  sw_sea_coast: fractureEdge(
+  sw_sea_coast: fractureCartographicEdge(
     [C_T_S, [414, 598], [428, 622], [404, 646], SW_COAST_BOT],
     206,
-    0.32,
-    3
+    { roughness: 0.28, targetSegLen: 5.8 }
   ),
-  // 西南蛮荒山原外廓（承平西南疆向外延伸的复杂多边形大陆板块）
-  sw_wild_outer: fractureEdge(
+  // 西南蛮荒山原外廓（自 XR_SW_WEST 沿西缘南下至 SW_COAST_BOT）
+  sw_wild_outer: fractureCartographicEdge(
     [
-      H_SW,
-      [142, 328],
-      [76, 324],
-      [26, 364],
+      XR_SW_WEST,
+      [24, 364],
       [34, 434],
       [20, 502],
       [48, 568],
@@ -584,25 +712,24 @@ const EDGES = {
       SW_COAST_BOT,
     ],
     207,
-    0.32,
-    3
+    { roughness: 0.26, targetSegLen: 5.8 }
   ),
-  // 西南蛮荒内部山岭折线分区（增强西南非地图区域多边形层次）
-  sw_wild_ridge_a: fractureEdge([[26, 480], [92, 466], [148, 452]], 208, 0.28, 3),
-  sw_wild_ridge_b: fractureEdge([[174, 656], [204, 610], C_SW_MID], 209, 0.28, 3),
-  // 东北荒原内部折线分区
-  ne_wild_ridge: fractureEdge([[834, 72], [898, 64], [954, 98]], 210, 0.28, 3),
+  // 西南蛮荒与东北荒原内部山川区划折线（与府州边界一脉相承）
+  sw_wild_ridge_a: fractureCartographicEdge([[30, 468], [92, 462], [148, 452]], 208, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  sw_wild_ridge_b: fractureCartographicEdge([[174, 656], [204, 610], C_SW_MID], 209, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
+  ne_wild_ridge: fractureCartographicEdge([[832, 66], [898, 64], [954, 98]], 210, {
+    roughness: 0.26,
+    targetSegLen: 5.8,
+  }),
 };
 
 // --- 25 个二级地块（府 / 州 / 军）几何与严格错开的竖排标签中心 ---
-interface PrefectureGeoSpec {
-  id: string;
-  daoId: DaoId;
-  edges: Array<{ pts: readonly Pt[]; reverse?: boolean }>;
-  cx: number;
-  cy: number;
-  tint: string;
-}
 
 const PREFECTURE_SPECS: PrefectureGeoSpec[] = [
   // 瀚宁道 (3)
@@ -900,14 +1027,7 @@ const PREFECTURE_SPECS: PrefectureGeoSpec[] = [
 ];
 
 // --- 七道外廓与错位竖排椭圆道牌位置 ---
-const DAO_OUTLINE_META: Record<
-  DaoId,
-  {
-    edges: Array<{ pts: readonly Pt[]; reverse?: boolean }>;
-    ovalX: number;
-    ovalY: number;
-  }
-> = {
+const DAO_OUTLINE_META: Record<DaoId, DaoOutlineSpec> = {
   hanning: {
     edges: [
       { pts: EDGES.hw_s },
@@ -1100,11 +1220,6 @@ const WATER_LABELS: Array<{ name: string; x: number; y: number; size?: number }>
 // ============================================================================
 // 明代“笔架叠峰 / 披麻皴”低对比度山脉群（山名全部竖排且错开文字区）
 // ============================================================================
-interface MingMountainChain {
-  name?: string;
-  labelPos?: Pt;
-  peaks: Array<{ x: number; y: number; w: number; h: number }>;
-}
 
 const MING_MOUNTAIN_CHAINS: MingMountainChain[] = [
   {
@@ -1242,214 +1357,263 @@ const MING_MOUNTAIN_CHAINS: MingMountainChain[] = [
 // 三方异族据点与南蛮四大峒坐标及竖排标签错位方向（1080 x 680）
 // 据点像素锚点已迁出至 core/data/mapGeometry.ts（ZONE_COORDS），与领地拼图种子共用同一份坐标。
 
-/**
- * 通用古地图竖排文字组件（逐字精确纵排，支持柔和宣纸护边确保压线亦清晰）
- */
-function VerticalText({
-  x,
-  y,
-  text,
-  fontSize = 9.5,
-  step,
-  fill = '#2B241C',
-  fontWeight = '500',
-  italic = false,
-  halo = false,
-  anchorTop = false,
-}: {
-  x: number;
-  y: number;
-  text: string;
-  fontSize?: number;
-  step?: number;
-  fill?: string;
-  fontWeight?: string | number;
-  italic?: boolean;
-  halo?: boolean;
-  anchorTop?: boolean;
-}) {
-  const chars = Array.from(text);
-  const charStep = step ?? fontSize + 1.4;
-  const startY = anchorTop
-    ? y + fontSize * 0.85
-    : y - ((chars.length - 1) * charStep) / 2 + fontSize * 0.36;
+let cachedStaticMapGeometry: RawStaticMapGeometry | null = null;
 
-  return (
-    <g>
-      {chars.map((ch, idx) => (
-        <text
-          key={idx}
-          x={x}
-          y={startY + idx * charStep}
-          textAnchor="middle"
-          fontSize={fontSize}
-          fontWeight={fontWeight}
-          fill={fill}
-          className={`font-serif ${italic ? 'italic' : ''}`}
-          style={
-            halo
-              ? {
-                  paintOrder: 'stroke',
-                  stroke: 'rgba(245, 238, 222, 0.78)',
-                  strokeWidth: 2.2,
-                  strokeLinejoin: 'round',
-                }
-              : undefined
-          }
-        >
-          {ch}
-        </text>
-      ))}
-    </g>
+/** 模块级惰性单例缓存：3 层分形多边形、Voronoi 域外领地、曲折河道与明代锯齿长城仅首次打开计算一次 */
+function getStaticMapGeometry(): RawStaticMapGeometry {
+  if (cachedStaticMapGeometry) return cachedStaticMapGeometry;
+
+  const pfPaths: Record<string, string> = {};
+  PREFECTURE_SPECS.forEach((spec) => {
+    pfPaths[spec.id] = buildClosedPolygonFromEdges(spec.edges);
+  });
+
+  const daoPaths = {} as Record<DaoId, string>;
+  (Object.keys(DAO_OUTLINE_META) as DaoId[]).forEach((id) => {
+    daoPaths[id] = buildClosedPolygonFromEdges(DAO_OUTLINE_META[id].edges);
+  });
+
+  const seaCoastFull = buildOpenPolylineFromEdges([
+    { pts: EDGES.ne_coast_outer, reverse: true },
+    { pts: EDGES.se_coast },
+    { pts: EDGES.qc_n },
+    { pts: EDGES.cang_mouth_n },
+    { pts: EDGES.cang_mouth_s },
+    { pts: EDGES.qc_pen },
+    { pts: EDGES.qc_s },
+    { pts: EDGES.lan_mouth_n },
+    { pts: EDGES.lan_mouth_s },
+    { pts: EDGES.xc_n },
+    { pts: EDGES.xc_s },
+    { pts: EDGES.ts_e },
+    { pts: EDGES.ts_w },
+    { pts: EDGES.sw_sea_coast },
+  ]);
+  const seaPath = `${seaCoastFull} L ${SW_COAST_BOT[0]} 680 L 1080 680 L 1080 0 L ${NE_COAST_TOP[0]} 0 Z`;
+
+  const coastNorthOfCang = buildOpenPolylineFromEdges([
+    { pts: EDGES.ne_coast_outer, reverse: true },
+    { pts: EDGES.se_coast },
+    { pts: EDGES.qc_n },
+  ]);
+  const coastBetweenMouths = buildOpenPolylineFromEdges([{ pts: EDGES.qc_pen }, { pts: EDGES.qc_s }]);
+  const coastSouthOfLan = buildOpenPolylineFromEdges([
+    { pts: EDGES.xc_n },
+    { pts: EDGES.xc_s },
+    { pts: EDGES.ts_e },
+    { pts: EDGES.ts_w },
+    { pts: EDGES.sw_sea_coast },
+  ]);
+
+  const beidiEdges: Array<{ pts: readonly MapPt[]; reverse?: boolean }> = [
+    { pts: EDGES.bd_xr_div_s },
+    { pts: EDGES.bd_xr_div_n },
+    { pts: EDGES.beidi_north_w },
+    { pts: EDGES.beidi_north_m },
+    { pts: EDGES.beidi_north_e },
+    { pts: EDGES.ne_steppe_div_n, reverse: true },
+    { pts: EDGES.ne_steppe_div_s, reverse: true },
+    { pts: EDGES.sn_e, reverse: true },
+    { pts: EDGES.sn_m, reverse: true },
+    { pts: EDGES.sn_w, reverse: true },
+    { pts: EDGES.hn_e, reverse: true },
+    { pts: EDGES.hn_w, reverse: true },
+  ];
+  const beidiPath = buildClosedPolygonFromEdges(beidiEdges);
+
+  const neWildPath = buildClosedPolygonFromEdges([
+    { pts: EDGES.ne_steppe_div_s },
+    { pts: EDGES.ne_steppe_div_n },
+    { pts: EDGES.ne_north_edge },
+    { pts: EDGES.ne_coast_outer, reverse: true },
+  ]);
+
+  const xirongEdges: Array<{ pts: readonly MapPt[]; reverse?: boolean }> = [
+    { pts: EDGES.xr_sw_div },
+    { pts: EDGES.xr_west_s },
+    { pts: EDGES.xr_west_m },
+    { pts: EDGES.xr_west_n },
+    { pts: EDGES.bd_xr_div_n, reverse: true },
+    { pts: EDGES.bd_xr_div_s, reverse: true },
+    { pts: EDGES.hw_n, reverse: true },
+    { pts: EDGES.hw_s, reverse: true },
+  ];
+  const xirongPath = buildClosedPolygonFromEdges(xirongEdges);
+
+  const swWildPath = buildClosedPolygonFromEdges([
+    { pts: EDGES.xr_sw_div },
+    { pts: EDGES.sw_wild_outer },
+    { pts: EDGES.sw_sea_coast, reverse: true },
+    { pts: EDGES.c_sw_e },
+    { pts: EDGES.c_sw_w },
+  ]);
+
+  const swRidgeLines = [
+    buildOpenPolylineFromEdges([{ pts: EDGES.sw_wild_ridge_a }]),
+    buildOpenPolylineFromEdges([{ pts: EDGES.sw_wild_ridge_b }]),
+    buildOpenPolylineFromEdges([{ pts: EDGES.ne_wild_ridge }]),
+  ];
+
+  // 北狄六部采用与大靖北疆府州 / 长城四段严格 1:1 共边咬合的多边形（前排四部一一对应四段长城，后排二部不直接接壤中土）
+  const beidiTerritoryPaths: Record<string, string> = {
+    bd_xuanheyuan: buildClosedPolygonFromEdges([
+      { pts: EDGES.bd_xr_div_s },
+      { pts: EDGES.bd_xr_div_n },
+      { pts: EDGES.beidi_north_w },
+      { pts: EDGES.bd_div_wt_w },
+      { pts: EDGES.bd_div_xh_dy },
+      { pts: EDGES.hn_e, reverse: true },
+      { pts: EDGES.hn_w, reverse: true },
+    ]),
+    bd_dongying: buildClosedPolygonFromEdges([
+      { pts: EDGES.bd_div_xh_dy, reverse: true },
+      { pts: EDGES.bd_div_wt_sw },
+      { pts: EDGES.bd_div_dy_bc },
+      { pts: EDGES.sn_w, reverse: true },
+    ]),
+    bd_baicaoyuan: buildClosedPolygonFromEdges([
+      { pts: EDGES.bd_div_dy_bc, reverse: true },
+      { pts: EDGES.bd_div_wt_se },
+      { pts: EDGES.bd_div_bc_xy },
+      { pts: EDGES.bd_div_bc_ty },
+      { pts: EDGES.sn_m, reverse: true },
+    ]),
+    bd_tieyaochuan: buildClosedPolygonFromEdges([
+      { pts: EDGES.bd_div_bc_ty, reverse: true },
+      { pts: EDGES.bd_div_xy_ty },
+      { pts: EDGES.ne_steppe_div_s, reverse: true },
+      { pts: EDGES.sn_e, reverse: true },
+    ]),
+    bd_wangting: buildClosedPolygonFromEdges([
+      { pts: EDGES.bd_div_wt_w, reverse: true },
+      { pts: EDGES.beidi_north_m },
+      { pts: EDGES.bd_div_wt_xy },
+      { pts: EDGES.bd_div_wt_se, reverse: true },
+      { pts: EDGES.bd_div_wt_sw, reverse: true },
+    ]),
+    bd_xiaying: buildClosedPolygonFromEdges([
+      { pts: EDGES.bd_div_wt_xy, reverse: true },
+      { pts: EDGES.beidi_north_e },
+      { pts: EDGES.ne_steppe_div_n, reverse: true },
+      { pts: EDGES.bd_div_xy_ty, reverse: true },
+      { pts: EDGES.bd_div_bc_xy, reverse: true },
+    ]),
+  };
+
+  // 西戎五部同样采用严格共边多边形：石门三隘东缘精确咬合宣威/威远西界（EDGES.hw_n + EDGES.hw_s），不越界外溢
+  const xirongTerritoryPaths: Record<string, string> = {
+    xr_chiling_city: buildClosedPolygonFromEdges([
+      { pts: EDGES.xr_west_n },
+      { pts: EDGES.bd_xr_div_n, reverse: true },
+      { pts: EDGES.xr_div_cc_hh_e, reverse: true },
+      { pts: EDGES.xr_div_cc_hh_w, reverse: true },
+      { pts: EDGES.xr_div_sz_cc, reverse: true },
+    ]),
+    xr_shazhou: buildClosedPolygonFromEdges([
+      { pts: EDGES.xr_west_m },
+      { pts: EDGES.xr_div_sz_cc },
+      { pts: EDGES.xr_div_sz_hh },
+      { pts: EDGES.xr_div_sz_ct, reverse: true },
+    ]),
+    xr_hehuang: buildClosedPolygonFromEdges([
+      { pts: EDGES.xr_div_sz_hh, reverse: true },
+      { pts: EDGES.xr_div_cc_hh_w },
+      { pts: EDGES.xr_div_cc_hh_e },
+      { pts: EDGES.bd_xr_div_s, reverse: true },
+      { pts: EDGES.xr_div_hh_ps },
+      { pts: EDGES.xr_div_hh_ct, reverse: true },
+    ]),
+    xr_chiling_tribe: buildClosedPolygonFromEdges([
+      { pts: EDGES.xr_west_s },
+      { pts: EDGES.xr_div_sz_ct },
+      { pts: EDGES.xr_div_hh_ct },
+      { pts: EDGES.xr_div_ct_ps },
+      { pts: EDGES.xr_sw_div },
+    ]),
+    xr_passes: buildClosedPolygonFromEdges([
+      { pts: EDGES.xr_div_hh_ps, reverse: true },
+      { pts: EDGES.hw_n, reverse: true },
+      { pts: EDGES.hw_s, reverse: true },
+      { pts: EDGES.xr_div_ct_ps, reverse: true },
+    ]),
+  };
+  const zoneTerritoryPaths: Record<string, string> = {
+    ...xirongTerritoryPaths,
+    ...beidiTerritoryPaths,
+  };
+
+  const islands = [
+    fractureClosedLoop([[958, 224], [976, 214], [988, 226], [980, 240], [960, 238]], 301, 0.25, 2),
+    fractureClosedLoop([[924, 326], [944, 316], [958, 330], [948, 348], [926, 342]], 302, 0.25, 2),
+    fractureClosedLoop([[906, 444], [924, 434], [936, 448], [924, 464], [906, 458]], 303, 0.25, 2),
+    fractureClosedLoop([[848, 538], [872, 526], [886, 544], [870, 562], [846, 552]], 304, 0.25, 2),
+    fractureClosedLoop([[942, 146], [958, 138], [970, 150], [960, 162], [944, 158]], 305, 0.25, 2),
+  ];
+
+  const yunzeLakePath = fractureClosedLoop(
+    [[546, 452], [574, 440], [600, 452], [608, 468], [588, 484], [556, 482], [538, 466]],
+    311,
+    0.22,
+    3
   );
-}
-
-function MingMountainGroup({ chain }: { chain: MingMountainChain }) {
-  return (
-    <g className="pointer-events-none">
-      {chain.peaks.map((pk, idx) => {
-        const hw = pk.w / 2;
-        const baseY = pk.y + pk.h * 0.34;
-        const topY = pk.y - pk.h * 0.72;
-        const shLY = pk.y - pk.h * 0.24;
-        const shRY = pk.y - pk.h * 0.18;
-        const silhouette = [
-          `M ${(pk.x - hw).toFixed(1)} ${baseY.toFixed(1)}`,
-          `C ${(pk.x - hw * 0.82).toFixed(1)} ${(shLY + 2).toFixed(1)}, ${(pk.x - hw * 0.56).toFixed(1)} ${shLY.toFixed(1)}, ${(pk.x - hw * 0.42).toFixed(1)} ${(shLY + 3).toFixed(1)}`,
-          `C ${(pk.x - hw * 0.22).toFixed(1)} ${(topY + pk.h * 0.36).toFixed(1)}, ${(pk.x - hw * 0.12).toFixed(1)} ${topY.toFixed(1)}, ${pk.x.toFixed(1)} ${topY.toFixed(1)}`,
-          `C ${(pk.x + hw * 0.14).toFixed(1)} ${topY.toFixed(1)}, ${(pk.x + hw * 0.24).toFixed(1)} ${(topY + pk.h * 0.4).toFixed(1)}, ${(pk.x + hw * 0.44).toFixed(1)} ${(shRY + 2).toFixed(1)}`,
-          `C ${(pk.x + hw * 0.62).toFixed(1)} ${shRY.toFixed(1)}, ${(pk.x + hw * 0.84).toFixed(1)} ${(shRY + 3).toFixed(1)}, ${(pk.x + hw).toFixed(1)} ${baseY.toFixed(1)}`,
-        ].join(' ');
-
-        return (
-          <g key={idx}>
-            <path d={`${silhouette} Z`} fill="rgba(124, 122, 98, 0.10)" />
-            <path
-              d={`M ${pk.x.toFixed(1)} ${topY.toFixed(1)} Q ${(pk.x + hw * 0.12).toFixed(1)} ${(pk.y + 1).toFixed(1)} ${(pk.x + hw * 0.18).toFixed(1)} ${baseY.toFixed(1)} L ${(pk.x + hw).toFixed(1)} ${baseY.toFixed(1)} C ${(pk.x + hw * 0.84).toFixed(1)} ${(shRY + 3).toFixed(1)}, ${(pk.x + hw * 0.62).toFixed(1)} ${shRY.toFixed(1)}, ${(pk.x + hw * 0.44).toFixed(1)} ${(shRY + 2).toFixed(1)} C ${(pk.x + hw * 0.24).toFixed(1)} ${(topY + pk.h * 0.4).toFixed(1)}, ${(pk.x + hw * 0.14).toFixed(1)} ${topY.toFixed(1)}, ${pk.x.toFixed(1)} ${topY.toFixed(1)} Z`}
-              fill="rgba(104, 94, 76, 0.08)"
-            />
-            <path
-              d={silhouette}
-              fill="none"
-              stroke="rgba(98, 86, 68, 0.24)"
-              strokeWidth="0.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d={`M ${pk.x.toFixed(1)} ${(topY + 1.5).toFixed(1)} Q ${(pk.x + hw * 0.1).toFixed(1)} ${(pk.y + 1).toFixed(1)} ${(pk.x + hw * 0.16).toFixed(1)} ${baseY.toFixed(1)} M ${(pk.x - hw * 0.46).toFixed(1)} ${(shLY + 3).toFixed(1)} Q ${(pk.x - hw * 0.36).toFixed(1)} ${(pk.y + 2).toFixed(1)} ${(pk.x - hw * 0.32).toFixed(1)} ${baseY.toFixed(1)} M ${(pk.x + hw * 0.48).toFixed(1)} ${(shRY + 3).toFixed(1)} Q ${(pk.x + hw * 0.56).toFixed(1)} ${(pk.y + 2).toFixed(1)} ${(pk.x + hw * 0.6).toFixed(1)} ${baseY.toFixed(1)}`}
-              fill="none"
-              stroke="rgba(98, 86, 68, 0.15)"
-              strokeWidth="0.55"
-              strokeLinecap="round"
-            />
-          </g>
-        );
-      })}
-      {chain.name && chain.labelPos && (
-        <VerticalText
-          x={chain.labelPos[0]}
-          y={chain.labelPos[1]}
-          text={chain.name}
-          fontSize={8.5}
-          step={9.6}
-          fill="rgba(92, 80, 62, 0.56)"
-          halo
-        />
-      )}
-    </g>
+  const yunhuLakePath = fractureClosedLoop(
+    [[736, 386], [762, 382], [782, 396], [776, 412], [750, 414], [732, 402]],
+    312,
+    0.22,
+    3
   );
-}
+  const sourcePools = [
+    fractureClosedLoop([[76, 232], [86, 226], [94, 234], [88, 242], [78, 240]], 313, 0.22, 2),
+    fractureClosedLoop([[88, 242], [98, 236], [104, 242], [98, 250], [88, 248]], 314, 0.22, 2),
+    fractureClosedLoop([[84, 222], [94, 218], [100, 224], [94, 230], [86, 228]], 315, 0.22, 2),
+  ];
 
-/**
- * 明代竖排椭圆框道名牌
- */
-function VerticalOvalCartouche({
-  x,
-  y,
-  name,
-  isCapitalDao,
-  isSelected,
-  scale = 1,
-}: {
-  x: number;
-  y: number;
-  name: string;
-  isCapitalDao: boolean;
-  isSelected: boolean;
-  scale?: number;
-}) {
-  const chars = Array.from(name);
-  const ry = (Math.max(22, chars.length * 8.2 + 3)) * scale;
-  const rx = 11.5 * scale;
-  const strokeColor = isSelected ? '#9E2A2B' : isCapitalDao ? '#8E2F2B' : '#4C4236';
-  const textColor = isSelected ? '#9E2A2B' : isCapitalDao ? '#8E2F2B' : '#1F1C18';
-  const charStep = 13 * scale;
-  const startY = y - ((chars.length - 1) * charStep) / 2 + 4 * scale;
+  // 北境长城四段分别生成独立几何：未筑不显，随工程逐段告成渐次连绵北疆
+  const greatWallSegments: RawStaticMapGeometry['greatWallSegments'] = {
+    east: buildMingGreatWall(EDGES.sn_e),
+    middle: buildMingGreatWall(EDGES.sn_m),
+    west: buildMingGreatWall([...EDGES.hn_w, ...EDGES.hn_e.slice(1)]),
+    gate: buildMingGreatWall(EDGES.sn_w),
+  };
 
-  return (
-    <g>
-      <ellipse
-        cx={x}
-        cy={y}
-        rx={rx}
-        ry={ry}
-        fill={isSelected ? '#FCF5EC' : '#FAF5E8'}
-        stroke={strokeColor}
-        strokeWidth={(isSelected ? 1.65 : isCapitalDao ? 1.3 : 1.05) * scale}
-      />
-      {(isCapitalDao || isSelected) && (
-        <ellipse
-          cx={x}
-          cy={y}
-          rx={rx - 2.1 * scale}
-          ry={ry - 2.3 * scale}
-          fill="none"
-          stroke={strokeColor}
-          strokeWidth={0.55 * scale}
-          strokeOpacity="0.72"
-        />
-      )}
-      {chars.map((ch, idx) => (
-        <text
-          key={idx}
-          x={x}
-          y={startY + idx * charStep}
-          textAnchor="middle"
-          fontSize={11 * scale}
-          fontWeight="700"
-          fill={textColor}
-          className="font-serif"
-        >
-          {ch}
-        </text>
-      ))}
-    </g>
-  );
-}
+  const canghe = buildJaggedRiverRibbon(CANGHE_NODES, 401, {
+    roughness: 0.17,
+    iterations: 3,
+    snapMouthLeft: M_CANG_N,
+    snapMouthRight: M_CANG_S,
+    seaBlendExtend: 14,
+  });
+  const luoshui = buildJaggedRiverRibbon(LUOSHUI_NODES, 402, { roughness: 0.16, iterations: 3 });
+  const lanjiang = buildJaggedRiverRibbon(LANJIANG_NODES, 403, {
+    roughness: 0.17,
+    iterations: 3,
+    snapMouthLeft: M_LAN_N,
+    snapMouthRight: M_LAN_S,
+    seaBlendExtend: 14,
+  });
+  const jiashui = buildJaggedRiverRibbon(JIASHUI_NODES, 404, { roughness: 0.16, iterations: 3 });
+  const xiangshui = buildJaggedRiverRibbon(XIANGSHUI_NODES, 405, { roughness: 0.16, iterations: 3 });
+  const xuanhe = buildJaggedRiverRibbon(XUANHE_NODES, 406, { roughness: 0.18, iterations: 3 });
 
-interface PrefectureMetrics {
-  id: string;
-  name: string;
-  type: string;
-  daoId: DaoId;
-  isMilitaryZone: boolean;
-  countyCount: number;
-  taxTotal: number;
-  avgMorale: number;
-  avgSecurity: number;
-  avgHiddenPct: number;
-  refugees: number;
-  garrisonShare: number;
-  armyMorale: number;
-  fortification: number;
-  statRow1Label: string;
-  statRow1Val: string;
-  statRow2Label: string;
-  statRow2Val: string;
-  alertLow: boolean;
-  occupiedBy?: FrontierFactionId | null;
-  isSeat: boolean;
+  cachedStaticMapGeometry = {
+    pfPaths,
+    daoPaths,
+    seaPath,
+    coastSegments: [coastNorthOfCang, coastBetweenMouths, coastSouthOfLan],
+    beidiPath,
+    neWildPath,
+    xirongPath,
+    swWildPath,
+    swRidgeLines,
+    zoneTerritoryPaths,
+    islands,
+    yunzeLakePath,
+    yunhuLakePath,
+    sourcePools,
+    greatWallSegments,
+    rivers: [canghe, luoshui, lanjiang, jiashui, xiangshui, xuanhe],
+  };
+  return cachedStaticMapGeometry;
 }
 
 export const StrategicMap: React.FC<StrategicMapProps> = ({
@@ -1462,100 +1626,63 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   onSelectZone,
   onInspectOffice,
   onOpenMemo,
+  overlayMode = false,
+  viewMode: controlledViewMode,
+  onViewModeChange,
+  selectionKind = null,
+  onClearSelection,
+  onGoShumi,
+  onGoDasinong,
+  onRecruit,
+  onRequestTuntianDeploy,
+  onDispatchReinforcement,
+  onTransferGuard,
+  onDrillGuard,
+  onOrderGreatWallSegment,
+  onOpenWarCouncil,
+  onOpenRecoverCouncil,
 }) => {
   const [hoveredPfId, setHoveredPfId] = useState<string | null>(null);
   const [localSelectedPfId, setLocalSelectedPfId] = useState<string | null>(null);
+  const [internalSelectionKind, setInternalSelectionKind] = useState<MapSelectionKind>(null);
   const [showDaoCartouches, setShowDaoCartouches] = useState<boolean>(true);
-  // v2.3 视图与下钻
-  const [viewMode, setViewMode] = useState<MapViewMode>('overview');
+  // v2.3 视图与下钻（支持外部受控切换，供全屏舆图浮层左侧悬浮菜单复用）
+  const [internalViewMode, setInternalViewMode] = useState<MapViewMode>('overview');
+  const viewMode = controlledViewMode ?? internalViewMode;
+  const effectiveSelectionKind = overlayMode ? selectionKind : (selectionKind ?? internalSelectionKind);
   const [focus, setFocus] = useState<MapFocus>({ kind: 'all' });
   const [legendOpen, setLegendOpen] = useState<boolean>(true);
-  const [animatedVb, setAnimatedVb] = useState<string>('0 0 1080 680');
-  const vbAnimRef = useRef<number | null>(null);
+  const [overlayLegendOpen, setOverlayLegendOpen] = useState<boolean>(false);
+  const [isZoomed, setIsZoomed] = useState<boolean>(false);
 
-  // v2.5：视图分层与下钻字号补偿。ink 随 viewBox 动画连续收敛，避免放大后文字爆量。
-  const layerOpacity = LAYER_OPACITY[viewMode];
-  const mountainOpacity = MOUNTAIN_OPACITY[viewMode];
-  const ink = inkCompensation(animatedVb);
-  const fs = (base: number) => Number((base * ink).toFixed(2));
-  const vbOrigin = animatedVb.split(' ').map(Number);
-  // v2.5：分级标签——下钻后只留该层级该看的注记，不再把全域标签硬塞进局部视野。
-  const showStatLabels = focus.kind === 'all' || focus.kind === 'dao';
-  const showWaterLabels = focus.kind === 'all';
-  const showZoneLabels = focus.kind === 'all' || focus.kind === 'zone';
-  const showDaoLabels = focus.kind === 'all' || focus.kind === 'dao';
-  const vbFromRef = useRef<string>('0 0 1080 680');
+  const canvasContainerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const canvasSizeRef = useRef<{ w: number; h: number; dpr: number }>({ w: MAP_WORLD_W, h: MAP_WORLD_H, dpr: 1 });
+  const cameraRef = useRef<MapCamera>({ cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 });
+  const hoveredPfRef = useRef<string | null>(null);
+  const animRafRef = useRef<number | null>(null);
+  const paintRafRef = useRef<number | null>(null);
+  const tacticalAnimRafRef = useRef<number | null>(null);
+  const tacticalAnimTimeRef = useRef<number>(0);
+  const dragRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    moved: boolean;
+  } | null>(null);
+  const prevControlledViewModeRef = useRef<MapViewMode | undefined>(controlledViewMode);
 
-  const targetVb = focusViewBox(focus, state);
-  useEffect(() => {
-    if (vbAnimRef.current !== null) window.clearTimeout(vbAnimRef.current);
-    const from = vbFromRef.current;
-    const [ax, ay, aw, ah] = viewBoxCenter(from);
-    const [bx, by, bw, bh] = viewBoxCenter(targetVb);
-    if (from === targetVb) {
-      setAnimatedVb(targetVb);
-      return;
-    }
-    const started = performance.now();
-    const duration = 280;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - started) / duration);
-      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const v = [ax + (bx - ax) * e, ay + (by - ay) * e, aw + (bw - aw) * e, ah + (bh - ah) * e]
-        .map((n) => Number(n.toFixed(2)))
-        .join(' ');
-      setAnimatedVb(v);
-      if (t < 1) vbAnimRef.current = window.setTimeout(() => tick(performance.now()), 16);
-      else vbFromRef.current = targetVb;
-    };
-    vbAnimRef.current = window.setTimeout(() => tick(performance.now()), 16);
-    return () => {
-      if (vbAnimRef.current !== null) window.clearTimeout(vbAnimRef.current);
-    };
-  }, [targetVb]);
+  const activePfId = overlayMode ? (selectedPrefectureId ?? null) : (selectedPrefectureId ?? localSelectedPfId);
+  const inspectedPfId = overlayMode ? activePfId : (hoveredPfId ?? activePfId);
 
-  // v2.3 完整县界：按府切分共享边县界，仅在版籍视图府级放大时绘制。
-  const countyGeometry = useMemo(() => {
-    const grouped: Record<string, typeof state.counties[string][]> = {};
-    Object.values(state.counties).forEach((c) => {
-      (grouped[c.prefectureId] ||= []).push(c);
-    });
-    const result: Record<string, Array<{ id: string; name: string; tax: number; type: string; path: string; cx: number; cy: number }>> = {};
-    PREFECTURE_SPECS.forEach((spec) => {
-      const cs = grouped[spec.id] ?? [];
-      if (cs.length === 0) return;
-      const ids = cs.map((c) => c.id);
-      const { paths, anchors } = buildCountyCells(
-        spec.edges,
-        ids,
-        mapHash(`county_${spec.id}`),
-        (pts, seed) => fractureEdge(pts, seed, 0.12, 2)
-      );
-      result[spec.id] = cs.map((c) => {
-        const anchor = anchors[c.id] ?? [spec.cx, spec.cy];
-        return {
-          id: c.id,
-          name: c.name,
-          tax: c.taxBase,
-          type: c.type,
-          path: paths[c.id] ?? '',
-          cx: anchor[0],
-          cy: anchor[1],
-        };
-      });
-    });
-    return result;
-  }, [state.counties]);
-
-  const activePfId = selectedPrefectureId ?? localSelectedPfId;
-  const inspectedPfId = hoveredPfId ?? activePfId;
-  const zones = Object.values(state.frontierZones);
-  const wall = getGreatWallState(state);
-
-  // 计算 25 个二级地块（府 / 州 / 军）的实时数值指标
+  // 计算 25 个二级地块（府 / 州 / 军）的实时行政与军事指标
   const prefectureMetrics = useMemo(() => {
     const map: Record<string, PrefectureMetrics> = {};
     const counties = Object.values(state.counties);
+    const activeSieges = state.sieges ?? [];
 
     const daoMilCounts: Record<string, number> = {};
     const daoPfCounts: Record<string, number> = {};
@@ -1573,17 +1700,29 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       const subCounties = counties.filter((c) => c.prefectureId === pf.id);
       const count = subCounties.length || 1;
       const taxTotal = subCounties.reduce((s, c) => s + c.taxBase, 0);
+      const registeredPopTotal = subCounties.reduce(
+        (s, c) => s + (c.registeredPop ?? Math.round(c.taxBase * 12)),
+        0
+      );
       const avgMorale = Math.round(subCounties.reduce((s, c) => s + c.morale, 0) / count);
       const avgSecurity = Math.round(subCounties.reduce((s, c) => s + c.security, 0) / count);
       const avgHiddenPct = Math.round(
         (subCounties.reduce((s, c) => s + c.hiddenLandRate, 0) / count) * 100
       );
+      const avgHiddenPopPct = Math.round(
+        (subCounties.reduce((s, c) => s + (c.hiddenPopRate ?? 0), 0) / count) * 100
+      );
+      const avgCommerce = Math.round(
+        subCounties.reduce((s, c) => s + (c.commerce ?? 0), 0) / count
+      );
+      const totalArrears = subCounties.reduce((s, c) => s + (c.taxArrears ?? 0), 0);
       const refugees = subCounties.reduce((s, c) => s + c.refugees, 0);
 
       const milCount = daoMilCounts[pf.daoId] ?? 0;
       const pfCount = daoPfCounts[pf.daoId] ?? 1;
-      // 2026-12-11：分防兵额按道兵额派生显示，兵籍归道、分驻州府（旧档缺字段时仍走旧公式）
       const garrisonShare = displayStationedTroops(pf, dao, milCount, pfCount);
+      const underSiege = activeSieges.some((sg) => sg.prefId === pf.id);
+      const daoUnderSiege = activeSieges.some((sg) => sg.daoId === pf.daoId);
 
       map[pf.id] = {
         id: pf.id,
@@ -1593,219 +1732,568 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         isMilitaryZone: pf.isMilitaryZone,
         countyCount: subCounties.length,
         taxTotal,
+        registeredPopTotal,
         avgMorale,
         avgSecurity,
         avgHiddenPct,
+        avgHiddenPopPct,
+        avgCommerce,
+        totalArrears,
         refugees,
         garrisonShare,
         armyMorale: dao.armyMorale,
         fortification: dao.fortification,
+        underSiege,
+        daoUnderSiege,
         statRow1Label: pf.isMilitaryZone ? '戍' : '赋',
         statRow1Val: pf.isMilitaryZone ? `${garrisonShare.toLocaleString()}人` : `${taxTotal}`,
         statRow2Label: pf.isMilitaryZone ? '城' : '民',
         statRow2Val: pf.isMilitaryZone ? `${dao.fortification}` : getShortMoraleLabel(avgMorale),
-        alertLow: pf.isMilitaryZone ? dao.fortification < 55 : avgMorale < 50,
+        alertLow: pf.isMilitaryZone ? dao.fortification < 55 || underSiege : avgMorale < 50,
         occupiedBy: pf.occupiedBy ?? null,
         isSeat: (dao.seatPfId ?? dao.originalSeatPfId) === pf.id,
       };
     });
     return map;
-  }, [state.counties, state.daos, state.prefectures]);
+  }, [state.counties, state.daos, state.prefectures, state.sieges]);
 
-  // 预计算 3 层复杂折线多边形、域外大陆板块、海岸线、湖岛、长城与 3 层曲折河流
-  const geometry = useMemo(() => {
-    const pfPaths: Record<string, string> = {};
-    PREFECTURE_SPECS.forEach((spec) => {
-      pfPaths[spec.id] = buildClosedPolygonFromEdges(spec.edges);
-    });
+  const compiled = useMemo(
+    () => getCompiledMapGeometry(getStaticMapGeometry(), PREFECTURE_SPECS, MING_MOUNTAIN_CHAINS),
+    []
+  );
 
-    const daoPaths = {} as Record<DaoId, string>;
-    (Object.keys(DAO_OUTLINE_META) as DaoId[]).forEach((id) => {
-      daoPaths[id] = buildClosedPolygonFromEdges(DAO_OUTLINE_META[id].edges);
-    });
+  const viewModeLabel = useMemo(
+    () => MAP_VIEW_MODES.find((m) => m.id === viewMode)?.label ?? '总览舆图',
+    [viewMode]
+  );
 
-    // 海域沿东北域外海岸 -> 七道东岸 -> 南溟西岸一路严密贴合
-    const seaCoastFull = buildOpenPolylineFromEdges([
-      { pts: EDGES.ne_coast_outer, reverse: true },
-      { pts: EDGES.se_coast },
-      { pts: EDGES.qc_n },
-      { pts: EDGES.cang_mouth_n },
-      { pts: EDGES.cang_mouth_s },
-      { pts: EDGES.qc_pen },
-      { pts: EDGES.qc_s },
-      { pts: EDGES.lan_mouth_n },
-      { pts: EDGES.lan_mouth_s },
-      { pts: EDGES.xc_n },
-      { pts: EDGES.xc_s },
-      { pts: EDGES.ts_e },
-      { pts: EDGES.ts_w },
-      { pts: EDGES.sw_sea_coast },
-    ]);
-    const seaPath = `${seaCoastFull} L ${SW_COAST_BOT[0]} 680 L 1080 680 L 1080 0 L ${NE_COAST_TOP[0]} 0 Z`;
-
-    const coastNorthOfCang = buildOpenPolylineFromEdges([
-      { pts: EDGES.ne_coast_outer, reverse: true },
-      { pts: EDGES.se_coast },
-      { pts: EDGES.qc_n },
-    ]);
-    const coastBetweenMouths = buildOpenPolylineFromEdges([{ pts: EDGES.qc_pen }, { pts: EDGES.qc_s }]);
-    const coastSouthOfLan = buildOpenPolylineFromEdges([
-      { pts: EDGES.xc_n },
-      { pts: EDGES.xc_s },
-      { pts: EDGES.ts_e },
-      { pts: EDGES.ts_w },
-      { pts: EDGES.sw_sea_coast },
-    ]);
-
-    // 域外四大复杂多边形区域（与大靖疆界严密共边零缝隙）
-    const beidiPath = buildClosedPolygonFromEdges([
-      { pts: EDGES.beidi_outer },
-      { pts: EDGES.ne_steppe_div, reverse: true },
-      { pts: EDGES.sn_e, reverse: true },
-      { pts: EDGES.sn_m, reverse: true },
-      { pts: EDGES.sn_w, reverse: true },
-      { pts: EDGES.hn_e, reverse: true },
-      { pts: EDGES.hn_w, reverse: true },
-    ]);
-
-    const neWildPath = buildClosedPolygonFromEdges([
-      { pts: EDGES.ne_steppe_div },
-      { pts: EDGES.ne_north_edge },
-      { pts: EDGES.ne_coast_outer, reverse: true },
-    ]);
-
-    const xirongPath = buildClosedPolygonFromEdges([
-      { pts: EDGES.xirong_outer },
-      { pts: EDGES.hw_n, reverse: true },
-      { pts: EDGES.hw_s, reverse: true },
-    ]);
-
-    const swWildPath = buildClosedPolygonFromEdges([
-      { pts: EDGES.sw_wild_outer },
-      { pts: EDGES.sw_sea_coast, reverse: true },
-      { pts: EDGES.c_sw_e },
-      { pts: EDGES.c_sw_w },
-    ]);
-
-    const swRidgeLines = [
-      buildOpenPolylineFromEdges([{ pts: EDGES.sw_wild_ridge_a }]),
-      buildOpenPolylineFromEdges([{ pts: EDGES.sw_wild_ridge_b }]),
-      buildOpenPolylineFromEdges([{ pts: EDGES.ne_wild_ridge }]),
-    ];
-
-    // 域外两族领地拼图（v2.3）：按 ZONE_ADJACENCY 拓扑选种子，Voronoi 共享边切成连片区块。
-    // 每条共享边只分形一次、两侧反向引用，故零缝隙；只用局部确定性 RNG，不消费主 RNG。
-    const zoneTerritoryPaths = buildZoneTerritoryPaths(
-      (pts, seed) => fractureEdge(pts, seed, 0.16, 2) as readonly MapPt[]
-    );
-
-    // 复杂折线海岛与湖泊
-    const islands = [
-      fractureClosedLoop([[958, 224], [976, 214], [988, 226], [980, 240], [960, 238]], 301, 0.25, 2),
-      fractureClosedLoop([[924, 326], [944, 316], [958, 330], [948, 348], [926, 342]], 302, 0.25, 2),
-      fractureClosedLoop([[906, 444], [924, 434], [936, 448], [924, 464], [906, 458]], 303, 0.25, 2),
-      fractureClosedLoop([[848, 538], [872, 526], [886, 544], [870, 562], [846, 552]], 304, 0.25, 2),
-      fractureClosedLoop([[942, 146], [958, 138], [970, 150], [960, 162], [944, 158]], 305, 0.25, 2),
-    ];
-
-    const yunzeLakePath = fractureClosedLoop(
-      [[546, 452], [574, 440], [600, 452], [608, 468], [588, 484], [556, 482], [538, 466]],
-      311,
-      0.22,
-      3
-    );
-    const yunhuLakePath = fractureClosedLoop(
-      [[736, 386], [762, 382], [782, 396], [776, 412], [750, 414], [732, 402]],
-      312,
-      0.22,
-      3
-    );
-    const sourcePools = [
-      fractureClosedLoop([[76, 232], [86, 226], [94, 234], [88, 242], [78, 240]], 313, 0.22, 2),
-      fractureClosedLoop([[88, 242], [98, 236], [104, 242], [98, 250], [88, 248]], 314, 0.22, 2),
-      fractureClosedLoop([[84, 222], [94, 218], [100, 224], [94, 230], [86, 228]], 315, 0.22, 2),
-    ];
-
-    // 明代锯齿长城严格沿 3 层分形北疆走向
-    const wallPolyline: Pt[] = [
-      ...EDGES.hw_s,
-      ...EDGES.hw_n.slice(1),
-      ...EDGES.hn_w.slice(1),
-      ...EDGES.hn_e.slice(1),
-      ...EDGES.sn_w.slice(1),
-      ...EDGES.sn_m.slice(1),
-      ...EDGES.sn_e.slice(1),
-    ];
-    const greatWall = buildMingGreatWall(wallPolyline);
-
-    // 复杂曲折变宽江河水系（3 层分形中轴 + 岸礁微折 + 精确入海口对齐）
-    const canghe = buildJaggedRiverRibbon(CANGHE_NODES, 401, {
-      roughness: 0.17,
-      iterations: 3,
-      snapMouthLeft: M_CANG_N,
-      snapMouthRight: M_CANG_S,
-      seaBlendExtend: 14,
-    });
-    const luoshui = buildJaggedRiverRibbon(LUOSHUI_NODES, 402, { roughness: 0.16, iterations: 3 });
-    const lanjiang = buildJaggedRiverRibbon(LANJIANG_NODES, 403, {
-      roughness: 0.17,
-      iterations: 3,
-      snapMouthLeft: M_LAN_N,
-      snapMouthRight: M_LAN_S,
-      seaBlendExtend: 14,
-    });
-    const jiashui = buildJaggedRiverRibbon(JIASHUI_NODES, 404, { roughness: 0.16, iterations: 3 });
-    const xiangshui = buildJaggedRiverRibbon(XIANGSHUI_NODES, 405, { roughness: 0.16, iterations: 3 });
-    const xuanhe = buildJaggedRiverRibbon(XUANHE_NODES, 406, { roughness: 0.18, iterations: 3 });
-
-    return {
-      pfPaths,
-      daoPaths,
-      seaPath,
-      coastSegments: [coastNorthOfCang, coastBetweenMouths, coastSouthOfLan],
-      beidiPath,
-      neWildPath,
-      xirongPath,
-      swWildPath,
-      swRidgeLines,
-      zoneTerritoryPaths,
-      islands,
-      yunzeLakePath,
-      yunhuLakePath,
-      sourcePools,
-      greatWall,
-      rivers: [canghe, luoshui, lanjiang, jiashui, xiangshui, xuanhe],
-    };
+  // 25 府/州/军中心坐标查表（供接壤战术方向箭头使用）
+  const pfCenters = useMemo(() => {
+    const rec: Record<string, { x: number; y: number }> = {};
+    for (const s of PREFECTURE_SPECS) {
+      rec[s.id] = { x: s.cx, y: s.cy };
+    }
+    return rec;
   }, []);
 
-  const handleClickPrefecture = (pfId: string, daoId: DaoId) => {
-    setLocalSelectedPfId(pfId);
-    onSelectDao(daoId);
-    onSelectPrefecture?.(pfId, daoId);
-    // 版籍视图：点选府州即下钻到该府，展开完整县界；其余视图保留既有点选联动。
-    if (viewMode === 'census') setFocus({ kind: 'prefecture', pfId, daoId });
+  // 战守视图：按当前选中的我方或敌方地块，严格依地理接壤关系计算动态进攻箭头
+  const tacticalSelection = useMemo(() => {
+    if (viewMode !== 'war') {
+      return {
+        selectedSide: 'none' as const,
+        selectedLabel: '',
+        arrows: [],
+        blockedEnemyNeighbors: [],
+        wallBlockedTargets: [],
+        counterOrigins: [],
+        canCounterAttackNow: false,
+      };
+    }
+    const pfTroops: Record<string, number> = {};
+    for (const [id, m] of Object.entries(prefectureMetrics)) {
+      pfTroops[id] = m.garrisonShare;
+    }
+    return computeTacticalSelection({
+      state,
+      selectionKind: effectiveSelectionKind,
+      activePfId,
+      selectedDaoId,
+      selectedZoneId,
+      pfCenters,
+      pfTroops,
+    });
+  }, [
+    viewMode,
+    state,
+    effectiveSelectionKind,
+    activePfId,
+    selectedDaoId,
+    selectedZoneId,
+    pfCenters,
+    prefectureMetrics,
+  ]);
+
+  const tacticalArrows = tacticalSelection.arrows;
+  const wallBlockedSegments = useMemo<GreatWallSegmentId[]>(() => {
+    const seen = new Set<GreatWallSegmentId>();
+    const out: GreatWallSegmentId[] = [];
+    for (const w of tacticalSelection.wallBlockedTargets) {
+      if (!seen.has(w.segmentId)) {
+        seen.add(w.segmentId);
+        out.push(w.segmentId);
+      }
+    }
+    return out;
+  }, [tacticalSelection.wallBlockedTargets]);
+
+  // 最新渲染上下文快照：缩放、拖拽、悬停、动画期间直接读 ref 绘 Canvas，零 React 重渲染
+  const renderParamsRef = useRef<RenderStrategicMapParams>({
+    state,
+    compiled,
+    camera: cameraRef.current,
+    canvasW: canvasSizeRef.current.w,
+    canvasH: canvasSizeRef.current.h,
+    dpr: canvasSizeRef.current.dpr,
+    overlayMode,
+    viewMode,
+    focus,
+    prefectureSpecs: PREFECTURE_SPECS,
+    daoOutlineMeta: DAO_OUTLINE_META,
+    waterLabels: WATER_LABELS,
+    mountainChains: MING_MOUNTAIN_CHAINS,
+    prefectureMetrics,
+    activePfId,
+    hoveredPfId: hoveredPfRef.current,
+    selectedDaoId,
+    selectedZoneId,
+    showDaoCartouches,
+    legendOpen,
+    mapLegends: MAP_LEGENDS,
+    viewModeLabel,
+    tacticalArrows,
+    wallBlockedSegments,
+    animTime: tacticalAnimTimeRef.current,
+  });
+
+  renderParamsRef.current = {
+    state,
+    compiled,
+    camera: cameraRef.current,
+    canvasW: canvasSizeRef.current.w,
+    canvasH: canvasSizeRef.current.h,
+    dpr: canvasSizeRef.current.dpr,
+    overlayMode,
+    viewMode,
+    focus,
+    prefectureSpecs: PREFECTURE_SPECS,
+    daoOutlineMeta: DAO_OUTLINE_META,
+    waterLabels: WATER_LABELS,
+    mountainChains: MING_MOUNTAIN_CHAINS,
+    prefectureMetrics,
+    activePfId,
+    hoveredPfId: hoveredPfRef.current,
+    selectedDaoId,
+    selectedZoneId,
+    showDaoCartouches,
+    legendOpen,
+    mapLegends: MAP_LEGENDS,
+    viewModeLabel,
+    tacticalArrows,
+    wallBlockedSegments,
+    animTime: tacticalAnimTimeRef.current,
   };
 
-  const handleSelectDaoPin = (daoId: DaoId) => {
-    onSelectDao(daoId);
-    if (viewMode === 'census') setFocus({ kind: 'dao', daoId });
-  };
+  const syncZoomedFlag = useCallback((zoom: number) => {
+    const next = zoom > 1.04;
+    setIsZoomed((prev) => (prev === next ? prev : next));
+  }, []);
 
-  const handleSelectZonePin = (z: FrontierZone) => {
-    onSelectZone(z);
-    if (viewMode === 'war' && ZONE_COORDS[z.id]) setFocus({ kind: 'zone', zoneId: z.id });
-  };
+  const paintNow = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const size = canvasSizeRef.current;
+    renderParamsRef.current.camera = cameraRef.current;
+    renderParamsRef.current.canvasW = size.w;
+    renderParamsRef.current.canvasH = size.h;
+    renderParamsRef.current.dpr = size.dpr;
+    renderParamsRef.current.hoveredPfId = hoveredPfRef.current;
+    renderParamsRef.current.animTime = tacticalAnimTimeRef.current;
+    renderStrategicMapCanvas(ctx, renderParamsRef.current);
+  }, []);
+
+  const schedulePaint = useCallback(() => {
+    if (paintRafRef.current !== null) return;
+    paintRafRef.current = requestAnimationFrame(() => {
+      paintRafRef.current = null;
+      paintNow();
+    });
+  }, [paintNow]);
+
+  const animateCameraTo = useCallback(
+    (target: MapCamera, duration = 260) => {
+      if (animRafRef.current !== null) {
+        cancelAnimationFrame(animRafRef.current);
+        animRafRef.current = null;
+      }
+      const from = { ...cameraRef.current };
+      const size = canvasSizeRef.current;
+      const to = clampCamera(target, size.w, size.h);
+      if (
+        Math.abs(from.cx - to.cx) < 0.05 &&
+        Math.abs(from.cy - to.cy) < 0.05 &&
+        Math.abs(from.zoom - to.zoom) < 0.005
+      ) {
+        cameraRef.current = to;
+        syncZoomedFlag(to.zoom);
+        paintNow();
+        return;
+      }
+      const started = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min(1, (now - started) / duration);
+        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        cameraRef.current = {
+          cx: from.cx + (to.cx - from.cx) * e,
+          cy: from.cy + (to.cy - from.cy) * e,
+          zoom: from.zoom + (to.zoom - from.zoom) * e,
+        };
+        paintNow();
+        if (t < 1) {
+          animRafRef.current = requestAnimationFrame(tick);
+        } else {
+          cameraRef.current = to;
+          animRafRef.current = null;
+          syncZoomedFlag(to.zoom);
+          paintNow();
+        }
+      };
+      animRafRef.current = requestAnimationFrame(tick);
+    },
+    [paintNow, syncZoomedFlag]
+  );
+
+  // 外部切换视图模式时回退全域
+  useEffect(() => {
+    if (controlledViewMode && controlledViewMode !== prevControlledViewModeRef.current) {
+      prevControlledViewModeRef.current = controlledViewMode;
+      setFocus({ kind: 'all' });
+    }
+  }, [controlledViewMode]);
+
+  // focus 变更时平滑缩放至目标镜头
+  useEffect(() => {
+    const size = canvasSizeRef.current;
+    const target = focusToCamera(focus, size.w, size.h, PREFECTURE_SPECS, DAO_OUTLINE_META);
+    animateCameraTo(target);
+  }, [focus, animateCameraTo]);
+
+  // 状态、选中态、图层开关变化时立即重绘
+  useEffect(() => {
+    paintNow();
+  }, [
+    state,
+    overlayMode,
+    viewMode,
+    focus,
+    prefectureMetrics,
+    activePfId,
+    selectedDaoId,
+    selectedZoneId,
+    showDaoCartouches,
+    legendOpen,
+    tacticalArrows,
+    wallBlockedSegments,
+    paintNow,
+  ]);
+
+  // 战守视图动态方向箭头与长城阻断高亮时钟：仅在存在接壤箭头或长城阻断段时运行轻量 rAF，其余时刻零 CPU 占用
+  useEffect(() => {
+    if (viewMode !== 'war' || (tacticalArrows.length === 0 && wallBlockedSegments.length === 0)) {
+      if (tacticalAnimRafRef.current !== null) {
+        cancelAnimationFrame(tacticalAnimRafRef.current);
+        tacticalAnimRafRef.current = null;
+      }
+      tacticalAnimTimeRef.current = 0;
+      return;
+    }
+
+    const startTs = performance.now();
+    const tick = (now: number) => {
+      tacticalAnimTimeRef.current = (now - startTs) / 1000;
+      paintNow();
+      tacticalAnimRafRef.current = requestAnimationFrame(tick);
+    };
+    tacticalAnimRafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (tacticalAnimRafRef.current !== null) {
+        cancelAnimationFrame(tacticalAnimRafRef.current);
+        tacticalAnimRafRef.current = null;
+      }
+    };
+  }, [viewMode, tacticalArrows.length, wallBlockedSegments.length, paintNow]);
+
+  // 监听容器尺寸变化，自动同步高 DPI 画布分辨率并重绘
+  useEffect(() => {
+    const container = canvasContainerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
+
+    const updateSize = () => {
+      const rect = container.getBoundingClientRect();
+      const w = Math.max(1, Math.round(rect.width));
+      const h = Math.max(1, Math.round(rect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      canvasSizeRef.current = { w, h, dpr };
+      const targetW = Math.round(w * dpr);
+      const targetH = Math.round(h * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      cameraRef.current = clampCamera(cameraRef.current, w, h);
+      paintNow();
+    };
+
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(container);
+    return () => {
+      ro.disconnect();
+      if (animRafRef.current !== null) cancelAnimationFrame(animRafRef.current);
+      if (paintRafRef.current !== null) cancelAnimationFrame(paintRafRef.current);
+      if (tacticalAnimRafRef.current !== null) cancelAnimationFrame(tacticalAnimRafRef.current);
+    };
+  }, [paintNow]);
+
+  const handleClickPrefecture = useCallback(
+    (pfId: string, daoId: DaoId) => {
+      if (!overlayMode) {
+        setLocalSelectedPfId(pfId);
+        setInternalSelectionKind('prefecture');
+        onSelectDao(daoId);
+      }
+      onSelectPrefecture?.(pfId, daoId);
+      // 版籍视图：点选府州即下钻到该府，展开完整县界；战守视图保留当前视野以便纵观接壤进攻箭头。
+      if (viewMode === 'census') setFocus({ kind: 'prefecture', pfId, daoId });
+    },
+    [overlayMode, onSelectDao, onSelectPrefecture, viewMode]
+  );
+
+  const handleSelectDaoPin = useCallback(
+    (daoId: DaoId) => {
+      if (!overlayMode) {
+        setLocalSelectedPfId(null);
+        setInternalSelectionKind('dao');
+      }
+      onSelectDao(daoId);
+      if (viewMode === 'census') setFocus({ kind: 'dao', daoId });
+    },
+    [overlayMode, onSelectDao, viewMode]
+  );
+
+  const handleSelectZonePin = useCallback(
+    (z: FrontierZone) => {
+      if (!overlayMode) {
+        setLocalSelectedPfId(null);
+        setInternalSelectionKind('zone');
+      }
+      onSelectZone(z);
+      // 嵌入式舆图保持原下钻行为；全屏浮层战守视图不强行拉近，便于完整察看接壤动态箭头
+      if (!overlayMode && viewMode === 'war' && ZONE_COORDS[z.id]) {
+        setFocus({ kind: 'zone', zoneId: z.id });
+      }
+    },
+    [overlayMode, onSelectZone, viewMode]
+  );
+
+  const handleSelectTacticalNode = useCallback(
+    (node: TacticalNodeRef) => {
+      if (node.kind === 'prefecture') {
+        const pf = state.prefectures[node.id];
+        if (pf) handleClickPrefecture(pf.id, pf.daoId as DaoId);
+      } else {
+        const z = state.frontierZones[node.id] ?? (node.id === 'bd_wall_pass' ? GREAT_WALL_PASS_ZONE_TEMPLATE : undefined);
+        if (z) handleSelectZonePin(z);
+      }
+    },
+    [state.prefectures, state.frontierZones, handleClickPrefecture, handleSelectZonePin]
+  );
 
   const handleViewMode = (mode: MapViewMode) => {
-    setViewMode(mode);
+    if (onViewModeChange) onViewModeChange(mode);
+    else setInternalViewMode(mode);
     setFocus({ kind: 'all' });
-    vbFromRef.current = targetVb;
+    animateCameraTo({ cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 });
   };
 
   const handleResetView = () => {
     setFocus({ kind: 'all' });
     setLocalSelectedPfId(null);
+    animateCameraTo({ cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 });
   };
+
+  // 全屏模式原生滚轮缩放（以鼠标指针所在世界坐标为锚点平滑缩放，零页面滚动穿透）
+  useEffect(() => {
+    if (!overlayMode) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (animRafRef.current !== null) {
+        cancelAnimationFrame(animRafRef.current);
+        animRafRef.current = null;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const { w, h } = canvasSizeRef.current;
+      const cam = cameraRef.current;
+      const tBefore = computeCameraTransform(cam, w, h);
+      const [wx, wy] = screenToWorld(mx, my, tBefore);
+
+      // 归一化不同设备的 deltaMode（像素 / 行 / 页）
+      const deltaPx =
+        e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 120 : e.deltaY;
+      const factor = Math.exp(-deltaPx * 0.0018);
+      const nextZoom = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, cam.zoom * factor));
+      const nextEffScale = tBefore.baseScale * nextZoom;
+      const nextCx = wx - (mx - w / 2) / nextEffScale;
+      const nextCy = wy - (my - h / 2) / nextEffScale;
+
+      cameraRef.current = clampCamera({ cx: nextCx, cy: nextCy, zoom: nextZoom }, w, h);
+      syncZoomedFlag(cameraRef.current.zoom);
+      schedulePaint();
+    };
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [overlayMode, schedulePaint, syncZoomedFlag]);
+
+  // 鼠标左键按住拖拽平移 + 像素级点击/悬停命中（短位移判为点击、超阈值判为拖拽）
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: x,
+      startY: y,
+      lastX: x,
+      lastY: y,
+      moved: false,
+    };
+    canvas.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const drag = dragRef.current;
+
+    if (drag && drag.active && drag.pointerId === e.pointerId) {
+      const canPan = overlayMode || cameraRef.current.zoom > 1.02;
+      const totalDist = Math.hypot(x - drag.startX, y - drag.startY);
+      if (canPan && (drag.moved || totalDist >= 5)) {
+        if (!drag.moved) {
+          drag.moved = true;
+          if (animRafRef.current !== null) {
+            cancelAnimationFrame(animRafRef.current);
+            animRafRef.current = null;
+          }
+        }
+        const dx = x - drag.lastX;
+        const dy = y - drag.lastY;
+        drag.lastX = x;
+        drag.lastY = y;
+        const { w, h } = canvasSizeRef.current;
+        const t = computeCameraTransform(cameraRef.current, w, h);
+        cameraRef.current = clampCamera(
+          {
+            cx: cameraRef.current.cx - dx / t.effScale,
+            cy: cameraRef.current.cy - dy / t.effScale,
+            zoom: cameraRef.current.zoom,
+          },
+          w,
+          h
+        );
+        canvas.style.cursor = 'grabbing';
+        schedulePaint();
+      }
+      return;
+    }
+
+    // 非拖拽态：轻量命中更新光标与 Canvas 悬停高亮（浮层模式零 React 状态更新）
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    renderParamsRef.current.camera = cameraRef.current;
+    const hit = hitTestStrategicMap(ctx, renderParamsRef.current, x, y);
+    const nextHoverPf = hit?.kind === 'prefecture' ? hit.pfId : null;
+    if (hoveredPfRef.current !== nextHoverPf) {
+      hoveredPfRef.current = nextHoverPf;
+      schedulePaint();
+      if (!overlayMode) {
+        setHoveredPfId(nextHoverPf);
+      }
+    }
+    if (hit) {
+      canvas.style.cursor = 'pointer';
+    } else if (overlayMode || cameraRef.current.zoom > 1.02) {
+      canvas.style.cursor = 'grab';
+    } else {
+      canvas.style.cursor = 'default';
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    const drag = dragRef.current;
+    if (!canvas || !drag || drag.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      canvas.releasePointerCapture(e.pointerId);
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (drag.moved) {
+      canvas.style.cursor = overlayMode || cameraRef.current.zoom > 1.02 ? 'grab' : 'default';
+      return;
+    }
+
+    // 短位移点击：执行像素级命中分发
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    renderParamsRef.current.camera = cameraRef.current;
+    const hit = hitTestStrategicMap(ctx, renderParamsRef.current, x, y);
+    if (!hit) {
+      if (overlayMode && selectionKind) onClearSelection?.();
+      return;
+    }
+    if (hit.kind === 'legend_toggle') {
+      setLegendOpen((v) => !v);
+      return;
+    }
+    if (hit.kind === 'zone') {
+      handleSelectZonePin(hit.zone);
+      return;
+    }
+    if (hit.kind === 'dao') {
+      handleSelectDaoPin(hit.daoId);
+      return;
+    }
+    if (hit.kind === 'prefecture') {
+      handleClickPrefecture(hit.pfId, hit.daoId);
+    }
+  };
+
+  const handlePointerLeave = () => {
+    if (dragRef.current?.active) return;
+    if (hoveredPfRef.current !== null) {
+      hoveredPfRef.current = null;
+      schedulePaint();
+      if (!overlayMode) setHoveredPfId(null);
+    }
+  };
+
+  const [deployCounterpartDaoId, setDeployCounterpartDaoId] = useState<string>('');
+  const [deployTroopsInput, setDeployTroopsInput] = useState<number>(4000);
+  const [deploySeasonsInput, setDeploySeasonsInput] = useState<number>(4);
+  const [recruitSource, setRecruitSource] = useState<'stream' | 'cross_stream' | 'civilian'>('civilian');
+  const [recruitCountInput, setRecruitCountInput] = useState<number>(2000);
+  const [reliefFromDaoId, setReliefFromDaoId] = useState<string>('');
 
   const inspectedPf = inspectedPfId ? state.prefectures[inspectedPfId] : null;
   const inspectedMetrics = inspectedPfId ? prefectureMetrics[inspectedPfId] : null;
@@ -1818,17 +2306,1277 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       ? state.officials[state.localOffices[inspectedPf.militaryOfficeId].holderId!]
       : null;
 
-  // v2.5 下钻详情：县官槽位 ID 与 simulation.countySeatOfficeId 同规则，只读不改状态。
   const countyOfficerName = (countyId: string, seat: 'magistrate' | 'marshal'): string | null => {
     const oid = seat === 'marshal' ? `county:${countyId}:marshal` : `county:${countyId}`;
     const holderId = state.localOffices[oid]?.holderId;
     return holderId ? state.officials[holderId]?.name ?? null : null;
   };
-  const drilledCounties = focus.kind === 'prefecture' ? (countyGeometry[focus.pfId] ?? []) : [];
+
+  const inspectedPfCounties = useMemo(() => {
+    const targetPfId = inspectedPf?.id ?? (focus.kind === 'prefecture' ? focus.pfId : null);
+    if (!targetPfId) return [];
+    return Object.values(state.counties)
+      .filter((c) => c.prefectureId === targetPfId)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        tax: c.taxBase,
+        pop: c.registeredPop ?? Math.round(c.taxBase * 12),
+        hiddenPct: Math.round(c.hiddenLandRate * 100),
+        morale: c.morale,
+        refugees: c.refugees,
+        type: c.type,
+      }));
+  }, [inspectedPf?.id, focus, state.counties]);
+
+  const drilledCounties = useMemo(() => {
+    if (focus.kind !== 'prefecture') return [];
+    return Object.values(state.counties)
+      .filter((c) => c.prefectureId === focus.pfId)
+      .map((c) => ({ id: c.id, name: c.name, tax: c.taxBase, type: c.type }));
+  }, [focus, state.counties]);
+
   const drilledZone = focus.kind === 'zone' ? state.frontierZones[focus.zoneId] : null;
+  const selectedZoneObj = selectedZoneId
+    ? (state.frontierZones[selectedZoneId] ?? (selectedZoneId === 'bd_wall_pass' ? GREAT_WALL_PASS_ZONE_TEMPLATE : null))
+    : null;
+  const selectedDaoObj = selectedDaoId ? state.daos[selectedDaoId] : null;
+  const selectedDaoPrefectures = useMemo(() => {
+    if (!selectedDaoId) return [];
+    return Object.values(state.prefectures)
+      .filter((p) => !p.isJimi && p.daoId === selectedDaoId)
+      .map((p) => ({ pf: p, metrics: prefectureMetrics[p.id] }))
+      .filter((entry) => Boolean(entry.metrics));
+  }, [selectedDaoId, state.prefectures, prefectureMetrics]);
+
+  const selectedDaoCivilSummary = useMemo(() => {
+    if (!selectedDaoId) return null;
+    const pfs = selectedDaoPrefectures;
+    if (pfs.length === 0) return null;
+    const totalTax = pfs.reduce((s, e) => s + e.metrics.taxTotal, 0);
+    const totalPop = pfs.reduce((s, e) => s + e.metrics.registeredPopTotal, 0);
+    const totalRefugees = pfs.reduce((s, e) => s + e.metrics.refugees, 0);
+    const avgMorale = Math.round(pfs.reduce((s, e) => s + e.metrics.avgMorale, 0) / pfs.length);
+    const avgHiddenPct = Math.round(pfs.reduce((s, e) => s + e.metrics.avgHiddenPct, 0) / pfs.length);
+    const avgCommerce = Math.round(pfs.reduce((s, e) => s + e.metrics.avgCommerce, 0) / pfs.length);
+    return { totalTax, totalPop, totalRefugees, avgMorale, avgHiddenPct, avgCommerce };
+  }, [selectedDaoId, selectedDaoPrefectures]);
+
   const zoneStatusLabel: Record<string, string> = {
     hostile: '敌对', raided: '侵扰', jimi: '羁縻', annexed: '新附', pacified: '平定',
   };
+
+  const wallStatusText: Record<string, string> = {
+    unbuilt: '未筑', building: '在建', built: '完固', damaged: '残破',
+  };
+
+  /** 渲染北境长城四段紧凑台账（战守视图中选中朔方道或玄朔关时呈现） */
+  const renderGreatWallCompact = () => {
+    const wall = getGreatWallState(state);
+    const ongoing = GREAT_WALL_SEGMENT_ORDER.find((id) => wall.segments[id].status === 'building');
+    const gateReady = GREAT_WALL_SEGMENT_ORDER.filter((id) => id !== 'gate').every((id) => {
+      const st = wall.segments[id].status;
+      return st === 'built' || st === 'damaged';
+    });
+
+    return (
+      <section className="px-3.5 py-2.5 space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <strong className="font-serif text-xs text-[var(--color-ink)]">北境长城工程</strong>
+          <span className="text-[11px] text-[var(--color-ink-muted)]">{greatWallStatusLabel(state)}</span>
+        </div>
+        <div className="space-y-1.5">
+          {GREAT_WALL_SEGMENT_ORDER.map((id) => {
+            const spec = GREAT_WALL_SEGMENTS[id];
+            const seg = wall.segments[id];
+            const isRepair = seg.status === 'damaged';
+            const cost = isRepair ? spec.repairCost : spec.cost;
+            const seasons = isRepair ? spec.repairSeasons : spec.seasons;
+            const orderIdx = GREAT_WALL_SEGMENT_ORDER.indexOf(id);
+            const unmetPrior = GREAT_WALL_SEGMENT_ORDER.slice(0, orderIdx).find((pid) => {
+              const st = wall.segments[pid].status;
+              return st !== 'built' && st !== 'damaged';
+            });
+            const gateLocked = id === 'gate' && seg.status === 'unbuilt' && !gateReady;
+            const busy = Boolean(ongoing && ongoing !== id);
+            const orderLocked = seg.status === 'unbuilt' && Boolean(unmetPrior);
+            const canOrder =
+              Boolean(onOrderGreatWallSegment) &&
+              (seg.status === 'unbuilt' || seg.status === 'damaged') &&
+              !gateLocked &&
+              !busy &&
+              !orderLocked;
+
+            return (
+              <div
+                key={id}
+                className="flex items-center justify-between gap-2 px-2 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] text-[11px]"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-serif font-semibold text-[var(--color-ink)]">{spec.short}</span>
+                    <span className="text-[10px] text-[var(--color-ink-muted)] truncate">{spec.name}</span>
+                  </div>
+                  <div className="text-[10px] font-mono tabular-nums text-[var(--color-ink-soft)] mt-0.5">
+                    {seg.status === 'building'
+                      ? `在建 · 尚余 ${Math.max(0, (seg.dueTurn ?? state.turn) - state.turn)} 季`
+                      : seg.status === 'built'
+                      ? '墙垣完固'
+                      : `${isRepair ? '复修' : '兴筑'} ${formatSilver(cost)} · ${seasons}季`}
+                  </div>
+                </div>
+                {canOrder ? (
+                  <button
+                    type="button"
+                    onClick={() => onOrderGreatWallSegment?.(id)}
+                    className="px-2 py-1 text-[11px] font-serif font-semibold bg-[var(--color-cinnabar-dark)] hover:bg-[var(--color-cinnabar)] text-white rounded-none shrink-0 transition-colors"
+                  >
+                    {isRepair ? '复修' : '兴筑'}
+                  </button>
+                ) : (
+                  <span
+                    className={`text-[10px] font-medium shrink-0 ${
+                      seg.status === 'built'
+                        ? 'text-[#2B5B4E]'
+                        : seg.status === 'building'
+                        ? 'text-[var(--color-ochre)]'
+                        : seg.status === 'damaged'
+                        ? 'text-[var(--color-cinnabar)]'
+                        : 'text-[var(--color-ink-muted)]'
+                    }`}
+                  >
+                    {wallStatusText[seg.status]}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    );
+  };
+
+  /** 战守视图：接壤攻防态势卡（展示当前选中我方/敌方地块的严格接壤可攻目标、敌军进犯方向与直达议兵按钮） */
+  const renderTacticalAdjacencySection = () => {
+    if (viewMode !== 'war' || tacticalSelection.selectedSide === 'none') return null;
+
+    const isFriendly = tacticalSelection.selectedSide === 'friendly';
+    const {
+      arrows,
+      blockedEnemyNeighbors,
+      wallBlockedTargets,
+      counterOrigins,
+      canCounterAttackNow,
+      counterActionKind,
+      counterSourceDaoId,
+      counterBlockedReason,
+    } = tacticalSelection;
+
+    return (
+      <section className="px-3.5 py-2.5 bg-[rgba(158,42,43,0.05)] space-y-2 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <strong className="font-serif text-[var(--color-ink)] inline-flex items-center gap-1.5">
+            <Swords className="w-3.5 h-3.5 text-[var(--color-cinnabar)] shrink-0" />
+            <span>{isFriendly ? '我方接壤进攻态势' : '敌方接壤攻守态势'}</span>
+          </strong>
+          <span className="px-1.5 py-0.5 text-[10px] font-medium bg-[var(--color-paper)] border border-[rgba(31,28,24,0.18)] text-[var(--color-ink-soft)]">
+            限接壤进攻
+          </span>
+        </div>
+
+        {isFriendly ? (
+          <>
+            {arrows.length > 0 ? (
+              <div className="space-y-1.5">
+                {arrows.map((arrow) => {
+                  const canLaunchCampaign =
+                    arrow.actionKind === 'campaign' && Boolean(onOpenWarCouncil && arrow.targetZoneId && arrow.sourceDaoId);
+                  const canLaunchRecover =
+                    arrow.actionKind === 'recover' && Boolean(onOpenRecoverCouncil && arrow.targetPfId && arrow.sourceDaoId);
+                  return (
+                    <div
+                      key={arrow.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--color-paper-bright)] border border-[rgba(158,42,43,0.28)]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTacticalNode(arrow.to)}
+                        className="min-w-0 flex-1 text-left group"
+                      >
+                        <div className="flex items-center gap-1 text-[11px] font-serif font-semibold text-[var(--color-ink)] group-hover:text-[var(--color-cinnabar)]">
+                          <span className="truncate">{arrow.fromName}</span>
+                          <ArrowRight className="w-3 h-3 shrink-0 text-[var(--color-cinnabar)]" />
+                          <span className="truncate text-[var(--color-cinnabar)]">{arrow.toName}</span>
+                        </div>
+                        <div className="text-[10px] font-mono tabular-nums text-[var(--color-ink-muted)] mt-0.5">
+                          {arrow.tag}
+                          {arrow.targetTroops ? ` · 守敌约 ${arrow.targetTroops.toLocaleString()}` : ''}
+                        </div>
+                      </button>
+                      {(canLaunchCampaign || canLaunchRecover) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (canLaunchCampaign && arrow.targetZoneId && arrow.sourceDaoId) {
+                              const purpose = arrow.targetFactionId === 'nanman' ? 'punitive' : 'conquest';
+                              onOpenWarCouncil?.(arrow.targetZoneId, arrow.sourceDaoId, 'dao', purpose);
+                            } else if (canLaunchRecover && arrow.targetPfId && arrow.sourceDaoId) {
+                              onOpenRecoverCouncil?.(arrow.targetPfId, arrow.sourceDaoId);
+                            }
+                          }}
+                          className="px-2 py-1 text-[11px] font-serif font-semibold bg-[var(--color-cinnabar-dark)] hover:bg-[var(--color-cinnabar)] text-white rounded-none shrink-0 transition-colors"
+                        >
+                          {arrow.actionKind === 'recover' ? '兴兵收复' : '议兵进讨'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                {blockedEnemyNeighbors.length > 0
+                  ? '虽与域外敌境相邻，但前置战线尚未打通，暂不可直接越线出兵。'
+                  : '周边接壤皆为我朝辖境，不可越境进攻；可自下方调兵移屯或驰援边关。'}
+              </p>
+            )}
+
+            {wallBlockedTargets.length > 0 && (
+              <div className="space-y-1 pt-1.5 border-t border-dashed border-[rgba(43,91,78,0.28)]">
+                <div className="text-[10px] font-medium text-[#2B5B4E] inline-flex items-center gap-1">
+                  <Shield className="w-3 h-3 shrink-0" />
+                  <span>长城边墙阻隔（敌军不可跨界接壤进攻，我军仍可出塞）：</span>
+                </div>
+                {wallBlockedTargets.map((w) => (
+                  <button
+                    key={`wall-f-${w.segmentId}-${w.node.id}`}
+                    type="button"
+                    onClick={() => handleSelectTacticalNode(w.node)}
+                    className="w-full text-left px-2 py-1 bg-[rgba(43,91,78,0.08)] hover:bg-[rgba(43,91,78,0.14)] border border-[rgba(43,91,78,0.3)] text-[10px] text-[#224B40] transition-colors"
+                  >
+                    <strong className="font-serif">【{w.segmentName}】</strong>已筑成：屏蔽 <strong className="font-serif">{w.name}</strong> 直接南犯
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {blockedEnemyNeighbors.length > 0 && (
+              <div className="space-y-1 pt-1 border-t border-dashed border-[rgba(31,28,24,0.14)]">
+                <div className="text-[10px] text-[var(--color-ink-muted)]">邻境尚未通路（须先克前置据点）：</div>
+                {blockedEnemyNeighbors.map((b) => (
+                  <button
+                    key={`${b.node.kind}:${b.node.id}`}
+                    type="button"
+                    onClick={() => handleSelectTacticalNode(b.node)}
+                    className="w-full text-left px-2 py-1 bg-[var(--color-paper)] hover:bg-[rgba(235,228,214,0.9)] border border-[rgba(31,28,24,0.12)] text-[10px] text-[var(--color-ink-soft)] transition-colors"
+                  >
+                    <strong className="font-serif text-[var(--color-ink)]">{b.name}</strong>：{b.reason}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {arrows.length > 0 ? (
+              <div className="space-y-1.5">
+                <div className="text-[10px] text-[var(--color-ink-muted)]">
+                  该敌境可直接进攻的接壤我方区域（点击可转往布防）：
+                </div>
+                <div className="grid grid-cols-1 gap-1">
+                  {arrows.map((arrow) => (
+                    <button
+                      key={arrow.id}
+                      type="button"
+                      onClick={() => handleSelectTacticalNode(arrow.to)}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--color-paper-bright)] hover:bg-[rgba(246,232,226,0.95)] border border-[rgba(200,71,30,0.3)] text-left transition-colors"
+                    >
+                      <span className="flex items-center gap-1 text-[11px] font-serif font-semibold text-[var(--color-ink)] truncate">
+                        <span className="text-[#B8431B] truncate">{arrow.fromName}</span>
+                        <ArrowRight className="w-3 h-3 shrink-0 text-[#B8431B]" />
+                        <span className="truncate">{arrow.toName}</span>
+                      </span>
+                      <span className="text-[10px] font-mono tabular-nums text-[var(--color-ink-soft)] shrink-0">
+                        {arrow.targetTroops ? `我军 ${arrow.targetTroops.toLocaleString()}` : '接壤防线'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : wallBlockedTargets.length > 0 ? (
+              <p className="text-[11px] text-[#224B40] leading-relaxed">
+                此敌境接壤的北疆防线皆已筑成边墙长城，敌军无法跨界接壤进攻我方州府。
+              </p>
+            ) : (
+              <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                此敌境未与我军领地直接接壤，敌我双方均不可越境直接进攻。
+              </p>
+            )}
+
+            {wallBlockedTargets.length > 0 && (
+              <div className="space-y-1 pt-1.5 border-t border-dashed border-[rgba(43,91,78,0.28)]">
+                <div className="text-[10px] font-medium text-[#2B5B4E] inline-flex items-center gap-1">
+                  <Shield className="w-3 h-3 shrink-0" />
+                  <span>长城屏蔽防线（敌军不可接壤进攻）：</span>
+                </div>
+                {wallBlockedTargets.map((w) => (
+                  <button
+                    key={`wall-e-${w.segmentId}-${w.node.id}`}
+                    type="button"
+                    onClick={() => handleSelectTacticalNode(w.node)}
+                    className="w-full text-left px-2 py-1 bg-[rgba(43,91,78,0.08)] hover:bg-[rgba(43,91,78,0.14)] border border-[rgba(43,91,78,0.3)] text-[10px] text-[#224B40] transition-colors"
+                  >
+                    已为长城<strong className="font-serif">【{w.segmentName}】</strong>阻断，敌军不可跨界进攻{' '}
+                    <strong className="font-serif">{w.name}</strong>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* 选中敌方地块时：若我军已与之接壤打通，可直接由此发起议兵进讨 / 兴兵收复 */}
+            {canCounterAttackNow && counterSourceDaoId ? (
+              <div className="pt-1.5 border-t border-dashed border-[rgba(31,28,24,0.14)] space-y-1.5">
+                {counterOrigins.length > 0 && (
+                  <div className="text-[10px] text-[var(--color-ink-soft)]">
+                    我军接壤出发地：{counterOrigins.map((o) => o.name).join('、')}
+                  </div>
+                )}
+                {counterActionKind === 'campaign' && selectedZoneObj && onOpenWarCouncil && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const purpose = selectedZoneObj.factionId === 'nanman' ? 'punitive' : 'conquest';
+                      onOpenWarCouncil(selectedZoneObj.id, counterSourceDaoId, 'dao', purpose);
+                    }}
+                    className="w-full py-1.5 text-xs font-serif font-semibold bg-[var(--color-cinnabar-dark)] hover:bg-[var(--color-cinnabar)] text-white rounded-none transition-colors"
+                  >
+                    自接壤防线议兵进讨{selectedZoneObj.name}
+                  </button>
+                )}
+                {counterActionKind === 'recover' && inspectedPf && onOpenRecoverCouncil && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenRecoverCouncil(inspectedPf.id, counterSourceDaoId)}
+                    className="w-full py-1.5 text-xs font-serif font-semibold bg-[var(--color-cinnabar-dark)] hover:bg-[var(--color-cinnabar)] text-white rounded-none transition-colors"
+                  >
+                    自接壤州府兴兵收复{inspectedPf.name}
+                  </button>
+                )}
+              </div>
+            ) : counterBlockedReason ? (
+              <p className="pt-1 border-t border-dashed border-[rgba(31,28,24,0.14)] text-[10px] text-[var(--color-ink-muted)] leading-relaxed">
+                {counterBlockedReason}
+              </p>
+            ) : null}
+          </>
+        )}
+      </section>
+    );
+  };
+
+  /** 战守视图实时兵备调度区（直连既有围城驰援 / 镇军移屯 / 募兵 / 禁军 / 长城接口） */
+  const renderWarCommandSection = (targetDaoId: DaoId, targetPfId?: string | null) => {
+    const dao = state.daos[targetDaoId];
+    if (!dao) return null;
+
+    const tuntianSources = Object.values(state.daos).filter((d) => d.armyType === '镇军');
+    const tuntianTargets = Object.values(state.daos).filter((d) => d.isFrontier);
+    const activeSieges = (state.sieges ?? []).filter(
+      (sg) => (targetPfId ? sg.prefId === targetPfId : false) || sg.daoId === targetDaoId
+    );
+    const primarySiege = activeSieges[0];
+    const reliefSources = primarySiege
+      ? tuntianSources.filter((d) => d.id !== primarySiege.daoId && d.troops >= 15000)
+      : [];
+    const chosenReliefFrom = reliefSources.find((d) => d.id === reliefFromDaoId) ?? reliefSources[0];
+
+    // 移屯方向自动适配：选边道→调内地镇军赴此；选镇军道→调本道赴边道
+    const isFrontierTarget = dao.isFrontier;
+    const isZhenjunSource = dao.armyType === '镇军';
+    const deployFrom = isZhenjunSource
+      ? dao
+      : tuntianSources.find((d) => d.id === deployCounterpartDaoId) ?? tuntianSources[0];
+    const deployTo = isFrontierTarget
+      ? dao
+      : tuntianTargets.find((d) => d.id === deployCounterpartDaoId) ?? tuntianTargets[0];
+    const deployTroops = Math.max(0, Math.round((Number(deployTroopsInput) || 0) / 100) * 100);
+    const deployRemaining = deployFrom ? Math.max(0, deployFrom.troops - deployTroops) : 0;
+    const deployVeto = deployFrom ? tuntianDeployVetoAssessment(state, deployFrom, deployRemaining) : undefined;
+    const deployLocked =
+      deployFrom && deployTo
+        ? (state.tuntianDeployVetoLockedKeys ?? []).includes(`${state.turn}:${deployFrom.id}:${deployTo.id}`)
+        : false;
+    const deployHighRisk =
+      deployVeto?.reasons.some((r) => r.includes('兵事') || r.includes('守备不足')) ?? false;
+
+    // 募兵参数
+    const recruitCap = dao.armyType === '边军' ? 60000 : dao.armyType === '禁军' ? 50000 : 40000;
+    const recruitSlot = Math.max(0, recruitCap - dao.troops);
+    const effectiveRecruitSource =
+      dao.armyType === '镇军' ? recruitSource : 'civilian';
+    const recruitUsed = turnActionUsed(state, 'recruit', dao.id);
+    const safeRecruitCount = Math.min(Math.max(100, recruitCountInput), Math.max(100, recruitSlot));
+
+    const deployments = state.tuntianDeployments ?? [];
+    const sent = deployments.filter((x) => x.fromDaoId === dao.id);
+    const received = deployments.filter((x) => x.toDaoId === dao.id);
+    const guardTroops = state.imperialGuard?.troops ?? GUARD_INITIAL_TROOPS;
+    const guardMorale = state.imperialGuard?.morale ?? 74;
+
+    return (
+      <>
+        {/* 移屯现况速览 */}
+        {(sent.length > 0 || received.length > 0) && (
+          <section className="px-3.5 py-2 bg-[var(--color-paper)]/70 text-[11px] space-y-1 text-[var(--color-ink-soft)]">
+            {sent.length > 0 && (
+              <div className="text-[var(--color-cinnabar)]">
+                移屯外戍：{sent.map((x) => `${state.daos[x.toDaoId]?.name ?? x.toDaoId} ${x.troops.toLocaleString()}人（余${Math.max(0, x.endTurn - state.turn)}季）`).join('、')}
+              </div>
+            )}
+            {received.length > 0 && (
+              <div>
+                受屯实边：{received.map((x) => `${state.daos[x.fromDaoId]?.name ?? x.fromDaoId} ${x.troops.toLocaleString()}人（余${Math.max(0, x.endTurn - state.turn)}季）`).join('、')}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 围城急报与即时驰援 */}
+        {primarySiege && (
+          <section className="px-3.5 py-2.5 bg-[#F6E8E5] space-y-2 text-xs">
+            <div className="flex items-baseline justify-between gap-2">
+              <strong className="font-serif text-[var(--color-cinnabar)]">
+                危急 · {primarySiege.prefName}正被围攻
+              </strong>
+              <span className="text-[11px] font-mono tabular-nums text-[var(--color-cinnabar)]">
+                被围 {primarySiege.elapsedSeasons} 季
+              </span>
+            </div>
+            {onDispatchReinforcement && (
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={chosenReliefFrom?.id ?? ''}
+                  onChange={(e) => setReliefFromDaoId(e.target.value)}
+                  className="flex-1 min-w-0 px-2 py-1 text-[11px] bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.22)] text-[var(--color-ink)] rounded-none"
+                >
+                  {reliefSources.length === 0 ? (
+                    <option value="">无可用镇军道（须≥1.5万人）</option>
+                  ) : (
+                    reliefSources.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name}（驰援约 {Math.round((d.troops * 0.15) / 100) * 100}）
+                      </option>
+                    ))
+                  )}
+                </select>
+                <button
+                  type="button"
+                  disabled={!chosenReliefFrom}
+                  onClick={() => chosenReliefFrom && onDispatchReinforcement(primarySiege.id, chosenReliefFrom.id)}
+                  className="px-2.5 py-1 text-[11px] font-serif font-semibold bg-[var(--color-cinnabar-dark)] hover:bg-[var(--color-cinnabar)] disabled:opacity-45 text-white rounded-none shrink-0 transition-colors"
+                >
+                  下旨驰援
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* 移屯调兵 */}
+        {onRequestTuntianDeploy && (isFrontierTarget || isZhenjunSource) && deployFrom && deployTo && (
+          <section className="px-3.5 py-2.5 space-y-2 text-xs">
+            <div className="flex items-baseline justify-between gap-2">
+              <strong className="font-serif text-[var(--color-ink)]">
+                {isFrontierTarget ? '调兵移屯 · 实边充仓' : '抽调镇军 · 赴边移屯'}
+              </strong>
+              <span className="text-[10px] text-[var(--color-ink-muted)]">留守须≥6,000</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <label className="col-span-2 block">
+                <span className="text-[10px] text-[var(--color-ink-muted)] block mb-0.5">
+                  {isFrontierTarget ? '抽调兵源（镇军道）' : '受屯目标（边境道）'}
+                </span>
+                <select
+                  value={isFrontierTarget ? deployFrom.id : deployTo.id}
+                  onChange={(e) => setDeployCounterpartDaoId(e.target.value)}
+                  className="w-full px-2 py-1 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] text-[var(--color-ink)] rounded-none"
+                >
+                  {(isFrontierTarget ? tuntianSources : tuntianTargets).map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {isFrontierTarget
+                        ? `${d.name}（在籍 ${d.troops.toLocaleString()}）`
+                        : `${d.name}（仓 ${d.grainStock.toLocaleString()} 石）`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-[10px] text-[var(--color-ink-muted)] block mb-0.5">调兵数</span>
+                <input
+                  type="number"
+                  min={100}
+                  step={500}
+                  max={Math.max(100, deployFrom.troops - 6000)}
+                  value={deployTroopsInput}
+                  onChange={(e) => setDeployTroopsInput(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full px-2 py-1 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] text-[var(--color-ink)] font-mono tabular-nums rounded-none"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[10px] text-[var(--color-ink-muted)] block mb-0.5">屯田季数</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={8}
+                  step={1}
+                  value={deploySeasonsInput}
+                  onChange={(e) => setDeploySeasonsInput(Math.min(8, Math.max(1, Number(e.target.value) || 4)))}
+                  className="w-full px-2 py-1 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] text-[var(--color-ink)] font-mono tabular-nums rounded-none"
+                />
+              </label>
+            </div>
+            <p className="text-[10px] text-[var(--color-ink-muted)] leading-snug">
+              自{deployFrom.name}调 {deployTroops.toLocaleString()} 人赴{deployTo.name}，留守 {deployRemaining.toLocaleString()} 人。
+              {deployHighRisk && (
+                <span className="text-[var(--color-cinnabar)]">
+                  {' '}枢密多半持重：{deployVeto?.reasons.filter((r) => r.includes('兵事') || r.includes('守备不足')).join('、')}。
+                </span>
+              )}
+              {deployLocked && <span className="text-[var(--color-cinnabar)]"> 本季已被封驳。</span>}
+            </p>
+            <button
+              type="button"
+              disabled={deployTroops <= 0 || deployTroops > deployFrom.troops - 6000 || deployLocked}
+              onClick={() => onRequestTuntianDeploy(deployFrom.id, deployTo.id, deployTroops, deploySeasonsInput)}
+              className="w-full py-1.5 text-xs font-serif font-semibold bg-[var(--color-cinnabar-dark)] hover:bg-[var(--color-cinnabar)] disabled:opacity-45 text-white rounded-none transition-colors"
+            >
+              奏请移屯实边
+            </button>
+          </section>
+        )}
+
+        {/* 募兵补伍 */}
+        {onRecruit && (
+          <section className="px-3.5 py-2.5 space-y-2 text-xs">
+            <div className="flex items-baseline justify-between gap-2">
+              <strong className="font-serif text-[var(--color-ink)]">募兵补伍 · {dao.name}</strong>
+              <span className="text-[10px] font-mono tabular-nums text-[var(--color-ink-muted)]">
+                缺额 {recruitSlot.toLocaleString()}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <select
+                value={effectiveRecruitSource}
+                disabled={dao.armyType !== '镇军'}
+                onChange={(e) => setRecruitSource(e.target.value as 'stream' | 'cross_stream' | 'civilian')}
+                className="px-2 py-1 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] text-[var(--color-ink)] disabled:opacity-70 rounded-none"
+              >
+                {dao.armyType === '镇军' && <option value="stream">本道流民</option>}
+                {dao.armyType === '镇军' && <option value="cross_stream">跨道流民</option>}
+                <option value="civilian">本道良民</option>
+              </select>
+              <input
+                type="number"
+                min={100}
+                step={500}
+                max={Math.max(100, recruitSlot)}
+                value={recruitCountInput}
+                onChange={(e) => setRecruitCountInput(Math.max(100, Number(e.target.value) || 0))}
+                className="px-2 py-1 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] text-[var(--color-ink)] font-mono tabular-nums rounded-none"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={recruitUsed || recruitSlot <= 0 || safeRecruitCount <= 0}
+              onClick={() => onRecruit(dao.id, effectiveRecruitSource, safeRecruitCount)}
+              className="w-full py-1.5 text-xs font-serif font-semibold bg-[var(--color-paper)] hover:bg-[var(--color-cinnabar-dark)] text-[var(--color-ink)] hover:text-white disabled:opacity-45 border border-[rgba(31,28,24,0.22)] hover:border-[var(--color-cinnabar-dark)] rounded-none transition-colors"
+            >
+              {recruitUsed ? '本道本季已募兵' : recruitSlot <= 0 ? '兵额已满' : `下旨募兵 ${safeRecruitCount.toLocaleString()} 人`}
+            </button>
+          </section>
+        )}
+
+        {/* 京畿殿前司禁军调度 */}
+        {targetDaoId === 'jingji' && (onDrillGuard || onTransferGuard) && (
+          <section className="px-3.5 py-2.5 space-y-2 text-xs">
+            <div className="flex items-baseline justify-between gap-2">
+              <strong className="font-serif text-[var(--color-ink)] inline-flex items-center gap-1">
+                <Shield className="w-3.5 h-3.5 text-[var(--color-cinnabar)]" />
+                殿前司禁军
+              </strong>
+              <span className="text-[11px] font-mono tabular-nums text-[var(--color-ink-soft)]">
+                {guardTroops.toLocaleString()} 人 · {guardMoraleLabel(guardMorale)}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {onDrillGuard && (
+                <button
+                  type="button"
+                  onClick={onDrillGuard}
+                  className="col-span-2 py-1.5 text-[11px] font-serif font-semibold bg-[var(--color-paper)] hover:bg-[var(--color-cinnabar-dark)] text-[var(--color-ink)] hover:text-white border border-[rgba(31,28,24,0.22)] hover:border-[var(--color-cinnabar-dark)] rounded-none transition-colors"
+                >
+                  校阅禁军（精1 · {formatSilver(3000 * ECONOMY_SCALE)}）
+                </button>
+              )}
+              {onTransferGuard && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onTransferGuard(true)}
+                    className="py-1.5 text-[11px] font-serif bg-[var(--color-paper)] hover:bg-[rgba(235,228,214,0.95)] text-[var(--color-ink)] border border-[rgba(31,28,24,0.18)] rounded-none transition-colors"
+                  >
+                    拨入禁军 2千
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onTransferGuard(false)}
+                    className="py-1.5 text-[11px] font-serif bg-[var(--color-paper)] hover:bg-[rgba(235,228,214,0.95)] text-[var(--color-ink)] border border-[rgba(31,28,24,0.18)] rounded-none transition-colors"
+                  >
+                    归建京畿 2千
+                  </button>
+                </>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* 朔方道自动附带北境长城工程台账 */}
+        {targetDaoId === 'shuofang' && renderGreatWallCompact()}
+      </>
+    );
+  };
+
+  const mapCanvas = (
+    <div
+      ref={canvasContainerRef}
+      style={!overlayMode ? { backgroundColor: MAP_THEMES[viewMode].paperBg } : undefined}
+      className={
+        overlayMode
+          ? 'relative w-full h-full select-none overflow-hidden'
+          : 'relative w-full min-w-[780px] aspect-[1080/680] select-none border border-[rgba(31,28,24,0.22)] overflow-hidden'
+      }
+    >
+      <canvas
+        ref={canvasRef}
+        role="img"
+        aria-label="明代全竖排古舆图风格七道二十五府州军与三方边疆战略图"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onPointerLeave={handlePointerLeave}
+        className="block w-full h-full touch-none"
+      />
+    </div>
+  );
+
+  if (overlayMode) {
+    const activeModeMeta = MAP_VIEW_MODES.find((m) => m.id === viewMode);
+    const hasSelection =
+      (selectionKind === 'prefecture' && Boolean(inspectedPf && inspectedMetrics)) ||
+      (selectionKind === 'dao' && Boolean(selectedDaoObj)) ||
+      (selectionKind === 'zone' && Boolean(selectedZoneObj));
+
+    return (
+      <div className="relative w-full h-full">
+        {mapCanvas}
+
+        {/* 右侧信息浮层：仅在点击选中政区 / 道牌 / 边疆据点后显示 */}
+        {hasSelection && (
+          <aside
+            aria-label="舆图详情浮层"
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-3 right-3 sm:right-4 bottom-3 z-10 flex flex-col items-end pointer-events-none"
+          >
+            <div className="pointer-events-auto w-[312px] sm:w-[356px] max-h-full flex flex-col bg-[var(--color-paper-bright)]/96 backdrop-blur-md border border-[rgba(31,28,24,0.28)] shadow-[0_18px_48px_rgba(0,0,0,0.44)] rounded-none overflow-hidden">
+              {/* 浮层抬头：选中对象标题 + 图面快捷控制 + 关闭 */}
+              <div className="shrink-0 px-3.5 py-2.5 bg-[var(--color-paper)]/95 border-b border-[rgba(31,28,24,0.14)] flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <h3 className="font-serif text-sm font-bold text-[var(--color-ink)] truncate">
+                      {selectionKind === 'prefecture' && inspectedMetrics
+                        ? `${state.daos[inspectedMetrics.daoId].name} · ${inspectedMetrics.name}`
+                        : selectionKind === 'dao' && selectedDaoObj
+                        ? selectedDaoObj.name
+                        : selectionKind === 'zone' && selectedZoneObj
+                        ? selectedZoneObj.name
+                        : activeModeMeta?.label ?? '九州舆图'}
+                    </h3>
+                    {(focus.kind !== 'all' || isZoomed) && (
+                      <button
+                        type="button"
+                        onClick={handleResetView}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium bg-[var(--color-cinnabar-dark)] text-white hover:bg-[var(--color-cinnabar)] rounded-none transition-colors shrink-0"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>全域</span>
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[var(--color-ink-muted)] mt-0.5 leading-snug">
+                    {selectionKind === 'prefecture' && inspectedMetrics
+                      ? `二级${inspectedMetrics.type} · 辖 ${inspectedMetrics.countyCount} ${inspectedMetrics.isMilitaryZone ? '寨堡' : '县'}${
+                          inspectedMetrics.isSeat && !inspectedMetrics.occupiedBy
+                            ? ` · ${state.daos[inspectedMetrics.daoId].originalSeatPfId === inspectedMetrics.id ? '本道治所' : '临时治所'}`
+                            : ''
+                        }${
+                          inspectedMetrics.occupiedBy
+                            ? ` · ${state.frontiers[inspectedMetrics.occupiedBy as FrontierFactionId]?.name ?? '异族'}占领`
+                            : ''
+                        }`
+                      : selectionKind === 'dao' && selectedDaoObj
+                      ? `${selectedDaoObj.armyType}驻防 · 辖 ${selectedDaoPrefectures.length} 府州军 · ${selectedDaoObj.disaster ? `灾情：${selectedDaoObj.disaster}` : '境内无大灾'}`
+                      : selectionKind === 'zone' && selectedZoneObj
+                      ? `${selectedZoneObj.tierLabel} · ${zoneStatusLabel[selectedZoneObj.status] ?? selectedZoneObj.status}`
+                      : activeModeMeta?.hint}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowDaoCartouches((v) => !v)}
+                    title={showDaoCartouches ? '隐藏七道竖牌' : '显示七道竖牌'}
+                    className={`p-1.5 border rounded-none transition-colors ${
+                      showDaoCartouches
+                        ? 'border-[rgba(31,28,24,0.2)] bg-[var(--color-paper-bright)] text-[var(--color-ink)]'
+                        : 'border-transparent text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                    }`}
+                  >
+                    {showDaoCartouches ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFocus({ kind: 'all' });
+                      onClearSelection?.();
+                    }}
+                    title="关闭详情浮层"
+                    className="p-1.5 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] hover:bg-[rgba(235,228,214,0.8)] rounded-none transition-colors"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* 滚动详情体 */}
+              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[rgba(31,28,24,0.12)]">
+                {/* 选中类型 A：二级政区（府 / 州 / 军）—— 按视图突出行政版籍或战守防务 */}
+                {selectionKind === 'prefecture' && inspectedPf && inspectedMetrics && (
+                  <>
+                    <section className="px-3.5 py-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--color-ink-muted)]">
+                        <span>
+                          {viewMode === 'census'
+                            ? '版籍行政 · 田赋人丁'
+                            : viewMode === 'war'
+                            ? `战守兵备 · ${state.daos[inspectedMetrics.daoId].armyType}`
+                            : '政区要览'}
+                        </span>
+                        {onOpenMemo && (
+                          <MemoBadge
+                            state={state}
+                            category="prefecture"
+                            id={inspectedPf.id}
+                            label={`${state.daos[inspectedMetrics.daoId].name}·${inspectedMetrics.name}`}
+                            onOpenMemo={onOpenMemo}
+                            compact
+                          />
+                        )}
+                      </div>
+
+                      {viewMode === 'census' ? (
+                        /* 版籍行政视图指标格：田赋、在册人丁、隐田、隐丁、民心、治安、流民、商度 */
+                        <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">季额田赋</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {formatSilver(inspectedMetrics.taxTotal * 23)}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">在册人丁</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {inspectedMetrics.registeredPopTotal.toLocaleString()} 口
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">隐田比例</div>
+                            <div
+                              className={`font-semibold mt-0.5 ${
+                                inspectedMetrics.avgHiddenPct >= 25 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'
+                              }`}
+                            >
+                              {inspectedMetrics.avgHiddenPct}%
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">隐丁比例</div>
+                            <div
+                              className={`font-semibold mt-0.5 ${
+                                inspectedMetrics.avgHiddenPopPct >= 25 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'
+                              }`}
+                            >
+                              {inspectedMetrics.avgHiddenPopPct}%
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">民心 · 治安</div>
+                            <div className="font-sans font-semibold text-[var(--color-ink)] mt-0.5">
+                              <span className={inspectedMetrics.avgMorale < 50 ? 'text-[var(--color-cinnabar)]' : 'text-[#2B5B4E]'}>
+                                {getQualitativeMorale(inspectedMetrics.avgMorale)}
+                              </span>
+                              {' · '}
+                              {getQualitativeSecurity(inspectedMetrics.avgSecurity)}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">流民 · 商度</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              <span className={inspectedMetrics.refugees >= 300 ? 'text-[var(--color-cinnabar)]' : ''}>
+                                {inspectedMetrics.refugees}人
+                              </span>
+                              {' · '}
+                              {inspectedMetrics.avgCommerce}
+                            </div>
+                          </div>
+                          {inspectedMetrics.totalArrears > 0 && (
+                            <div className="col-span-2 px-2.5 py-1.5 bg-[#F6ECE9] border border-[rgba(158,42,43,0.22)] flex items-center justify-between">
+                              <span className="text-[10px] font-sans text-[var(--color-cinnabar)]">田赋积欠</span>
+                              <strong className="font-semibold text-[var(--color-cinnabar)]">
+                                {formatSilver(inspectedMetrics.totalArrears)}
+                              </strong>
+                            </div>
+                          )}
+                        </div>
+                      ) : viewMode === 'war' ? (
+                        /* 战守战备视图指标格：分防兵力、全道总兵、城防、军心、道仓存粮与季担 */
+                        <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">本区驻军</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {inspectedMetrics.garrisonShare.toLocaleString()} 人
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">城防耐久</div>
+                            <div
+                              className={`font-semibold mt-0.5 ${
+                                inspectedMetrics.fortification < 55 ? 'text-[var(--color-cinnabar)]' : 'text-[#2B5B4E]'
+                              }`}
+                            >
+                              {inspectedMetrics.fortification}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道兵额</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {state.daos[inspectedMetrics.daoId].troops.toLocaleString()} 人
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">三军士气</div>
+                            <div className="font-sans font-semibold text-[var(--color-ink)] mt-0.5">
+                              {getQualitativeArmyMorale(inspectedMetrics.armyMorale)}
+                            </div>
+                          </div>
+                          <div className="col-span-2 px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] flex items-center justify-between">
+                            <span className="text-[10px] font-sans text-[var(--color-ink-muted)]">道仓军粮 / 季担</span>
+                            <strong className="font-semibold text-[var(--color-ink)]">
+                              {state.daos[inspectedMetrics.daoId].grainStock.toLocaleString()} / {localGrainBurden(state.daos[inspectedMetrics.daoId]).toLocaleString()} 石
+                            </strong>
+                          </div>
+                        </div>
+                      ) : (
+                        /* 总览视图指标格：兼顾民生与防务 */
+                        <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">
+                              {inspectedMetrics.isMilitaryZone ? '分驻边军' : '季额田赋'}
+                            </div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {inspectedMetrics.isMilitaryZone
+                                ? `${inspectedMetrics.garrisonShare.toLocaleString()} 人`
+                                : formatSilver(inspectedMetrics.taxTotal * 23)}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">
+                              {inspectedMetrics.isMilitaryZone ? '城防耐久' : '在册人丁'}
+                            </div>
+                            <div
+                              className={`font-semibold mt-0.5 ${
+                                inspectedMetrics.isMilitaryZone && inspectedMetrics.fortification < 55
+                                  ? 'text-[var(--color-cinnabar)]'
+                                  : 'text-[var(--color-ink)]'
+                              }`}
+                            >
+                              {inspectedMetrics.isMilitaryZone
+                                ? inspectedMetrics.fortification
+                                : `${inspectedMetrics.registeredPopTotal.toLocaleString()} 口`}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">
+                              {inspectedMetrics.isMilitaryZone ? '三军士气' : '民心'}
+                            </div>
+                            <div
+                              className={`font-sans font-semibold mt-0.5 ${
+                                !inspectedMetrics.isMilitaryZone && inspectedMetrics.avgMorale < 50
+                                  ? 'text-[var(--color-cinnabar)]'
+                                  : 'text-[#2B5B4E]'
+                              }`}
+                            >
+                              {inspectedMetrics.isMilitaryZone
+                                ? getQualitativeArmyMorale(inspectedMetrics.armyMorale)
+                                : getQualitativeMorale(inspectedMetrics.avgMorale)}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">
+                              {inspectedMetrics.isMilitaryZone ? '寨堡治安' : '分防兵额'}
+                            </div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {inspectedMetrics.isMilitaryZone
+                                ? getQualitativeSecurity(inspectedMetrics.avgSecurity)
+                                : `${inspectedMetrics.garrisonShare.toLocaleString()} 人`}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="space-y-1 text-xs text-[var(--color-ink-soft)] pt-0.5">
+                        {inspectedPf.governorOfficeId && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate">
+                              文：{inspectedGov ? `${inspectedGov.name}·${FACTION_META[inspectedGov.faction].name}` : '空缺'}
+                            </span>
+                            {onInspectOffice && (
+                              <button
+                                type="button"
+                                onClick={() => onInspectOffice(inspectedPf.governorOfficeId!)}
+                                className="text-[var(--color-cinnabar)] hover:underline cursor-pointer shrink-0 font-medium"
+                              >
+                                调任
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate">
+                            武：{inspectedMil ? `${inspectedMil.name}·${FACTION_META[inspectedMil.faction].name}` : '空缺'}
+                          </span>
+                          {onInspectOffice && (
+                            <button
+                              type="button"
+                              onClick={() => onInspectOffice(inspectedPf.militaryOfficeId)}
+                              className="text-[var(--color-cinnabar)] hover:underline cursor-pointer shrink-0 font-medium"
+                            >
+                              调任
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* 版籍视图：选中任意府州即列出全部辖县的人丁、田赋、隐田率与在任县令 */}
+                    {viewMode === 'census' && inspectedPfCounties.length > 0 && (
+                      <section className="px-3.5 py-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between text-xs text-[var(--color-ink-soft)]">
+                          <strong className="font-serif text-[var(--color-ink)]">辖县版籍明细</strong>
+                          <span className="text-[11px] text-[var(--color-ink-muted)]">
+                            共 {inspectedPfCounties.length} 县/寨堡
+                          </span>
+                        </div>
+                        <div className="space-y-1 text-[11px]">
+                          {inspectedPfCounties.map((c) => {
+                            const isFort = c.type === '寨' || c.type === '堡';
+                            const officer = countyOfficerName(c.id, isFort ? 'marshal' : 'magistrate');
+                            return (
+                              <div
+                                key={c.id}
+                                className="border-b border-dashed border-[rgba(31,28,24,0.12)] py-1 space-y-0.5"
+                              >
+                                <div className="flex items-baseline justify-between gap-2">
+                                  <span className="font-serif font-semibold text-[var(--color-ink)]">{c.name}</span>
+                                  <span className="text-[10px] text-[var(--color-ink-muted)]">
+                                    {officer ? `${isFort ? '寨主' : '县令'} ${officer}` : '官缺'}
+                                  </span>
+                                </div>
+                                <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums text-[10px] text-[var(--color-ink-soft)]">
+                                  <span>丁 {c.pop.toLocaleString()} · 赋 {c.tax}</span>
+                                  <span>
+                                    <span className={c.hiddenPct >= 25 ? 'text-[var(--color-cinnabar)] font-semibold' : ''}>
+                                      隐田 {c.hiddenPct}%
+                                    </span>
+                                    {' · '}
+                                    <span className={c.morale < 50 ? 'text-[var(--color-cinnabar)] font-semibold' : 'text-[#2B5B4E]'}>
+                                      民{getShortMoraleLabel(c.morale)}
+                                    </span>
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    )}
+
+                    {/* 战守视图：接壤攻防态势（动态箭头联动）+ 实时兵备调度 */}
+                    {viewMode === 'war' && renderTacticalAdjacencySection()}
+                    {viewMode === 'war' && !inspectedMetrics.occupiedBy && renderWarCommandSection(inspectedMetrics.daoId, inspectedPf.id)}
+                  </>
+                )}
+
+                {/* 选中类型 B：一级大区（七道竖牌） */}
+                {selectionKind === 'dao' && selectedDaoObj && (
+                  <>
+                    <section className="px-3.5 py-3 space-y-2">
+                      {viewMode === 'census' && selectedDaoCivilSummary ? (
+                        <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道在册人丁</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {selectedDaoCivilSummary.totalPop.toLocaleString()} 口
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道季额田赋</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {formatSilver(selectedDaoCivilSummary.totalTax * 23)}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">平均隐田 · 商度</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              <span className={selectedDaoCivilSummary.avgHiddenPct >= 25 ? 'text-[var(--color-cinnabar)]' : ''}>
+                                {selectedDaoCivilSummary.avgHiddenPct}%
+                              </span>
+                              {' · '}
+                              {selectedDaoCivilSummary.avgCommerce}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道流民 · 仓粮</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {selectedDaoCivilSummary.totalRefugees}人 · {selectedDaoObj.grainStock.toLocaleString()}石
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道兵额（{selectedDaoObj.armyType}）</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {selectedDaoObj.troops.toLocaleString()} 人
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">城防耐久</div>
+                            <div
+                              className={`font-semibold mt-0.5 ${
+                                selectedDaoObj.fortification < 55
+                                  ? 'text-[var(--color-cinnabar)]'
+                                  : 'text-[#2B5B4E]'
+                              }`}
+                            >
+                              {selectedDaoObj.fortification}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">军心士气</div>
+                            <div className="font-sans font-semibold text-[var(--color-ink)] mt-0.5">
+                              {getQualitativeArmyMorale(selectedDaoObj.armyMorale)}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">道仓存粮 / 季担</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {selectedDaoObj.grainStock.toLocaleString()} / {localGrainBurden(selectedDaoObj).toLocaleString()}石
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </section>
+
+                    {viewMode === 'war' && renderTacticalAdjacencySection()}
+                    {viewMode === 'war' && renderWarCommandSection(selectedDaoObj.id, null)}
+
+                    <section className="px-3.5 py-2.5 space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-[var(--color-ink-soft)]">
+                        <strong className="font-serif text-[var(--color-ink)]">辖下府州军</strong>
+                        <span className="text-[11px] text-[var(--color-ink-muted)]">点击可详查</span>
+                      </div>
+                      <div className="space-y-1">
+                        {selectedDaoPrefectures.map(({ pf, metrics }) => (
+                          <button
+                            key={pf.id}
+                            type="button"
+                            onClick={() => handleClickPrefecture(pf.id, pf.daoId as DaoId)}
+                            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs bg-[var(--color-paper)] hover:bg-[rgba(235,228,214,0.9)] border border-[rgba(31,28,24,0.12)] rounded-none transition-colors text-left"
+                          >
+                            <span className="font-serif font-semibold text-[var(--color-ink)]">{pf.name}</span>
+                            <span className="font-mono tabular-nums text-[11px] text-[var(--color-ink-soft)]">
+                              {viewMode === 'census'
+                                ? `丁${(metrics.registeredPopTotal / 10000).toFixed(1)}万 · 赋${metrics.taxTotal} · 隐${metrics.avgHiddenPct}%`
+                                : viewMode === 'war'
+                                ? `兵${metrics.garrisonShare.toLocaleString()} · 防${metrics.fortification}`
+                                : `${metrics.statRow1Label} ${metrics.statRow1Val} · ${metrics.statRow2Label} ${metrics.statRow2Val}`}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  </>
+                )}
+
+                {/* 选中类型 C：边疆据点 / 玄朔关 / 南蛮峒寨 */}
+                {selectionKind === 'zone' && selectedZoneObj && (
+                  <>
+                    <section className="px-3.5 py-3 space-y-2.5 text-xs">
+                      <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono tabular-nums text-[var(--color-ink-soft)]">
+                        <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">部族</div>
+                          <strong className="font-sans text-xs text-[var(--color-ink)]">
+                            {state.frontiers[selectedZoneObj.factionId]?.name ?? selectedZoneObj.factionId}
+                          </strong>
+                        </div>
+                        <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">威慑阶位</div>
+                          <strong
+                            className={`font-sans text-xs ${
+                              (state.frontiers[selectedZoneObj.factionId]?.threatLevel ?? 0) >= 4
+                                ? 'text-[var(--color-cinnabar)]'
+                                : 'text-[var(--color-ink)]'
+                            }`}
+                          >
+                            {state.frontiers[selectedZoneObj.factionId]
+                              ? `${state.frontiers[selectedZoneObj.factionId].threatLabels[state.frontiers[selectedZoneObj.factionId].threatLevel - 1]}（${state.frontiers[selectedZoneObj.factionId].threatLevel}阶）`
+                              : '—'}
+                          </strong>
+                        </div>
+                        <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">攻略难度</div>
+                          <strong className="text-xs text-[var(--color-ink)]">{selectedZoneObj.difficulty}/10</strong>
+                        </div>
+                        <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">守敌兵力</div>
+                          <strong className="text-xs text-[var(--color-ink)]">
+                            {(selectedZoneObj.enemyTroops ?? 0).toLocaleString()}
+                          </strong>
+                        </div>
+                        <div className="col-span-2 px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] flex items-center justify-between">
+                          <span className="text-[10px] font-sans text-[var(--color-ink-muted)]">丁口</span>
+                          <strong className="text-xs text-[var(--color-ink)]">
+                            {(selectedZoneObj.population ?? 0).toLocaleString()}
+                          </strong>
+                        </div>
+                      </div>
+                      {selectedZoneObj.locationNote && (
+                        <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                          地望：{selectedZoneObj.locationNote}
+                        </p>
+                      )}
+                    </section>
+                    {viewMode === 'war' && renderTacticalAdjacencySection()}
+                    {selectedZoneObj.id === 'bd_wall_pass' && renderGreatWallCompact()}
+                  </>
+                )}
+
+                {/* 折叠凡例 */}
+                <section className="px-3.5 py-2">
+                  <button
+                    type="button"
+                    onClick={() => setOverlayLegendOpen((v) => !v)}
+                    className="w-full flex items-center justify-between py-0.5 text-xs font-serif font-semibold text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"
+                  >
+                    <span>凡例 · {activeModeMeta?.label}</span>
+                    {overlayLegendOpen ? (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  {overlayLegendOpen && (
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-2 pb-1">
+                      {MAP_LEGENDS[viewMode].map((item, idx) => (
+                        <div key={idx} className="flex items-center gap-2 text-[11px] text-[var(--color-ink-soft)]">
+                          <svg width="18" height="12" viewBox="0 0 18 12" className="shrink-0" aria-hidden="true">
+                            {item.kind === 'swatch' && (
+                              <rect x="1" y="1" width="16" height="10" fill={item.color ?? '#999'} stroke="rgba(62,52,40,0.4)" strokeWidth="0.7" />
+                            )}
+                            {item.kind === 'line' && (
+                              <path d="M 1 6 L 17 6" fill="none" stroke={item.color ?? '#54483A'} strokeWidth="1.6" strokeDasharray="4 2" />
+                            )}
+                            {item.kind === 'dot' && (
+                              <circle cx="9" cy="6" r="4" fill={item.color ?? '#9E2A2B'} stroke="#FAF7F0" strokeWidth="0.8" />
+                            )}
+                            {item.kind === 'diamond' && (
+                              <polygon points="9,1 14,6 9,11 4,6" fill={item.color ?? '#9E2A2B'} />
+                            )}
+                            {item.kind === 'oval' && (
+                              <rect x="4" y="0.5" width="10" height="11" rx="5" fill="#FAF5E8" stroke="#4C4236" strokeWidth="0.9" />
+                            )}
+                            {item.kind === 'wave' && (
+                              <path d="M 1 6 Q 5 2 9 6 T 17 6" fill="none" stroke="#4C6860" strokeWidth="1.2" />
+                            )}
+                            {item.kind === 'mountain' && (
+                              <path d="M 1 10 L 5 3 L 9 8 L 13 2 L 17 10" fill="none" stroke="#6E6456" strokeWidth="1.1" />
+                            )}
+                            {item.kind === 'hatch' && (
+                              <g>
+                                <rect x="1" y="1" width="16" height="10" fill="rgba(68,124,96,0.16)" stroke="#36604C" strokeWidth="0.8" />
+                                <path d="M 4 11 L 9 1 M 10 11 L 15 1" stroke="#36604C" strokeWidth="0.6" />
+                              </g>
+                            )}
+                            {item.kind === 'citadel' && (
+                              <g>
+                                <polygon points="3,11 4.4,7.4 13.6,7.4 15,11" fill="#E7E0CF" stroke="#363C40" strokeWidth="0.7" />
+                                <rect x="7.8" y="8.4" width="2.4" height="2.6" fill="#262320" />
+                                <rect x="5.4" y="5" width="7.2" height="2.4" fill="#8E2A26" />
+                                <path d="M 2.4 5 Q 5.2 4.3 6.6 2 L 11.4 2 Q 12.8 4.3 15.6 5 Z" fill={item.color ?? '#C68F27'} stroke="#3D2B14" strokeWidth="0.7" />
+                              </g>
+                            )}
+                          </svg>
+                          <span className="truncate">{item.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              {/* 浮层底栏：随视图切换对应殿堂入口（版籍→司农寺清丈编审；战守/总览→枢密院军务） */}
+              {(viewMode === 'census' ? onGoDasinong : onGoShumi) && (
+                <div className="shrink-0 p-2.5 bg-[var(--color-paper)]/92 border-t border-[rgba(31,28,24,0.14)]">
+                  {viewMode === 'census' && onGoDasinong ? (
+                    <button
+                      type="button"
+                      onClick={onGoDasinong}
+                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-serif font-semibold bg-[var(--color-paper-bright)] hover:bg-[var(--color-cinnabar-dark)] text-[var(--color-ink)] hover:text-white border border-[rgba(31,28,24,0.22)] hover:border-[var(--color-cinnabar-dark)] rounded-none transition-colors"
+                    >
+                      <Landmark className="w-3.5 h-3.5 shrink-0" />
+                      <span>前往司农寺清丈编审</span>
+                    </button>
+                  ) : (
+                    onGoShumi && (
+                      <button
+                        type="button"
+                        onClick={onGoShumi}
+                        className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-serif font-semibold bg-[var(--color-paper-bright)] hover:bg-[var(--color-cinnabar-dark)] text-[var(--color-ink)] hover:text-white border border-[rgba(31,28,24,0.22)] hover:border-[var(--color-cinnabar-dark)] rounded-none transition-colors"
+                      >
+                        <Swords className="w-3.5 h-3.5 shrink-0" />
+                        <span>前往枢密院统筹战守</span>
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.14)] p-4 space-y-3">
@@ -1878,7 +3626,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          {focus.kind !== 'all' && (
+          {(focus.kind !== 'all' || isZoomed) && (
             <button type="button" className="btn-base btn-sm btn-secondary" onClick={handleResetView}>
               ↩ 返回全域
             </button>
@@ -1901,895 +3649,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       </div>
 
       <div className="w-full overflow-x-auto">
-        <svg
-          viewBox={animatedVb}
-          className="w-full h-auto min-w-[780px] select-none bg-[#EDE5D4] border border-[rgba(31,28,24,0.22)] transition-[view-box] duration-200"
-          role="img"
-          aria-label="明代全竖排古舆图风格七道二十五府州军与三方边疆战略图"
-        >
-          <defs>
-            {/* 计里画方宣纸暗格 */}
-            <pattern id="mapGrid" width="54" height="54" patternUnits="userSpaceOnUse">
-              <path d="M 54 0 L 0 0 0 54" fill="none" stroke="rgba(46,38,28,0.042)" strokeWidth="0.9" />
-            </pattern>
-            {/* 明代木刻海波水纹 */}
-            <pattern id="mingSeaWaves" width="44" height="16" patternUnits="userSpaceOnUse">
-              <path
-                d="M 0 8 Q 5.5 4.5 11 8 T 22 8 T 33 8 T 44 8"
-                fill="none"
-                stroke="rgba(76, 104, 96, 0.14)"
-                strokeWidth="0.75"
-              />
-            </pattern>
-            {/* 选中二级地块淡朱砂斜纹 */}
-            <pattern id="selectedHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(158,42,43,0.13)" strokeWidth="1.15" />
-            </pattern>
-            {/* 出征朱红箭矢 */}
-            <marker id="campaignArrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
-              <path d="M 0 1 L 8 4.5 L 0 8 z" fill="#9E2A2B" />
-            </marker>
-            {/* 淡雅青灰海域底色（近岸至河口保持 #DCE3DC 零接缝融海） */}
-            <linearGradient id="seaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#DCE3DC" />
-              <stop offset="76%" stopColor="#DCE3DC" />
-              <stop offset="100%" stopColor="#CEDAD2" />
-            </linearGradient>
-            <clipPath id="seaClip">
-              <path d={geometry.seaPath} />
-            </clipPath>
-          </defs>
-
-          {/* 宣纸底图与计里画方 */}
-          <rect width="1080" height="680" fill="#EDE5D4" />
-          <rect width="1080" height="680" fill="url(#mapGrid)" />
-
-          {/* === 东海与南海水域底色与明代水波纹 === */}
-          <path d={geometry.seaPath} fill="url(#seaGrad)" />
-          <path d={geometry.seaPath} fill="url(#mingSeaWaves)" />
-          <g clipPath="url(#seaClip)" className="pointer-events-none">
-            {geometry.coastSegments.map((seg, i) => (
-              <g key={i}>
-                <path d={seg} fill="none" stroke="rgba(76, 104, 96, 0.14)" strokeWidth="14" strokeLinejoin="round" />
-                <path d={seg} fill="none" stroke="rgba(76, 104, 96, 0.18)" strokeWidth="5.5" strokeLinejoin="round" />
-              </g>
-            ))}
-          </g>
-
-          {/* 东海外海复杂折线岛屿与全竖排海名 */}
-          <g className="pointer-events-none">
-            {geometry.islands.map((isl, idx) => (
-              <path
-                key={idx}
-                d={isl}
-                fill="#EAE2CF"
-                stroke="rgba(82, 102, 94, 0.38)"
-                strokeWidth="0.9"
-                strokeLinejoin="miter"
-              />
-            ))}
-            <VerticalText
-              x={1004}
-              y={356}
-              text="沧溟东海"
-              fontSize={14.5}
-              step={22}
-              fill="rgba(72, 98, 90, 0.50)"
-            />
-            <VerticalText
-              x={900}
-              y={594}
-              text="南溟海"
-              fontSize={12}
-              step={17}
-              fill="rgba(72, 98, 90, 0.48)"
-            />
-          </g>
-
-          {/* === 域外非大靖大陆复杂折线多边形（北狄大漠 / 东北辽海荒原 / 西戎高原 / 西南蛮荒山原） === */}
-          <g className="pointer-events-none">
-            <path
-              d={geometry.beidiPath}
-              fill="rgba(166, 136, 90, 0.085)"
-              stroke="rgba(136, 102, 60, 0.28)"
-              strokeWidth="0.95"
-              strokeDasharray="4.5 3"
-              strokeLinejoin="miter"
-            />
-            <path
-              d={geometry.neWildPath}
-              fill="rgba(148, 136, 106, 0.095)"
-              stroke="rgba(114, 102, 78, 0.28)"
-              strokeWidth="0.95"
-              strokeDasharray="4 3"
-              strokeLinejoin="miter"
-            />
-            <path
-              d={geometry.xirongPath}
-              fill="rgba(154, 84, 72, 0.06)"
-              stroke="rgba(142, 68, 58, 0.26)"
-              strokeWidth="0.95"
-              strokeDasharray="4.5 3"
-              strokeLinejoin="miter"
-            />
-            <path
-              d={geometry.swWildPath}
-              fill="rgba(116, 128, 92, 0.085)"
-              stroke="rgba(96, 106, 76, 0.28)"
-              strokeWidth="0.95"
-              strokeDasharray="4.5 3"
-              strokeLinejoin="miter"
-            />
-            {geometry.swRidgeLines.map((rl, idx) => (
-              <path
-                key={idx}
-                d={rl}
-                fill="none"
-                stroke="rgba(104, 96, 78, 0.2)"
-                strokeWidth="0.75"
-                strokeDasharray="3 3"
-                strokeLinejoin="miter"
-              />
-            ))}
-
-            {/* 域外区域全竖排题名（严格错开所有据点与山名） */}
-            <VerticalText
-              x={278}
-              y={74}
-              text="北狄大漠草原"
-              fontSize={10}
-              step={12}
-              fontWeight="600"
-              fill="rgba(116, 88, 50, 0.72)"
-              halo
-            />
-            <VerticalText
-              x={908}
-              y={66}
-              text="辽海荒原"
-              fontSize={9.5}
-              step={11.5}
-              fontWeight="600"
-              fill="rgba(102, 92, 70, 0.66)"
-              halo
-            />
-            <VerticalText
-              x={38}
-              y={120}
-              text="西戎陇右高原"
-              fontSize={10}
-              step={12}
-              fontWeight="600"
-              fill="rgba(126, 58, 52, 0.72)"
-              halo
-            />
-            <VerticalText
-              x={78}
-              y={442}
-              text="西南蛮荒山原"
-              fontSize={10}
-              step={12}
-              fontWeight="600"
-              fill="rgba(86, 96, 68, 0.72)"
-              halo
-            />
-          </g>
-
-          {/* 2026-12-11：北境只留玄朔关城楼点击入口 + 剩余工期提示；四段进度尺移至枢密院面板。 */}
-          {(() => {
-            const wallZone = state.frontierZones.bd_wall_pass;
-            const lost = wallZone?.status === 'hostile';
-            const gateSel = selectedZoneId === 'bd_wall_pass';
-            const buildingSeg = GREAT_WALL_SEGMENT_ORDER.find((id) => wall.segments[id].status === 'building');
-            const remain = buildingSeg ? Math.max(0, (wall.segments[buildingSeg].dueTurn ?? state.turn) - state.turn) : 0;
-            const caption = lost ? '玄朔关陷'
-              : buildingSeg ? `尚余${remain}季`
-              : wallZone ? '玄朔关' : '玄朔关址';
-            return (
-              <g
-                onClick={() => handleSelectZonePin(wallZone ?? GREAT_WALL_PASS_ZONE_TEMPLATE)}
-                className="cursor-pointer"
-              >
-                <rect
-                  x={401} y={105} width={36} height={30}
-                  fill={lost ? 'rgba(150,60,48,0.24)' : wallZone ? 'rgba(44,92,74,0.28)' : 'rgba(112,106,94,0.08)'}
-                  stroke={gateSel ? 'rgba(158,42,43,0.95)' : lost ? 'rgba(150,60,48,0.85)' : 'rgba(34,72,58,0.78)'}
-                  strokeWidth={gateSel ? 2 : 1.2}
-                  strokeDasharray={wallZone ? undefined : '4 3'}
-                />
-                <rect x={406} y={99} width={26} height={7}
-                  fill={lost ? 'rgba(150,60,48,0.2)' : 'rgba(44,92,74,0.2)'}
-                  stroke={lost ? 'rgba(150,60,48,0.8)' : 'rgba(34,72,58,0.72)'} strokeWidth={1} />
-                {[408, 415, 422, 429].map((x) => (
-                  <rect key={`gate_crenel_${x}`} x={x} y={96} width={4} height={4}
-                    fill={lost ? 'rgba(150,60,48,0.8)' : 'rgba(34,72,58,0.75)'} opacity={wallZone ? 0.85 : 0.45} />
-                ))}
-                <VerticalText
-                  x={419} y={80}
-                  text={caption} fontSize={9} step={11} fontWeight="600"
-                  fill={lost ? 'rgba(150,60,48,0.92)' : 'rgba(34,72,58,0.86)'}
-                  halo
-                />
-              </g>
-            );
-          })()}
-
-          {/* === 域外两族领地地块：未通者雾幕无字，接壤者显名可攻，归我者用大靖色 === */}
-          {zones.filter((z) => !!ZONE_TERRITORY_SPECS[z.id]).map((z) => {
-            const spec = ZONE_TERRITORY_SPECS[z.id];
-            const pathD = geometry.zoneTerritoryPaths[z.id];
-            if (!pathD || !spec) return null;
-            const reachable = isZoneReachable(state, z.id);
-            const inEmpire = isZoneInEmpire(z);
-            const sel = selectedZoneId === z.id;
-            const atWar = state.campaigns.some((c) => c.zoneId === z.id);
-            const fill = inEmpire
-              ? 'rgba(76, 118, 96, 0.24)'
-              : atWar
-              ? 'rgba(158, 42, 43, 0.28)'
-              : reachable
-              ? z.factionId === 'beidi'
-                ? 'rgba(146, 96, 58, 0.26)'
-                : 'rgba(150, 72, 60, 0.24)'
-              : 'rgba(120, 116, 104, 0.10)';
-            const stroke = inEmpire
-              ? 'rgba(44, 92, 74, 0.72)'
-              : reachable
-              ? sel ? 'rgba(158, 42, 43, 0.95)' : 'rgba(112, 78, 52, 0.66)'
-              : 'rgba(112, 106, 94, 0.32)';
-            const ownedPf = Object.values(state.prefectures).find(
-              (p) => p.isNewTerritory && (p.name.includes(z.name.slice(0, 2)) || p.id === `pf_new_${z.id}`)
-            );
-            const label = inEmpire ? (ownedPf?.name ?? z.name) : reachable ? z.name : '';
-            return (
-              <g
-                key={`terr_${z.id}`}
-                opacity={layerOpacity.military}
-                onClick={reachable ? () => handleSelectZonePin(z) : undefined}
-                className={reachable ? 'cursor-pointer' : 'cursor-default'}
-              >
-                <path
-                  d={pathD}
-                  fill={fill}
-                  stroke={stroke}
-                  strokeWidth={fs(sel ? 1.7 : 0.9)}
-                  strokeDasharray={reachable ? undefined : '3.5 3'}
-                  strokeLinejoin="miter"
-                />
-                {label && showZoneLabels && (
-                  <VerticalText
-                    x={spec.cx}
-                    y={spec.cy - 2}
-                    text={label.length > 5 ? label.slice(0, 5) : label}
-                    fontSize={fs(8.8)}
-                    step={fs(9.6)}
-                    fontWeight={inEmpire ? '600' : '500'}
-                    fill={inEmpire ? 'rgba(42, 84, 68, 0.88)' : 'rgba(84, 58, 40, 0.82)'}
-                    halo
-                  />
-                )}
-                {!reachable && !inEmpire && showZoneLabels && (
-                  <VerticalText
-                    x={spec.cx}
-                    y={spec.cy - 2}
-                    text="未通"
-                    fontSize={fs(8.6)}
-                    step={fs(9.4)}
-                    fontWeight="400"
-                    fill="rgba(112, 106, 94, 0.55)"
-                  />
-                )}
-                {inEmpire && showZoneLabels && (
-                  <VerticalText
-                    x={spec.cx + 15}
-                    y={spec.cy + 9}
-                    text="新附"
-                    fontSize={fs(7.8)}
-                    step={fs(8.6)}
-                    fill="rgba(42, 84, 68, 0.72)"
-                  />
-                )}
-              </g>
-            );
-          })}
-
-          {/* === 二级地块层：25 个 3 层高曲折、严格咬合的府 / 州 / 军多边形 === */}
-          {PREFECTURE_SPECS.map((spec) => {
-            const pathD = geometry.pfPaths[spec.id];
-            const metrics = prefectureMetrics[spec.id];
-            const isPfSelected = activePfId === spec.id;
-            const isPfHovered = hoveredPfId === spec.id;
-            const isParentDaoSelected = selectedDaoId === spec.daoId;
-
-            return (
-              <g
-                key={spec.id}
-                onClick={() => handleClickPrefecture(spec.id, spec.daoId)}
-                onMouseEnter={() => setHoveredPfId(spec.id)}
-                onMouseLeave={() => setHoveredPfId(null)}
-                className="cursor-pointer"
-              >
-                <path
-                  d={pathD}
-                  fill={metrics?.occupiedBy ? '#D9B9B0' : isPfSelected ? '#FCF4E8' : isPfHovered ? '#FAF2E3' : spec.tint}
-                  stroke={
-                    metrics?.occupiedBy
-                      ? '#9E2A2B'
-                      : isPfSelected
-                      ? '#9E2A2B'
-                      : isPfHovered
-                      ? '#5A4D3E'
-                      : isParentDaoSelected
-                      ? 'rgba(130, 56, 48, 0.42)'
-                      : 'rgba(84, 72, 58, 0.34)'
-                  }
-                  strokeWidth={fs(metrics?.occupiedBy ? 1.1 : isPfSelected ? 1.5 : isPfHovered ? 1.15 : 0.75)}
-                  strokeDasharray={isPfSelected || isPfHovered ? undefined : '3.5 2.2'}
-                  strokeLinejoin="miter"
-                  strokeMiterlimit={3}
-                  className="transition-colors duration-150"
-                />
-                {isPfSelected && (
-                  <path d={pathD} fill="url(#selectedHatch)" className="pointer-events-none" />
-                )}
-              </g>
-            );
-          })}
-
-          {/* === v2.3 版籍视图：府级下钻后展开辖内完整县界（共享边拼图 + 县治点 + 田赋小注） === */}
-          {viewMode === 'census' && focus.kind === 'prefecture' &&
-            (countyGeometry[focus.pfId] ?? []).map((cty) => {
-              const isFort = cty.type === '寨' || cty.type === '堡';
-              return (
-                <g key={`cty_${cty.id}`} className="cursor-default">
-                  <path
-                    d={cty.path}
-                    fill={isFort ? 'rgba(154,99,36,0.10)' : 'rgba(138,106,60,0.09)'}
-                    stroke="rgba(122, 92, 50, 0.66)"
-                    strokeWidth={fs(0.85)}
-                    strokeLinejoin="miter"
-                  />
-                  {/* 县治点：附郭/高赋县加深；半径随缩放收敛，避免下钻后变成大圆饼 */}
-                  <circle
-                    cx={cty.cx}
-                    cy={cty.cy}
-                    r={fs(cty.tax >= 500 ? 2.6 : 1.9)}
-                    fill={cty.tax >= 500 ? '#8A6A3C' : '#9E2A2B'}
-                    stroke="#FAF7F0"
-                    strokeWidth={fs(0.7)}
-                  />
-                  <text
-                    x={cty.cx + fs(4)}
-                    y={cty.cy - fs(1.5)}
-                    fontSize={fs(7.4)}
-                    fontWeight={cty.tax >= 500 ? '700' : '500'}
-                    fill="#4A3B2A"
-                    style={{ paintOrder: 'stroke', stroke: 'rgba(250,247,240,0.85)', strokeWidth: fs(1.5), strokeLinejoin: 'round' }}
-                  >
-                    {cty.name}
-                  </text>
-                  {!isFort && (
-                    <text
-                      x={cty.cx + fs(4)}
-                      y={cty.cy + fs(6.5)}
-                      fontSize={fs(6.2)}
-                      fontFamily="var(--font-mono)"
-                      fill="#6E5C46"
-                      style={{ paintOrder: 'stroke', stroke: 'rgba(250,247,240,0.85)', strokeWidth: fs(1.3) }}
-                    >
-                      赋 {cty.tax}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-
-          {/* === 一级道界轮廓描边层 === */}
-          <g className="pointer-events-none">
-            {(Object.keys(DAO_OUTLINE_META) as DaoId[]).map((daoId) => {
-              const isSelected = selectedDaoId === daoId;
-              return (
-                <path
-                  key={`dao_border_${daoId}`}
-                  d={geometry.daoPaths[daoId]}
-                  fill="none"
-                  stroke={isSelected ? 'rgba(158, 42, 43, 0.78)' : 'rgba(66, 56, 44, 0.56)'}
-                  strokeWidth={fs(isSelected ? 1.9 : 1.25)}
-                  strokeLinejoin="miter"
-                  strokeMiterlimit={3}
-                />
-              );
-            })}
-          </g>
-
-          {/* === 统一融合水系层（3 层曲折河道 + 统一填水，河口岸线零缝隙） === */}
-          <g className="pointer-events-none">
-            {geometry.coastSegments.map((seg, i) => (
-              <path
-                key={`coast_s_${i}`}
-                d={seg}
-                fill="none"
-                stroke="rgba(76, 104, 96, 0.48)"
-                strokeWidth="1.25"
-                strokeLinejoin="miter"
-                strokeMiterlimit={3}
-              />
-            ))}
-            {geometry.rivers.map((r, i) => (
-              <g key={`rbank_${i}`}>
-                <path
-                  d={r.leftBankPath}
-                  fill="none"
-                  stroke="rgba(78, 106, 98, 0.38)"
-                  strokeWidth="1.25"
-                  strokeLinejoin="miter"
-                  strokeMiterlimit={3}
-                />
-                <path
-                  d={r.rightBankPath}
-                  fill="none"
-                  stroke="rgba(78, 106, 98, 0.38)"
-                  strokeWidth="1.25"
-                  strokeLinejoin="miter"
-                  strokeMiterlimit={3}
-                />
-              </g>
-            ))}
-            <path d={geometry.yunzeLakePath} fill="none" stroke="rgba(78, 106, 98, 0.38)" strokeWidth="1.2" strokeLinejoin="miter" />
-            <path d={geometry.yunhuLakePath} fill="none" stroke="rgba(78, 106, 98, 0.38)" strokeWidth="1.2" strokeLinejoin="miter" />
-            {geometry.sourcePools.map((p, i) => (
-              <path key={`sp_s_${i}`} d={p} fill="none" stroke="rgba(78, 106, 98, 0.34)" strokeWidth="1.05" strokeLinejoin="miter" />
-            ))}
-
-            {geometry.rivers.map((r, i) => (
-              <path key={`rfill_${i}`} d={r.fillPath} fill="#DCE3DC" />
-            ))}
-            <path d={geometry.yunzeLakePath} fill="#DCE3DC" />
-            <path d={geometry.yunhuLakePath} fill="#DCE3DC" />
-            {geometry.sourcePools.map((p, i) => (
-              <path key={`sp_f_${i}`} d={p} fill="#DCE3DC" />
-            ))}
-
-            {geometry.rivers.map((r, i) =>
-              r.waveLines.map((w, j) => (
-                <path
-                  key={`rwave_${i}_${j}`}
-                  d={w}
-                  fill="none"
-                  stroke="rgba(76, 106, 98, 0.16)"
-                  strokeWidth="0.55"
-                  strokeDasharray="6 4"
-                />
-              ))
-            )}
-
-            {/* 全部河流湖泊竖排题名（严格错开地区文字） */}
-            {showWaterLabels && WATER_LABELS.map((wl, idx) => (
-              <VerticalText
-                key={idx}
-                x={wl.x}
-                y={wl.y}
-                text={wl.name}
-                fontSize={fs(wl.size ?? 8.2)}
-                step={fs((wl.size ?? 8.2) + 1.4)}
-                fill="rgba(64, 94, 86, 0.62)"
-                italic
-                halo
-              />
-            ))}
-          </g>
-
-          {/* === 明代笔架叠峰与披麻皴低对比度山脉（战守视图淡出以突出防线） === */}
-          <g opacity={mountainOpacity} className="pointer-events-none">
-            {MING_MOUNTAIN_CHAINS.map((chain, idx) => (
-              <MingMountainGroup key={idx} chain={chain} />
-            ))}
-          </g>
-
-          {/* === 明代《广舆图》九边锯齿长城与敌台（军政层：版籍视图淡出） === */}
-          <g opacity={layerOpacity.military} className="pointer-events-none">
-            <path d={geometry.greatWall.wallBandPath} fill="rgba(122, 104, 80, 0.16)" />
-            <path
-              d={geometry.greatWall.baseLine}
-              fill="none"
-              stroke="rgba(88, 72, 54, 0.52)"
-              strokeWidth={fs(1.05)}
-              strokeLinejoin="miter"
-              strokeMiterlimit={3}
-            />
-            <path
-              d={geometry.greatWall.crenellationPath}
-              fill="none"
-              stroke="rgba(84, 68, 50, 0.62)"
-              strokeWidth={fs(1.0)}
-              strokeLinejoin="miter"
-              strokeMiterlimit={3}
-            />
-            {geometry.greatWall.towers.map((t, i) => (
-              <g key={i} transform={`translate(${t.x.toFixed(1)}, ${t.y.toFixed(1)}) rotate(${t.angle.toFixed(1)})`}>
-                <rect x={fs(-2.1)} y={fs(-2.1)} width={fs(4.2)} height={fs(4.2)} fill="#EDE5D4" stroke="rgba(84, 68, 50, 0.65)" strokeWidth={fs(0.9)} />
-              </g>
-            ))}
-          </g>
-
-          {/* === 二级地块（25 府/州/军）全竖排治所名 + 左列古籍小注式竖排实时数值 === */}
-          {PREFECTURE_SPECS.map((spec) => {
-            const metrics = prefectureMetrics[spec.id];
-            if (!metrics) return null;
-            const isSelected = activePfId === spec.id;
-            const isHovered = hoveredPfId === spec.id;
-            const isCapital = spec.id === 'pf_jingzhao';
-            const isFu = metrics.type === '府';
-            const isJun = metrics.type === '军';
-            const isOccupied = !!metrics.occupiedBy;
-            const isSeat = metrics.isSeat;
-
-            const nameChars = Array.from(metrics.name);
-            const nameSize = fs(isCapital ? 10.6 : isFu || isJun ? 9.8 : 9.4);
-            const nameStep = fs(isCapital ? 11.4 : 10.4);
-            const nameTotalH = (nameChars.length - 1) * nameStep;
-            const nameColX = spec.cx + fs(4.5);
-            const symbolY = spec.cy - nameTotalH / 2 - fs(8.5);
-
-            // 左列并行竖排小注（传统古籍由右向左读序：右列政区名、左列细字数值）
-            // 2026-12-09：民心由数字改 2 字定性（归心/安堵/平顺/浮动/怨沸），左列略左移并缩字距以免与政区名挤压。
-            const statColX = spec.cx - fs(12.2);
-            const statStep = fs(7.6);
-            const statStartY = spec.cy - 1.5 * statStep + fs(2.2);
-            const statRows = [
-              { text: metrics.statRow1Label, isVal: false },
-              { text: metrics.statRow1Val, isVal: true },
-              { text: metrics.statRow2Label, isVal: false },
-              { text: metrics.statRow2Val, isVal: true },
-            ];
-
-            return (
-              <g
-                key={`pf_lbl_${spec.id}`}
-                opacity={viewMode === 'war' ? 0.5 : 1}
-                onClick={() => handleClickPrefecture(spec.id, spec.daoId)}
-                onMouseEnter={() => setHoveredPfId(spec.id)}
-                onMouseLeave={() => setHoveredPfId(null)}
-                className="cursor-pointer"
-              >
-                {/* 明代《广舆图》二级治所图例符号置于竖排政区名之顶 */}
-                <g transform={`translate(${nameColX}, ${symbolY})`}>
-                  {isCapital ? (
-                    <>
-                      <rect x="-4.8" y="-4.8" width="9.6" height="9.6" fill="#9E2A2B" stroke="#FAF7F0" strokeWidth="0.9" />
-                      <rect x="-2.1" y="-2.1" width="4.2" height="4.2" fill="#FAF7F0" />
-                    </>
-                  ) : isJun ? (
-                    <>
-                      <polygon
-                        points="0,-4.2 4.2,0 0,4.2 -4.2,0"
-                        fill={isSelected ? '#9E2A2B' : '#FAF5E8'}
-                        stroke={isSelected ? '#FAF5E8' : '#6A5A46'}
-                        strokeWidth="1.05"
-                      />
-                      <circle cx="0" cy="0" r="1.0" fill={isSelected ? '#FAF5E8' : '#6A5A46'} />
-                    </>
-                  ) : isFu ? (
-                    <>
-                      <rect
-                        x="-3.3"
-                        y="-3.3"
-                        width="6.6"
-                        height="6.6"
-                        fill={isSelected ? '#9E2A2B' : '#FAF6EC'}
-                        stroke={isSelected ? '#9E2A2B' : '#4E4438'}
-                        strokeWidth="1.15"
-                      />
-                      <circle cx="0" cy="0" r="1.0" fill={isSelected ? '#FAF6EC' : '#4E4438'} />
-                    </>
-                  ) : (
-                    <circle
-                      cx="0"
-                      cy="0"
-                      r="2.5"
-                      fill={isSelected ? '#9E2A2B' : '#FAF6EC'}
-                      stroke={isSelected ? '#9E2A2B' : '#5A4F42'}
-                      strokeWidth="1.05"
-                    />
-                  )}
-                </g>
-
-                {/* V1.4 异族占领旗标：竖旗 + 缨，颜色按占领方；治所临时迁移另加“权”字角标 */}
-                {isOccupied && (
-                  <g transform={`translate(${spec.cx - 9}, ${spec.cy - 16})`} className="pointer-events-none">
-                    <rect x="0" y="-11" width="0.9" height="13" fill="#4A1B0C" />
-                    <path d="M0.9 -10.5 L8 -8.6 L0.9 -6.2 Z" fill="#9E2A2B" stroke="#4A1B0C" strokeWidth="0.4" />
-                    <circle cx="0.45" cy="-11.4" r="1" fill="#9E2A2B" />
-                  </g>
-                )}
-                {isSeat && !isOccupied && !isCapital && (
-                  <g transform={`translate(${spec.cx - fs(10)}, ${spec.cy + fs(12)})`} className="pointer-events-none">
-                    <text fontSize={fs(7.4)} fontFamily="var(--font-serif)" fill="#9E2A2B" style={{ paintOrder: 'stroke', stroke: '#FAF5E8', strokeWidth: fs(1.4) }}>治</text>
-                  </g>
-                )}
-
-                {/* 右列：竖排二级政区名 */}
-                <VerticalText
-                  x={nameColX}
-                  y={spec.cy + 2}
-                  text={metrics.name}
-                  fontSize={nameSize}
-                  step={nameStep}
-                  fontWeight={isSelected || isCapital || isFu ? '700' : '600'}
-                  fill={isOccupied ? '#7A1F16' : isSelected || isCapital ? '#9E2A2B' : isHovered ? '#1F1C18' : '#2C261E'}
-                  halo
-                />
-
-                {/* 左列：竖排双项实时数值小注（赋/民 或 戍/城）；下钻后按层级收敛，不再刷屏 */}
-                {showStatLabels && statRows.map((row, idx) => (
-                  <text
-                    key={idx}
-                    x={statColX}
-                    y={statStartY + idx * statStep}
-                    textAnchor="middle"
-                    fontSize={fs(row.isVal ? 6.3 : 6.8)}
-                    fontWeight={row.isVal ? '600' : '500'}
-                    fill={
-                      metrics.alertLow && idx >= 2
-                        ? '#9E2A2B'
-                        : row.isVal
-                        ? '#463E34'
-                        : '#6E6456'
-                    }
-                    className={row.isVal ? 'font-mono' : 'font-serif'}
-                    style={{
-                      paintOrder: 'stroke',
-                      stroke: 'rgba(245, 238, 222, 0.78)',
-                      strokeWidth: fs(1.8),
-                      strokeLinejoin: 'round',
-                    }}
-                  >
-                    {row.text}
-                  </text>
-                ))}
-              </g>
-            );
-          })}
-
-          {/* === 七道竖排椭圆道名牌（置于二级地块交汇处，严格错开府州军） === */}
-          {showDaoCartouches && showDaoLabels &&
-            (Object.keys(DAO_OUTLINE_META) as DaoId[]).map((daoId) => {
-              const meta = DAO_OUTLINE_META[daoId];
-              const dao = state.daos[daoId];
-              const isSelected = selectedDaoId === daoId;
-              return (
-                <g
-                  key={`dao_oval_${daoId}`}
-                  opacity={layerOpacity.civil}
-                  onClick={() => handleSelectDaoPin(daoId)}
-                  className="cursor-pointer"
-                >
-                  <VerticalOvalCartouche
-                    x={meta.ovalX}
-                    y={meta.ovalY}
-                    name={dao.name}
-                    isCapitalDao={daoId === 'jingji'}
-                    isSelected={isSelected}
-                    scale={ink}
-                  />
-                  {dao.disaster && (dao.disasterReported || dao.disasterVerified) && (
-                    <VerticalText
-                      x={meta.ovalX + fs(18)}
-                      y={meta.ovalY}
-                      text={`灾${dao.disaster}`}
-                      fontSize={fs(8.5)}
-                      step={fs(9.6)}
-                      fontWeight="700"
-                      fill="#9E2A2B"
-                      halo
-                    />
-                  )}
-                  {dao.disaster && dao.disasterConcealed && !dao.disasterVerified && (
-                    <VerticalText
-                      x={meta.ovalX + fs(18)}
-                      y={meta.ovalY}
-                      text="风闻有异"
-                      fontSize={fs(8.5)}
-                      step={fs(9.6)}
-                      fontWeight="700"
-                      fill="#8A7A5C"
-                      halo
-                    />
-                  )}
-                </g>
-              );
-            })}
-
-          {/* === 在途跨季战事进军路线（军政层：版籍视图淡出） === */}
-          <g opacity={layerOpacity.military}>
-          {state.campaigns.map((cmp) => {
-            const src = DAO_OUTLINE_META[cmp.daoId];
-            const dst = ZONE_COORDS[cmp.zoneId];
-            if (!src || !dst) return null;
-            const midX = (src.ovalX + dst.x) / 2;
-            const midY = (src.ovalY + dst.y) / 2 - 22;
-            return (
-              <path
-                key={cmp.id}
-                d={`M ${src.ovalX} ${src.ovalY} Q ${midX} ${midY} ${dst.x} ${dst.y}`}
-                fill="none"
-                stroke="#9E2A2B"
-                strokeWidth={fs(2.2)}
-                strokeDasharray={`${fs(6)} ${fs(3)}`}
-                markerEnd="url(#campaignArrow)"
-              />
-            );
-          })}
-          </g>
-
-          {/* === 异族据点、隘口防线与南蛮四大峒（全竖排标签且按方位错位防遮挡） === */}
-          {zones.map((z) => {
-            const pt = ZONE_COORDS[z.id];
-            if (!pt) return null;
-            // 域外未通之地不显据点标记（雾幕只留"未通"题字）；境内南蛮峒寨照常显示
-            if (hasTerritory(z.id) && !isZoneReachable(state, z.id)) return null;
-            const isSel = selectedZoneId === z.id;
-            const isActiveCampaign = state.campaigns.some((c) => c.zoneId === z.id);
-            const isOwned = isZoneInEmpire(z);
-            const fill = isActiveCampaign
-              ? '#9E2A2B'
-              : isOwned
-              ? '#2B5B4E'
-              : z.factionId === 'nanman'
-              ? '#9A6324'
-              : '#4F483E';
-
-            const baseLabel =
-              z.id === 'xr_passes'
-                ? '石门三隘'
-                : z.name.length > 5
-                ? z.name.slice(0, 5)
-                : z.name;
-            const statusSuffix = z.status === 'jimi' ? '羁'
-              : z.status === 'annexed' ? '归'
-              : z.id === 'xr_passes' && z.status === 'hostile' ? '陷' : '';
-            const fullVerticalLabel = `${baseLabel}${statusSuffix}`;
-
-            const lblX =
-              pt.labelSide === 'left'
-                ? pt.x - fs(13.5)
-                : pt.labelSide === 'right'
-                ? pt.x + fs(13.5)
-                : pt.x;
-            const lblY = pt.labelSide === 'below' ? pt.y + fs(11) : pt.y;
-
-            return (
-              <g
-                key={z.id}
-                opacity={layerOpacity.military}
-                onClick={() => handleSelectZonePin(z)}
-                className="cursor-pointer"
-              >
-                {z.id === 'xr_passes' ? (
-                  <polygon
-                    points={`${pt.x},${pt.y - fs(6.5)} ${pt.x + fs(6.5)},${pt.y} ${pt.x},${pt.y + fs(6.5)} ${pt.x - fs(6.5)},${pt.y}`}
-                    fill={z.status === 'hostile' ? '#9E2A2B' : '#2B5B4E'}
-                    stroke="#FAF7F0"
-                    strokeWidth={fs(isSel ? 2.2 : 1.4)}
-                  />
-                ) : (
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={fs(isSel ? 7.0 : 5.0)}
-                    fill={fill}
-                    stroke="#FAF7F0"
-                    strokeWidth={fs(isSel ? 2.0 : 1.25)}
-                  />
-                )}
-                {showZoneLabels && <VerticalText
-                  x={lblX}
-                  y={lblY}
-                  text={fullVerticalLabel}
-                  fontSize={fs(9.2)}
-                  step={fs(10.2)}
-                  fontWeight={isSel ? '700' : '600'}
-                  fill={isSel ? '#9E2A2B' : '#1F1C18'}
-                  halo
-                  anchorTop={pt.labelSide === 'below'}
-                />}
-              </g>
-            );
-          })}
-
-          {/* === 明代古籍双栏版框：跟随当前 viewBox，下钻后仍贴视野边缘而不被裁掉 === */}
-          <g className="pointer-events-none">
-            <rect
-              x={vbOrigin[0] + fs(4)} y={vbOrigin[1] + fs(4)}
-              width={fs(vbOrigin[2] - 8)} height={fs(vbOrigin[3] - 8)}
-              fill="none" stroke="rgba(62, 52, 40, 0.54)" strokeWidth={fs(1.8)}
-            />
-            <rect
-              x={vbOrigin[0] + fs(8.5)} y={vbOrigin[1] + fs(8.5)}
-              width={fs(vbOrigin[2] - 17)} height={fs(vbOrigin[3] - 17)}
-              fill="none" stroke="rgba(62, 52, 40, 0.28)" strokeWidth={fs(0.8)}
-            />
-
-            {[
-              { x: vbOrigin[0] + vbOrigin[2] / 2, y: vbOrigin[1] + fs(12), label: '北' },
-              { x: vbOrigin[0] + vbOrigin[2] / 2, y: vbOrigin[1] + vbOrigin[3] - fs(12), label: '南' },
-              { x: vbOrigin[0] + fs(13), y: vbOrigin[1] + vbOrigin[3] / 2, label: '西' },
-              { x: vbOrigin[0] + vbOrigin[2] - fs(13), y: vbOrigin[1] + vbOrigin[3] / 2, label: '东' },
-            ].map((dir) => (
-              <g key={dir.label} transform={`translate(${dir.x}, ${dir.y})`}>
-                <rect x={fs(-8)} y={fs(-8)} width={fs(16)} height={fs(16)} fill="#F5EFE0" stroke="rgba(62, 52, 40, 0.45)" strokeWidth={fs(0.9)} />
-                <text x="0" y={fs(3.5)} textAnchor="middle" fontSize={fs(9.5)} fontWeight="700" fill="#3D342A" className="font-serif">
-                  {dir.label}
-                </text>
-              </g>
-            ))}
-
-            <g transform={`translate(${vbOrigin[0] + vbOrigin[2] - fs(44)}, ${vbOrigin[1] + fs(26)})`}>
-              <rect x={fs(-14)} y="0" width={fs(28)} height={fs(132)} fill="#F8F3E6" stroke="rgba(62, 52, 40, 0.55)" strokeWidth={fs(1.2)} />
-              <rect x={fs(-11.5)} y={fs(2.5)} width={fs(23)} height={fs(127)} fill="none" stroke="rgba(62, 52, 40, 0.28)" strokeWidth={fs(0.6)} />
-              {Array.from('九州七道舆图').map((ch, idx) => (
-                <text
-                  key={idx}
-                  x="0"
-                  y={fs(20 + idx * 18.5)}
-                  textAnchor="middle"
-                  fontSize={fs(12.5)}
-                  fontWeight="700"
-                  fill="#2B241C"
-                  className="font-serif"
-                >
-                  {ch}
-                </text>
-              ))}
-            </g>
-          </g>
-
-          {/* === 内嵌凡例牌：随视图切换图例项、随 viewBox 贴脚，下钻后仍可读 === */}
-          <g
-            transform={`translate(${vbOrigin[0] + fs(20)}, ${vbOrigin[1] + vbOrigin[3] - fs((legendOpen ? 22 + MAP_LEGENDS[viewMode].length * 17 + 10 : 24) + 20)})`}
-            className="cursor-default"
-          >
-            <rect x="0" y="0" width={fs(196)} height={fs(legendOpen ? 22 + MAP_LEGENDS[viewMode].length * 17 + 10 : 24)}
-              fill="rgba(250,247,240,0.94)" stroke="rgba(62,52,40,0.42)" strokeWidth={fs(0.9)} />
-            <g onClick={() => setLegendOpen((v) => !v)} className="cursor-pointer">
-              <rect x="0" y="0" width={fs(196)} height={fs(22)} fill="rgba(245,241,232,0.9)" />
-              <text x={fs(9)} y={fs(15)} fontSize={fs(10.5)} fontWeight="700" fill="#3D342A" className="font-serif">凡例 · {MAP_VIEW_MODES.find((m) => m.id === viewMode)?.label}</text>
-              <text x={fs(184)} y={fs(15)} fontSize={fs(11)} textAnchor="end" fill="#6E6456">{legendOpen ? '▾ 收起' : '▸ 展开'}</text>
-            </g>
-            {legendOpen && MAP_LEGENDS[viewMode].map((item, idx) => {
-              const y = fs(32 + idx * 17);
-              return (
-                <g key={idx}>
-                  {item.kind === 'swatch' && (
-                    <rect x={fs(9)} y={y - fs(8)} width={fs(14)} height={fs(10)} fill={item.color ?? '#999'} stroke="rgba(62,52,40,0.4)" strokeWidth={fs(0.5)} />
-                  )}
-                  {item.kind === 'line' && (
-                    <path d={`M ${fs(9)} ${y - fs(3)} L ${fs(23)} ${y - fs(3)}`} fill="none" stroke={item.color ?? '#54483A'} strokeWidth={fs(1.4)} strokeDasharray={`${fs(4)} ${fs(2)}`} />
-                  )}
-                  {item.kind === 'dot' && (
-                    <circle cx={fs(16)} cy={y - fs(3)} r={fs(3.6)} fill={item.color ?? '#9E2A2B'} stroke="#FAF7F0" strokeWidth={fs(0.7)} />
-                  )}
-                  {item.kind === 'diamond' && (
-                    <polygon points={`${fs(16)},${y - fs(8)} ${fs(20)},${y - fs(3)} ${fs(16)},${y + fs(2)} ${fs(12)},${y - fs(3)}`} fill={item.color ?? '#9E2A2B'} />
-                  )}
-                  {item.kind === 'oval' && (
-                    <rect x={fs(11)} y={y - fs(9)} width={fs(10)} height={fs(13)} rx={fs(5)} fill="#FAF5E8" stroke="#4C4236" strokeWidth={fs(0.8)} />
-                  )}
-                  {item.kind === 'wave' && (
-                    <path d={`M ${fs(9)} ${y - fs(3)} Q ${fs(12)} ${y - fs(6)} ${fs(16)} ${y - fs(3)} T ${fs(23)} ${y - fs(3)}`} fill="none" stroke="#4C6860" strokeWidth={fs(1)} />
-                  )}
-                  {item.kind === 'mountain' && (
-                    <path d={`M ${fs(9)} ${y - fs(2)} L ${fs(13)} ${y - fs(8)} L ${fs(16)} ${y - fs(3)} L ${fs(19)} ${y - fs(9)} L ${fs(23)} ${y - fs(2)}`} fill="none" stroke="#6E6456" strokeWidth={fs(0.9)} />
-                  )}
-                  {item.kind === 'hatch' && (
-                    <g><rect x={fs(9)} y={y - fs(8)} width={fs(14)} height={fs(10)} fill="rgba(138,106,60,0.16)" stroke="#8A6A3C" strokeWidth={fs(0.7)} /><path d={`M ${fs(11)} ${y + fs(1)} L ${fs(16)} ${y - fs(7)} M ${fs(16)} ${y + fs(1)} L ${fs(21)} ${y - fs(7)}`} stroke="#8A6A3C" strokeWidth={fs(0.5)} /></g>
-                  )}
-                  <text x={fs(30)} y={y} fontSize={fs(9.2)} fill="#463E34">{item.label}</text>
-                </g>
-              );
-            })}
-          </g>
-        </svg>
+        {mapCanvas}
       </div>
 
       {/* === 二级地块实时详数栏（悬停或选中任意府/州/军即刻呈现完整数值与长官） === */}

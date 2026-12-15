@@ -10,26 +10,30 @@ import { FrontierFactionId, FrontierZone, GameState } from '../types/game';
  * 与大靖边境直接相接，开局可攻；其余据点须先取至少一个相邻据点方可进兵。
  */
 
-/** 可自大靖边境直接进兵的入口据点 */
+/** 可自大靖边境直接进兵的入口据点（北疆四块正面草原与西疆石门三隘一一对应） */
 export const FRONTIER_ENTRY_ZONE_IDS: ReadonlySet<string> = new Set([
-  'bd_dongying',  // 近塞牧地：贴近朔方道边堡
-  'bd_wall_pass', // 玄朔关：长城合拢后插入，失守时可直接发兵收复
-  'xr_passes',    // 石门三隘：我军防线所在，已归顺
+  'bd_xuanheyuan', // 玄河源：正对宣威军、靖瀚府（长城西段）
+  'bd_dongying',   // 近塞牧地：正对镇戎军（玄朔关段）
+  'bd_baicaoyuan', // 白草原：正对安朔军（长城中段）
+  'bd_tieyaochuan',// 铁鹞川：正对怀朔军（长城东段）
+  'bd_wall_pass',  // 玄朔关：长城合拢后插入，失守时可直接发兵收复
+  'xr_passes',     // 石门三隘：我军防线所在，已归顺
 ]);
 
 /**
  * 域外据点无向邻接表。
- * 与 PREFECTURE_ADJACENCY（州府失守/收复）分开维护：此处专指出兵推进路线。
+ * 北狄前排四地（玄河源、近塞牧地、白草原、铁鹞川）与我北疆四段一一对应，
+ * 后排腹心（狼胥山单于庭、夏营地）不与我境直接接壤，须先克前排相邻据点方可纵深进兵。
  */
 export const ZONE_ADJACENCY: Readonly<Record<string, readonly string[]>> = {
-  // 北狄：近塞牧地 → 王庭/玄河源；王庭 → 白草原；白草原 → 夏营地 → 铁鹞川
-  bd_dongying: ['bd_xuanheyuan', 'bd_wangting', 'bd_wall_pass'],
-  bd_wall_pass: ['bd_dongying', 'bd_xuanheyuan', 'bd_wangting'],
+  // 北狄前排（西→东）与后排（王庭、夏营地）
   bd_xuanheyuan: ['bd_dongying', 'bd_wangting', 'bd_wall_pass'],
-  bd_wangting: ['bd_dongying', 'bd_xuanheyuan', 'bd_baicaoyuan', 'bd_wall_pass'],
-  bd_baicaoyuan: ['bd_wangting', 'bd_xiaying'],
-  bd_xiaying: ['bd_baicaoyuan', 'bd_tieyaochuan'],
-  bd_tieyaochuan: ['bd_xiaying'],
+  bd_dongying: ['bd_xuanheyuan', 'bd_wangting', 'bd_baicaoyuan', 'bd_wall_pass'],
+  bd_wall_pass: ['bd_dongying', 'bd_xuanheyuan', 'bd_wangting'],
+  bd_baicaoyuan: ['bd_dongying', 'bd_wangting', 'bd_xiaying', 'bd_tieyaochuan'],
+  bd_tieyaochuan: ['bd_baicaoyuan', 'bd_xiaying'],
+  bd_wangting: ['bd_xuanheyuan', 'bd_dongying', 'bd_baicaoyuan', 'bd_xiaying', 'bd_wall_pass'],
+  bd_xiaying: ['bd_wangting', 'bd_baicaoyuan', 'bd_tieyaochuan'],
   // 西戎：三隘口/河湟部 → 赤岭部/沙州部 → 盟城
   xr_passes: ['xr_hehuang', 'xr_chiling_tribe'],
   xr_hehuang: ['xr_passes', 'xr_chiling_tribe', 'xr_chiling_city', 'xr_shazhou'],
@@ -91,18 +95,18 @@ export interface ZoneTerritorySpec {
 }
 
 export const ZONE_TERRITORY_SPECS: Readonly<Record<string, ZoneTerritorySpec>> = {
-  bd_xuanheyuan: { cx: 352, cy: 76, rx: 40, ry: 30, seed: 2101 },
-  bd_dongying: { cx: 452, cy: 92, rx: 42, ry: 30, seed: 2102 },
-  bd_wall_pass: { cx: 420, cy: 142, rx: 34, ry: 22, seed: 2107 },
-  bd_wangting: { cx: 544, cy: 52, rx: 52, ry: 34, seed: 2103 },
-  bd_baicaoyuan: { cx: 646, cy: 82, rx: 44, ry: 31, seed: 2104 },
-  bd_xiaying: { cx: 726, cy: 44, rx: 42, ry: 29, seed: 2105 },
-  bd_tieyaochuan: { cx: 800, cy: 96, rx: 42, ry: 30, seed: 2106 },
-  xr_shazhou: { cx: 58, cy: 198, rx: 35, ry: 30, seed: 2201 },
-  xr_chiling_city: { cx: 128, cy: 134, rx: 45, ry: 32, seed: 2202 },
-  xr_hehuang: { cx: 148, cy: 224, rx: 40, ry: 30, seed: 2203 },
-  xr_chiling_tribe: { cx: 96, cy: 286, rx: 40, ry: 30, seed: 2204 },
-  xr_passes: { cx: 204, cy: 240, rx: 38, ry: 30, seed: 2205 },
+  bd_xuanheyuan: { cx: 308, cy: 106, rx: 46, ry: 32, seed: 2101 },
+  bd_dongying: { cx: 432, cy: 102, rx: 40, ry: 26, seed: 2102 },
+  bd_wall_pass: { cx: 418, cy: 130, rx: 32, ry: 20, seed: 2107 },
+  bd_wangting: { cx: 506, cy: 51, rx: 52, ry: 24, seed: 2103 },
+  bd_baicaoyuan: { cx: 556, cy: 104, rx: 46, ry: 26, seed: 2104 },
+  bd_xiaying: { cx: 728, cy: 56, rx: 46, ry: 24, seed: 2105 },
+  bd_tieyaochuan: { cx: 716, cy: 120, rx: 46, ry: 26, seed: 2106 },
+  xr_shazhou: { cx: 54, cy: 198, rx: 35, ry: 30, seed: 2201 },
+  xr_chiling_city: { cx: 134, cy: 118, rx: 45, ry: 32, seed: 2202 },
+  xr_hehuang: { cx: 130, cy: 210, rx: 40, ry: 30, seed: 2203 },
+  xr_chiling_tribe: { cx: 104, cy: 286, rx: 40, ry: 30, seed: 2204 },
+  xr_passes: { cx: 182, cy: 244, rx: 34, ry: 28, seed: 2205 },
 };
 
 /** 各族领地色系：敌占赭石、归我青绿、未通灰色 */

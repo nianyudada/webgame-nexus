@@ -72,9 +72,13 @@ import { buildSeasonChecklist, CHECKLIST_IDS, isChecklistMandatory } from './cor
 import { longVacancyCount } from './core/engine/vacancyOverview';
 import { tuituiOfficeLabel } from './core/engine/courtNominationSystem';
 import { referMemorialToCouncil } from './core/engine/councilSystem';
+import {
+  ensureGreatWallState,
+  GREAT_WALL_SEGMENT_ORDER,
+  insertGreatWallPass,
+} from './core/engine/greatWallSystem';
 import { SummonDialogueModal, SeasonSettlementModal } from './components/CeremonyModals';
 import { DaoId, FactionId, GameState, HallId } from './core/types/game';
-import { formatGrain, formatSilver } from './core/engine/economyScale';
 import { playSound } from './core/utils/sound';
 import { EndgameModal } from './components/EndgameModal';
 import { AnnalsModal } from './components/AnnalsModal';
@@ -89,8 +93,10 @@ import { TitleScreen } from './components/TitleScreen';
 import { TutorialScenarioModal } from './components/TutorialScenarioModal';
 import { SCENARIO_SEASONS } from './core/data/tutorialScenario';
 import { TopBar } from './components/TopBar';
-import { HallSidebar } from './components/HallSidebar';
-import { HallViewFocus } from './components/hallViews';
+import { BottomDock } from './components/BottomDock';
+import { HallSubNav } from './components/HallSubNav';
+import { HALL_VIEWS, HallViewFocus } from './components/hallViews';
+import { StrategicMapOverlay } from './components/StrategicMapOverlay';
 import { TodoPanel } from './components/TodoPanel';
 import { DossierBreadcrumb, DossierEntry } from './components/DossierBreadcrumb';
 import { NamingPopup } from './components/NamingPopup';
@@ -151,6 +157,7 @@ export default function App() {
 
   const [settingsModalTab, setSettingsModalTab] = useState<SettingsTab | null>(null);
   const [showTodos, setShowTodos] = useState(false);
+  const [showMapOverlay, setShowMapOverlay] = useState(false);
   const [showAnnals, setShowAnnals] = useState(false);
   const [showLetter, setShowLetter] = useState(false);
   /** 御览备忘：纯 UI 辅助层，不入任何引擎判定 */
@@ -179,8 +186,10 @@ export default function App() {
     view: null,
     token: 0,
   });
-  /** 侧栏常驻树点视图：以 focus token 驱动对应殿切换子视图（纯 UI，不改 GameState/存档） */
+  /** 左侧二级悬浮菜单点击视图：以 focus token 驱动对应殿切换子视图（纯 UI，不改 GameState/存档） */
   const [hallViewFocus, setHallViewFocus] = useState<HallViewFocus | null>(null);
+  /** 当前各殿激活的二级视图 ID（纯 UI，供左侧悬浮 HallSubNav 高亮同步） */
+  const [activeHallSubViews, setActiveHallSubViews] = useState<Partial<Record<HallId, string>>>({});
   /** 换季结算确认框：保存"已算出但未提交"的下一状态，取消则直接丢弃 */
   const [pendingSeason, setPendingSeason] = useState<GameState | null>(null);
   /** 是否由大朝会内发起廷议：裁决后需返回大朝会 */
@@ -258,11 +267,15 @@ export default function App() {
     clearDossier();
     setSummonDialog(null);
     setShowTodos(false);
+    setShowMapOverlay(false);
     setShowAnnals(false);
     setShowLetter(false);
     setShowMemoBook(false);
     setMemoTarget(null);
     setTourDialogOpen(false);
+    setHallViewFocus(null);
+    setXuanzhengFocus({ view: null, token: 0 });
+    setActiveHallSubViews({});
   }, [clearDossier]);
 
   const navigateToHall = useCallback((hall: HallId) => {
@@ -321,6 +334,76 @@ export default function App() {
   const handleToggleDetailAppraisalReview = useCallback((value: boolean) => {
     setState((prev) => (prev ? { ...prev, detailAppraisalReview: value } : prev));
   }, []);
+
+  /** 调试模式：一键竣工北境四段长城与玄朔关（全线完固，关隘归我） */
+  const handleDebugCompleteGreatWall = useCallback(() => {
+    playSound('seal', effectiveMuted);
+    setState((prev) => {
+      if (!prev) return prev;
+      const next = structuredClone(prev);
+      const wall = ensureGreatWallState(next);
+      for (const segId of GREAT_WALL_SEGMENT_ORDER) {
+        wall.segments[segId] = {
+          ...wall.segments[segId],
+          status: 'built',
+          dueTurn: undefined,
+          lastRaidTurn: undefined,
+          extraSilverDue: undefined,
+        };
+      }
+      insertGreatWallPass(next);
+      if (next.frontierZones.bd_wall_pass) {
+        next.frontierZones.bd_wall_pass.status = 'pacified';
+        next.frontierZones.bd_wall_pass.passDefended = true;
+        next.frontierZones.bd_wall_pass.passLostTurn = undefined;
+      }
+      wall.passLostTurn = undefined;
+      if (wall.completedTurn === undefined) wall.completedTurn = next.turn;
+      return next;
+    });
+    pushToast({
+      id: `fb_dbg_wall_${Date.now()}`,
+      mode: 'toast',
+      severity: 'info',
+      stamp: '调试生效',
+      title: '长城与玄朔关已竣工',
+      summary: '北境东、中、西三段长城与玄朔关城均已置为完固，北疆屏蔽防线即刻生效。',
+      highlights: [],
+      deltas: [],
+    });
+  }, [effectiveMuted, pushToast]);
+
+  /** 调试模式：国库现银增加 100 万两 */
+  const handleDebugAddSilver = useCallback(() => {
+    playSound('seal', effectiveMuted);
+    setState((prev) => (prev ? { ...prev, treasury: prev.treasury + 1_000_000 } : prev));
+    pushToast({
+      id: `fb_dbg_silver_${Date.now()}`,
+      mode: 'toast',
+      severity: 'info',
+      stamp: '调试生效',
+      title: '国库现银 +100.0 万两',
+      summary: '已向国库直接拨入 100 万两现银。',
+      highlights: [],
+      deltas: [],
+    });
+  }, [effectiveMuted, pushToast]);
+
+  /** 调试模式：国家仓廪增加 100 万石粮食 */
+  const handleDebugAddGrain = useCallback(() => {
+    playSound('seal', effectiveMuted);
+    setState((prev) => (prev ? { ...prev, grain: prev.grain + 1_000_000 } : prev));
+    pushToast({
+      id: `fb_dbg_grain_${Date.now()}`,
+      mode: 'toast',
+      severity: 'info',
+      stamp: '调试生效',
+      title: '国家仓廪 +100.0 万石',
+      summary: '已向国家仓廪直接拨入 100 万石粮食。',
+      highlights: [],
+      deltas: [],
+    });
+  }, [effectiveMuted, pushToast]);
 
   const {
     isScenarioActive,
@@ -618,7 +701,7 @@ export default function App() {
   const longVacancies = longVacancyCount(state);
   const activeDisasterCount = Object.values(state.daos).filter((d) => d.disaster && !d.disasterRelieved).length;
 
-  /** 左侧一级导航切换处理（保留巡殿引导与演练拦截） */
+  /** 底部一级 Dock 导航切换处理（保留巡殿引导与演练拦截） */
   const handleSelectHall = (hid: HallId) => {
     if (state.tutorial?.stage === 'tour') {
       setState((prev) =>
@@ -634,31 +717,41 @@ export default function App() {
     }
     if (!scenarioHallGuard(hid)) return;
     playSound('page', state.settings.muted);
-    setHallViewFocus(null); // 换殿时清空子视图高亮，避免残留到别的殿
+    setShowMapOverlay(false);
+    setHallViewFocus(null); // 换殿时清空子视图跳转载荷，避免残留到别的殿
+    setXuanzhengFocus({ view: null, token: 0 });
+    const defaultSub = HALL_VIEWS[hid]?.[0]?.id;
+    if (defaultSub) {
+      setActiveHallSubViews((prev) => ({ ...prev, [hid]: defaultSub }));
+    }
     navigateToHall(hid);
   };
 
-  /** 侧栏三级树点视图：token 保证重复点同一视图也能触发殿内 useEffect */
-  const handleSelectView = (hid: HallId, view: string) => {
-    if (!scenarioHallGuard(hid)) return;
-    playSound('page', state.settings.muted);
-    const token = Date.now();
-    setHallViewFocus({ hall: hid, view, token });
-    // 宣政殿沿用现有 focus 链路（外部结算/角标也写它），保持一致
-    if (hid === 'xuanzheng') {
-      setXuanzhengFocus({ view: view as XuanzhengFocusView, token });
-    }
-    if (state.activeHall !== hid) navigateToHall(hid);
-  };
-
-  /** 当前殿的视图高亮（仅当 focus 属于 activeHall） */
-  const activeSideView = hallViewFocus && hallViewFocus.hall === state.activeHall ? hallViewFocus.view : null;
   /** 供殿组件的 focus props（仅当 focus 属于该殿） */
   const focusFor = (hid: HallId) => (hallViewFocus?.hall === hid ? hallViewFocus : null);
 
+  /** 程序跳转宣政殿指定子视图 */
+  const focusXuanzhengView = (view: NonNullable<XuanzhengFocusView>) => {
+    const token = Date.now();
+    setXuanzhengFocus({ view, token });
+    setActiveHallSubViews((prev) => ({ ...prev, xuanzheng: view }));
+  };
+
+  /** 左侧居中悬浮二级菜单点击切换 */
+  const handleSelectSubView = (hall: HallId, viewId: string) => {
+    playSound('page', state.settings.muted);
+    setActiveHallSubViews((prev) => ({ ...prev, [hall]: viewId }));
+    if (hall === 'xuanzheng') {
+      setXuanzhengFocus({ view: viewId as NonNullable<XuanzhengFocusView>, token: Date.now() });
+    } else {
+      setHallViewFocus({ hall, view: viewId, token: Date.now() });
+    }
+  };
+
   const handleOpenVacanciesFromNav = () => {
     playSound('page', state.settings.muted);
-    setXuanzhengFocus({ view: 'vacancies', token: Date.now() });
+    setShowMapOverlay(false);
+    focusXuanzhengView('vacancies');
     navigateToHall('xuanzheng');
   };
 
@@ -676,7 +769,7 @@ export default function App() {
   const handleImpeachOfficial = (offId: string) => {
     const next = startImpeachmentAction(state, offId, 'manual');
     applyTransition(state, next, { kind: 'royal', actionKey: 'impeach_official' }, 'drum');
-    setXuanzhengFocus({ view: 'impeachments', token: Date.now() });
+    focusXuanzhengView('impeachments');
     navigateToHall('xuanzheng');
   };
 
@@ -710,7 +803,7 @@ export default function App() {
       !next.grandCourt.resolved &&
       (next.tutorial?.stage ?? 'done') === 'done'
     ) {
-      setXuanzhengFocus({ view: 'grandCourt', token: Date.now() });
+      focusXuanzhengView('grandCourt');
       navigateToHall('xuanzheng');
     }
   };
@@ -727,7 +820,7 @@ export default function App() {
     });
     applyTransition(state, next, { kind: 'royal', actionKey: 'convene_active_debate' }, 'drum');
     navigateToHall('xuanzheng');
-    setXuanzhengFocus({ view: 'debate', token: Date.now() });
+    focusXuanzhengView('debate');
   };
 
   /** 巡殿步进（底部浮条与当前殿禀报弹窗共用） */
@@ -745,41 +838,42 @@ export default function App() {
     Boolean(inspectingOfficeId) ||
     Boolean(inspectingOfficialId && state.officials[inspectingOfficialId]);
 
+  const hasSubNav =
+    state.tutorial?.stage !== 'tour' && Boolean(HALL_VIEWS[state.activeHall]?.length);
+  const currentSubView =
+    activeHallSubViews[state.activeHall] ?? HALL_VIEWS[state.activeHall]?.[0]?.id ?? '';
+
   return (
     <div className="min-h-screen paper-texture flex flex-col">
       <TopBar
         state={state}
+        activeHall={state.activeHall}
         pendingCount={pendingCount}
-        onAdvanceSeason={handleAdvance}
-        onOpenSettings={() => setSettingsModalTab('general')}
+        onInspectEmperor={() => pushDossier('emperor', 'emperor')}
         onOpenTodos={() => setShowTodos(true)}
+        onOpenSettings={() => setSettingsModalTab('general')}
         onOpenMemoBook={() => setShowMemoBook(true)}
         memoCount={countMemos(state)}
       />
 
-      {/* Mobile compact telemetry strip */}
-      <div className="md:hidden px-3 py-1.5 bg-[var(--color-paper-muted)] border-b border-[rgba(31,28,24,0.1)] text-[11px] font-mono tabular-nums text-[var(--color-ink-soft)] flex flex-wrap gap-x-3 gap-y-0.5">
-        <span>第{state.turn}季</span>
-        <span>国库 {formatSilver(state.treasury)}</span>
-        <span>仓廪 {formatGrain(state.grain)}</span>
-      </div>
-
-      {/* Workspace Shell: 左侧一级竖向导航 + 右侧殿阁主视区 */}
-      <div className="flex-1 flex flex-col md:flex-row min-h-0">
-        <HallSidebar
-          activeHall={state.activeHall}
-          activeView={activeSideView}
-          hallBadges={hallBadges}
-          activeDisasterCount={activeDisasterCount}
-          longVacancies={longVacancies}
-          onSelectHall={handleSelectHall}
-          onSelectView={handleSelectView}
-          onOpenVacancies={handleOpenVacanciesFromNav}
-        />
-
-        {/* Main Hall Viewport */}
-        <main className="flex-1 min-w-0 px-4 lg:px-7 py-6">
-          <div className="max-w-6xl mx-auto">
+      {/* Main Hall Viewport：宽屏下保证主内容与无侧栏殿阁同宽（max-w-7xl），左侧二级菜单置于最大内容宽度之外；窄屏自动左右并排收缩 */}
+      <main className={`flex-1 min-w-0 px-4 lg:px-8 pb-32 ${state.activeHall === 'home' ? 'pt-2' : 'pt-5'}`}>
+        <div
+          className={
+            hasSubNav
+              ? 'mx-auto w-full flex items-start justify-center gap-5 lg:gap-6'
+              : 'max-w-7xl mx-auto'
+          }
+        >
+          {hasSubNav && (
+            <HallSubNav
+              state={state}
+              activeHall={state.activeHall}
+              activeView={currentSubView}
+              onSelectView={handleSelectSubView}
+            />
+          )}
+          <div className={hasSubNav ? 'w-full max-w-7xl flex-1 min-w-0' : 'min-w-0'}>
         {state.activeHall === 'home' && (
           <HomeScreen
             state={state}
@@ -809,6 +903,12 @@ export default function App() {
             onGoHall={(hall) => {
               if (!scenarioHallGuard(hall)) return;
               playSound('page', state.settings.muted);
+              setHallViewFocus(null);
+              setXuanzhengFocus({ view: null, token: 0 });
+              const defaultSub = HALL_VIEWS[hall]?.[0]?.id;
+              if (defaultSub) {
+                setActiveHallSubViews((prev) => ({ ...prev, [hall]: defaultSub }));
+              }
               navigateToHall(hall);
             }}
           />
@@ -877,20 +977,20 @@ export default function App() {
               applyTransition(state, next, { kind: 'royal', actionKey: 'resolve_debate' }, 'seal');
               if (debateFromGrandCourt && next.grandCourt) {
                 setDebateFromGrandCourt(false);
-                setXuanzhengFocus({ view: 'grandCourt', token: Date.now() });
+                focusXuanzhengView('grandCourt');
               }
             }}
             onAskGrandCourt={(key, questionId) => setState(askGrandCourtAction(state, key, questionId))}
             onReturnToGrandCourt={() => {
               setDebateFromGrandCourt(false);
-              setXuanzhengFocus({ view: 'grandCourt', token: Date.now() });
+              focusXuanzhengView('grandCourt');
             }}
             onResolveGrandCourt={(choiceId) => {
               const next = resolveGrandCourtAction(state, choiceId);
               applyTransition(state, next, { kind: 'royal', actionKey: `court_${choiceId}` }, 'drum', true);
               if (choiceId === 'debate_it' && next.courtDebate && !next.courtDebate.resolved) {
                 setDebateFromGrandCourt(true);
-                setXuanzhengFocus({ view: 'debate', token: Date.now() });
+                focusXuanzhengView('debate');
               }
             }}
             onResolveNationalPolicy={(choice) => {
@@ -903,6 +1003,7 @@ export default function App() {
             }}
             focusSubView={xuanzhengFocus.view}
             focusToken={xuanzhengFocus.token}
+            onSubViewChange={(v) => setActiveHallSubViews((prev) => ({ ...prev, xuanzheng: v }))}
           />
         )}
 
@@ -1012,6 +1113,7 @@ export default function App() {
             }
             focusView={focusFor('zichen')?.view ?? null}
             focusToken={focusFor('zichen')?.token ?? 0}
+            onSubViewChange={(v) => setActiveHallSubViews((prev) => ({ ...prev, zichen: v }))}
           />
         )}
 
@@ -1031,6 +1133,7 @@ export default function App() {
             onInspectEmperor={() => pushDossier('emperor', 'emperor')}
             focusView={focusFor('zongzheng')?.view ?? null}
             focusToken={focusFor('zongzheng')?.token ?? 0}
+            onSubViewChange={(v) => setActiveHallSubViews((prev) => ({ ...prev, zongzheng: v }))}
           />
         )}
 
@@ -1146,6 +1249,7 @@ export default function App() {
             onGoHall={navigateToHall}
             focusView={focusFor('shumi')?.view ?? null}
             focusToken={focusFor('shumi')?.token ?? 0}
+            onSubViewChange={(v) => setActiveHallSubViews((prev) => ({ ...prev, shumi: v }))}
           />
         )}
 
@@ -1173,6 +1277,7 @@ export default function App() {
             }
             focusView={focusFor('wenhua')?.view ?? null}
             focusToken={focusFor('wenhua')?.token ?? 0}
+            onSubViewChange={(v) => setActiveHallSubViews((prev) => ({ ...prev, wenhua: v }))}
           />
         )}
 
@@ -1251,8 +1356,11 @@ export default function App() {
           />
         )}
           </div>
-        </main>
-      </div>
+          {hasSubNav && (
+            <div className="hidden min-[1760px]:block w-[180px] shrink-0" aria-hidden="true" />
+          )}
+        </div>
+      </main>
 
       {/* 卷宗下钻面包屑：逐层返回，Esc 逐层出栈（单一栈的可视化） */}
       {dossierTrail.length > 0 && (
@@ -1346,6 +1454,9 @@ export default function App() {
           onOpenAnnals={() => setShowAnnals(true)}
           onLoadState={handleLoadState}
           onReturnToTitle={handleReturnToTitle}
+          onDebugCompleteGreatWall={handleDebugCompleteGreatWall}
+          onDebugAddSilver={handleDebugAddSilver}
+          onDebugAddGrain={handleDebugAddGrain}
           onClose={() => setSettingsModalTab(null)}
         />
       )}
@@ -1528,6 +1639,100 @@ export default function App() {
             const read = state.tutorial?.letterReadIds ?? [];
             if (read.length >= LETTER_SECTIONS.length) updateTutorial({ stage: 'return' });
           }}
+        />
+      )}
+
+      {/* 全局九州舆图浮层（底部 Dock 左侧独立入口唤起，左上角关闭） */}
+      {showMapOverlay && (
+        <StrategicMapOverlay
+          state={state}
+          onClose={() => setShowMapOverlay(false)}
+          onGoShumi={() => {
+            setShowMapOverlay(false);
+            handleSelectHall('shumi');
+          }}
+          onGoDasinong={() => {
+            setShowMapOverlay(false);
+            handleSelectHall('dasinong');
+          }}
+          onInspectOffice={openOfficeDrawer}
+          onOpenMemo={openMemo}
+          onRecruit={(daoId, source, count) =>
+            applyTransition(
+              state,
+              performFinanceAction(state, 'recruit', daoId, { source, count }),
+              { kind: 'finance', actionKey: 'recruit', daoId },
+              'seal'
+            )
+          }
+          onRequestTuntianDeploy={(fromDaoId, toDaoId, troops, seasons) =>
+            applyTransition(
+              state,
+              requestTuntianDeployAction(state, fromDaoId, toDaoId, troops, seasons),
+              { kind: 'royal' },
+              'chime'
+            )
+          }
+          onDispatchReinforcement={(siegeId, fromDaoId) =>
+            applyTransition(
+              state,
+              dispatchReinforcementAction(state, siegeId, fromDaoId),
+              { kind: 'campaign' },
+              'drum'
+            )
+          }
+          onDrillGuard={() =>
+            applyTransition(state, drillGuardAction(state), { kind: 'campaign' }, 'drum')
+          }
+          onTransferGuard={(toGuard) =>
+            applyTransition(state, transferGuardTroopsAction(state, toGuard), { kind: 'campaign' }, 'drum')
+          }
+          onOrderGreatWallSegment={(segmentId) =>
+            applyTransition(
+              state,
+              orderGreatWallSegmentAction(state, segmentId),
+              { kind: 'royal' },
+              'chime'
+            )
+          }
+          onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) => {
+            setShowMapOverlay(false);
+            applyTransition(
+              state,
+              openWarCouncilAction(state, zoneId, sourceDaoId, armySource, purpose),
+              { kind: 'royal' },
+              'chime'
+            );
+          }}
+          onOpenRecoverCouncil={(pfId, sourceDaoId) => {
+            setShowMapOverlay(false);
+            applyTransition(
+              state,
+              openRecoverWarCouncilAction(state, pfId, sourceDaoId),
+              { kind: 'royal' },
+              'chime'
+            );
+          }}
+        />
+      )}
+
+      {/* 底部居中一体化直角悬浮 Dock：左独立舆图 + 中宫城十殿 + 右合并政况与「结束本季」 */}
+      {state.tutorial?.stage !== 'tour' && (
+        <BottomDock
+          state={state}
+          activeHall={state.activeHall}
+          mapOpen={showMapOverlay}
+          hallBadges={hallBadges}
+          activeDisasterCount={activeDisasterCount}
+          longVacancies={longVacancies}
+          advanceDisabled={isScenarioActive}
+          onOpenMap={() => {
+            playSound('page', state.settings.muted);
+            setShowMapOverlay((v) => !v);
+          }}
+          onSelectHall={handleSelectHall}
+          onOpenVacancies={handleOpenVacanciesFromNav}
+          onAdvanceSeason={handleAdvance}
         />
       )}
 
