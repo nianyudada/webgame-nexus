@@ -15,6 +15,7 @@ import { noteDebateStanceTrend } from './factionStanceTrend';
 import { mentorDebateNote } from './mentorNetwork';
 import { noteHostageFromDebate } from './diplomaticRumor';
 import { displayOfficialLabel, tuituiOfficeLabel } from './officeLabel';
+import { choiceBehaviorTags, debateFavorDelta, initializeDebateMeta } from './debateStanceResolver';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -269,16 +270,21 @@ export function applyDebateEventEffect(
   state: GameState,
   event: DebateEventDef,
   choiceId: string,
-  targetDaoIds: string[]
+  targetDaoIds: string[],
+  /** 廷议甲：逆势强推时收益类系数（0.7）；代价类与布尔授权不吃折扣 */
+  gainScale = 1
 ): { note: string; favorChanges: Partial<Record<FactionId, number>> } {
   const choice = event.choices.find((c) => c.id === choiceId) ?? event.choices[0];
   const fx = choice.effect;
   const note = fx.note;
+  // 收益打折、代价照付：正值收益乘系数；负向变动中「减流民/减贪腐/减边患」亦属收益
+  const gain = (v: number) => v > 0 ? Math.round(v * gainScale * 100) / 100 : v;
+  const relief = (v: number) => v < 0 ? Math.round(v * gainScale * 100) / 100 : v;
 
-  if (fx.silver) state.treasury = Math.round((state.treasury + fx.silver) * 100) / 100;
-  if (fx.grain) state.grain = Math.round((state.grain + fx.grain) * 100) / 100;
-  if (fx.morale) state.nationalMorale = clamp(state.nationalMorale + fx.morale, 0, 100);
-  if (fx.authority) state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + fx.authority, 0, 100);
+  if (fx.silver) state.treasury = Math.round((state.treasury + gain(fx.silver)) * 100) / 100;
+  if (fx.grain) state.grain = Math.round((state.grain + gain(fx.grain)) * 100) / 100;
+  if (fx.morale) state.nationalMorale = clamp(state.nationalMorale + gain(fx.morale), 0, 100);
+  if (fx.authority) state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + gain(fx.authority), 0, 100);
   // 2026-12-10：廷议"和战之议"授权主动启衅，并扣威望（主动开战的政治代价）
   if (fx.warDeclare) {
     const fid = fx.warDeclare.factionId;
@@ -294,8 +300,8 @@ export function applyDebateEventEffect(
       const f = state.frontiers[fid];
       if (!f) return;
       const ch = fx.frontier![fid]!;
-      if (ch.pressure) f.pressure = clamp(f.pressure + ch.pressure, 0, 100);
-      if (ch.threat) f.threatLevel = clamp((f.threatLevel as number) + ch.threat, 1, 5) as typeof f.threatLevel;
+      if (ch.pressure) f.pressure = clamp(f.pressure + relief(ch.pressure), 0, 100);
+      if (ch.threat) f.threatLevel = clamp((f.threatLevel as number) + relief(ch.threat), 1, 5) as typeof f.threatLevel;
     });
   }
 
@@ -306,18 +312,18 @@ export function applyDebateEventEffect(
       const d = fx.dao!;
       if (d.taxBasePct) {
         Object.values(state.counties).filter((c) => c.daoId === did).forEach((c) => {
-          c.taxBase = Math.round(c.taxBase * (1 + d.taxBasePct!) * 100) / 100;
+          c.taxBase = Math.round(c.taxBase * (1 + gain(d.taxBasePct!)) * 100) / 100;
         });
       }
       if (d.commerce) {
         Object.values(state.counties).filter((c) => c.daoId === did).forEach((c) => {
-          c.commerce = clamp((c.commerce ?? 30) + d.commerce!, 0, 100);
+          c.commerce = clamp((c.commerce ?? 30) + gain(d.commerce!), 0, 100);
         });
       }
-      if (d.troops) dao.troops = Math.max(0, dao.troops + d.troops);
-      if (d.armyMorale) dao.armyMorale = clamp(dao.armyMorale + d.armyMorale, 0, 100);
-      if (d.fortification) dao.fortification = clamp(dao.fortification + d.fortification, 0, 100);
-      if (d.tuntianRatio) dao.tuntianRatio = clamp((dao.tuntianRatio ?? 0) + d.tuntianRatio, 0, 0.6);
+      if (d.troops) dao.troops = Math.max(0, dao.troops + gain(d.troops));
+      if (d.armyMorale) dao.armyMorale = clamp(dao.armyMorale + gain(d.armyMorale), 0, 100);
+      if (d.fortification) dao.fortification = clamp(dao.fortification + gain(d.fortification), 0, 100);
+      if (d.tuntianRatio) dao.tuntianRatio = clamp((dao.tuntianRatio ?? 0) + gain(d.tuntianRatio), 0, 0.6);
       if (d.relieveDisaster && dao.disaster) { dao.disaster = null; dao.disasterRelieved = true; }
     });
   }
@@ -325,17 +331,17 @@ export function applyDebateEventEffect(
   if (fx.county) {
     Object.values(state.counties).forEach((c) => {
       const x = fx.county!;
-      if (x.refugees) c.refugees = Math.max(0, c.refugees + x.refugees);
-      if (x.hiddenLandRate) c.hiddenLandRate = clamp(c.hiddenLandRate + x.hiddenLandRate, 0, 0.55);
-      if (x.corruption) c.magistrateCorruption = clamp(c.magistrateCorruption + x.corruption, 0, 100);
-      if (x.security) c.security = clamp(c.security + x.security, 0, 100);
-      if (x.morale) c.morale = clamp(c.morale + x.morale, 0, 100);
+      if (x.refugees) c.refugees = Math.max(0, c.refugees + relief(x.refugees));
+      if (x.hiddenLandRate) c.hiddenLandRate = clamp(c.hiddenLandRate + relief(x.hiddenLandRate), 0, 0.55);
+      if (x.corruption) c.magistrateCorruption = clamp(c.magistrateCorruption + relief(x.corruption), 0, 100);
+      if (x.security) c.security = clamp(c.security + gain(x.security), 0, 100);
+      if (x.morale) c.morale = clamp(c.morale + gain(x.morale), 0, 100);
     });
   }
 
   if (fx.favor) {
     (Object.keys(fx.favor) as FactionId[]).forEach((fid) => {
-      const d = fx.favor![fid]!;
+      const d = gain(fx.favor![fid]!);
       if (state.factions[fid]) state.factions[fid].favor = clamp(state.factions[fid].favor + d, 0, 100);
     });
   }
@@ -345,8 +351,11 @@ export function applyDebateEventEffect(
   return { note, favorChanges: fx.favor ?? {} };
 }
 
-/** 按表态给派系好感：支持方 +1、反对方 -1；暂缓（最后一个选项）反转。 */
-export function applyStanceFavor(state: GameState, event: DebateEventDef, choiceId: string): void {
+/**
+ * 按表态给派系好感：廷议甲起跟随席位最终五档（力主/力斥 ±2、附议/异议 ±1），
+ * 暂缓（最后一个选项）反转；旧档无 stanceLevel 时按原稿三档 ±1 兜底。
+ */
+export function applyStanceFavor(state: GameState, event: DebateEventDef, choiceId: string, debate?: CourtDebate): void {
   const isLast = event.choices[event.choices.length - 1]?.id === choiceId;
   const trendEntries: { faction: FactionId; favorDelta: number }[] = [];
   event.speeches.forEach((s) => {
@@ -354,7 +363,12 @@ export function applyStanceFavor(state: GameState, event: DebateEventDef, choice
     if (!seat) return;
     const f = seat.faction;
     if (!state.factions[f]) return;
-    const dir = isLast ? (s.stance === 'support' ? -1 : s.stance === 'oppose' ? 1 : 0) : (s.stance === 'support' ? 1 : s.stance === 'oppose' ? -1 : 0);
+    const dynamic = debate ? debateFavorDelta(debate, seat.officialId, isLast) : null;
+    const dir = dynamic && dynamic.faction === f
+      ? dynamic.delta
+      : isLast
+        ? (s.stance === 'support' ? -1 : s.stance === 'oppose' ? 1 : 0)
+        : (s.stance === 'support' ? 1 : s.stance === 'oppose' ? -1 : 0);
     if (dir) {
       state.factions[f].favor = clamp(state.factions[f].favor + dir, 0, 100);
       trendEntries.push({ faction: f, favorDelta: dir });
@@ -436,7 +450,7 @@ export function buildEventDebate(state: GameState, event: DebateEventDef): Court
   const silverNeeded = Math.max(0, ...event.choices.map((c) => Math.max(0, -(c.effect.silver ?? 0))));
   const baseOverlay = stanceSpeechLines(judgeAllStances(inferDebateStanceTags(event)), event.title, 'high');
   const mentorNote = mentorDebateNote(state, debate.map((o) => o.officialId));
-  return {
+  const result: CourtDebate = {
     id: `debate_${event.id}_${state.turn}`,
     turn: state.turn,
     topic: event.title,
@@ -458,6 +472,9 @@ export function buildEventDebate(state: GameState, event: DebateEventDef): Court
     eventId: event.id,
     resolved: false,
   };
+  // 廷议甲：五档动态立场 + 每选项势头 + 进场锁定的拉拢次数
+  initializeDebateMeta(state, result, event.choices.map((c) => choiceBehaviorTags(c.effect)));
+  return result;
 }
 
 /**

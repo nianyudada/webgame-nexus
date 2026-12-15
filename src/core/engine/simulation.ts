@@ -191,6 +191,11 @@ import {
 import { AdditionalTaxId, CourtDebate, TuituiTarget } from '../types/game';
 // ==== 2026-11-23 玩家主动廷议 ====
 import { conveneActiveDebate, resolveActiveDebate } from './activeDebateSystem';
+import { getActiveDebateEvent } from '../data/activeDebateEventsData';
+import {
+  bandOfDebate, choiceBehaviorTags, initializeDebateMeta, resolveStrongPushVeto,
+  topicBehaviorTags, tryReshapeSeat,
+} from './debateStanceResolver';
 import { parseNominationChoice, tuituiOfficeLabel } from './courtNominationSystem';
 import { gradeOfOffice, isDeputyShumishiTransferForbidden, postWeight } from './promotionRules';
 // ==== 2026-11-23 三法司会审（御史弹劾 → 刑部主持 → 定罪） ====
@@ -248,7 +253,7 @@ import {
   settleDisasterInquiries, dispatchDisasterInquiry, resolveDisasterInquiryMemorial, relieveDisaster,
 } from './disasterSystem';
 import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi } from './ministerShiyi';
-import { isSanshiEligible, vacantSanshiTitle, vacantSanshiTitles, buildSanshiMemorial, promoteToSanshi, restoreSanshi, sanshiRestoreOptions, returnElderToSanshi, settleSanshiSalaries, isNationalCrisis, SANSHI_QUARTERLY_SALARY } from './sanshiSystem';
+import { isSanshiEligible, eligibleSanshiTitle, vacantSanshiTitle, vacantSanshiTitles, buildSanshiMemorial, promoteToSanshi, restoreSanshi, sanshiRestoreOptions, returnElderToSanshi, settleSanshiSalaries, isNationalCrisis, SANSHI_QUARTERLY_SALARY } from './sanshiSystem';
 import { evaluateRetirement, buildRetirementMemorial, isStationInWar } from './retirementRules';
 import { calculateOfficialSalaries } from './salarySystem';
 import { buildRotationMemorial, resolveRotation, type RotationDueEntry, type RotationAppointProbe } from './rotationSystem';
@@ -424,6 +429,7 @@ import {
 import { addTaggedChronicle, tagRecentChronicle } from './eventTag';
 import { applyAppraisalConsequence, applySilentAppraisalConsequence, dismissAppraisalOfficial } from './appraisalConsequence';
 import { findDemotionVacancy } from './demotionPlacement';
+import { isHeavyPunishment, checkHeavyPunishmentEvidence } from './heavyPunishmentEvidence';
 import {
   runAnnualAppraisal, meritAppraisalBody,
   censureAppraisalBody, courtierAppraisalBody, admonitionLines,
@@ -1404,7 +1410,9 @@ function appendExecutionShiyi(
 export function punishOfficial(
   prevState: GameState,
   officialId: string,
-  action: PunishmentType
+  action: PunishmentType,
+  /** 弹劾折依律定罪路径本身即三法司程序，跳过在案凭据门槛；卷宗特旨路径保留校验 */
+  skipEvidenceCheck = false
 ): GameState {
   const state = cloneState(prevState);
 
@@ -1412,6 +1420,14 @@ export function punishOfficial(
   if (!off || off.status === 'dead') {
     state.toastMessage = '无法处置该人物。';
     return state;
+  }
+  // 三公甲：重/极重处置须有在案凭据（弹劾在案或已移交法司密档），弹劾定罪路径豁免。
+  if (!skipEvidenceCheck && isHeavyPunishment(action)) {
+    const evidence = checkHeavyPunishmentEvidence(state, officialId);
+    if (!evidence.ok) {
+      state.toastMessage = `${evidence.source}，不得径行重刑。`;
+      return state;
+    }
   }
   const rng = new SeededRng(state.rngSeed);
   const punishedAsCentral = Boolean(off.officeId && off.officeId in CENTRAL_OFFICES);
@@ -1448,17 +1464,26 @@ export function punishOfficial(
       addChronicle(state, '人事', `以小过罚${off.name}俸禄两季，留任以观后效。`);
       state.toastMessage = `已罚${off.name}俸禄两季。`;
       break;
-    case 'idle_title':
-      clearSlot();
-      off.status = 'retired';
-      off.honoraryTitle = '加同平章事·太师虚衔';
-      off.officeLabel = '三公优礼（位尊不预政）';
-      off.loyalty = clamp(off.loyalty - 10, 0, 100);
-      off.ambition = clamp(off.ambition - 18, 0, 100);
-      fac.favor = clamp(fac.favor - 3, 0, 100);
-      addChronicle(state, '人事', `晋${off.name}为三公，优礼不加政柄，朝议无异词。`);
-      state.toastMessage = `已晋${off.name}三公优礼，解其实权。`;
+    case 'idle_title': {
+      // 三公甲：废弃「假致仕 + 虚衔」路径（会让人凭空消失），改走正统三公册。
+      // 资格收窄为二品（枢密使/三省长官），剔除同知；文武对应选衔（太尉限武、司徒司空限文）。
+      if (!isSanshiEligible(off)) {
+        state.toastMessage = '此人不合三公资格（唯二品枢密使与三省长官可升），优礼作罢。';
+        return state;
+      }
+      const title = eligibleSanshiTitle(state, off);
+      if (!title) {
+        state.toastMessage = '对应三公之席已满，须先腾出，优礼作罢。';
+        return state;
+      }
+      if (!promoteToSanshi(state, officialId, title, false)) {
+        state.toastMessage = '三公优礼未成（已在册或此衔有主）。';
+        return state;
+      }
+      addChronicle(state, '人事', `晋${off.name}为${title}，优礼不加政柄，入三公册仍在朝可查。`, true);
+      state.toastMessage = `已晋${off.name}为${title}，荣养在册、不预实政。`;
       break;
+    }
     case 'demote': {
       const oldOfficeLabel = off.officeLabel;
       // v2.0：有低 1~2 级空阙时直接贬补该缺；否则清槽入候选池待复。
@@ -1970,7 +1995,8 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
     if (choiceId.startsWith('law_') && (choiceId === 'law_execute' || choiceId === 'law_implicate')) {
       target.scandalFlag = true;
     }
-    let next = punishOfficial(state, target.id, punishMap[choiceId]);
+    // 弹劾折定罪（law_ 前缀）经三法司按验，本身即程序，跳过在案凭据门槛。
+    let next = punishOfficial(state, target.id, punishMap[choiceId], choiceId.startsWith('law_'));
     // 2026-12-05：罪名分档——夺俸季数随 severity（轻1/中2/重3），默认中档与旧行为一致
     if (choiceId === 'law_dock') {
       const dockSeasons = c.severity === '轻' ? 1 : c.severity === '重' ? 3 : 2;
@@ -9934,9 +9960,10 @@ export function proposeSanshiPromotionAction(prevState: GameState, officialId: s
     state.toastMessage = '此人非三省长官或枢密使，不得升三公。';
     return state;
   }
-  const title = vacantSanshiTitle(state);
+  // 三公甲：文武对应选衔（太尉限武/司徒司空限文），与卷宗「荣养三师」入口共用同一真相源。
+  const title = eligibleSanshiTitle(state, off) ?? vacantSanshiTitle(state);
   if (!title) {
-    state.toastMessage = '太尉、司徒、司空三席已满，须先腾出。';
+    state.toastMessage = '对应三公之席已满，须先腾出。';
     return state;
   }
   if (state.memorials.some((m) => m.kind === 'sanshi_promotion' && m.targetOfficialId === officialId && !m.resolved)) {
@@ -10244,7 +10271,7 @@ export function withdrawWarCouncilAction(prevState: GameState): GameState {
 function buildGrandCourtDebate(state: GameState, court: import('../types/game').GrandCourt): import('../types/game').CourtDebate | null {
   const base = buildCourtDebate(state, 'general' as DebateTopic, court.decision.title, court.decision.detail, 0, court.decision.proposerOffice);
   if (!base) return null;
-  return {
+  const result: CourtDebate = {
     ...base,
     topic: court.decision.title,
     topicTitle: court.decision.title,
@@ -10256,6 +10283,27 @@ function buildGrandCourtDebate(state: GameState, court: import('../types/game').
       style: (i === 0 ? 'primary' : 'secondary') as 'primary' | 'secondary',
     })),
   };
+  // 廷议甲：选项被大朝会直断题替换后，势头按最终选项重算（直断结算本身不打折）
+  const title = court.decision.title;
+  const key = /灾|赈|饥/.test(title) ? 'relieve' : /边|敌|战|备/.test(title) ? 'fortify' : /税|财|赋/.test(title) ? 'extra_tax' : 'general';
+  const tags = topicBehaviorTags(key);
+  initializeDebateMeta(state, result, result.choices.map(() => tags));
+  return result;
+}
+
+/** 廷议甲：从已生成廷议反推各选项标签（拉拢翻档/结算共用，不消费 RNG） */
+function tagsOfDebate(state: GameState, debate: CourtDebate): string[][] {
+  if (debate.eventId) {
+    const ev = getDebateEvent(debate.eventId);
+    if (ev) return debate.choices.map((c) => choiceBehaviorTags(ev.choices.find((x) => x.id === c.id)?.effect));
+  }
+  if (debate.activeEventId) {
+    const ev = getActiveDebateEvent(debate.activeEventId);
+    if (ev) return debate.choices.map((c) => choiceBehaviorTags(ev.choices.find((x) => x.id === c.id)?.effect));
+  }
+  const topicKey = debate.id.startsWith('court_debate_') ? debate.id.slice('court_debate_'.length).split('_').pop() ?? 'general' : 'general';
+  const tags = topicBehaviorTags(topicKey);
+  return debate.choices.map(() => tags);
 }
 
 /** 宣政殿发起廷议：主管堂官上奏 → 列席官员按派系公开表态 */
@@ -10278,12 +10326,19 @@ export function openCourtDebateAction(
   return state;
 }
 
-/** 廷议中玩家追问某官，解锁其 privateText */
+/**
+ * 廷议甲：追问改为「拉拢翻档 + 动态私议」。
+ * 旧档无 reshapeCount 时保持原行为（只解锁私议）；次数按进场势锁定，翻不动也有台词回应。
+ */
 export function questionDebateOfficialAction(prevState: GameState, officialId: string): GameState {
   const state = cloneState(prevState);
   const debate = state.courtDebate;
   if (!debate || debate.resolved) return state;
   if (!debate.questionedIds.includes(officialId)) debate.questionedIds.push(officialId);
+  if (debate.reshapeCount !== undefined) {
+    const res = tryReshapeSeat(state, debate, officialId, tagsOfDebate(state, debate));
+    state.toastMessage = res.note;
+  }
   return state;
 }
 
@@ -10351,11 +10406,39 @@ function resolveNominationDebate(state: GameState, debate: CourtDebate, choiceId
   return `廷推${nom.officeLabel}：帝不从众推，特简${candidate.name}，皇权伸张，朝臣侧目。${previousOfficeId ? '其原职另下荐举。' : ''}`;
 }
 
+/** 逆势强推的收尾：强推成功补皇权 +2，封驳另扣皇权；返并点名文本 */
+function applyStrongPushAftermath(
+  state: GameState,
+  note: string,
+  veto: { fired: boolean; note: string; authorityCost: number },
+  band: 'with' | 'even' | 'against',
+): string {
+  if (band === 'against') {
+    state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 2 - veto.authorityCost, 0, 100);
+  }
+  return veto.note ? `${note} ${veto.note}` : note;
+}
+
 /** 廷议拍板：照原议 / 折中减半 / 暂缓不行 */
 export function resolveCourtDebateAction(prevState: GameState, choiceId: string, inline = false): GameState {
   const state = inline ? prevState : cloneState(prevState);
   const debate = state.courtDebate;
   if (!debate || debate.resolved) return state;
+
+  // 廷议甲：势头取生成时锁定值（旧档按势均）；廷推与大朝会直断题不打折、不触发封驳
+  const idx = Math.max(0, debate.choices.findIndex((c) => c.id === choiceId));
+  const band = debate.choiceMomentum ? bandOfDebate(debate, Math.min(idx, debate.choiceMomentum.length - 1)) : 'even';
+  const gainScale = band === 'against' ? 0.7 : 1;
+  // 惰性求值：拨款不足等早退分支不得先吃封驳代价
+  let vetoCache: { fired: boolean; note: string; authorityCost: number } | null = null;
+  const getVeto = () => {
+    if (!vetoCache) {
+      vetoCache = band === 'against' && !debate.nomination && debate.fromGrandCourtYear === undefined
+        ? resolveStrongPushVeto(state, debate)
+        : { fired: false, note: '', authorityCost: 0 };
+    }
+    return vetoCache;
+  };
 
   // 廷推补缺 / 驳罢举荐：动态选项走真实任命链，不进通用效果表
   if (debate.nomination) {
@@ -10377,8 +10460,9 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
 
   // 主动廷议分支：18 篇独立结算（通用效果 + 席位表态 + 六标签 + 税务动作）
   if (debate.activeEventId) {
-    const note = resolveActiveDebate(state, debate, choiceId);
+    const note = applyStrongPushAftermath(state, resolveActiveDebate(state, debate, choiceId, gainScale), getVeto(), band);
     if (note) {
+      debate.resolutionNote = note;
       addChronicle(state, '政事', `廷议「${debate.topicTitle ?? debate.topic}」：${note}`, true);
       state.toastMessage = note;
       calculateAllFactionPowers(state);
@@ -10421,8 +10505,8 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
     const event = getDebateEvent(debate.eventId);
     if (event) {
       const targetDaos = resolveEventTargetDaos(state, event);
-      const { note } = applyDebateEventEffect(state, event, choiceId, targetDaos);
-      applyStanceFavor(state, event, choiceId);
+      const note = applyStrongPushAftermath(state, applyDebateEventEffect(state, event, choiceId, targetDaos, gainScale).note, getVeto(), band);
+      applyStanceFavor(state, event, choiceId, debate);
       debate.resolved = true;
       debate.resolutionNote = note;
       state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 1, 0, 100);
@@ -10459,6 +10543,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 2, 0, 100);
   }
   debate.resolved = true;
+  debate.resolutionNote = applyStrongPushAftermath(state, debate.resolutionNote, getVeto(), band);
   state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 2, 0, 100);
   addChronicle(state, '政事', debate.resolutionNote, true);
   state.rngSeed = rng.seed;

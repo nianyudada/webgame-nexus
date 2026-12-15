@@ -27,6 +27,7 @@ import { centralDutyEvidence, centralDutyEvidenceText } from '../core/engine/dut
 import { GameState, Official } from '../core/types/game';
 import { officeDutyNote } from '../core/engine/officeDutySystem';
 import { getOfficialQuestionDoubts } from '../core/engine/dossierView';
+import { isHeavyPunishment, checkHeavyPunishmentEvidence } from '../core/engine/heavyPunishmentEvidence';
 import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
 import { useEscapeClose } from '../hooks/useEscapeClose';
@@ -59,7 +60,6 @@ const PUNISHMENT_OPTIONS: {
   danger?: boolean;
 }[] = [
   { id: 'dock_salary', label: '夺俸两季', tier: '轻', desc: '只损其财，不动其位，用于警告' },
-  { id: 'idle_title', label: '三公优礼', tier: '柔', desc: '晋位三公，厚其禄而解其机务；宠命虽隆，实柄不属。' },
   { id: 'demote', label: '贬官外放', tier: '轻', desc: '保留官身，离京失话语权，日后可复起' },
   { id: 'dismiss', label: '削职为民', tier: '中', desc: '夺一切官身回籍，三年后可起复' },
   { id: 'suspend', label: '停职待勘', tier: '中', desc: '离任受查，立明真实四维与隐案' },
@@ -87,6 +87,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   // 卷宗/任免默认进入现任卷宗；空缺官署自动落到任免遴选，防止空白页
   const [tab, setTab] = useState<'info' | 'appoint' | 'punish'>('info');
   const [showNonXunguiOverride, setShowNonXunguiOverride] = useState(false);
+  /** 三公甲：重刑行内二次确认，记录当前待确认的处置 id（不用原生 confirm） */
+  const [confirmPunishId, setConfirmPunishId] = useState<PunishmentType | null>(null);
 
   const officeMeta = officeId ? getOfficeMeta(officeId, state) : null;
   // 提举皇城司是皇帝爪牙，不列入 centralOffices，仅由 intelligence.chiefId 指向
@@ -684,34 +686,53 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   付御史台纠劾 · 付三法司按验后再论罪
                 </button>
               )}
-              {PUNISHMENT_OPTIONS.map((opt) => (
-                <div
-                  key={opt.id}
-                  className="p-3.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] flex items-center justify-between gap-3"
-                >
-                  <div>
-                    <div className="text-sm font-medium text-[var(--color-ink)]">
-                      {opt.label}
-                      <span className="ml-2 text-xs text-[var(--color-ink-muted)]">· 强度：{opt.tier}</span>
-                    </div>
-                    <div className="text-xs text-[var(--color-ink-soft)] mt-0.5">{opt.desc}</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onPunish(targetOfficial.id, opt.id);
-                      onClose();
-                    }}
-                    className={`px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
-                      opt.danger
-                        ? 'border border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] hover:bg-[var(--color-cinnabar)] hover:text-[var(--color-paper-bright)]'
-                        : 'border border-[rgba(31,28,24,0.22)] text-[var(--color-ink)] hover:bg-[var(--color-paper-muted)]'
-                    } transition-colors`}
+              {PUNISHMENT_OPTIONS.map((opt) => {
+                const heavy = isHeavyPunishment(opt.id);
+                const evidence = heavy ? checkHeavyPunishmentEvidence(state, targetOfficial.id) : null;
+                const blocked = Boolean(evidence && !evidence.ok);
+                const confirming = confirmPunishId === opt.id;
+                return (
+                  <div
+                    key={opt.id}
+                    className="p-3.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] flex items-center justify-between gap-3"
                   >
-                    执行
-                  </button>
-                </div>
-              ))}
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-[var(--color-ink)]">
+                        {opt.label}
+                        <span className="ml-2 text-xs text-[var(--color-ink-muted)]">· 强度：{opt.tier}</span>
+                      </div>
+                      <div className="text-xs text-[var(--color-ink-soft)] mt-0.5">{opt.desc}</div>
+                      {heavy && (
+                        <div className={`text-[11px] mt-1 ${blocked ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
+                          {blocked ? evidence!.source : `在案凭据：${evidence!.source}`}
+                          {confirming && ' · 此刑不可逆，且必入国史史评，请再确认'}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={blocked}
+                      onClick={() => {
+                        if (heavy && !confirming) { setConfirmPunishId(opt.id); return; }
+                        setConfirmPunishId(null);
+                        onPunish(targetOfficial.id, opt.id);
+                        onClose();
+                      }}
+                      className={`px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 ${
+                        blocked
+                          ? 'border border-[rgba(31,28,24,0.14)] text-[var(--color-ink-muted)] opacity-50 cursor-not-allowed'
+                          : confirming
+                          ? 'btn-base btn-danger btn-sm'
+                          : opt.danger
+                          ? 'border border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] hover:bg-[var(--color-cinnabar)] hover:text-[var(--color-paper-bright)]'
+                          : 'border border-[rgba(31,28,24,0.22)] text-[var(--color-ink)] hover:bg-[var(--color-paper-muted)]'
+                      } transition-colors`}
+                    >
+                      {blocked ? '缺凭据' : confirming ? '确认执行' : '执行'}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

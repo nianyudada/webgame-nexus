@@ -2803,6 +2803,10 @@ export interface CourtDebate {
     forced?: boolean;
     seasons?: number;
   };
+  /** 廷议甲：每个选项的势头分（-1~+1，按 choices 顺序）；≥0.25 顺势、≤-0.25 逆势，其余势均。旧档缺字段按势均处理。 */
+  choiceMomentum?: number[];
+  /** 廷议甲：本场剩余拉拢（翻档）机会，进场按势锁定：逆势 2 / 势均 1 / 顺势 0；旧档缺字段不开放拉拢。 */
+  reshapeCount?: number;
 }
 
 /** 廷推中一位被推者：加权票数 + 推荐人明细 */
@@ -2844,6 +2848,9 @@ export interface TuituiTarget {
   recommendedNames?: string;
 }
 
+/** 廷议甲：内部五档立场（与 factionStanceAI.StanceLevel 结构一致，类型层不反向依赖引擎层） */
+export type DebateStanceLevel = 'strong_support' | 'support' | 'neutral' | 'oppose' | 'strong_oppose';
+
 export interface DebateOpinion {
   officialId: string;
   officeId?: string;   // 取立绘用（官职一致换人不换图）
@@ -2856,6 +2863,10 @@ export interface DebateOpinion {
   silverSuggestion?: number;           // 对拨款的异议（如户部尚书主张削减）
   /** 席位标识（官名，如"枢密使""三师""提举皇城司"）；文案按席位绑定 */
   seat?: string;
+  /** 廷议甲：动态五档立场；旧档缺字段按 stance 映射为 support/oppose/neutral 兜底 */
+  stanceLevel?: DebateStanceLevel;
+  /** 廷议甲：立场缘由定性（如「素重礼法」「素重武备」），不露数值 */
+  motive?: string;
 }
 
 /** 作战议事：枢密使发文 → 问策 → 三档规模+自定义 → 胜率区间 → 玩家下令 → 封驳/中旨 */

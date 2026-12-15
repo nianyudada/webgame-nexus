@@ -38,6 +38,7 @@ import { effectiveStats } from './officialCapacity';
 import { flavorDebateLine, personalitySpeech, recordConduct, willSpeakUp } from './personalitySystem';
 import { ensureImperialGuard } from './imperialGuardSystem';
 import { neishiEdictDistortionFactor } from './officeDutySystem';
+import { initializeDebateMeta, topicBehaviorTags } from './debateStanceResolver';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -634,7 +635,7 @@ export function buildCourtDebate(
     };
   });
 
-  return {
+  const result: CourtDebate = {
     id: `court_debate_${state.turn}_${topic}`,
     turn: state.turn,
     topic: topicTitle,
@@ -650,4 +651,8 @@ export function buildCourtDebate(
       { id: 'reject', label: '暂缓不行', hint: '收回成命，留待后议', style: 'secondary' },
     ],
   };
+  // 廷议甲：旧通用/大朝会回退题也接入同一动态立场与势头真相源
+  const tags = topicBehaviorTags(topic);
+  initializeDebateMeta(state, result, [tags, tags, tags]);
+  return result;
 }

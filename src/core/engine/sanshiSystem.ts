@@ -8,11 +8,24 @@ import { registerVacancy } from './nominationSystem';
 
 export const SANSHI_TITLES: SanshiTitle[] = ['太尉', '司徒', '司空'];
 
-/** 三师资格（内部规则，界面不示）：现任三省长官、枢密使，及同知枢密院事（文臣佐枢，二级武班）可升任 */
-const ELIGIBLE_OFFICES = ['shangshuling', 'zhongshuling', 'shizhong', 'shumishi', 'shumi_fushi'];
+/**
+ * 三师资格（单一真相源，界面不示）：仅二品官员——三省长官与枢密使。
+ * 2026-12-15 三公甲：剔除同知枢密院事（2.5 品文臣，不合「仅二级」，且文臣不当授太尉）。
+ * 文武对应：太尉限武（枢密使）、司徒/司空限文（尚书令/中书令/侍中）。
+ */
+const ELIGIBLE_OFFICES = ['shangshuling', 'zhongshuling', 'shizhong', 'shumishi'];
+const CIVIL_OFFICES = ['shangshuling', 'zhongshuling', 'shizhong'];
 
 export function isSanshiEligible(off: Official): boolean {
   return !!off.officeId && ELIGIBLE_OFFICES.includes(off.officeId);
+}
+
+/** 按官员文武资格选对应三公衔：枢密使→太尉（武），三省长官→司徒/司空（文）；不合则 null */
+export function eligibleSanshiTitle(state: GameState, off: Official): SanshiTitle | null {
+  if (!isSanshiEligible(off)) return null;
+  const held = occupiedSanshiTitles(state);
+  const pool: SanshiTitle[] = off.officeId === 'shumishi' ? ['太尉'] : ['司徒', '司空'];
+  return pool.find((t) => !held.has(t)) ?? null;
 }
 
 /** 三公每衔只授一人；已起复出册者、已有未决荣养奏章者皆视为不空 */

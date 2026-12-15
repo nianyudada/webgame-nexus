@@ -549,7 +549,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
           zone="display"
           title="三公优礼 · 优礼不预政"
           icon={<Crown className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-          subtitle="太尉、司徒、司空为荣誉虚衔，唯三省长官与枢密使可升。每季俸禄 8,000两/人，国难之际可起复，三席不必配齐。"
+          subtitle="太尉、司徒、司空为荣誉虚衔，唯二品可升：太尉限武（枢密使），司徒、司空限文（尚书令/中书令/侍中）；同知枢密院事不授。每季俸禄 8,000两/人，国难可起复，三席不必配齐。"
           right={
             onGoHall && (
               <button type="button" onClick={() => onGoHall('xuanzheng')} className="btn-base btn-secondary btn-sm">

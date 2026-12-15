@@ -20,6 +20,7 @@ import { noteIdeologyTagStanceTrend } from './factionStanceTrend';
 import { mentorDebateNote } from './mentorNetwork';
 import { levyTax, remitTax, grantTaxRemission, ADDITIONAL_TAX_DEFS, assessTaxResistance, taxResistanceLabel } from './taxSystem';
 import { buildCourtNomination, getTuituiTargets, tuituiChoices } from './courtNominationSystem';
+import { choiceBehaviorTags, debateFavorDelta, initializeDebateMeta } from './debateStanceResolver';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -94,7 +95,7 @@ export function buildActiveDebate(state: GameState, ev: ActiveDebateDef): CourtD
   const stanceTags = ev.choices.map((c) => c.effect.ideologyTags ?? []).flat();
   const baseOverlay = stanceSpeechLines(judgeAllStances(stanceTags), ev.title, 'high');
   const mentorNote = mentorDebateNote(state, opinions.map((o) => o.officialId));
-  return {
+  const debate: CourtDebate = {
     id: `active_${ev.id}_${state.turn}`,
     turn: state.turn,
     topic: ev.title,
@@ -113,6 +114,8 @@ export function buildActiveDebate(state: GameState, ev: ActiveDebateDef): CourtD
     resolved: false,
     activeEventId: ev.id,
   };
+  initializeDebateMeta(state, debate, ev.choices.map((c) => choiceBehaviorTags(c.effect)));
+  return debate;
 }
 
 /** 发起主动廷议：写 state.courtDebate，登记台账，本季标记已用 */
@@ -190,6 +193,10 @@ export function conveneActiveDebate(
     // 名单已在下方独立展示，此处只交代议题与原荐，不再赘述"具列于下"。
     debate.proposalFull = `${ev.briefFull}\n\n本议所系：${nomination.officeLabel}${kind === 'rejected' && chosen.recommendedNames ? `（原荐：${chosen.recommendedNames}）` : ''}。`;
   }
+  // 廷议甲：财税/廷推定制会改写选项，势头须按最终选项重算一次（拉拢次数按进场重锁）
+  const baseTags = ev.choices.map((c) => choiceBehaviorTags(c.effect));
+  initializeDebateMeta(state, debate, debate.choices.map((c, i) => baseTags[i] ?? ['维持规制']));
+
   // 2026-12-03：与常朝廷议真正并行——若当前有未决廷议，特召排入待议队尾而非覆盖。
   // 旧实现直接 state.pendingDebates=[]，会静默吞掉本季 1~3 件随机廷议并连带重置怠政计数。
   const pending = [...(state.pendingDebates ?? [])];
@@ -216,8 +223,8 @@ export function conveneActiveDebate(
   return { ok: true, note: `诏开廷议「${ev.title}」，${extra}` + (seat ? `${seat.name}等列席议之。` : '百官列席议之。') + queueNote };
 }
 
-/** 席位表态给好感：支持 +1 / 反对 -1；最后一个选项（多为暂缓）反转 */
-function applySpeechStanceFavor(state: GameState, ev: ActiveDebateDef, choiceId: string): void {
+/** 席位表态给好感：廷议甲起跟随最终五档；最后一个选项（多为暂缓）反转 */
+function applySpeechStanceFavor(state: GameState, ev: ActiveDebateDef, choiceId: string, debate: CourtDebate): void {
   const isLast = ev.choices[ev.choices.length - 1]?.id === choiceId;
   const used = new Set<string>();
   ev.speeches.forEach((sp) => {
@@ -226,26 +233,31 @@ function applySpeechStanceFavor(state: GameState, ev: ActiveDebateDef, choiceId:
     used.add(seat.officialId);
     const f = seat.faction;
     if (!state.factions[f]) return;
-    const dir = isLast
-      ? (sp.stance === 'support' ? -1 : sp.stance === 'oppose' ? 1 : 0)
-      : (sp.stance === 'support' ? 1 : sp.stance === 'oppose' ? -1 : 0);
+    const dynamic = debateFavorDelta(debate, seat.officialId, isLast);
+    const dir = dynamic && dynamic.faction === f
+      ? dynamic.delta
+      : isLast
+        ? (sp.stance === 'support' ? -1 : sp.stance === 'oppose' ? 1 : 0)
+        : (sp.stance === 'support' ? 1 : sp.stance === 'oppose' ? -1 : 0);
     if (dir) state.factions[f].favor = clamp(state.factions[f].favor + dir, 0, 100);
   });
 }
 
 /** 裁决主动廷议：通用 effect + 席位表态 + 六标签好感 + 税务动作，返回 note */
-export function resolveActiveDebate(state: GameState, debate: CourtDebate, choiceId: string): string {
+export function resolveActiveDebate(state: GameState, debate: CourtDebate, choiceId: string, gainScale = 1): string {
   const ev = debate.activeEventId ? getActiveDebateEvent(debate.activeEventId) : undefined;
   if (!ev) return '';
   const choice: ActiveChoice | undefined = ev.choices.find((c) => c.id === choiceId);
   if (!choice) return '';
   const fx = choice.effect;
+  // 廷议甲：白名单打折——只折通用收益正值；税制动作/封驳偏置/科举回写/理念标签整体不折
+  const gain = (v: number) => v > 0 ? Math.round(v * gainScale * 100) / 100 : v;
 
   // 1) 通用数值
-  if (fx.silver) state.treasury = Math.round((state.treasury + fx.silver) * 100) / 100;
-  if (fx.grain) state.grain = Math.round((state.grain + fx.grain) * 100) / 100;
-  if (fx.morale) state.nationalMorale = clamp(state.nationalMorale + fx.morale, 0, 100);
-  if (fx.authority) state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + fx.authority, 0, 100);
+  if (fx.silver) state.treasury = Math.round((state.treasury + gain(fx.silver)) * 100) / 100;
+  if (fx.grain) state.grain = Math.round((state.grain + gain(fx.grain)) * 100) / 100;
+  if (fx.morale) state.nationalMorale = clamp(state.nationalMorale + gain(fx.morale), 0, 100);
+  if (fx.authority) state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + gain(fx.authority), 0, 100);
   // 封驳权规制廷议（act_17）：真实改写枢密封驳倾向与适用范围，而非仅叙事
   if (fx.shumishiVetoBias) {
     state.shumishiVetoBias = clamp((state.shumishiVetoBias ?? 12) + fx.shumishiVetoBias, 0, 100);
@@ -256,12 +268,12 @@ export function resolveActiveDebate(state: GameState, debate: CourtDebate, choic
   if (fx.favor) {
     (Object.keys(fx.favor) as FactionId[]).forEach((fid) => {
       if (!state.factions[fid]) return;
-      state.factions[fid].favor = clamp(state.factions[fid].favor + (fx.favor![fid] ?? 0), 0, 100);
+      state.factions[fid].favor = clamp(state.factions[fid].favor + gain(fx.favor![fid] ?? 0), 0, 100);
     });
   }
 
   // 2) 席位点名表态的派系好感
-  applySpeechStanceFavor(state, ev, choiceId);
+  applySpeechStanceFavor(state, ev, choiceId, debate);
 
   // 3) 六理念标签好感
   applyIdeologyTags(state, fx.ideologyTags);

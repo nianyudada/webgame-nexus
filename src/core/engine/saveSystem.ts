@@ -7,6 +7,7 @@ import { migrateCensorOffices } from './censorMigration';
 import { migrateCountyMarshals } from './countyMarshalMigration';
 import { migratePredecessorElder } from './predecessorElderMigration';
 import { migrateSanshiRestore } from './sanshiRestoreMigration';
+import { migrateSanshiHonor } from './sanshiHonorMigration';
 import { migrateRecommendationCredit } from './recommendationCreditMigration';
 import { migrateConsortSelection } from './consortSelectionMigration';
 import { migratePlaceholderNames } from './placeholderNameMigration';
@@ -104,6 +105,8 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
   migrateCountyMarshals(migrated);
   migratePredecessorElder(migrated);
   migrateSanshiRestore(migrated);
+  // 三公甲：旧「三公优礼」假致仕误操作者迁回三公册（纯字段修补，须在官员实体迁移前）
+  migrateSanshiHonor(migrated);
   migrateDeficitLedger(migrated);
   migrateRecommendationCredit(migrated);
   migrateConsortSelection(migrated);

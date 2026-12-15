@@ -32,11 +32,16 @@ const LEVEL_FAVOR: Record<StanceLevel, number> = {
   strong_support: 8, support: 4, neutral: 0, oppose: -4, strong_oppose: -8,
 };
 
-const LEVEL_LABEL: Record<StanceLevel, string> = {
+/** 廷议甲：内部五档强度（力主/力斥 ±2、附议/异议 ±1），供势头与翻档共用 */
+export const LEVEL_VALUE: Record<StanceLevel, number> = {
+  strong_support: 2, support: 1, neutral: 0, oppose: -1, strong_oppose: -2,
+};
+
+export const LEVEL_LABEL: Record<StanceLevel, string> = {
   strong_support: '力主', support: '附议', neutral: '中立', oppose: '异议', strong_oppose: '力斥',
 };
 
-const LEVEL_TONE: Record<StanceLevel, string> = {
+export const LEVEL_TONE: Record<StanceLevel, string> = {
   strong_support: '言之凿凿，力请施行',
   support: '称善附和，愿襄其事',
   neutral: '持平而论，不置可否',
@@ -130,6 +135,13 @@ export const BEHAVIOR_TAG_IMPACT: Record<string, Partial<Record<StanceDim, numbe
   管控风险:     { chizhong: 1.5 },
   不省浮费:     { caili: -0.5, chizhong: -0.5 },
   暗藏奢靡隐患: { chizhong: -1 },
+  // —— 主动廷议六理念标签：只用于政见立场推导/展示，好感仍由 IDEOLOGY_FAVOR 单独结算 ——
+  仁政:       { anmin: 2, lifa: 0.5 },
+  苛政:       { caili: 1.5, anmin: -2, lifa: -1 },
+  崇文:       { lifa: 2, chizhong: 0.5 },
+  重武:       { wubei: 2, chizhong: -0.5 },
+  强中央:     { chizhong: 2, lifa: 0.5 },
+  宽宗藩:     { lifa: 0.5, chizhong: -1, anmin: 0.5 },
   // —— 举国同利/同损：不依赖政见偏好，五派一致（用于宫中靡费等低争议事件）——
   举国同利:     { caili: 0.8, lifa: 0.8, anmin: 0.8, wubei: 0.8, chizhong: 0.8 },
   举国同损:     { caili: -0.8, lifa: -0.8, anmin: -0.8, wubei: -0.8, chizhong: -0.8 },
