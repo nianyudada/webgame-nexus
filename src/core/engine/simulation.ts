@@ -250,7 +250,7 @@ import { refreshCaseIntegrityNote } from './evidenceIntegrity';
 import {
   rollDisasterSeverity, rollConcealment, severityOf, applySeasonalDisasterEffects,
   reportDisasterIntel, buildDisasterUrgentMemorial, buildConcealmentRumor, recordDisasterOccurrence, updateDisasterYearEntry,
-  settleDisasterInquiries, dispatchDisasterInquiry, resolveDisasterInquiryMemorial, relieveDisaster,
+  settleDisasterInquiries, dispatchDisasterInquiry, resolveDisasterInquiryMemorial, relieveDisaster, reliefCostFor,
 } from './disasterSystem';
 import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi } from './ministerShiyi';
 import { isSanshiEligible, eligibleSanshiTitle, vacantSanshiTitle, vacantSanshiTitles, buildSanshiMemorial, promoteToSanshi, restoreSanshi, sanshiRestoreOptions, returnElderToSanshi, settleSanshiSalaries, isNationalCrisis, SANSHI_QUARTERLY_SALARY } from './sanshiSystem';
@@ -5370,8 +5370,10 @@ export function performFinanceAction(
       return state;
     }
     // V1.2平衡：赈济以粮为主、银为辅；统一走 relieveDisaster 以便台账与大朝会口径一致。
-    if (state.treasury < 24000 || state.grain < 240000) {
-      state.toastMessage = '开仓赈济需银 24,000两及粮 240,000石。';
+    // 成本按灾级缩放（小灾约1/3、中灾2/3、大灾全额），与急递折/勘灾折/大朝会同真相源。
+    const relief = reliefCostFor(severityOf(dao));
+    if (state.treasury < relief.silver || state.grain < relief.grain) {
+      state.toastMessage = `开仓赈济${severityOf(dao) === 'large' ? '大灾' : severityOf(dao) === 'medium' ? '中灾' : '小灾'}需银 ${relief.silver.toLocaleString()}两及粮 ${relief.grain.toLocaleString()}石。`;
       return state;
     }
     if (!relieveDisaster(state, dao.id)) {
@@ -8706,6 +8708,10 @@ export function advanceSeason(prevState: GameState): GameState {
     targetDao.disaster = disasterType;
     targetDao.disasterSeverity = severity;
     targetDao.disasterTurnsLeft = DISASTER_SEVERITY[severity].seasons;
+    // 大灾落地一次性冲击：+10 叛乱压力，使「大灾不赈」真实有代价；小/中灾为 0 不动。
+    // 与逐季 +8/+4 叠加，真相源在 DISASTER_SEVERITY.onsetRebellion，不新增 RNG 消耗。
+    const onsetRebellion = DISASTER_SEVERITY[severity].onsetRebellion;
+    if (onsetRebellion > 0) state.rebellionPressure = clamp(state.rebellionPressure + onsetRebellion, 0, 100);
     targetDao.disasterRelieved = false;
     targetDao.disasterConcealed = conceal.concealed;
     targetDao.disasterConcealerId = conceal.concealed ? conceal.governorId : undefined;
@@ -10620,14 +10626,15 @@ function applyGrandCourtDirectChoice(state: GameState, court: import('../types/g
   let morale = 0;
   let authority = 2;
   if (id === 'relief_full' || id === 'relief_part') {
-    // 与急递折/勘灾折/大司农共用统一赈济口径：足赈 24000银+240000粮，减半折半。
+    // 与急递折/勘灾折/大司农共用统一赈济口径：按灾级基数取足额或减半，不再写死大灾金额。
     const full = id === 'relief_full';
     const daoId = (court.decision.daoId ?? '') as DaoId;
     const dao = state.daos[daoId];
-    const silver = full ? 24000 : 12000;
-    const grain = full ? 240000 : 120000;
+    const relief = reliefCostFor(severityOf(dao ?? {}), full ? 1 : 0.5);
+    const silver = relief.silver;
+    const grain = relief.grain;
     const ok = dao?.disaster && !dao.disasterRelieved
-      ? relieveDisaster(state, daoId, { silver, grain, morale: full ? 10 : 5 })
+      ? relieveDisaster(state, daoId, { silver, grain, morale: relief.morale })
       : (state.treasury >= silver && state.grain >= grain
         ? (state.treasury -= silver, state.grain -= grain, true) : false);
     morale = ok ? (full ? 6 : 2) : -3;

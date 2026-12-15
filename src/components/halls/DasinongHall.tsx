@@ -8,6 +8,7 @@ import {
   silverByGrainAvailable, treasuryDeficitAmount,
 } from '../../core/engine/economyScale';
 import { projectPlan, sinongQingLabel } from '../../core/engine/sinongSystem';
+import { reliefCostFor, severityOf } from '../../core/engine/disasterSystem';
 import { turnActionUsed } from '../../core/engine/turnScope';
 import { nationalPolicyBriefLine } from '../../core/engine/nationalPolicy';
 import { clerkReliabilityLine } from '../../core/engine/clerkReliability';
@@ -51,6 +52,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
   useEscapeClose(() => setZhongshiPreview(null), Boolean(zhongshiPreview));
 
   const selectedDao = state.daos[selectedDaoId];
+  const selectedReliefCost = reliefCostFor(severityOf(selectedDao));
   const daoCounties = Object.values(state.counties).filter((c) => c.daoId === selectedDaoId);
   const filteredCounties = onlyAbnormal
     ? daoCounties.filter((c) => !c.isFrontierFort && (c.vacantSeasons > 0 || c.morale < 45 || c.refugees > 200))
@@ -492,7 +494,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                     className="btn-base btn-primary btn-sm"
                   >
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    开仓赈济{selectedDao.disaster}（24,000两·24万石）
+                    开仓赈济{selectedDao.disaster}（{selectedReliefCost.silver.toLocaleString()}两·{Math.round(selectedReliefCost.grain / 10000)}万石）
                   </button>
                 </div>
               ) : (

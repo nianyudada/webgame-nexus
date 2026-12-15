@@ -55,6 +55,7 @@ import {
   renderStrategicMapCanvas,
   RenderStrategicMapParams,
   screenToWorld,
+  visibleDisasterInfo,
 } from './mapCanvasRenderer';
 
 export type { MapViewMode };
@@ -2364,6 +2365,25 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     hostile: '敌对', raided: '侵扰', jimi: '羁縻', annexed: '新附', pacified: '平定',
   };
 
+  /** 版籍视图灾情条：与 Canvas 角标共用 visibleDisasterInfo 口径，瞒报未勘实只写「风闻有异」 */
+  const renderCensusDisasterRow = (dao: GameState['daos'][DaoId] | null | undefined) => {
+    if (!dao) return null;
+    const info = visibleDisasterInfo(dao);
+    if (!info) return null;
+    return (
+      <div className={`col-span-2 px-2.5 py-1.5 border flex items-center justify-between ${
+        info.tone === 'alert'
+          ? 'bg-[#F6ECE9] border-[rgba(158,42,43,0.22)]'
+          : 'bg-[var(--color-paper)] border-[rgba(31,28,24,0.1)]'
+      }`}>
+        <span className="text-[10px] font-sans text-[var(--color-ink-muted)]">灾情</span>
+        <strong className={`font-semibold ${info.tone === 'alert' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-soft)]'}`}>
+          {info.detail}
+        </strong>
+      </div>
+    );
+  };
+
   const wallStatusText: Record<string, string> = {
     unbuilt: '未筑', building: '在建', built: '完固', damaged: '残破',
   };
@@ -3023,7 +3043,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             : ''
                         }`
                       : selectionKind === 'dao' && selectedDaoObj
-                      ? `${selectedDaoObj.armyType}驻防 · 辖 ${selectedDaoPrefectures.length} 府州军 · ${selectedDaoObj.disaster ? `灾情：${selectedDaoObj.disaster}` : '境内无大灾'}`
+                      ? `${selectedDaoObj.armyType}驻防 · 辖 ${selectedDaoPrefectures.length} 府州军 · ${visibleDisasterInfo(selectedDaoObj)?.badge ?? '境内无灾情'}`
                       : selectionKind === 'zone' && selectedZoneObj
                       ? `${selectedZoneObj.tierLabel} · ${zoneStatusLabel[selectedZoneObj.status] ?? selectedZoneObj.status}`
                       : activeModeMeta?.hint}
@@ -3137,6 +3157,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                               </strong>
                             </div>
                           )}
+                          {renderCensusDisasterRow(state.daos[inspectedMetrics.daoId])}
                         </div>
                       ) : viewMode === 'war' ? (
                         /* 战守战备视图指标格：分防兵力、全道总兵、城防、军心、道仓存粮与季担 */
@@ -3346,6 +3367,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                               {selectedDaoCivilSummary.totalRefugees}人 · {selectedDaoObj.grainStock.toLocaleString()}石
                             </div>
                           </div>
+                          {renderCensusDisasterRow(selectedDaoObj)}
                         </div>
                       ) : viewMode === 'overview' && selectedDaoCivilSummary ? (
                         /* 总览：高层要览，民情与兵备各取其一，区别于版籍纯民政与战守纯军务 */

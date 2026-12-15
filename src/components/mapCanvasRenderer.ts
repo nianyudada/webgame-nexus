@@ -15,7 +15,9 @@ import {
   ZONE_COORDS,
 } from '../core/data/mapGeometry';
 import {
+  DaoData,
   DaoId,
+  DISASTER_SEVERITY,
   FrontierFactionId,
   FrontierZone,
   GameState,
@@ -36,6 +38,30 @@ const MONO_FONT = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monosp
 export const XUANSHUO_PASS_POS: readonly [number, number] = [418, 130];
 
 export type MapViewMode = 'overview' | 'census' | 'war';
+
+/**
+ * 玩家可见灾情的唯一口径（版籍视图角标与指标格共用）。
+ * 已奏报或已勘实：披露灾种、档位与尚余季数；
+ * 仅瞒报未勘实：只给「风闻有异」，不泄露灾种/等级/余季；
+ * 尚未奏报亦未瞒报：玩家无从得知，返回 null。
+ */
+export function visibleDisasterInfo(dao: DaoData): { badge: string; detail: string; tone: 'alert' | 'rumor' } | null {
+  if (!dao.disaster) return null;
+  if (dao.disasterReported || dao.disasterVerified) {
+    const severity = dao.disasterSeverity ? DISASTER_SEVERITY[dao.disasterSeverity].label : '灾情';
+    const turns = Math.max(0, dao.disasterTurnsLeft ?? 0);
+    const badge = `灾·${dao.disaster.replace(/灾$/, '')}`;
+    return {
+      badge,
+      detail: `${severity} · ${dao.disaster} · 尚余 ${turns} 季`,
+      tone: 'alert',
+    };
+  }
+  if (dao.disasterConcealed) {
+    return { badge: '风闻有异', detail: '风闻有异 · 详情未明', tone: 'rumor' };
+  }
+  return null;
+}
 
 export type MapFocus =
   | { kind: 'all' }
@@ -2663,21 +2689,14 @@ export function renderStrategicMapCanvas(
         ctx.fillText(badgeText, sx, by);
       }
 
-      if (dao.disaster && (dao.disasterReported || dao.disasterVerified)) {
-        drawVerticalTextScreen(ctx, sx + ls(18), sy, `灾${dao.disaster}`, {
+      // 版籍视图专属灾情角标：与官缺/积欠/流民告警并列；瞒报未勘实只显示「风闻有异」
+      const disasterInfo = viewMode === 'census' ? visibleDisasterInfo(dao) : null;
+      if (disasterInfo) {
+        drawVerticalTextScreen(ctx, sx + ls(18), sy, disasterInfo.badge, {
           fontSize: ls(8.5),
           step: ls(9.6),
           fontWeight: '700',
-          fill: '#9E2A2B',
-          halo: true,
-          haloColor: theme.textHalo,
-        });
-      } else if (dao.disaster && dao.disasterConcealed && !dao.disasterVerified) {
-        drawVerticalTextScreen(ctx, sx + ls(18), sy, '风闻有异', {
-          fontSize: ls(8.5),
-          step: ls(9.6),
-          fontWeight: '700',
-          fill: '#8A7A5C',
+          fill: disasterInfo.tone === 'alert' ? '#9E2A2B' : '#8A7A5C',
           halo: true,
           haloColor: theme.textHalo,
         });

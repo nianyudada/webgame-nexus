@@ -69,6 +69,27 @@ export function severityOf(dao: { disasterSeverity?: 'small' | 'medium' | 'large
   return dao.disasterSeverity ?? 'medium';
 }
 
+/**
+ * 赈济规格按灾级缩放（单一真相源）：小灾约全额 1/3、中灾约 2/3、大灾全额。
+ * 成本与民心收益同源，杜绝「小灾赈济亏本、大灾才划算」的激励倒挂。
+ * 旧档无档位字段时由 severityOf 兜底为中灾，金额不变。
+ */
+export const RELIEF_COST: Record<'small' | 'medium' | 'large', { silver: number; grain: number; morale: number }> = {
+  small:  { silver: 8000,  grain: 80000,  morale: 4 },
+  medium: { silver: 16000, grain: 160000, morale: 7 },
+  large:  { silver: 24000, grain: 240000, morale: 10 },
+};
+
+/** 取某档赈济规格；fraction 用于大朝会「酌量减赈」等按比例缩放的入口 */
+export function reliefCostFor(severity: 'small' | 'medium' | 'large', fraction = 1) {
+  const base = RELIEF_COST[severity];
+  return {
+    silver: Math.round(base.silver * fraction),
+    grain: Math.round(base.grain * fraction),
+    morale: Math.max(2, Math.round(base.morale * fraction)),
+  };
+}
+
 /** 灾情落地即入年度台账：供大朝会户部汇报与历代总录按年统计 */
 export function recordDisasterOccurrence(
   state: GameState,
@@ -140,6 +161,7 @@ export function buildDisasterUrgentMemorial(
   const dao = state.daos[daoId];
   const gov = daoGovernor(state, daoId);
   const cfg = DISASTER_SEVERITY[severity];
+  const relief = reliefCostFor(severity);
   return {
     id: `mem_disaster_urgent_${state.turn}_${daoId}`,
     turn: state.turn,
@@ -157,7 +179,7 @@ export function buildDisasterUrgentMemorial(
     urgent: true,
     daoId,
     choices: [
-      { id: 'relieve_now', label: '即刻开仓赈济', hint: '拨银24,000两+粮240,000石，即行止流民', style: 'primary' },
+      { id: 'relieve_now', label: '即刻开仓赈济', hint: `拨银${relief.silver.toLocaleString()}两+粮${relief.grain.toLocaleString()}石，即行止流民`, style: 'primary' },
       { id: 'send_inquiry', label: '遣使勘灾核实', hint: '先查虚实再定赈济，恐误赈期', style: 'secondary' },
       { id: 'shelve_relief', label: '留中徐议', hint: '下有司议处，地方照常输赋', style: 'danger' },
     ],
@@ -404,7 +426,7 @@ export function settleDisasterInquiries(state: GameState, rng: SeededRng): void 
       urgent: true,
       daoId: q.daoId,
       choices: [
-        { id: 'relieve', label: '就地赈济', hint: '银24,000两+粮240,000石，安辑流民', style: 'primary' },
+        { id: 'relieve', label: '就地赈济', hint: `银${reliefCostFor(sev).silver.toLocaleString()}两+粮${reliefCostFor(sev).grain.toLocaleString()}石，安辑流民`, style: 'primary' },
         { id: 'impeach_governor', label: '付三法司按问', hint: '查实瞒报者以欺罔/失职论', style: 'danger' },
         { id: 'shelve_inquiry', label: '留中', hint: '存档备查，暂不处置', style: 'secondary' },
       ],
@@ -424,8 +446,9 @@ export function relieveDisaster(
 ): boolean {
   const dao = state.daos[daoId];
   if (!dao?.disaster || dao.disasterRelieved) return false;
-  const silver = opts?.silver ?? 24000;
-  const grain = opts?.grain ?? 240000;
+  const cost = reliefCostFor(severityOf(dao));
+  const silver = opts?.silver ?? cost.silver;
+  const grain = opts?.grain ?? cost.grain;
   // 2026-12-08：赈济银不足时允许以常平仓粮折付（3石=1两，单季额度共享）
   if (state.grain < grain || !canPayWithGrainFallback(state, silver)) return false;
   const reliefGrain = payWithGrainFallback(state, silver);
@@ -443,7 +466,7 @@ export function relieveDisaster(
   });
   Object.values(state.counties).forEach((c) => {
     if (c.daoId === daoId) {
-      c.morale = clamp(c.morale + (opts?.morale ?? 10), 0, 100);
+      c.morale = clamp(c.morale + (opts?.morale ?? cost.morale), 0, 100);
       c.refugees = Math.max(0, Math.round(c.refugees * 0.5));
     }
   });

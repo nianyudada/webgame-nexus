@@ -1398,11 +1398,12 @@ export const DISASTER_SEVERITY: Record<'small' | 'medium' | 'large', {
   commerceLoss: number;    // 商业发育每季扣减
   seasons: number;         // 持续季数
   concealBase: number;     // 地方官瞒报基础概率
+  onsetRebellion: number;  // 大灾落地一次性叛乱压力（小/中灾为0，只有大灾有冲击）
   impeachCrime: '失职' | '欺罔';
 }> = {
-  small:  { label: '小灾', taxMultiplier: 0.82, refugeePerCounty: 30, moraleLoss: 4,  commerceLoss: 0.3, seasons: 1, concealBase: 0.20, impeachCrime: '失职' },
-  medium: { label: '中灾', taxMultiplier: 0.60, refugeePerCounty: 80, moraleLoss: 8,  commerceLoss: 0.6, seasons: 1, concealBase: 0.35, impeachCrime: '失职' },
-  large:  { label: '大灾', taxMultiplier: 0.40, refugeePerCounty: 150, moraleLoss: 12, commerceLoss: 1.2, seasons: 2, concealBase: 0.50, impeachCrime: '欺罔' },
+  small:  { label: '小灾', taxMultiplier: 0.82, refugeePerCounty: 30, moraleLoss: 4,  commerceLoss: 1,   seasons: 1, concealBase: 0.20, onsetRebellion: 0,  impeachCrime: '失职' },
+  medium: { label: '中灾', taxMultiplier: 0.60, refugeePerCounty: 80, moraleLoss: 8,  commerceLoss: 2.5, seasons: 1, concealBase: 0.35, onsetRebellion: 0,  impeachCrime: '失职' },
+  large:  { label: '大灾', taxMultiplier: 0.40, refugeePerCounty: 150, moraleLoss: 12, commerceLoss: 5,   seasons: 2, concealBase: 0.50, onsetRebellion: 10, impeachCrime: '欺罔' },
 };
 
 /**
