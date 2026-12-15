@@ -100,7 +100,7 @@ type RiverNode = readonly [number, number, number]; // [x, y, halfWidth]
 
 export const MAP_VIEW_MODES: ReadonlyArray<{ id: MapViewMode; label: string; hint: string }> = [
   { id: 'overview', label: '总览舆图', hint: '暖宣全图，纵览七道山川、政区与三方边疆' },
-  { id: 'census', label: '版籍舆图', hint: '青白粉笺行政视图，核查田亩人丁、隐漏与辖县民情' },
+  { id: 'census', label: '版籍舆图', hint: '青白粉笺行政视图，核查在册田赋人丁、民生治安与辖县官缺' },
   { id: 'war', label: '战守舆图', hint: '玄铁兵要视图，检视驻军城防、长城关隘并直接调兵驰援' },
 ];
 
@@ -117,10 +117,10 @@ const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
   ],
   census: [
     { label: '丰阜安靖', kind: 'swatch', color: '#D6E7D9' },
-    { label: '隐田较重', kind: 'swatch', color: '#EFE3C4' },
     { label: '民心/流民告警', kind: 'swatch', color: '#EAD0C8' },
     { label: '县级政区界', kind: 'hatch', color: '#36604C' },
-    { label: '高赋 / 预警县', kind: 'dot', color: '#9E2A2B' },
+    { label: '民心告警县', kind: 'dot', color: '#9E2A2B' },
+    { label: '高赋县', kind: 'dot', color: '#2E6B56' },
     { label: '丁口 / 田赋小注', kind: 'mountain' },
   ],
   war: [
@@ -1706,12 +1706,6 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       );
       const avgMorale = Math.round(subCounties.reduce((s, c) => s + c.morale, 0) / count);
       const avgSecurity = Math.round(subCounties.reduce((s, c) => s + c.security, 0) / count);
-      const avgHiddenPct = Math.round(
-        (subCounties.reduce((s, c) => s + c.hiddenLandRate, 0) / count) * 100
-      );
-      const avgHiddenPopPct = Math.round(
-        (subCounties.reduce((s, c) => s + (c.hiddenPopRate ?? 0), 0) / count) * 100
-      );
       const avgCommerce = Math.round(
         subCounties.reduce((s, c) => s + (c.commerce ?? 0), 0) / count
       );
@@ -1735,8 +1729,6 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         registeredPopTotal,
         avgMorale,
         avgSecurity,
-        avgHiddenPct,
-        avgHiddenPopPct,
         avgCommerce,
         totalArrears,
         refugees,
@@ -2105,8 +2097,11 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   const handleViewMode = (mode: MapViewMode) => {
     if (onViewModeChange) onViewModeChange(mode);
     else setInternalViewMode(mode);
-    setFocus({ kind: 'all' });
-    animateCameraTo({ cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 });
+    // 切换视图保留当前选中的府州/道/据点，便于同一地块先看民政再看军情；
+    // 仅当无有效选中时才拉回全图。浮层战守视图不强行拉近，保持纵观接壤箭头。
+    if (focus.kind === 'all') {
+      animateCameraTo({ cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 });
+    }
   };
 
   const handleResetView = () => {
@@ -2317,17 +2312,21 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     if (!targetPfId) return [];
     return Object.values(state.counties)
       .filter((c) => c.prefectureId === targetPfId)
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        tax: c.taxBase,
-        pop: c.registeredPop ?? Math.round(c.taxBase * 12),
-        hiddenPct: Math.round(c.hiddenLandRate * 100),
-        morale: c.morale,
-        refugees: c.refugees,
-        type: c.type,
-      }));
-  }, [inspectedPf?.id, focus, state.counties]);
+      .map((c) => {
+        const isFort = c.type === '寨' || c.type === '堡';
+        const seat: 'magistrate' | 'marshal' = isFort ? 'marshal' : 'magistrate';
+        return {
+          id: c.id,
+          name: c.name,
+          tax: c.taxBase,
+          pop: c.registeredPop ?? Math.round(c.taxBase * 12),
+          morale: c.morale,
+          refugees: c.refugees,
+          type: c.type,
+          officerVacant: !countyOfficerName(c.id, seat),
+        };
+      });
+  }, [inspectedPf?.id, focus, state.counties, state.localOffices, state.officials]);
 
   const drilledCounties = useMemo(() => {
     if (focus.kind !== 'prefecture') return [];
@@ -2357,9 +2356,8 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     const totalPop = pfs.reduce((s, e) => s + e.metrics.registeredPopTotal, 0);
     const totalRefugees = pfs.reduce((s, e) => s + e.metrics.refugees, 0);
     const avgMorale = Math.round(pfs.reduce((s, e) => s + e.metrics.avgMorale, 0) / pfs.length);
-    const avgHiddenPct = Math.round(pfs.reduce((s, e) => s + e.metrics.avgHiddenPct, 0) / pfs.length);
     const avgCommerce = Math.round(pfs.reduce((s, e) => s + e.metrics.avgCommerce, 0) / pfs.length);
-    return { totalTax, totalPop, totalRefugees, avgMorale, avgHiddenPct, avgCommerce };
+    return { totalTax, totalPop, totalRefugees, avgMorale, avgCommerce };
   }, [selectedDaoId, selectedDaoPrefectures]);
 
   const zoneStatusLabel: Record<string, string> = {
@@ -3085,7 +3083,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                       </div>
 
                       {viewMode === 'census' ? (
-                        /* 版籍行政视图指标格：田赋、在册人丁、隐田、隐丁、民心、治安、流民、商度 */
+                        /* 版籍行政视图指标格：田赋、在册人丁、民心、治安、流民、商度、官缺（隐田隐丁为玩家不可见，不外露） */
                         <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
                             <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">季额田赋</div>
@@ -3100,23 +3098,15 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">隐田比例</div>
-                            <div
-                              className={`font-semibold mt-0.5 ${
-                                inspectedMetrics.avgHiddenPct >= 25 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'
-                              }`}
-                            >
-                              {inspectedMetrics.avgHiddenPct}%
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">府州官缺</div>
+                            <div className={`font-sans font-semibold mt-0.5 ${!inspectedGov || !inspectedMil ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}`}>
+                              {!inspectedGov || !inspectedMil ? '有缺' : '齐备'}
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">隐丁比例</div>
-                            <div
-                              className={`font-semibold mt-0.5 ${
-                                inspectedMetrics.avgHiddenPopPct >= 25 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'
-                              }`}
-                            >
-                              {inspectedMetrics.avgHiddenPopPct}%
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">辖县官缺</div>
+                            <div className={`font-semibold mt-0.5 ${inspectedPfCounties.some((c) => c.officerVacant) ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}`}>
+                              {inspectedPfCounties.filter((c) => c.officerVacant).length} / {inspectedPfCounties.length} 县
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
@@ -3152,10 +3142,11 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                         /* 战守战备视图指标格：分防兵力、全道总兵、城防、军心、道仓存粮与季担 */
                         <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">本区驻军</div>
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">本区分防驻军</div>
                             <div className="font-semibold text-[var(--color-ink)] mt-0.5">
                               {inspectedMetrics.garrisonShare.toLocaleString()} 人
                             </div>
+                            <div className="text-[9px] font-sans text-[var(--color-ink-muted)] mt-0.5">兵籍归本道，非可径出之兵</div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
                             <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">城防耐久</div>
@@ -3278,7 +3269,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                       </div>
                     </section>
 
-                    {/* 版籍视图：选中任意府州即列出全部辖县的人丁、田赋、隐田率与在任县令 */}
+                    {/* 版籍视图：选中任意府州即列出全部辖县的人丁、田赋、民心与在任县令（隐田隐丁不向玩家外露） */}
                     {viewMode === 'census' && inspectedPfCounties.length > 0 && (
                       <section className="px-3.5 py-2.5 space-y-1.5">
                         <div className="flex items-center justify-between text-xs text-[var(--color-ink-soft)]">
@@ -3304,14 +3295,8 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                                 </div>
                                 <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums text-[10px] text-[var(--color-ink-soft)]">
                                   <span>丁 {c.pop.toLocaleString()} · 赋 {c.tax}</span>
-                                  <span>
-                                    <span className={c.hiddenPct >= 25 ? 'text-[var(--color-cinnabar)] font-semibold' : ''}>
-                                      隐田 {c.hiddenPct}%
-                                    </span>
-                                    {' · '}
-                                    <span className={c.morale < 50 ? 'text-[var(--color-cinnabar)] font-semibold' : 'text-[#2B5B4E]'}>
-                                      民{getShortMoraleLabel(c.morale)}
-                                    </span>
+                                  <span className={c.morale < 50 ? 'text-[var(--color-cinnabar)] font-semibold' : 'text-[#2B5B4E]'}>
+                                    民{getShortMoraleLabel(c.morale)}
                                   </span>
                                 </div>
                               </div>
@@ -3346,19 +3331,51 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">平均隐田 · 商度</div>
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">平均商度 · 民心</div>
                             <div className="font-semibold text-[var(--color-ink)] mt-0.5">
-                              <span className={selectedDaoCivilSummary.avgHiddenPct >= 25 ? 'text-[var(--color-cinnabar)]' : ''}>
-                                {selectedDaoCivilSummary.avgHiddenPct}%
-                              </span>
-                              {' · '}
                               {selectedDaoCivilSummary.avgCommerce}
+                              {' · '}
+                              <span className={selectedDaoCivilSummary.avgMorale < 50 ? 'text-[var(--color-cinnabar)]' : ''}>
+                                {getQualitativeMorale(selectedDaoCivilSummary.avgMorale)}
+                              </span>
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
                             <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道流民 · 仓粮</div>
                             <div className="font-semibold text-[var(--color-ink)] mt-0.5">
                               {selectedDaoCivilSummary.totalRefugees}人 · {selectedDaoObj.grainStock.toLocaleString()}石
+                            </div>
+                          </div>
+                        </div>
+                      ) : viewMode === 'overview' && selectedDaoCivilSummary ? (
+                        /* 总览：高层要览，民情与兵备各取其一，区别于版籍纯民政与战守纯军务 */
+                        <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道在册丁</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {selectedDaoCivilSummary.totalPop.toLocaleString()} 口
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">季额田赋</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {formatSilver(selectedDaoCivilSummary.totalTax * 23)}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">民心</div>
+                            <div
+                              className={`font-sans font-semibold mt-0.5 ${
+                                selectedDaoCivilSummary.avgMorale < 50 ? 'text-[var(--color-cinnabar)]' : 'text-[#2B5B4E]'
+                              }`}
+                            >
+                              {getQualitativeMorale(selectedDaoCivilSummary.avgMorale)}
+                            </div>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道兵额</div>
+                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
+                              {selectedDaoObj.troops.toLocaleString()} 人
                             </div>
                           </div>
                         </div>
@@ -3417,7 +3434,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             <span className="font-serif font-semibold text-[var(--color-ink)]">{pf.name}</span>
                             <span className="font-mono tabular-nums text-[11px] text-[var(--color-ink-soft)]">
                               {viewMode === 'census'
-                                ? `丁${(metrics.registeredPopTotal / 10000).toFixed(1)}万 · 赋${metrics.taxTotal} · 隐${metrics.avgHiddenPct}%`
+                                ? `丁${(metrics.registeredPopTotal / 10000).toFixed(1)}万 · 赋${metrics.taxTotal} · 民${getShortMoraleLabel(metrics.avgMorale)}`
                                 : viewMode === 'war'
                                 ? `兵${metrics.garrisonShare.toLocaleString()} · 防${metrics.fortification}`
                                 : `${metrics.statRow1Label} ${metrics.statRow1Val} · ${metrics.statRow2Label} ${metrics.statRow2Val}`}

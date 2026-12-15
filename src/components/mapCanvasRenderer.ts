@@ -89,8 +89,6 @@ export interface PrefectureMetrics {
   registeredPopTotal: number;
   avgMorale: number;
   avgSecurity: number;
-  avgHiddenPct: number;
-  avgHiddenPopPct: number;
   avgCommerce: number;
   totalArrears: number;
   refugees: number;
@@ -844,7 +842,7 @@ export function focusToCamera(
   return clampCamera({ cx: coord.x, cy: coord.y, zoom }, canvasW, canvasH);
 }
 
-/** 根据视图模式与实况指标决定府州地块底色（总览：古卷暖宣；版籍：民生隐田色谱；战守：防务兵备色谱） */
+/** 根据视图模式与实况指标决定府州地块底色（总览：古卷暖宣；版籍：民心流民色谱；战守：防务兵备色谱） */
 function resolvePrefectureFill(
   spec: PrefectureGeoSpec,
   metrics: PrefectureMetrics | undefined,
@@ -861,8 +859,7 @@ function resolvePrefectureFill(
 
   if (viewMode === 'census' && metrics) {
     if (metrics.avgMorale < 50 || metrics.refugees >= 350) return '#EAD0C8';
-    if (metrics.avgHiddenPct >= 25) return '#EFE3C4';
-    if (metrics.avgMorale >= 72 && metrics.avgHiddenPct < 18) return '#D6E7D9';
+    if (metrics.avgMorale >= 72 && metrics.refugees < 100) return '#D6E7D9';
     return '#E8EFE2';
   }
 
@@ -1826,7 +1823,6 @@ export function renderStrategicMapCanvas(
     name: string;
     tax: number;
     pop: number;
-    hiddenPct: number;
     morale: number;
     isFort: boolean;
     cx: number;
@@ -1850,7 +1846,6 @@ export function renderStrategicMapCanvas(
           name: string;
           taxBase: number;
           registeredPop: number;
-          hiddenLandRate: number;
           morale: number;
           type: string;
         }>
@@ -1863,7 +1858,6 @@ export function renderStrategicMapCanvas(
             name: c.name,
             taxBase: c.taxBase,
             registeredPop: c.registeredPop ?? Math.round(c.taxBase * 12),
-            hiddenLandRate: c.hiddenLandRate,
             morale: c.morale,
             type: c.type,
           });
@@ -1879,12 +1873,9 @@ export function renderStrategicMapCanvas(
           const shape = compiledCounties.shapes[c.id];
           if (!shape) continue;
           const isFort = c.type === '寨' || c.type === '堡';
-          const highHidden = c.hiddenLandRate >= 0.25;
           const lowMorale = c.morale < 50;
           ctx.fillStyle = lowMorale
             ? 'rgba(182, 74, 62, 0.14)'
-            : highHidden
-            ? 'rgba(184, 134, 48, 0.14)'
             : isFort
             ? 'rgba(122, 102, 62, 0.10)'
             : 'rgba(68, 124, 96, 0.10)';
@@ -1900,7 +1891,6 @@ export function renderStrategicMapCanvas(
               name: c.name,
               tax: c.taxBase,
               pop: c.registeredPop,
-              hiddenPct: Math.round(c.hiddenLandRate * 100),
               morale: c.morale,
               isFort,
               cx: shape.cx,
@@ -2347,12 +2337,13 @@ export function renderStrategicMapCanvas(
     for (const cty of countyLabelsToDraw) {
       const sx = toSX(cty.cx);
       const sy = toSY(cty.cy);
-      const r = ls(cty.tax >= 500 ? 2.7 : 2.0);
-      const warnDot = cty.morale < 50 || cty.hiddenPct >= 25;
+      const highTax = cty.tax >= 500;
+      const r = ls(highTax ? 2.7 : 2.0);
+      const warnDot = cty.morale < 50;
 
       ctx.beginPath();
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fillStyle = warnDot ? '#9E2A2B' : cty.tax >= 500 ? '#2E6B56' : '#6A5838';
+      ctx.fillStyle = warnDot ? '#9E2A2B' : highTax ? '#2E6B56' : '#6A5838';
       ctx.fill();
       ctx.strokeStyle = '#FAF7F0';
       ctx.lineWidth = ls(0.75);
@@ -2528,7 +2519,7 @@ export function renderStrategicMapCanvas(
       haloColor: theme.textHalo,
     });
 
-    // 左列并行竖排小注（按视图语义切换：总览=赋/民或戍/城；版籍=丁/赋或隐；战守=兵/防）
+    // 左列并行竖排小注（按视图语义切换：总览=赋/民或戍/城；版籍=丁/赋或民心；战守=兵/防）
     if (showStatLabels) {
       let r1Label = metrics.statRow1Label;
       let r1Val = metrics.statRow1Val;
@@ -2539,14 +2530,14 @@ export function renderStrategicMapCanvas(
       if (viewMode === 'census') {
         r1Label = '丁';
         r1Val = formatCompactPop(metrics.registeredPopTotal);
-        if (metrics.avgHiddenPct >= 25) {
-          r2Label = '隐';
-          r2Val = `${metrics.avgHiddenPct}%`;
+        if (metrics.avgMorale < 50) {
+          r2Label = '民';
+          r2Val = '忧';
           row2Alert = true;
         } else {
           r2Label = '赋';
           r2Val = `${metrics.taxTotal}`;
-          row2Alert = metrics.avgMorale < 50;
+          row2Alert = metrics.refugees >= 350;
         }
       } else if (viewMode === 'war') {
         r1Label = '兵';
