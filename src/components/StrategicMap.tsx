@@ -29,6 +29,7 @@ import { GREAT_WALL_SEGMENTS, GREAT_WALL_SEGMENT_ORDER, getGreatWallState, great
 import { GUARD_INITIAL_TROOPS, guardMoraleLabel } from '../core/engine/imperialGuardSystem';
 import { localGrainBurden } from '../core/engine/supplyTransfer';
 import { tuntianDeployVetoAssessment } from '../core/engine/powerSystem';
+import { isDaoRemitted } from '../core/engine/taxSystem';
 import { turnActionUsed } from '../core/engine/turnScope';
 import { computeTacticalSelection, TacticalNodeRef } from '../core/data/mapTacticalAdjacency';
 import { MemoBadge } from './MemoBadge';
@@ -54,8 +55,9 @@ import {
   RawStaticMapGeometry,
   renderStrategicMapCanvas,
   RenderStrategicMapParams,
+  resolveWealthTier,
   screenToWorld,
-  visibleDisasterInfo,
+  WEALTH_TIER_META,
 } from './mapCanvasRenderer';
 
 export type { MapViewMode };
@@ -101,7 +103,7 @@ type RiverNode = readonly [number, number, number]; // [x, y, halfWidth]
 
 export const MAP_VIEW_MODES: ReadonlyArray<{ id: MapViewMode; label: string; hint: string }> = [
   { id: 'overview', label: '总览舆图', hint: '暖宣全图，纵览七道山川、政区与三方边疆' },
-  { id: 'census', label: '版籍舆图', hint: '青白粉笺行政视图，核查在册田赋人丁、民生治安与辖县官缺' },
+  { id: 'census', label: '版籍舆图', hint: '青白粉笺行政视图，色块专辨州县贫富，图徽另标流民、重赋与灾情' },
   { id: 'war', label: '战守舆图', hint: '玄铁兵要视图，检视驻军城防、长城关隘并直接调兵驰援' },
 ];
 
@@ -117,12 +119,14 @@ const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
     { label: '敌境 / 新附', kind: 'swatch', color: 'rgba(152,102,62,0.24)' },
   ],
   census: [
-    { label: '丰阜安靖', kind: 'swatch', color: '#D6E7D9' },
-    { label: '民心/流民告警', kind: 'swatch', color: '#EAD0C8' },
-    { label: '县级政区界', kind: 'hatch', color: '#36604C' },
-    { label: '民心告警县', kind: 'dot', color: '#9E2A2B' },
-    { label: '高赋县', kind: 'dot', color: '#2E6B56' },
-    { label: '丁口 / 田赋小注', kind: 'mountain' },
+    { label: '殷富之地', kind: 'swatch', color: '#B6D8BE' },
+    { label: '丰足中邑', kind: 'swatch', color: '#D4E6D6' },
+    { label: '寻常下邑', kind: 'swatch', color: '#EDE9D8' },
+    { label: '瘠贫之地', kind: 'swatch', color: '#E2CCB0' },
+    { label: '流民过多', kind: 'refugee' },
+    { label: '赋税偏重', kind: 'high_tax' },
+    { label: '已知灾情', kind: 'disaster' },
+    { label: '县级政区界', kind: 'line', color: '#36604C' },
   ],
   war: [
     { label: '边镇固守', kind: 'swatch', color: '#C5D5CE' },
@@ -1695,12 +1699,17 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       }
     });
 
+    const activeExtraTaxCount = state.activeAdditionalTaxes?.length ?? 0;
+
     Object.values(state.prefectures).forEach((pf) => {
       if (pf.isJimi) return;
       const dao = state.daos[pf.daoId as DaoId];
       const subCounties = counties.filter((c) => c.prefectureId === pf.id);
       const count = subCounties.length || 1;
       const taxTotal = subCounties.reduce((s, c) => s + c.taxBase, 0);
+      const avgTaxBase = Math.round(taxTotal / count);
+      const wealthTier = resolveWealthTier(avgTaxBase, pf.isMilitaryZone);
+      const wealthLabel = WEALTH_TIER_META[wealthTier].label;
       const registeredPopTotal = subCounties.reduce(
         (s, c) => s + (c.registeredPop ?? Math.round(c.taxBase * 12)),
         0
@@ -1711,7 +1720,20 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         subCounties.reduce((s, c) => s + (c.commerce ?? 0), 0) / count
       );
       const totalArrears = subCounties.reduce((s, c) => s + (c.taxArrears ?? 0), 0);
+      const hasTaxResistance = subCounties.some((c) => (c.taxResistance ?? 0) > 0);
       const refugees = subCounties.reduce((s, c) => s + c.refugees, 0);
+      const avgRefugees = Math.round(refugees / count);
+      const isTaxRemitted = isDaoRemitted(state, pf.daoId as DaoId);
+      const isOccupied = Boolean(pf.occupiedBy);
+      const hasExcessRefugees =
+        !pf.isMilitaryZone && !isOccupied && (avgRefugees >= 200 || refugees >= 900);
+      const hasHighTax =
+        !pf.isMilitaryZone &&
+        !isOccupied &&
+        !isTaxRemitted &&
+        (activeExtraTaxCount >= 1 || hasTaxResistance || totalArrears >= count * 1200);
+      const knownDisaster =
+        dao.disaster && (dao.disasterReported || dao.disasterVerified) ? dao.disaster : null;
 
       const milCount = daoMilCounts[pf.daoId] ?? 0;
       const pfCount = daoPfCounts[pf.daoId] ?? 1;
@@ -1727,12 +1749,20 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         isMilitaryZone: pf.isMilitaryZone,
         countyCount: subCounties.length,
         taxTotal,
+        avgTaxBase,
+        wealthTier,
+        wealthLabel,
         registeredPopTotal,
         avgMorale,
         avgSecurity,
         avgCommerce,
         totalArrears,
         refugees,
+        avgRefugees,
+        hasExcessRefugees,
+        hasHighTax,
+        isTaxRemitted,
+        knownDisaster,
         garrisonShare,
         armyMorale: dao.armyMorale,
         fortification: dao.fortification,
@@ -1748,7 +1778,16 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       };
     });
     return map;
-  }, [state.counties, state.daos, state.prefectures, state.sieges]);
+  }, [
+    state,
+    state.counties,
+    state.daos,
+    state.prefectures,
+    state.sieges,
+    state.activeAdditionalTaxes,
+    state.taxRemissions,
+    state.turn,
+  ]);
 
   const compiled = useMemo(
     () => getCompiledMapGeometry(getStaticMapGeometry(), PREFECTURE_SPECS, MING_MOUNTAIN_CHAINS),
@@ -2098,11 +2137,8 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   const handleViewMode = (mode: MapViewMode) => {
     if (onViewModeChange) onViewModeChange(mode);
     else setInternalViewMode(mode);
-    // 切换视图保留当前选中的府州/道/据点，便于同一地块先看民政再看军情；
-    // 仅当无有效选中时才拉回全图。浮层战守视图不强行拉近，保持纵观接壤箭头。
-    if (focus.kind === 'all') {
-      animateCameraTo({ cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 });
-    }
+    setFocus({ kind: 'all' });
+    animateCameraTo({ cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 });
   };
 
   const handleResetView = () => {
@@ -2315,7 +2351,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       .filter((c) => c.prefectureId === targetPfId)
       .map((c) => {
         const isFort = c.type === '寨' || c.type === '堡';
-        const seat: 'magistrate' | 'marshal' = isFort ? 'marshal' : 'magistrate';
+        const wealthTier = resolveWealthTier(c.taxBase, isFort);
         return {
           id: c.id,
           name: c.name,
@@ -2323,11 +2359,12 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
           pop: c.registeredPop ?? Math.round(c.taxBase * 12),
           morale: c.morale,
           refugees: c.refugees,
+          commerce: Math.round(c.commerce ?? 0),
+          wealthLabel: WEALTH_TIER_META[wealthTier].label,
           type: c.type,
-          officerVacant: !countyOfficerName(c.id, seat),
         };
       });
-  }, [inspectedPf?.id, focus, state.counties, state.localOffices, state.officials]);
+  }, [inspectedPf?.id, focus, state.counties]);
 
   const drilledCounties = useMemo(() => {
     if (focus.kind !== 'prefecture') return [];
@@ -2363,25 +2400,6 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
 
   const zoneStatusLabel: Record<string, string> = {
     hostile: '敌对', raided: '侵扰', jimi: '羁縻', annexed: '新附', pacified: '平定',
-  };
-
-  /** 版籍视图灾情条：与 Canvas 角标共用 visibleDisasterInfo 口径，瞒报未勘实只写「风闻有异」 */
-  const renderCensusDisasterRow = (dao: GameState['daos'][DaoId] | null | undefined) => {
-    if (!dao) return null;
-    const info = visibleDisasterInfo(dao);
-    if (!info) return null;
-    return (
-      <div className={`col-span-2 px-2.5 py-1.5 border flex items-center justify-between ${
-        info.tone === 'alert'
-          ? 'bg-[#F6ECE9] border-[rgba(158,42,43,0.22)]'
-          : 'bg-[var(--color-paper)] border-[rgba(31,28,24,0.1)]'
-      }`}>
-        <span className="text-[10px] font-sans text-[var(--color-ink-muted)]">灾情</span>
-        <strong className={`font-semibold ${info.tone === 'alert' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-soft)]'}`}>
-          {info.detail}
-        </strong>
-      </div>
-    );
   };
 
   const wallStatusText: Record<string, string> = {
@@ -3043,7 +3061,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             : ''
                         }`
                       : selectionKind === 'dao' && selectedDaoObj
-                      ? `${selectedDaoObj.armyType}驻防 · 辖 ${selectedDaoPrefectures.length} 府州军 · ${visibleDisasterInfo(selectedDaoObj)?.badge ?? '境内无灾情'}`
+                      ? `${selectedDaoObj.armyType}驻防 · 辖 ${selectedDaoPrefectures.length} 府州军 · ${selectedDaoObj.disaster ? `灾情：${selectedDaoObj.disaster}` : '境内无大灾'}`
                       : selectionKind === 'zone' && selectedZoneObj
                       ? `${selectedZoneObj.tierLabel} · ${zoneStatusLabel[selectedZoneObj.status] ?? selectedZoneObj.status}`
                       : activeModeMeta?.hint}
@@ -3103,12 +3121,24 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                       </div>
 
                       {viewMode === 'census' ? (
-                        /* 版籍行政视图指标格：田赋、在册人丁、民心、治安、流民、商度、官缺（隐田隐丁为玩家不可见，不外露） */
+                        /* 版籍行政视图指标格：贫富档位、田赋、在册人丁、民心治安、流民、商度赋役（永不展示隐田隐丁数据） */
                         <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">地方贫富</div>
+                            <div className="font-sans font-semibold mt-0.5 flex items-center gap-1.5">
+                              <span
+                                className="inline-block w-2.5 h-2.5 border border-[rgba(31,28,24,0.28)] shrink-0"
+                                style={{ backgroundColor: WEALTH_TIER_META[inspectedMetrics.wealthTier].fill }}
+                              />
+                              <span style={{ color: WEALTH_TIER_META[inspectedMetrics.wealthTier].textColor }}>
+                                {inspectedMetrics.wealthLabel}
+                              </span>
+                            </div>
+                          </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
                             <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">季额田赋</div>
                             <div className="font-semibold text-[var(--color-ink)] mt-0.5">
-                              {formatSilver(inspectedMetrics.taxTotal * 23)}
+                              {inspectedMetrics.isMilitaryZone ? '军屯免征' : formatSilver(inspectedMetrics.taxTotal * 23)}
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
@@ -3118,15 +3148,13 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">府州官缺</div>
-                            <div className={`font-sans font-semibold mt-0.5 ${!inspectedGov || !inspectedMil ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}`}>
-                              {!inspectedGov || !inspectedMil ? '有缺' : '齐备'}
-                            </div>
-                          </div>
-                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">辖县官缺</div>
-                            <div className={`font-semibold mt-0.5 ${inspectedPfCounties.some((c) => c.officerVacant) ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}`}>
-                              {inspectedPfCounties.filter((c) => c.officerVacant).length} / {inspectedPfCounties.length} 县
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">流民</div>
+                            <div
+                              className={`font-semibold mt-0.5 ${
+                                inspectedMetrics.hasExcessRefugees ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'
+                              }`}
+                            >
+                              {inspectedMetrics.refugees.toLocaleString()} 人
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
@@ -3140,15 +3168,33 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">流民 · 商度</div>
-                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
-                              <span className={inspectedMetrics.refugees >= 300 ? 'text-[var(--color-cinnabar)]' : ''}>
-                                {inspectedMetrics.refugees}人
-                              </span>
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">商度 · 赋役</div>
+                            <div className="font-sans font-semibold text-[var(--color-ink)] mt-0.5">
+                              <span className="font-mono">{inspectedMetrics.avgCommerce}</span>
                               {' · '}
-                              {inspectedMetrics.avgCommerce}
+                              <span
+                                className={
+                                  inspectedMetrics.hasHighTax
+                                    ? 'text-[var(--color-cinnabar)]'
+                                    : inspectedMetrics.isTaxRemitted
+                                    ? 'text-[#2B5B4E]'
+                                    : 'text-[var(--color-ink-soft)]'
+                                }
+                              >
+                                {inspectedMetrics.isTaxRemitted ? '蠲免' : inspectedMetrics.hasHighTax ? '重赋' : '常赋'}
+                              </span>
                             </div>
                           </div>
+                          {(inspectedMetrics.hasExcessRefugees ||
+                            inspectedMetrics.hasHighTax ||
+                            inspectedMetrics.knownDisaster) && (
+                            <div className="col-span-2 px-2.5 py-1.5 bg-[#F6ECE9] border border-[rgba(158,42,43,0.22)] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-sans text-[var(--color-cinnabar)]">
+                              <span className="font-semibold">地方警象：</span>
+                              {inspectedMetrics.hasExcessRefugees && <span>流民过多</span>}
+                              {inspectedMetrics.hasHighTax && <span>赋税偏重</span>}
+                              {inspectedMetrics.knownDisaster && <span>灾情（{inspectedMetrics.knownDisaster}）</span>}
+                            </div>
+                          )}
                           {inspectedMetrics.totalArrears > 0 && (
                             <div className="col-span-2 px-2.5 py-1.5 bg-[#F6ECE9] border border-[rgba(158,42,43,0.22)] flex items-center justify-between">
                               <span className="text-[10px] font-sans text-[var(--color-cinnabar)]">田赋积欠</span>
@@ -3157,17 +3203,15 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                               </strong>
                             </div>
                           )}
-                          {renderCensusDisasterRow(state.daos[inspectedMetrics.daoId])}
                         </div>
                       ) : viewMode === 'war' ? (
                         /* 战守战备视图指标格：分防兵力、全道总兵、城防、军心、道仓存粮与季担 */
                         <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">本区分防驻军</div>
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">本区驻军</div>
                             <div className="font-semibold text-[var(--color-ink)] mt-0.5">
                               {inspectedMetrics.garrisonShare.toLocaleString()} 人
                             </div>
-                            <div className="text-[9px] font-sans text-[var(--color-ink-muted)] mt-0.5">兵籍归本道，非可径出之兵</div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
                             <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">城防耐久</div>
@@ -3290,7 +3334,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                       </div>
                     </section>
 
-                    {/* 版籍视图：选中任意府州即列出全部辖县的人丁、田赋、民心与在任县令（隐田隐丁不向玩家外露） */}
+                    {/* 版籍视图：选中任意府州即列出全部辖县的人丁、田赋、流民与在任县令（不泄露隐田隐丁） */}
                     {viewMode === 'census' && inspectedPfCounties.length > 0 && (
                       <section className="px-3.5 py-2.5 space-y-1.5">
                         <div className="flex items-center justify-between text-xs text-[var(--color-ink-soft)]">
@@ -3309,15 +3353,26 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                                 className="border-b border-dashed border-[rgba(31,28,24,0.12)] py-1 space-y-0.5"
                               >
                                 <div className="flex items-baseline justify-between gap-2">
-                                  <span className="font-serif font-semibold text-[var(--color-ink)]">{c.name}</span>
+                                  <span className="font-serif font-semibold text-[var(--color-ink)]">
+                                    {c.name}
+                                    <span className="ml-1.5 text-[10px] font-sans font-normal text-[var(--color-ink-muted)]">
+                                      {c.wealthLabel}
+                                    </span>
+                                  </span>
                                   <span className="text-[10px] text-[var(--color-ink-muted)]">
                                     {officer ? `${isFort ? '寨主' : '县令'} ${officer}` : '官缺'}
                                   </span>
                                 </div>
                                 <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums text-[10px] text-[var(--color-ink-soft)]">
                                   <span>丁 {c.pop.toLocaleString()} · 赋 {c.tax}</span>
-                                  <span className={c.morale < 50 ? 'text-[var(--color-cinnabar)] font-semibold' : 'text-[#2B5B4E]'}>
-                                    民{getShortMoraleLabel(c.morale)}
+                                  <span>
+                                    <span className={!isFort && c.refugees > 200 ? 'text-[var(--color-cinnabar)] font-semibold' : ''}>
+                                      流民 {c.refugees}
+                                    </span>
+                                    {' · '}
+                                    <span className={c.morale < 50 ? 'text-[var(--color-cinnabar)] font-semibold' : 'text-[#2B5B4E]'}>
+                                      民{getShortMoraleLabel(c.morale)}
+                                    </span>
                                   </span>
                                 </div>
                               </div>
@@ -3352,52 +3407,19 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">平均商度 · 民心</div>
-                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
-                              {selectedDaoCivilSummary.avgCommerce}
-                              {' · '}
-                              <span className={selectedDaoCivilSummary.avgMorale < 50 ? 'text-[var(--color-cinnabar)]' : ''}>
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">民心 · 商度</div>
+                            <div className="font-sans font-semibold text-[var(--color-ink)] mt-0.5">
+                              <span className={selectedDaoCivilSummary.avgMorale < 50 ? 'text-[var(--color-cinnabar)]' : 'text-[#2B5B4E]'}>
                                 {getQualitativeMorale(selectedDaoCivilSummary.avgMorale)}
                               </span>
+                              {' · '}
+                              <span className="font-mono">{selectedDaoCivilSummary.avgCommerce}</span>
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
                             <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道流民 · 仓粮</div>
                             <div className="font-semibold text-[var(--color-ink)] mt-0.5">
                               {selectedDaoCivilSummary.totalRefugees}人 · {selectedDaoObj.grainStock.toLocaleString()}石
-                            </div>
-                          </div>
-                          {renderCensusDisasterRow(selectedDaoObj)}
-                        </div>
-                      ) : viewMode === 'overview' && selectedDaoCivilSummary ? (
-                        /* 总览：高层要览，民情与兵备各取其一，区别于版籍纯民政与战守纯军务 */
-                        <div className="grid grid-cols-2 gap-1.5 text-xs font-mono tabular-nums">
-                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道在册丁</div>
-                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
-                              {selectedDaoCivilSummary.totalPop.toLocaleString()} 口
-                            </div>
-                          </div>
-                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">季额田赋</div>
-                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
-                              {formatSilver(selectedDaoCivilSummary.totalTax * 23)}
-                            </div>
-                          </div>
-                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">民心</div>
-                            <div
-                              className={`font-sans font-semibold mt-0.5 ${
-                                selectedDaoCivilSummary.avgMorale < 50 ? 'text-[var(--color-cinnabar)]' : 'text-[#2B5B4E]'
-                              }`}
-                            >
-                              {getQualitativeMorale(selectedDaoCivilSummary.avgMorale)}
-                            </div>
-                          </div>
-                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">全道兵额</div>
-                            <div className="font-semibold text-[var(--color-ink)] mt-0.5">
-                              {selectedDaoObj.troops.toLocaleString()} 人
                             </div>
                           </div>
                         </div>
@@ -3456,7 +3478,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             <span className="font-serif font-semibold text-[var(--color-ink)]">{pf.name}</span>
                             <span className="font-mono tabular-nums text-[11px] text-[var(--color-ink-soft)]">
                               {viewMode === 'census'
-                                ? `丁${(metrics.registeredPopTotal / 10000).toFixed(1)}万 · 赋${metrics.taxTotal} · 民${getShortMoraleLabel(metrics.avgMorale)}`
+                                ? `${metrics.wealthLabel} · 丁${(metrics.registeredPopTotal / 10000).toFixed(1)}万 · 赋${metrics.taxTotal}`
                                 : viewMode === 'war'
                                 ? `兵${metrics.garrisonShare.toLocaleString()} · 防${metrics.fortification}`
                                 : `${metrics.statRow1Label} ${metrics.statRow1Val} · ${metrics.statRow2Label} ${metrics.statRow2Val}`}
@@ -3573,6 +3595,31 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                                 <rect x="7.8" y="8.4" width="2.4" height="2.6" fill="#262320" />
                                 <rect x="5.4" y="5" width="7.2" height="2.4" fill="#8E2A26" />
                                 <path d="M 2.4 5 Q 5.2 4.3 6.6 2 L 11.4 2 Q 12.8 4.3 15.6 5 Z" fill={item.color ?? '#C68F27'} stroke="#3D2B14" strokeWidth="0.7" />
+                              </g>
+                            )}
+                            {item.kind === 'refugee' && (
+                              <g>
+                                <circle cx="9" cy="6" r="5.3" fill="#FBF3E2" stroke="#B45309" strokeWidth="0.95" />
+                                <line x1="6.4" y1="8.6" x2="11.8" y2="4.4" stroke="#6B3B14" strokeWidth="0.8" />
+                                <circle cx="11.2" cy="5.5" r="1.1" fill="#C47A2C" stroke="#5A2E0E" strokeWidth="0.45" />
+                                <path d="M 5.6 5.4 Q 8.4 2.4 11.2 5.4 Z" fill="#D99438" stroke="#5A2E0E" strokeWidth="0.65" />
+                                <circle cx="8.4" cy="6.6" r="0.9" fill="#6B3B14" />
+                                <path d="M 7.0 9.0 Q 8.4 7.2 9.8 9.0 Z" fill="#8C4A19" />
+                              </g>
+                            )}
+                            {item.kind === 'high_tax' && (
+                              <g>
+                                <circle cx="9" cy="6" r="5.3" fill="#FDF4E3" stroke="#9E2A2B" strokeWidth="0.95" />
+                                <circle cx="8.5" cy="6.4" r="3.1" fill="#D69A2D" stroke="#6B4310" strokeWidth="0.7" />
+                                <rect x="7.4" y="5.3" width="2.2" height="2.2" fill="#FDF4E3" stroke="#6B4310" strokeWidth="0.55" />
+                                <polygon points="10.2,4.8 11.9,2.6 13.2,4.8" fill="#9E2A2B" stroke="#FDF4E3" strokeWidth="0.4" />
+                              </g>
+                            )}
+                            {item.kind === 'disaster' && (
+                              <g>
+                                <circle cx="9" cy="6" r="5.3" fill="#FDEEEB" stroke="#9E2A2B" strokeWidth="1.05" />
+                                <path d="M 9 2.4 Q 11.6 5.0 11.4 7.2 Q 11.0 9.1 9 9.1 Q 7.0 9.1 6.6 7.2 Q 6.4 5.0 9 2.4 Z" fill="#C62E24" stroke="#6E1612" strokeWidth="0.5" />
+                                <path d="M 9 4.8 Q 10.2 6.5 9.9 7.9 Q 9 8.5 8.1 7.9 Q 7.8 6.5 9 4.8 Z" fill="#F0A432" />
                               </g>
                             )}
                           </svg>
