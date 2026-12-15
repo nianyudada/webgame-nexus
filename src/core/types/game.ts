@@ -2893,7 +2893,7 @@ export interface WarOpinion {
   officialId: string;
   name: string;
   officeLabel: string;
-  role: 'shumishi' | 'shumi_fushi' | 'general' | 'eunuch';
+  role: 'shumishi' | 'shumi_fushi' | 'shumi_qianshu' | 'general' | 'eunuch';
   stance: 'hawk' | 'cautious' | 'neutral';
   text: string;
 }

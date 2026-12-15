@@ -511,6 +511,9 @@ function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
   }
 }
 
+/** 开局皇弟封号：官员职衔与玉牒 title 共用同一常量，避免「皇弟亲王」身份泛称泄露到可见文案 */
+const INITIAL_BROTHER_TITLE = '靖安亲王';
+
 export function createInitialGameState(config: NewDynastyConfig): GameState {
   const seed = config.seed ?? ((Date.now() & 0x7fffffff) || 20261119);
   const rng = new SeededRng(seed);
@@ -539,7 +542,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     entryPath: '宗室授爵',
     royalMemberId: 'royal_brother',
     officeId: 'dianqiansi',
-    officeLabel: '殿前司都指挥使（皇弟亲王）',
+    officeLabel: `殿前司都指挥使（${INITIAL_BROTHER_TITLE}）`,
     intelLevel: 2,
     minAdmin: 58,
     minMilitary: 76,
@@ -933,7 +936,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       health: 86,
       talent: 74,
       personality: 'strong', // 皇弟靖安亲王性情强硬，掌兵后异动风险更高
-      title: '靖安亲王',
+      title: INITIAL_BROTHER_TITLE,
       isCrownPrince: false,
       childrenCount: 0,
       alive: true,

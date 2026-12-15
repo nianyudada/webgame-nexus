@@ -494,7 +494,6 @@ function answerPerson(off: Official, target: RelationTarget | undefined, relatio
   const isGood = realCorrupt < 35 && realAdmin >= 65 && realMilitary >= 50 && secret !== '贪墨';
   // 措辞直曲：刚直/强硬/贪鄙者直陈，软弱/机变者委婉；同派再添一层回护语气
   const blunt = p === 'greedy' || p === 'strong' || p === 'upright';
-  const hedge = p === 'weak' || p === 'adaptable';
   let verdictLine: string;
   if (isBad) {
     const criticize = blunt
@@ -515,10 +514,10 @@ function answerPerson(off: Official, target: RelationTarget | undefined, relatio
     verdictLine = neutral;
   }
   const prefix = sameFaction && !blunt ? '论及' : `${relation}`;
-  let line = `${prefix}${who}，臣素知其人。${factLine ? `${factLine}。` : ''}${verdictLine}`;
-  // P3-减法：性格旁白由每题必加降为同一答只出现一次（此处已只加一次）
-  if (hedge) line += '（臣所见或只一隅，愿陛下兼听。）';
-  return line;
+  // 2026-12-15 甲案：压缩为「一句据实定性 + 一句褒贬」，删去套话「臣素知其人」与
+  // 逐人性格旁白（性格在 generateSummonDialogue 末尾 flavorAnswer 处统一体现，不丢失）。
+  // 不改动 rng.pick 调用，主种子零漂移。
+  return `${prefix}${who}：${factLine ? `${factLine}。` : ''}${verdictLine}`;
 }
 
 /**
@@ -637,6 +636,13 @@ export function generateSummonDialogue(
       const parts: string[] = [];
       // P0：逐次问对只带出一条独家披露（第2问旧案、第3问起密谈），避免三层各刷一条
       let disclosed = false;
+      // 2026-12-15 甲案：跨层去重 + 道级同僚限 2 人。
+      // 同一人被上官/同僚/下属多层同时命中时只评一次，归属首次出现的层级（去重键优先官方 id，
+      // 无 id 者用「官职+姓名」）；道级同僚层最多展示 2 人，解决「同一人汇报两次 + 文案过长」。
+      // 主 RNG 零漂移：先照常对每个 target 走完 answerPerson（消耗与改前完全一致），
+      // 去重与限流只在展示/留痕层生效，不改变 rngSeed 的推进节奏。
+      const seenTargets = new Set<string>();
+      let peerShown = 0;
       // 道级文武述职召对，同僚一层须把本道转运使一并带上（同为道级副手、非上下级）
       const isDaoOfficer = resolveLevel(official, state).level === 'dao';
       for (const layer of layers) {
@@ -646,6 +652,11 @@ export function generateSummonDialogue(
         for (const target of picked) {
           let part = answerPerson(official, target, layer.relation, rng, state);
           if (!part) continue;
+          const dedupKey = target.officialId ?? `${target.label}${target.name}`;
+          if (seenTargets.has(dedupKey)) continue;
+          if (layer.kind === 'peer' && isDaoOfficer && peerShown >= 2) continue;
+          seenTargets.add(dedupKey);
+          if (layer.kind === 'peer' && isDaoOfficer) peerShown++;
           // P0 独家披露：反复问同一人，逐步揭开被评者卷宗里的旧案/密谈
           if (!disclosed && target.officialId) {
             const peer = state.officials[target.officialId];

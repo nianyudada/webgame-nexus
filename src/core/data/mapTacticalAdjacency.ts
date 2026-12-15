@@ -321,8 +321,24 @@ function computeEnemySelectedSummary(
       const nbName = getNodeName(state, nb);
       const nbDaoId = getNodeDaoId(state, nb);
 
-      // 我方接壤出发地始终记录（有了长城阻挡敌军南犯，但仍不妨碍我军依托关塞出击反讨）
-      if (nbDaoId) {
+      // 关键规则：若北疆该段长城已筑成且未破口，该条府州↔敌境边敌我双向皆断——
+      // 敌方不可由此南犯，我军亦不可由此出塞（2026-12-15 起双向生效）。
+      let blockingSegId: ReturnType<typeof getBlockingGreatWallSegmentForBorder> = null;
+      if (enemyNode.kind === 'zone' && nb.kind === 'prefecture') {
+        blockingSegId = getBlockingGreatWallSegmentForBorder(state, nb.id, enemyNode.id);
+        if (blockingSegId) {
+          wallBlockedTargets.push({
+            node: nb,
+            name: nbName,
+            segmentId: blockingSegId,
+            segmentName: GREAT_WALL_SEGMENTS[blockingSegId].name,
+          });
+        }
+      }
+
+      // 2026-12-15 长城双向阻隔：被长城正面阻断的府州不再登记为可出塞反击的出发地；
+      // 绕经其它相邻敌境的出发地照常保留（长城只断这条正面边）。
+      if (nbDaoId && !blockingSegId) {
         const dao = state.daos[nbDaoId];
         counterOrigins.push({
           node: nb,
@@ -332,19 +348,8 @@ function computeEnemySelectedSummary(
         });
       }
 
-      // 关键规则：若北疆该段长城已筑成且未破口，敌方不可接壤进攻对应州府！
-      if (enemyNode.kind === 'zone' && nb.kind === 'prefecture') {
-        const blockingSegId = getBlockingGreatWallSegmentForBorder(state, nb.id, enemyNode.id);
-        if (blockingSegId) {
-          wallBlockedTargets.push({
-            node: nb,
-            name: nbName,
-            segmentId: blockingSegId,
-            segmentName: GREAT_WALL_SEGMENTS[blockingSegId].name,
-          });
-          continue;
-        }
-      }
+      // 被长城阻断的正面边：敌军箭头也不能画（敌我同断）
+      if (blockingSegId) continue;
 
       arrows.push({
         id: `ea:${enemyNode.kind}:${enemyNode.id}->${nb.kind}:${nb.id}`,

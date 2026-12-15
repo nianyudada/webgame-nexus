@@ -40,6 +40,7 @@ import { gaituguiliuZone, isNanmanPacified, maybeGenerateNanmanCrisis } from './
 import { recordPersonageEvent } from './personageArchive';
 import { applySeasonalGroupPressure } from './groupAttitude';
 import { attachToPatronFamily, applyClanReaction, designateConsortFather, isConsortClanMember } from './clanSystem';
+import { isConsortBarredFromOffice } from './appointmentRedlines';
 import {
   orderMarriageSearch, reportMarriageSearches, solemnizeMarriage,
   rechooseMarriage, closeMarriageSearch,
@@ -166,7 +167,6 @@ import {
 } from './warfare';
 import { commanderDeathRisk, deathCauseNote } from './commanderDeath';
 import {
-  FORBIDDEN_EUNUCH_OFFICES,
   advanceHarem,
   decayProbeMarks,
   maybeGenerateHaremEvent,
@@ -284,6 +284,7 @@ import {
   DebateTopic,
   warEdictExecutionFactor,
 } from './powerSystem';
+import { shumiFactionCollusion } from './shumiFactionCollusion';
 import { adjustFavor } from './favorSystem';
 import { noteDutyDeed, noteShumiDuty } from './dutyDeeds';
 import {
@@ -942,9 +943,10 @@ export function appointToOffice(
     state.toastMessage = '祖制：宿卫太监仅在皇室血亲无人可用时暂署殿前司，不得径行亲授。';
     return state;
   }
-  // 2026-12-03 / 2026-12-12：外戚任职红线——后妃之父同族不得掌枢密使/兵部尚书/殿前司都指挥使
-  // 判定收紧为「后妃之父及其家族」，不再按派系/泛同姓误伤（见 clanSystem.isConsortClanMember）
-  if (FORBIDDEN_EUNUCH_OFFICES.includes(officeId) && isConsortClanMember(state, candidate)) {
+  // 2026-12-15：外戚典兵红线统一真相源——后妃之父同族不得掌任何军职/兵权岗位
+  // （核心三军职 + 边镇经略使/防御使等），与荐举候选池共用，避免「举荐折列出、任命时打回」。
+  // 判定仍收紧为「后妃之父及其家族」，不按派系/泛同姓误伤（见 clanSystem.isConsortClanMember）。
+  if (isConsortBarredFromOffice(state, officeId, isConsortClanMember(state, candidate))) {
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 4, 0, 100);
     addChronicle(state, '人事', `帝欲以${candidate.name}（后族）掌${meta.label}，清流交章论列外戚典兵之祸，事遂寝。`, true);
     state.toastMessage = `祖制：后族不得掌${meta.label}。清流交章抗议，此命已止。`;
@@ -1148,16 +1150,15 @@ export function appointToOffice(
     addChronicle(state, '人事', `${candidate.name}授任${meta.label}，${clanNote}与有荣焉，同派好感微涨。`, false);
   }
 
-  // 枢密院同派软警告：v2.2 起枢密院三职（枢密使/同知/佥书）任两职同派即上下一心，于皇权有碍
+  // 枢密院同派软警告 · 2026-12-15 佥书甲：与军议惩罚/UI 警告条共用 shumiFactionCollusion 单一真相源。
+  // 口径：同知（监督者）与武官集团（枢密使/佥书）同派才算坐大；武官内部同派或同知权署不算。
+  // 本处已在新 holder 落位之后（上方 slot.holderId = candidateId），真相源可读到刚任命者。
   if (officeId === 'shumishi' || officeId === 'shumi_fushi' || officeId === 'shumi_qianshu') {
-    const shumiOthers = (['shumishi', 'shumi_fushi', 'shumi_qianshu'] as CentralOfficeId[]).filter((id) => id !== officeId);
-    const sameFactionOther = shumiOthers
-      .map((id) => state.centralOffices[id]?.holderId)
-      .map((hid) => (hid ? state.officials[hid] : undefined))
-      .find((o) => o && o.faction === candidate.faction);
-    if (sameFactionOther) {
-      addChronicle(state, '人事', `枢密院两职皆出${FACTION_META[candidate.faction].name}，枢密院上下一心，与皇权集权之策相悖，宜以异派牵制。`, false);
-      state.toastMessage = `提示：枢密院两职皆属${FACTION_META[candidate.faction].name}，上下一心，于皇权有碍（软警告，任免仍由圣裁）。`;
+    const collusion = shumiFactionCollusion(state);
+    if (collusion.colluded && collusion.faction) {
+      const facName = FACTION_META[collusion.faction].name;
+      addChronicle(state, '人事', `同知${collusion.supervisorName}与枢密院武臣${collusion.colluderName}同出${facName}，监督失效，与皇权集权之策相悖，宜以异派牵制。`, false);
+      state.toastMessage = `提示：同知${collusion.supervisorName}与枢密院武臣同属${facName}，监督失效，于皇权有碍（软警告，任免仍由圣裁）。`;
     }
   }
 
@@ -2753,7 +2754,8 @@ function resolveMemorialCore(
           state.officials[curHolder].status = 'reserve';
         }
         state.officials[bId].officeId = 'dianqiansi';
-        state.officials[bId].officeLabel = '殿前司都指挥使（皇弟亲王）';
+        // 2026-12-15：用玉牒封号（如「靖安亲王」），不再写「皇弟亲王」身份泛称
+        state.officials[bId].officeLabel = `殿前司都指挥使（${brother?.title || '亲王'}）`;
         state.centralOffices.dianqiansi = { officeId: 'dianqiansi', holderId: bId, vacantSeasons: 0 };
       }
       state.factions.imperial.favor = clamp(state.factions.imperial.favor + 5, 0, 100);
@@ -3364,7 +3366,9 @@ function resolveMemorialCore(
         dueTurn: method === 'zhongshi' ? state.turn : state.turn + 1,
         silverSpent: silverCost,
         status: method === 'zhongshi' ? 'reported' : 'in_progress',
-        reportText: '',
+        // 2026-12-15：中使当季即回报，文案须当场生成；此前写死空串导致「查实却无文案」。
+        // 御史仍走下季 STEP C1 生成，与正常派使路径同源，不消费主 RNG。
+        reportText: method === 'zhongshi' && county ? buildCountyIncumbentReport(county, 'zhongshi', resultType) : '',
         resultType,
       } as InvestigationCase;
       state.investigations.push(inv);
@@ -3520,9 +3524,13 @@ function resolveMemorialCore(
     const r = outcome.resolution;
     if (rotatedMem) {
       rotatedMem.resolved = true;
-      rotatedMem.resolutionNote = choiceId === 'hold_all'
+      // 2026-12-15：逐员调动明细改为可折叠块，摘要保持一行；全文仍随折子存档，不丢信息。
+      const rotationSummary = choiceId === 'hold_all'
         ? `奉旨本届秩满尽留：${r.retained}员未迁，久任之弊渐积。`
-        : `奉旨秩满轮转：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员${r.failed > 0 ? `、未成${r.failed}次` : ''}。${r.notes.join(' ')}`;
+        : `奉旨秩满轮转：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员${r.failed > 0 ? `、未成${r.failed}次` : ''}。`;
+      rotatedMem.resolutionNote = r.notes.length
+        ? `${rotationSummary}\n⟦FOLD:逐员调动明细（${r.notes.length}条）⟧\n${r.notes.join('\n')}\n⟦/FOLD⟧`
+        : rotationSummary;
     }
     addChronicle(
       rotated,
@@ -3939,7 +3947,7 @@ function resolveMemorialCore(
         state.officials.off_royal_brother.status = 'retired';
         state.officials.off_royal_brother.officeLabel = '闲散亲王';
       }
-      // 按祖制依序安置：留京皇子 → 起复皇弟 → 宿卫太监暂署
+      // 按祖制依序安置：留京皇子 → 起复皇弟 → 远支宗室权署 → 宿卫太监暂署
       const inst = installGuardCommander(state, rng);
       refreshPalaceSecurity(state);
       state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 8, 0, 100);
@@ -8036,8 +8044,8 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   });
 
-  // 兜底：皇城禁军不可无人统辖。2026-12-07 统一按祖制优先级安置：
-  // 留京皇子 → 起复皇弟 → 宿卫太监暂署。交权折未决时不动，保留玩家圣裁权。
+  // 兜底：皇城禁军不可无人统辖。2026-12-15 统一按祖制优先级安置：
+  // 留京皇子 → 起复皇弟 → 远支宗室权署 → 宿卫太监暂署。交权折未决时不动，保留玩家圣裁权。
   const holderId = state.centralOffices.dianqiansi?.holderId;
   const holder = holderId ? state.officials[holderId] : undefined;
   const holderValid = Boolean(holder && holder.status !== 'dead' && holder.officeId === 'dianqiansi');
@@ -8047,6 +8055,8 @@ export function advanceSeason(prevState: GameState): GameState {
     refreshPalaceSecurity(state);
     if (inst.kind === 'eunuch') {
       addChronicle(state, '人事', `靖安亲王薨逝或殿前司无血亲可承，${inst.note}`, true);
+    } else if (inst.kind === 'kin') {
+      addChronicle(state, '宗室', `殿前司空阙、血亲无可用者，${inst.note}`, true);
     } else if (inst.kind === 'brother') {
       addChronicle(state, '宗室', `殿前司空阙，${inst.note}`, true);
     }
@@ -8194,7 +8204,7 @@ export function advanceSeason(prevState: GameState): GameState {
         senderOffice: '尚书省吏部',
         senderFaction: 'qingliu',
         appraisalEntries: result.merit.map(toMemorialEntry),
-        body: meritAppraisalBody(result, result.silent.length),
+        body: meritAppraisalBody(state, result, result.silent.length),
         resolved: false,
         choices: [
           followChoice(`优等${result.merit.length}员遇阙擢补（含本届下下腾阙即时递补）；上级无阙且皆在中及以上者才记名加俸，不烦圣虑`),
@@ -10098,16 +10108,14 @@ export function decideWarCouncilAction(
   // 旧档兼容：guard 议事即使没有 authority 字段，也按御前定策处理。
   const isPalaceCouncil = council.authority === 'palace' || council.armySource === 'guard';
 
-  // 2026-12-03：枢密使与同知同出派系则军权坐大——皇权威权-3、该派势焰+3。
+  // 2026-12-03：枢密院军权坐大——皇权-3、该派势焰+3。
+  // 2026-12-15 佥书甲：口径改为「同知（监督者）是否被枢密使/佥书武官集团同化」，三处判定共用 shumiFactionCollusion 单一真相源。
   // 2026-12-10：禁军御前定策不经枢密院，不触发此军权坐大惩罚。
   if (!isPalaceCouncil) {
-    const shumiId = state.centralOffices.shumishi?.holderId;
-    const fushiId = state.centralOffices.shumi_fushi?.holderId;
-    const shumiOff = shumiId ? state.officials[shumiId] : undefined;
-    const fushiOff = fushiId ? state.officials[fushiId] : undefined;
-    if (shumiOff && fushiOff && shumiOff.faction === fushiOff.faction) {
+    const collusion = shumiFactionCollusion(state);
+    if (collusion.colluded && collusion.faction) {
       state.imperialAuthority = clamp((state.imperialAuthority ?? 50) - 3, 0, 100);
-      state.factions[shumiOff.faction].power = clamp(state.factions[shumiOff.faction].power + 3, 0, 100);
+      state.factions[collusion.faction].power = clamp(state.factions[collusion.faction].power + 3, 0, 100);
     }
   }
 

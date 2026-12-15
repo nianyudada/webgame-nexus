@@ -379,7 +379,29 @@ export function buildWarCouncil(state: GameState, zoneId: string, sourceDaoId: D
     });
   }
 
-  // 固定班底第三席：殿前司都指挥使（禁军主战）
+  // 固定班底第三席：佥书枢密院事（武官集团，佐议军务、核军实；无封驳权）
+  // 2026-12-15 佥书甲：数据层早已有佥书，此前问策名单漏列；今补齐，插在同知之后、殿前司之前。
+  // 立场依边情研判：难则持重、易则主战、中等观望，口吻为「佐议、核军籍军械」。
+  const qianshuId = state.centralOffices.shumi_qianshu?.holderId;
+  const qianshu = qianshuId ? state.officials[qianshuId] : undefined;
+  if (qianshu && qianshu.id !== chief?.official.id && qianshu.id !== fushiId) {
+    const qsStance: 'hawk' | 'cautious' | 'neutral' = zone.difficulty >= 7 ? 'cautious' : zone.difficulty <= 3 ? 'hawk' : 'neutral';
+    const qsTail = qsStance === 'cautious'
+      ? `${zone.name}工事坚利、部众凶悍，臣核其军实，请先行骚扰、储粮练械，徐图进取。`
+      : qsStance === 'hawk'
+      ? `臣佐枢府，核${zone.name}军籍军械，见其守备有隙、军实未充，正可乘时进兵。`
+      : `臣佐枢府，佐议军务、核军籍军械：${zone.name}守备虚实相半，愿先核实粮械、量力而进。`;
+    opinions.push({
+      officialId: qianshu.id,
+      name: qianshu.name,
+      officeLabel: qianshu.officeLabel || '佥书枢密院事',
+      role: 'shumi_qianshu',
+      stance: qsStance,
+      text: `臣佐枢府，佐议军务、核军籍军械。${qsTail}`,
+    });
+  }
+
+  // 固定班底第四席：殿前司都指挥使（禁军主战）
   const dianqianId = state.centralOffices.dianqiansi?.holderId;
   const dianqian = dianqianId ? state.officials[dianqianId] : undefined;
   if (dianqian) {
@@ -395,7 +417,7 @@ export function buildWarCouncil(state: GameState, zoneId: string, sourceDaoId: D
     });
   }
 
-  // 固定班底第四席：在京武将一人。
+  // 固定班底第五席：在京武将一人。
   // 在京口径：京畿道防御使（常驻京中上朝）优先；无事则取本季回京述职或降旨宣召抵京的武官。
   // 县级寨主、堡监押不在 officials 字典中，不作为枢密院问策席。
   const militaryLabel = /防御使|经略使|钤辖|都监|知军|寨主|堡监押/;
@@ -405,9 +427,9 @@ export function buildWarCouncil(state: GameState, zoneId: string, sourceDaoId: D
   const auditMil = (state.currentAudits ?? []).find((a) => {
     if (!a.officialId || !militaryLabel.test(a.officeLabel)) return false;
     const off = state.officials[a.officialId];
-    return off?.status === 'active' && off.id !== chief?.official.id && off.id !== fushiId && off.id !== dianqianId;
+    return off?.status === 'active' && off.id !== chief?.official.id && off.id !== fushiId && off.id !== qianshuId && off.id !== dianqianId;
   });
-  const capitalGeneral = jingjiOff && jingjiOff.status === 'active' && jingjiOff.id !== chief?.official.id && jingjiOff.id !== fushiId && jingjiOff.id !== dianqianId
+  const capitalGeneral = jingjiOff && jingjiOff.status === 'active' && jingjiOff.id !== chief?.official.id && jingjiOff.id !== fushiId && jingjiOff.id !== qianshuId && jingjiOff.id !== dianqianId
     ? jingjiOff
     : auditMil?.officialId
       ? state.officials[auditMil.officialId]

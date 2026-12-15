@@ -13,7 +13,7 @@ import { formatSilver } from '../../core/engine/economyScale';
 import { getDossierStatus } from '../../core/engine/dossierView';
 import { getDossierCorroborationLabel } from '../../core/engine/evidenceIntegrity';
 import { memorialIntelLine } from '../../core/engine/imperialIntelligence';
-import { displayOfficialLabel, displayOfficeText } from '../../core/engine/officeLabel';
+import { displayOfficialLabel, displayOfficeText, isRedundantSenderName } from '../../core/engine/officeLabel';
 import ResidenceCountyPicker from '../ResidenceCountyPicker';
 
 /** 全员轮转：整组方案的类型与迁动口径（纯展示，不泄露内部槽位 ID） */
@@ -79,7 +79,7 @@ const SignatureNote: React.FC<{
 };
 
 /** 折子正文：逐条台词用标记包住后默认折叠，全文仍随折子存档，不丢信息 */
-const FoldableBody: React.FC<{ text: string }> = ({ text }) => {
+export const FoldableBody: React.FC<{ text: string }> = ({ text }) => {
   const nodes: React.ReactNode[] = [];
   const re = /⟦FOLD:([^⟧]+)⟧\n?([\s\S]*?)\n?⟦\/FOLD⟧/g;
   let last = 0;
@@ -186,6 +186,8 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
   const [consortPicks, setConsortPicks] = useState<Record<string, number[]>>({});
   /** 全员轮转折：整折裁决、逐组展开详情；展开态只存本地 UI，不入存档 */
   const [expandedRotationPlans, setExpandedRotationPlans] = useState<Record<string, boolean>>({});
+  /** 2026-12-15：轮转方案按类型折叠——每类默认显示前 5 组，点开显示该类全部（纯 UI，不入存档） */
+  const [expandedRotationTypes, setExpandedRotationTypes] = useState<Record<string, boolean>>({});
   const selectedMemorial: Memorial | undefined =
     pendingMemorials.find((m) => m.id === selectedId) ?? pendingMemorials[0];
   const grantProposed = selectedMemorial?.proposedSilver ?? 0;
@@ -234,7 +236,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                       {m.title}
                     </div>
                     <div className="text-xs text-[var(--color-ink-soft)]">
-                      {displayOfficeText(state, m.senderOffice)} <PersonNameLink state={state} name={m.senderName} preferredId={m.senderId} kind="official" inspectors={inspectors} /> · {m.groupAttitude ? '朝臣群体' : FACTION_META[m.senderFaction].name}
+                      {displayOfficeText(state, m.senderOffice)}{!isRedundantSenderName(state, m.senderName, m.senderOffice, m.senderId) && <> <PersonNameLink state={state} name={m.senderName} preferredId={m.senderId} kind="official" inspectors={inspectors} /></>} · {m.groupAttitude ? '朝臣群体' : FACTION_META[m.senderFaction].name}
                     </div>
                   </button>
                 );
@@ -248,7 +250,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
               <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.16)] p-6 md:p-8 space-y-6">
                 <div className="pb-4 border-b border-[rgba(31,28,24,0.12)]">
                   <div className="text-xs text-[var(--color-ink-muted)] mb-1.5">
-                    上奏人：{displayOfficeText(state, selectedMemorial.senderOffice)} <PersonNameLink state={state} name={selectedMemorial.senderName} preferredId={selectedMemorial.senderId} kind="official" inspectors={inspectors} /> · {selectedMemorial.groupAttitude ? '朝臣群体 · 附五派朝议表态' : `派系：${FACTION_META[selectedMemorial.senderFaction].name}`}
+                    上奏人：{displayOfficeText(state, selectedMemorial.senderOffice)}{!isRedundantSenderName(state, selectedMemorial.senderName, selectedMemorial.senderOffice, selectedMemorial.senderId) && <> <PersonNameLink state={state} name={selectedMemorial.senderName} preferredId={selectedMemorial.senderId} kind="official" inspectors={inspectors} /></>} · {selectedMemorial.groupAttitude ? '朝臣群体 · 附五派朝议表态' : `派系：${FACTION_META[selectedMemorial.senderFaction].name}`}
                   </div>
                   <h3 className="font-serif text-xl font-bold text-[var(--color-ink)]">
                     {selectedMemorial.title}
@@ -452,51 +454,84 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                       全员轮转方案 · {selectedMemorial.rotationPlans.length}组 /
                       {selectedMemorial.rotationPlans.reduce((n, g) => n + g.moves.length, 0)}员
                     </div>
-                    <div className="space-y-2">
-                      {selectedMemorial.rotationPlans.map((g, gi) => {
-                        const expandKey = `${selectedMemorial.id}:${g.id}`;
-                        const open = expandedRotationPlans[expandKey] ?? false;
+                    {/* 2026-12-15：按类型分组，每类默认只显前 5 组，避免 72 组平铺刷屏；组内仍可逐组展开详情 */}
+                    <div className="space-y-3">
+                      {(['swap', 'chain', 'vacancy'] as const).map((type) => {
+                        const group = selectedMemorial.rotationPlans!.map((g, gi) => ({ g, gi })).filter(({ g }) => g.type === type);
+                        if (!group.length) return null;
+                        const typeOpen = expandedRotationTypes[`${selectedMemorial.id}:${type}`] ?? false;
+                        const visible = typeOpen ? group : group.slice(0, 5);
+                        const hidden = group.length - visible.length;
                         return (
-                          <div key={g.id} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)] space-y-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <div className="font-medium text-[var(--color-ink)]">
-                                  {gi + 1}. {g.label}
-                                </div>
-                                <div className="text-[11px] text-[var(--color-ink-soft)]">{g.note}</div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => setExpandedRotationPlans((prev) => ({ ...prev, [expandKey]: !prev[expandKey] }))}
-                                className="shrink-0 text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] underline whitespace-nowrap"
-                              >
-                                {open ? '收起详情' : `阅详情（${g.moves.length}）`}
-                              </button>
+                          <div key={type} className="space-y-2">
+                            <div className="flex items-center justify-between gap-2 border-b border-[rgba(31,28,24,0.10)] pb-1">
+                              <span className="font-serif text-[var(--color-ink)]">
+                                {ROTATION_PLAN_TYPE_LABELS[type]} · {group.length}组
+                              </span>
+                              {hidden > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedRotationTypes((prev) => ({ ...prev, [`${selectedMemorial.id}:${type}`]: true }))}
+                                  className="text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] underline whitespace-nowrap"
+                                >
+                                  展开余下{hidden}组
+                                </button>
+                              )}
+                              {typeOpen && group.length > 5 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedRotationTypes((prev) => ({ ...prev, [`${selectedMemorial.id}:${type}`]: false }))}
+                                  className="text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] underline whitespace-nowrap"
+                                >
+                                  收起
+                                </button>
+                              )}
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
-                              <span>{ROTATION_PLAN_TYPE_LABELS[g.type]}</span>
-                              <span>·</span>
-                              <span>{g.moves.length}员</span>
-                              {g.hasHeavier && <span className="text-[var(--color-jade)]">含同秩迁重</span>}
-                            </div>
-                            {open && (
-                              <div className="mt-1 pt-1 border-t border-[rgba(31,28,24,0.08)] space-y-1">
-                                {g.moves.map((mv, mi) => (
-                                  <div key={`${mv.officialId}:${mi}`} className="flex flex-wrap items-center gap-1 text-[11px] text-[var(--color-ink-soft)]">
-                                    <strong className="text-[var(--color-ink)]">
-                                      <PersonNameLink state={state} name={mv.name} preferredId={mv.officialId} kind="official" inspectors={inspectors} />
-                                    </strong>
-                                    <span>{mv.fromOfficeLabel}</span>
-                                    <span className="text-[var(--color-cinnabar)]">→</span>
-                                    <span>{mv.toOfficeLabel}</span>
-                                    <span className="text-[var(--color-ink-muted)]">
-                                      （{ROTATION_MOVE_SCOPE_LABELS[mv.scope]} · {mv.moveKind === 'heavier' ? '迁重' : '平调'}
-                                      {mv.appraisal ? ` · 上考${mv.appraisal}` : ''}）
-                                    </span>
+                            {visible.map(({ g, gi }) => {
+                              const expandKey = `${selectedMemorial.id}:${g.id}`;
+                              const open = expandedRotationPlans[expandKey] ?? false;
+                              return (
+                                <div key={g.id} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)] space-y-1">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <div className="font-medium text-[var(--color-ink)]">
+                                        {gi + 1}. {g.label}
+                                      </div>
+                                      <div className="text-[11px] text-[var(--color-ink-soft)]">{g.note}</div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => setExpandedRotationPlans((prev) => ({ ...prev, [expandKey]: !prev[expandKey] }))}
+                                      className="shrink-0 text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] underline whitespace-nowrap"
+                                    >
+                                      {open ? '收起详情' : `阅详情（${g.moves.length}）`}
+                                    </button>
                                   </div>
-                                ))}
-                              </div>
-                            )}
+                                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
+                                    <span>{g.moves.length}员</span>
+                                    {g.hasHeavier && <span className="text-[var(--color-jade)]">含同秩迁重</span>}
+                                  </div>
+                                  {open && (
+                                    <div className="mt-1 pt-1 border-t border-[rgba(31,28,24,0.08)] space-y-1">
+                                      {g.moves.map((mv, mi) => (
+                                        <div key={`${mv.officialId}:${mi}`} className="flex flex-wrap items-center gap-1 text-[11px] text-[var(--color-ink-soft)]">
+                                          <strong className="text-[var(--color-ink)]">
+                                            <PersonNameLink state={state} name={mv.name} preferredId={mv.officialId} kind="official" inspectors={inspectors} />
+                                          </strong>
+                                          <span>{mv.fromOfficeLabel}</span>
+                                          <span className="text-[var(--color-cinnabar)]">→</span>
+                                          <span>{mv.toOfficeLabel}</span>
+                                          <span className="text-[var(--color-ink-muted)]">
+                                            （{ROTATION_MOVE_SCOPE_LABELS[mv.scope]} · {mv.moveKind === 'heavier' ? '迁重' : '平调'}
+                                            {mv.appraisal ? ` · 上考${mv.appraisal}` : ''}）
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         );
                       })}

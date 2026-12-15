@@ -1,4 +1,5 @@
 import { FrontierFactionId, FrontierZone, GameState } from '../types/game';
+import { isZoneFrontallyShieldedByGreatWall } from '../engine/greatWallSystem';
 
 /**
  * 域外领地空间规则（2026-11-26）
@@ -61,11 +62,23 @@ export function isZoneReachable(state: GameState, zoneId: string): boolean {
   const zone = state.frontierZones[zoneId];
   if (!zone) return false;
   if (zone.factionId === 'nanman') return true; // 境内峒寨，向来可剿
-  if (FRONTIER_ENTRY_ZONE_IDS.has(zoneId)) return true;
   if (isHeldByUs(zone)) return true;
-  return (ZONE_ADJACENCY[zoneId] ?? []).some((neighborId) =>
-    isHeldByUs(state.frontierZones[neighborId])
-  );
+  // 侧翼通路：相邻据点已归我方即可绕行进兵（长城只断正面接壤那条边）。
+  // 但当正面被长城屏蔽时，玄朔关本身是挡在这条边上的屏障据点，不是绕行通道，须排除，
+  // 否则关城在我手反而让其正对的近塞牧地/玄河源显得可绕行——那正是长城要封的边。
+  const frontallyShielded = isZoneFrontallyShieldedByGreatWall(state, zoneId);
+  const hasFlank = (ZONE_ADJACENCY[zoneId] ?? []).some((neighborId) => {
+    if (frontallyShielded && neighborId === 'bd_wall_pass') return false;
+    return isHeldByUs(state.frontierZones[neighborId]);
+  });
+  if (hasFlank) return true;
+  // 2026-12-15 长城双向阻隔：无侧翼通路时，入口据点本可自正面进兵；
+  // 但其正面若被我方已筑长城段屏蔽，则该跨界通道敌我皆断——我军不得越墙出讨
+  // （敌军南犯亦由同段 isPrefectureShieldedByGreatWall 屏蔽），须待长城受损/关破或绕经旁道。
+  if (FRONTIER_ENTRY_ZONE_IDS.has(zoneId)) {
+    return !frontallyShielded;
+  }
+  return false;
 }
 
 /** 未可达原因（供 UI 灰化提示与出征拒绝文案） */
@@ -74,6 +87,9 @@ export function zoneReachabilityNote(state: GameState, zoneId: string): string {
   if (!zone) return '目标不存在。';
   if (zone.factionId === 'nanman') return '';
   if (isZoneReachable(state, zoneId)) return '';
+  if (isZoneFrontallyShieldedByGreatWall(state, zoneId)) {
+    return `${zone.name}正面已被我方已筑长城阻断，敌我皆不得越界：须待该段长城受损、玄朔关失守，或绕经旁道据点方可进兵。`;
+  }
   const neighbors = (ZONE_ADJACENCY[zoneId] ?? [])
     .map((id) => state.frontierZones[id]?.name)
     .filter(Boolean);

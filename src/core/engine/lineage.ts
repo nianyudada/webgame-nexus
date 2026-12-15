@@ -99,7 +99,8 @@ export function generateWeddingRequests(state: GameState): void {
     ? state.officials[state.centralOffices.libu_rites.holderId]
     : null;
   const sender = zzqHolder ?? libuHolder;
-  const senderName = sender?.name ?? (zzqHolder ? '宗正寺卿' : '礼部尚书');
+  // 2026-12-15：缺额兜底避免人名与官衔同串（旧写「礼部尚书 礼部尚书」重复显示）。
+  const senderName = sender?.name ?? (zzqHolder ? '宗正寺堂官（署理）' : '礼部堂官（署理）');
   const senderOffice = zzqHolder ? '宗正寺卿' : '礼部尚书';
 
   candidates.forEach((r) => {

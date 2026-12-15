@@ -79,7 +79,7 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
           {/* 问策意见 */}
           <div>
             <h4 className="font-serif font-bold text-sm text-[var(--color-ink)] mb-2">
-              {councilIsPalace ? '御前问策 · 殿前司 / 在京武将' : '枢密院问策 · 枢密使 / 同知 / 殿前司 / 在京武将'}
+              {councilIsPalace ? '御前问策 · 殿前司 / 在京武将' : '枢密院问策 · 枢密使 / 同知 / 佥书 / 殿前司 / 在京武将'}
             </h4>
             <div className="space-y-2">
               {warCouncil.opinions.map((op, i) => (
@@ -177,7 +177,7 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
                 <p className="mt-2 text-[10px] text-[var(--color-ink-muted)]">
                   {councilIsPalace
                     ? '御前旧制：禁军为天子亲军，殿前司都指挥使主兵，在京武将各陈所见，陛下亲裁，不经枢密院签判。'
-                    : '枢密院旧制：枢密使主议、同知佐议、殿前司与在京武将各陈所见，陛下参酌裁决。若封驳后收回成命，本季不得再议同一目标。'}
+                    : '枢密院旧制：枢密使主议、同知佐议、佥书核军实佐议，殿前司与在京武将各陈所见，陛下参酌裁决。若封驳后收回成命，本季不得再议同一目标。'}
                 </p>
               </div>
 

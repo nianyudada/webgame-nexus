@@ -15,6 +15,16 @@ import { qingliuImpeachmentHeatSource } from './factionEntrenchment';
 import { evidenceScoreModifier, getDossierCorroborationLabelFor, refreshCaseIntegrityNote } from './evidenceIntegrity';
 import { buildMentorLinks, applyMentorLinkFavor, mentorLinkSentence } from './mentorNetwork';
 import { censorVerificationBonus } from './officeDutySystem';
+import { isRoyalBloodOfficial } from './royalPeerageSystem';
+
+/**
+ * 2026-12-15：是否为「宗室世掌禁军」的殿前司都指挥使。
+ * 祖制下宗室掌兵已属特例，开局即被弹劾查实会逼出「皇弟查实罢免、皇子未成年、太监掌兵」的链锁反应，
+ * 故自动弹劾评分与查实门槛对这类目标单独从宽（不影响玩家手动付法司的权力）。
+ */
+function isRoyalGuardCommander(o: Official | undefined): boolean {
+  return Boolean(o && o.officeId === 'dianqiansi' && isRoyalBloodOfficial(o));
+}
 
 const CRIMES: ImpeachmentCase['crime'][] = ['贪墨', '结党', '失职', '酷虐', '枉法'];
 
@@ -72,8 +82,13 @@ export function pickAutoImpeachmentTarget(state: GameState, rng: SeededRng): Off
   if (!pool.length) return null;
   const scored = pool.map((o) => ({
     o,
+    // 2026-12-15：宗室掌禁军自动弹劾评分从宽——密档权重减半、野心项不计，
+    // 但 rng.next() 仍在原位原序调用（零漂移），只调分数不调抽取。
     // P2-①：举主信用低者更"显眼"，与后续派系倾向/国策源一并送统一出口整体钳位
-    score: o.corruption * 0.5 + (o.hiddenSecrets?.length ?? 0) * 12 + (o.ambition ?? 0) * 0.15 + rng.next() * 30
+    score: o.corruption * 0.5
+      + (o.hiddenSecrets?.length ?? 0) * (isRoyalGuardCommander(o) ? 6 : 12)
+      + (isRoyalGuardCommander(o) ? 0 : (o.ambition ?? 0) * 0.15)
+      + rng.next() * 30
       + clampP2Modifier(
         'impeachmentHeat',
         recommendationImpeachmentHeatSource(findRecommender(state, o)),
@@ -396,7 +411,10 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
     + qingliuImpeachmentHeatSource(state);
   // 孤证封顶只压证据分，不替换 45/18 硬阈值。
   if (typeof integrity.cap === 'number') score = Math.min(score, integrity.cap);
-  if (score >= 45) return 'substantiated';
+  // 2026-12-15：宗室世掌禁军者查实门槛提高 +12（须 score≥57），避免开局即被查实而逼出
+  // 「皇弟罢免→皇子未成年→太监掌兵」链锁；纯确定性、不消费 rng，玩家手动付法司不受此限。
+  const substantiateThreshold = isRoyalGuardCommander(target) ? 57 : 45;
+  if (score >= substantiateThreshold) return 'substantiated';
   if (score <= 18) return 'false_charge';
   return 'insufficient';
 }

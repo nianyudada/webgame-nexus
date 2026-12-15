@@ -24,6 +24,7 @@ import {
   getQualitativeFrontierPressure,
 } from '../data/staticData';
 import { isStationInWar } from './retirementRules';
+import { displayOfficeText } from './officeLabel';
 import { resolveLevel } from './officialRelations';
 import { isGuardBloodExemptFromDismissal } from './royalPeerageSystem';
 import { COURTIER_OFFICE_IDS as COURTIER_OFFICES, GUANFENG_OFFICE_IDS as GUANFENG_OFFICES } from './directAppointmentOffices';
@@ -488,18 +489,20 @@ function guanfengNoteLines(notes: AppraisalEntry[]): string[] {
 }
 
 /** v2.2 优叙折正文：只列有阙可迁者，无缺高分者后台静默加俸不占折 */
-export function meritAppraisalBody(result: AnnualAppraisal, silentCount: number): string {
+export function meritAppraisalBody(state: GameState, result: AnnualAppraisal, silentCount: number): string {
   const lines: string[] = [];
   lines.push(`三载考绩已毕，在任诸臣${result.allGrades.length}员一体评定。本届优叙${result.merit.length}员，皆朝有实阙可补（含本届下下官照章腾出之阙），故具名上达；其余循职留任者吏部自行记档，不复渎听。`);
   const ups = result.merit.filter((e) => e.grade === '上上');
   const mids = result.merit.filter((e) => e.grade === '上中');
+  // 2026-12-15：拟补/拟调之阙的槽位内部 ID 须经统一显示名口径译中文，避免拼音 ID 泄露。
+  const vacancyName = (id: string) => displayOfficeText(state, id, id);
   if (ups.length) {
     lines.push('', '【上上·应擢】');
-    for (const e of ups) lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}${e.vacancyOfficeId ? `，拟补${e.vacancyOfficeId}之阙` : ''}。`);
+    for (const e of ups) lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}${e.vacancyOfficeId ? `，拟补${vacancyName(e.vacancyOfficeId)}之阙` : ''}。`);
   }
   if (mids.length) {
     lines.push('', '【上中·同秩迁重】');
-    for (const e of mids) lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}${e.vacancyOfficeId ? `，拟调${e.vacancyOfficeId}` : ''}。`);
+    for (const e of mids) lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}${e.vacancyOfficeId ? `，拟调${vacancyName(e.vacancyOfficeId)}` : ''}。`);
   }
   if (silentCount > 0) lines.push('', `另有优等${silentCount}员，朝无相当空阙，已由吏部记名待擢、照章加俸留任，不烦圣虑。`);
   lines.push(...guanfengNoteLines(result.guanfengNotes));

@@ -170,6 +170,19 @@ export function getBlockingGreatWallSegmentForBorder(
   return isPrefectureShieldedByGreatWall(state, pfId) ? segId : null;
 }
 
+/**
+ * 敌境是否被我方某段已筑长城正面屏蔽（2026-12-15 双向阻隔真相源）。
+ * 北狄四个前排据点各正对一段长城：玄河源↔西段、近塞牧地↔关城、
+ * 白草原↔中段、铁鹞川↔东段。对应段建成且关隘未破口时，该条跨界通道敌我皆不可通行——
+ * 敌军不得由此南犯，我军亦不得越墙进讨该敌境；受损/关陷/未筑则通道恢复，双方皆可往来。
+ * 只认这段正面关系，不阻断绕经其它据点或收复失地的路线。
+ */
+export function isZoneFrontallyShieldedByGreatWall(state: GameState, zoneId: string): boolean {
+  const shieldedPf = (Object.keys(GREAT_WALL_PREFECTURE_SEGMENT) as string[])
+    .find((pfId) => GREAT_WALL_SEGMENT_ENEMY_ZONE[GREAT_WALL_PREFECTURE_SEGMENT[pfId]] === zoneId);
+  return shieldedPf ? isPrefectureShieldedByGreatWall(state, shieldedPf) : false;
+}
+
 /** 长城对朔方守备的渐进加成：每段建成 +6，受损仅存 +2；关陷则体系反噬 -14。 */
 export function greatWallDefenseBonus(state: GameState): number {
   const wall = getGreatWallState(state);

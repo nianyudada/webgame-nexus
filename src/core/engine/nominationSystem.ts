@@ -27,7 +27,7 @@ import {
 import { CENTRAL_OFFICES, FACTION_META } from '../data/staticData';
 import { guardCommanderRestrictions, isForbiddenHeirAppointment } from './royalPeerageSystem';
 import { isConsortClanMember } from './clanSystem';
-import { FORBIDDEN_EUNUCH_OFFICES } from './v12Systems';
+import { isConsortBarredFromOffice, isFrontierCommandOffice } from './appointmentRedlines';
 import { SeededRng } from './rng';
 import { daizhiPriorityBonus } from './daizhiSystem';
 import { appraisalScoreBonus, appraisalFirstSort, appraisalRank } from './governanceAppraisal';
@@ -310,7 +310,10 @@ export function eligibleCandidatesForOffice(
     if (off.hanlinWaiting) return false; // 翰林待诏须先拔擢，不直接入候选池
     if (off.neverReuse) return false;
     if (def?.lockedFaction && off.faction !== def.lockedFaction) return false;
-    if (def?.isFrontierMilitary && off.faction !== 'xungui') return false;
+    // 2026-12-15 统一真相源：边镇兵权岗位（含道级经略使 dao:*:expedition）一律须勋贵专任。
+    // 此前仅 def?.isFrontierMilitary 判定，对非中央的经略使无效，清流武官得以混入候选、
+    // 选后又被任命链打回；现与任命链共用 isFrontierCommandOffice，折中所列必定授得成。
+    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui') return false;
     // 宦官只可任内廷官职（lockedFaction==='eunuch' 的职位）；外朝与外任官职一律不得推荐宦官。
     if (off.faction === 'eunuch' && def?.lockedFaction !== 'eunuch') return false;
     // 内廷职位也只能由宦官出任，避免清流/勋贵占据入内内侍省等内廷要职。
@@ -319,8 +322,9 @@ export function eligibleCandidatesForOffice(
     if (isForbiddenHeirAppointment(state, officeId, off)) return false;
     // 2026-12-07：皇城禁军唯血亲可掌；宗室血亲入仕亦只此一职，不通外朝荐举。
     if (guardCommanderRestrictions(state, officeId, off)) return false;
-    // 2026-12-12：外戚典兵祖制——后妃之父同族不入枢密使/兵部/殿前司候选，从源头避免准奏撞红线。
-    if (FORBIDDEN_EUNUCH_OFFICES.includes(officeId) && isConsortClanMember(state, off)) return false;
+    // 2026-12-15：外戚典兵祖制统一真相源——后妃之父同族不入任何军职/兵权岗位候选
+    // （核心三军职 + 边镇经略使/防御使等），从源头避免准奏被任命链打回。
+    if (isConsortBarredFromOffice(state, officeId, isConsortClanMember(state, off))) return false;
     // v2.0 起授资格：科举/荫补/军功无履历者只能从六级起授；削职者从县起；贬官限原职降1~2级。
     if (!relaxGrade && !hasGradeCredential(off, officeId, state)) return false;
     return true;
@@ -364,11 +368,12 @@ export function nextLowerGradeCandidates(state: GameState, officeId: string, mer
     const candMil = (off.military ?? 0) >= 55;
     if (targetMil !== candMil) return false;
     if (def?.lockedFaction && off.faction !== def.lockedFaction) return false;
-    if (def?.isFrontierMilitary && off.faction !== 'xungui') return false;
+    // 2026-12-15 统一真相源：边镇兵权须勋贵、后族不得典兵（含道级经略使）
+    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui') return false;
     if (off.faction === 'eunuch' && def?.lockedFaction !== 'eunuch') return false;
     if (isForbiddenHeirAppointment(state, officeId, off)) return false;
     if (guardCommanderRestrictions(state, officeId, off)) return false;
-    if (FORBIDDEN_EUNUCH_OFFICES.includes(officeId) && isConsortClanMember(state, off)) return false;
+    if (isConsortBarredFromOffice(state, officeId, isConsortClanMember(state, off))) return false;
     if (meritOnly) {
       // 只取考等上等（上上/上中，含记名待擢）
       const effective = off.appraisalPending ?? off.lastAppraisal;

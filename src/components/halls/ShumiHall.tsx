@@ -14,6 +14,7 @@ import { ECONOMY_SCALE, formatSilver } from '../../core/engine/economyScale';
 import { PersonNameLink } from '../PersonNameLink';
 import { MemoTarget } from '../../core/engine/memoNotes';
 import { isFactionAtWar } from '../../core/engine/simulation';
+import { shumiFactionCollusion } from '../../core/engine/shumiFactionCollusion';
 import { GreatWallEngineeringPanel } from './shumi/GreatWallEngineeringPanel';
 import { ShumiDiplomacyTab } from './shumi/ShumiDiplomacyTab';
 import { ShumiAffairsTab } from './shumi/ShumiAffairsTab';
@@ -136,7 +137,8 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   const shumiQianshuHolder = state.centralOffices.shumi_qianshu?.holderId
     ? state.officials[state.centralOffices.shumi_qianshu.holderId]
     : null;
-  const shumiSameFaction = Boolean(shumishiHolder && shumiFushiHolder && shumishiHolder.faction === shumiFushiHolder.faction);
+  // 佥书甲：同派坐大三处判定共用单一真相源——同知被枢密使/佥书武官集团同化才算，武官内部同派或同知权署不算。
+  const shumiCollusion = shumiFactionCollusion(state);
   const dianqianHolder = state.centralOffices.dianqiansi.holderId
     ? state.officials[state.centralOffices.dianqiansi.holderId]
     : null;
@@ -202,9 +204,9 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
             ? <>同知<PersonNameLink state={state} name={shumiFushiHolder.name} preferredId={shumiFushiHolder.id} kind="official" inspectors={inspectors} />暂代枢密使（至新授枢密使止）</>
             : '两使并缺·枢密院停摆（宣政殿已下军国急递）'}
         </span>
-        {shumiSameFaction && (
+        {shumiCollusion.colluded && shumiCollusion.faction && (
           <span className="px-3 py-1.5 bg-[var(--color-paper-muted)] border border-[var(--color-ochre)] text-[var(--color-ochre)]">
-            枢密使与同知皆出{FACTION_META[shumishiHolder!.faction].name}，上下一心——每次军议皇权-3、该派势焰+3
+            同知{shumiCollusion.supervisorName}与枢密院武臣{shumiCollusion.colluderName}同出{FACTION_META[shumiCollusion.faction].name}，监督失效——每次军议皇权-3、该派势焰+3
           </span>
         )}
         <button

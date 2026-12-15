@@ -12,7 +12,7 @@ import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
 import { buildVacancyOverview } from '../../core/engine/vacancyOverview';
 import { PersonNameLink } from '../PersonNameLink';
 import { HallSection } from '../HallSection';
-import { MemorialDesk } from './MemorialDesk';
+import { FoldableBody, MemorialDesk } from './MemorialDesk';
 import { DebatePanel } from './DebatePanel';
 import { GrandCourtAssembly } from './GrandCourtAssembly';
 import { AnnualArchivePanel } from './AnnualArchivePanel';
@@ -408,7 +408,9 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                 <div key={m.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <div className="font-serif font-semibold text-sm text-[var(--color-ink)]">{m.title}</div>
-                    <div className="text-xs text-[var(--color-ink-soft)] mt-0.5">{m.resolutionNote}</div>
+                    <div className="text-xs text-[var(--color-ink-soft)] mt-0.5">
+                      <FoldableBody text={m.resolutionNote ?? ''} />
+                    </div>
                   </div>
                   <div className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)] shrink-0">
                     第 {m.turn} 季 · <PersonNameLink state={state} name={m.senderName} preferredId={m.senderId} kind="official" inspectors={inspectors} />

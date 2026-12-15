@@ -211,15 +211,17 @@ export function generateConsortPackages(rng: SeededRng): ConsortCandidate[][] {
 export function buildAccessionMemorials(state: GameState, rng: SeededRng): Memorial[] {
   const libuId = state.centralOffices.libu_rites?.holderId;
   const libu = libuId ? state.officials[libuId] : undefined;
-  const libuName = libu?.name ?? '礼部尚书';
+  // 2026-12-15：缺额兜底名不再用官名本身（否则渲染时官衔+人名两次显示同一官名）。
+  // 用「某部堂官（署理）」作称呼，既入正文「臣…谨奏」通顺，也与 senderOffice 官衔区分。
+  const libuName = libu?.name ?? '礼部堂官（署理）';
   const libuFaction = libu?.faction ?? 'shijia';
   const libuId2 = state.centralOffices.libu_personnel?.holderId;
   const libu2 = libuId2 ? state.officials[libuId2] : undefined;
-  const libu2Name = libu2?.name ?? '吏部尚书';
+  const libu2Name = libu2?.name ?? '吏部堂官（署理）';
   const libu2Faction = libu2?.faction ?? 'qingliu';
   const zongzhengId = state.centralOffices.zongzheng_qing?.holderId;
   const zongzheng = zongzhengId ? state.officials[zongzhengId] : undefined;
-  const zongzhengName = zongzheng?.name ?? '宗正寺卿';
+  const zongzhengName = zongzheng?.name ?? '宗正寺堂官（署理）';
   const zongzhengFaction = zongzheng?.faction ?? 'shijia';
 
   // 先帝虚拟结局 + 候选谥号

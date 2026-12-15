@@ -78,6 +78,32 @@ export function displaySenderOffice(
 }
 
 /**
+ * 上奏人姓名字段是否只是官名的重复兜底（2026-12-15）。
+ * 旧档在主管官缺额时把官名本身写进 senderName，渲染时「官衔 + 人名」会两次显示同一串
+ * （如「礼部尚书 礼部尚书」）。此处识别这类无实人的兜底名字；真实在册（有 senderId）
+ * 或已改为「某堂官（署理）」的称呼均不命中，界面据此隐去重复的人名部分。
+ */
+const GENERIC_SENDER_OFFICE_NAMES: ReadonlySet<string> = new Set([
+  '礼部尚书', '吏部尚书', '户部尚书', '兵部尚书', '刑部尚书', '工部尚书',
+  '宗正寺卿', '御史中丞', '翰林学士', '侍中', '尚书令', '枢密使', '知枢密院事',
+  '大理寺卿', '司农寺卿',
+]);
+
+export function isRedundantSenderName(
+  state: GameState,
+  senderName: string | null | undefined,
+  senderOffice: string | null | undefined,
+  senderId?: string,
+): boolean {
+  if (senderId) return false; // 有真实官员，人名有效
+  const name = (senderName ?? '').trim();
+  if (!name) return true;
+  // 人名与官衔同串，或命中通用官名兜底集合 → 判定为重复官名
+  const office = displayOfficeText(state, senderOffice).trim();
+  return name === office || GENERIC_SENDER_OFFICE_NAMES.has(name);
+}
+
+/**
  * 存量清洗：读档时把官员字典里脏的 officeLabel 就地改为中文官名。
  * 纯字段值整理，不消费 rng、不升 schemaVersion，重复调用幂等。
  * 返回被修正的条数，供迁移日志/诊断核对。

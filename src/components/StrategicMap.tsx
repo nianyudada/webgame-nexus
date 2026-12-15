@@ -2545,7 +2545,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
               <div className="space-y-1 pt-1.5 border-t border-dashed border-[rgba(43,91,78,0.28)]">
                 <div className="text-[10px] font-medium text-[#2B5B4E] inline-flex items-center gap-1">
                   <Shield className="w-3 h-3 shrink-0" />
-                  <span>长城边墙阻隔（敌军不可跨界接壤进攻，我军仍可出塞）：</span>
+                  <span>长城边墙阻隔（敌我双向皆不可越界：敌军不得南犯，我军亦不得出塞）：</span>
                 </div>
                 {wallBlockedTargets.map((w) => (
                   <button
@@ -2554,7 +2554,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     onClick={() => handleSelectTacticalNode(w.node)}
                     className="w-full text-left px-2 py-1 bg-[rgba(43,91,78,0.08)] hover:bg-[rgba(43,91,78,0.14)] border border-[rgba(43,91,78,0.3)] text-[10px] text-[#224B40] transition-colors"
                   >
-                    <strong className="font-serif">【{w.segmentName}】</strong>已筑成：屏蔽 <strong className="font-serif">{w.name}</strong> 直接南犯
+                    <strong className="font-serif">【{w.segmentName}】</strong>已筑成：<strong className="font-serif">{w.name}</strong> 方向敌我双向阻隔，不得越界
                   </button>
                 ))}
               </div>
@@ -2605,7 +2605,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
               </div>
             ) : wallBlockedTargets.length > 0 ? (
               <p className="text-[11px] text-[#224B40] leading-relaxed">
-                此敌境接壤的北疆防线皆已筑成边墙长城，敌军无法跨界接壤进攻我方州府。
+                此敌境正面的北疆防线已筑成边墙长城，敌我双向皆不得越界：敌军无法南犯，我军亦不可出塞进讨。
               </p>
             ) : (
               <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
@@ -2617,7 +2617,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
               <div className="space-y-1 pt-1.5 border-t border-dashed border-[rgba(43,91,78,0.28)]">
                 <div className="text-[10px] font-medium text-[#2B5B4E] inline-flex items-center gap-1">
                   <Shield className="w-3 h-3 shrink-0" />
-                  <span>长城屏蔽防线（敌军不可接壤进攻）：</span>
+                  <span>长城双向阻隔防线（敌我皆不可越界进攻）：</span>
                 </div>
                 {wallBlockedTargets.map((w) => (
                   <button
@@ -2626,7 +2626,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     onClick={() => handleSelectTacticalNode(w.node)}
                     className="w-full text-left px-2 py-1 bg-[rgba(43,91,78,0.08)] hover:bg-[rgba(43,91,78,0.14)] border border-[rgba(43,91,78,0.3)] text-[10px] text-[#224B40] transition-colors"
                   >
-                    已为长城<strong className="font-serif">【{w.segmentName}】</strong>阻断，敌军不可跨界进攻{' '}
+                    已为长城<strong className="font-serif">【{w.segmentName}】</strong>双向阻断，敌我皆不可越界进攻{' '}
                     <strong className="font-serif">{w.name}</strong>
                   </button>
                 ))}

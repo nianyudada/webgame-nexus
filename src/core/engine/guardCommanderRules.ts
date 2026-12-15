@@ -18,7 +18,7 @@ import {
 } from './royalPeerageSystem';
 
 export interface GuardInstallation {
-  kind: 'prince' | 'brother' | 'eunuch';
+  kind: 'prince' | 'brother' | 'kin' | 'eunuch';
   name: string;
   note: string;
   officialId: string;
@@ -71,7 +71,13 @@ function ensureRoyalOfficial(state: GameState, rng: SeededRng, royal: RoyalMembe
 }
 
 /** 落座殿前司：清旧 holder、写履历、销空阙账、同步 commandsGuards */
-function seatGuardCommander(state: GameState, off: Official, royal: RoyalMember | undefined, acting = false): void {
+function seatGuardCommander(
+  state: GameState,
+  off: Official,
+  royal: RoyalMember | undefined,
+  acting = false,
+  actingLabel = '宿卫太监暂署',
+): void {
   const currentId = state.centralOffices[GUARD_COMMANDER_OFFICE_ID]?.holderId;
   // 已在任者只同步旗标与空阙账，不重复写履历、不重置任期（如"无皇子时续掌"）
   const alreadySeated = currentId === off.id && off.officeId === GUARD_COMMANDER_OFFICE_ID;
@@ -99,9 +105,10 @@ function seatGuardCommander(state: GameState, off: Official, royal: RoyalMember 
   };
   off.officeId = GUARD_COMMANDER_OFFICE_ID;
   off.status = 'active';
+  // 2026-12-15：称谓一律用玉牒封号（如「靖安亲王」），不再写「皇弟亲王/皇子亲王」这类身份泛称。
   off.officeLabel = acting
-    ? `${GUARD_LABEL}（宿卫太监暂署）`
-    : `${GUARD_LABEL}（${royal?.relation === '皇弟' ? '皇弟亲王' : royal?.title || '皇子'}）`;
+    ? `${GUARD_LABEL}（${actingLabel}）`
+    : `${GUARD_LABEL}（${royal?.title || '皇子'}）`;
   if (!alreadySeated) {
     off.tenureSeasons = 0;
     off.careerHistory = [
@@ -147,7 +154,31 @@ export function installEunuchActingGuard(state: GameState, rng: SeededRng, reaso
 }
 
 /**
- * 按祖制优先级安置殿前司：指定皇子 → 任一留京皇子 → 起复皇弟 → 宦官暂署。
+ * 2026-12-15：远支宗室权署——皇子未成年/就藩且皇弟不可用时，先由在京成年远支宗室权署殿前司，
+ * 避免直接落到太监掌兵。仅在无血亲（皇子/皇弟）可用时调用；不掷随机。
+ */
+function eligibleGuardKin(state: GameState): RoyalMember[] {
+  return (state.royals ?? []).filter(
+    (r) => r.relation === '远支宗室' && r.alive && !r.confined && r.age >= 16 && !r.isCrownPrince,
+  );
+}
+
+function installKinActingGuard(state: GameState, rng: SeededRng): GuardInstallation | null {
+  const kin = eligibleGuardKin(state)[0];
+  if (!kin) return null;
+  const off = ensureRoyalOfficial(state, rng, kin);
+  const actingLabel = `${kin.title || '远支宗室'}权署`;
+  seatGuardCommander(state, off, kin, true, actingLabel);
+  return {
+    kind: 'kin',
+    name: kin.name,
+    officialId: off.id,
+    note: `皇子未及年、皇弟不可用，依祖制由远支宗室${kin.name}（${kin.title || '宗室'}）权署殿前司，待皇子成年交权，不使宦官典兵。`,
+  };
+}
+
+/**
+ * 按祖制优先级安置殿前司：指定皇子 → 任一留京皇子 → 起复皇弟 → 远支宗室权署 → 宦官暂署。
  * 由交权折与空阙兜底调用；不掷随机、不改派系好感，仅完成安置动作。
  */
 export function installGuardCommander(
@@ -182,5 +213,9 @@ export function installGuardCommander(
       note: `皇子皆已就藩（或无皇子），依祖制起复皇弟${brother.name}仍掌殿前司禁军。`,
     };
   }
+  // 2026-12-15：血亲皆不可用（皇子未成年/就藩、皇弟已罢或薨）时，先由远支宗室权署，
+  // 太监仅作最后兜底——避免「皇子未成年就直接给太监掌禁军」。
+  const kin = installKinActingGuard(state, rng);
+  if (kin) return kin;
   return installEunuchActingGuard(state, rng, eunuchReason);
 }
