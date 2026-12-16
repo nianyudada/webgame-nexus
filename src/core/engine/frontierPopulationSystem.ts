@@ -79,7 +79,9 @@ export function breedFrontierPopulation(state: GameState): void {
 export function applyPopulationLoss(
   state: GameState,
   zone: FrontierZone,
-  kind: 'raid' | 'crush' | 'occupy' | 'disaster'
+  kind: 'raid' | 'crush' | 'occupy' | 'disaster',
+  /** v2.3 可选额外折损比例（监军核实军功，惩创加成）；缺省 0，旧调用零漂移 */
+  extraRate = 0
 ): number {
   const lossRate: Record<typeof kind, number> = {
     raid: 0.03,
@@ -88,7 +90,7 @@ export function applyPopulationLoss(
     disaster: 0.08,
   };
   const before = populationOf(zone);
-  let rate = lossRate[kind];
+  let rate = lossRate[kind] + extraRate;
   if (kind === 'occupy' && (zone.tierLabel === '王庭' || zone.tierLabel === '盟城')) {
     // 斩首效应：王庭/盟城陷落，全族丁口额外折损 15%
     const peerZones = Object.values(state.frontierZones).filter(

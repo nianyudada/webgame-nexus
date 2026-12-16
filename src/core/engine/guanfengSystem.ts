@@ -8,11 +8,12 @@
  * 实现：
  * - 每位观风参议有 12 季（三年）任期，届满生成换届荐举折；
  * - 出缺（死亡/罢免）亦生成荐举折（隔 1 季，与高层折同节奏）；
- * - 主荐人：本道观察使/安抚使（haoqiang 倾向优先），候选人为地方乡绅大族（haoqiang）；
- * - 玩家从名单钦点其一；名单外任命算违议（沿用 defiedFaction 机制）。
+ * - 主荐人：本道观察使/安抚使（haoqiang 倾向优先），候选人为该主荐人本籍道的地方乡绅大族（haoqiang）；
+ * - 玩家从名单钦点其一；名单外任命算违议（沿用 defiedFaction 机制）；
+ * - v2.3：开局三席来自不同道；后续换届可能同道，来源道博弈由 officeDutySystem.guanfengSurveyScope 承接。
  */
 import {
-  CentralOfficeId, FactionId, GameState, Memorial, MemorialChoice,
+  CentralOfficeId, DaoId, FactionId, GameState, Memorial, MemorialChoice,
   OfficeNominee, Official,
 } from '../types/game';
 import { SeededRng } from './rng';
@@ -48,11 +49,13 @@ function buildGuanfengCandidate(
   rng: SeededRng,
   index: number,
   usedNames: Set<string>,
+  hometownDaoIds?: readonly DaoId[],
 ): Official {
   const id = `off_gf_${state.turn}_${index}_${rng.int(100, 999)}`;
   const off = createOfficial(rng, id, 'haoqiang', usedNames, state.emperor.surname, {
     age: rng.int(42, 62),
     entryPath: '举荐',
+    forcedHometownDaoIds: hometownDaoIds,
   });
   off.officeLabel = '观风参议候选·地方乡绅';
   state.officials[id] = off;
@@ -84,9 +87,17 @@ export function buildGuanfengRecommendation(
   const senderFaction: FactionId = lead?.faction ?? 'qingliu';
 
   const usedNames = new Set(Object.values(state.officials).map((o) => o.name));
-  const candidates = [0, 1].map((i) => buildGuanfengCandidate(state, rng, i, usedNames));
+  // v2.3：候选籍贯取主荐人本籍道——本地大族举荐本地乡绅，换届来源由此成为玩家取舍。
+  // 旧档主荐人无籍贯时回退原随机池，仍保持 createOfficial 内一次 rng.pick 不漂移。
+  const leadDaoId = lead?.hometownDaoId && lead.hometownDaoId in state.daos
+    ? (lead.hometownDaoId as DaoId)
+    : undefined;
+  const candidates = [0, 1].map((i) => buildGuanfengCandidate(
+    state, rng, i, usedNames, leadDaoId ? [leadDaoId] : undefined,
+  ));
 
-  const daoNames = Object.values(state.daos).map((d) => d.name);
+  const daoNameById: Record<string, string> = {};
+  Object.values(state.daos).forEach((d) => { daoNameById[d.id] = d.name; });
   // 同列附署须同时写入结构化字段，供两殿朱批汇总计数；正文 coText 与此处同源。
   // 2026-12-09 补 #324：此前只写正文，朱批却按 nominees 计数，导致"正文有附署、朱批称无"。
   const endorsementList = coSigners.map((s) => ({
@@ -95,16 +106,23 @@ export function buildGuanfengRecommendation(
     faction: s.faction,
     note: `${s.officeLabel ?? '同列'}${s.name}（${FACTION_META[s.faction].name}）同列附署：此人久历地方，堪备采择。`,
   }));
-  const nominees: OfficeNominee[] = candidates.map((c) => ({
-    candidateId: c.id,
-    candidateName: c.name,
-    candidateFaction: c.faction,
-    nominatorName: senderName,
-    nominatorOffice: senderOffice,
-    nominatorFaction: senderFaction,
-    note: `${daoNames[rng.int(0, daoNames.length - 1)]}大族${rng.pick(['族长', '乡绅领袖', '致仕乡官'])}，${rng.pick(['素孚乡望，熟谙地方利弊', '家资殷厚，乐输将而恤乡邻', '久为乡里排难解纷，民望所归'])}。`,
-    endorsements: endorsementList,
-  }));
+  const nominees: OfficeNominee[] = candidates.map((c) => {
+    // 原三掷（道名/身份/乡评）保留为三掷：道名改读真实籍贯，掷数只换中性出身辞，主 RNG 次数不变。
+    const homeName = daoNameById[c.hometownDaoId ?? ''] ?? '本道';
+    const lineage = ['累世', '数代', '乡里久著'][rng.int(0, 2)];
+    const role = rng.pick(['族长', '乡绅领袖', '致仕乡官']);
+    const reputation = rng.pick(['素孚乡望，熟谙地方利弊', '家资殷厚，乐输将而恤乡邻', '久为乡里排难解纷，民望所归']);
+    return {
+      candidateId: c.id,
+      candidateName: c.name,
+      candidateFaction: c.faction,
+      nominatorName: senderName,
+      nominatorOffice: senderOffice,
+      nominatorFaction: senderFaction,
+      note: `${homeName}${lineage}大族${role}，${reputation}。`,
+      endorsements: endorsementList,
+    };
+  });
 
   const reasonText = reason === 'term_end'
     ? `三年任满，例当换届`
@@ -128,7 +146,7 @@ export function buildGuanfengRecommendation(
     senderName,
     senderOffice,
     senderFaction,
-    body: `臣${senderName}谨奏：${def.name}${reasonText}。此职代表地方乡绅大族列席朝议，例由各道观察使、安抚使举荐，陛下钦定。臣等谨荐二人，伏惟圣裁。\n　　${nomineeText}${coText}`,
+    body: `臣${senderName}谨奏：${def.name}${reasonText}。此职代表地方乡绅大族列席朝议，例由各道观察使、安抚使举荐本籍大族，陛下钦定。臣等谨荐二人，伏惟圣裁。\n　　${nomineeText}${coText}`,
     resolved: false,
     choices,
     targetOfficeId: officeId,

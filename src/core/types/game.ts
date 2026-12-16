@@ -514,6 +514,8 @@ export interface CountyData {
   isFrontierFort: boolean;
   taxBase: number;          // 额定夏秋每季基础赋税（两）
   hiddenLandRate: number;   // 豪强/世家隐田比例 (0 - 0.55)
+  /** v2.3：兵燹荒芜率 (0 - 0.4)；失守/围城抛荒、收复后逐年复垦，田赋按 (1−此率) 折算。旧档缺省 0 */
+  warFallowRate?: number;
   /** V1.2：在册人丁（口）与隐漏人丁；清查人丁可把隐丁转为在册丁，直接增税 */
   registeredPop?: number;
   hiddenPopRate?: number;   // 隐漏人丁比例 (0 - 0.5)
@@ -551,6 +553,9 @@ export interface CountyData {
   underInvestigation: boolean;
   monitoredByEunuch?: boolean;
   manUnrest?: number;       // 改土归流新县的峒民怨恨 (0-100)
+  /** v2.3 新附善后：休养生息年数（1/2/3）与结束季；期内不纳田赋商税、不入考课，旧档缺省 */
+  newTerritoryGraceYears?: 1 | 2 | 3;
+  newTerritoryGraceEndTurn?: number;
   /** 税制：积欠银两（实收不足额累积，下季连本带欠追征） */
   taxArrears?: number;
   /** 税制：连续抗税季数 */
@@ -779,6 +784,8 @@ export interface ActiveCampaign {
   /** 2026-12-07：主帅阵亡的定性死因（战况/战法/补给等），供军报列明，不写概率 */
   commanderDeathCause?: string;
   eunuchInterfered?: boolean;
+  /** v2.3：监军争端裁决为申斥/换人后中使收敛，本战役补给损耗再减；旧档缺省按 false 兜底 */
+  supervisorChastened?: boolean;
   victoryTier?: '大胜' | '小胜' | '僵持' | '小败' | '大败'; // 野战五档（V1.2）
   siegeStrategy?: '强攻' | '长围';   // 围城两策（V1.2）
   commanderMismatch?: boolean;       // 将帅不和（监军冲突）
@@ -902,6 +909,7 @@ export type MemorialKind =
   | 'heir_succession'       // 2026-12-05：太子薨逝后宗正寺重奏立储，列候选嫡子/庶子钦点
   | 'territory_naming_request' // 新附之地请赐名：凯旋裁定犁庭扫穴后，主帅续奏三名三选一
   | 'new_territory_officials'  // 新附州县铨官折：知州/知府与武官候选，皇帝钦点首任
+  | 'new_territory_grace'   // 新附善后折：玩家钦定休养生息 1/2/3 年
   | 'routine_ministry'      // 六部例行奏报与灾异请赈
   | 'tuntian_report'        // 各道自报镇军屯田比例，奏请朝廷准驳
   | 'tuntian_deploy'        // 2026-12-10：无战事镇军道移屯赴缺粮边道，奏请朝廷准驳
@@ -1211,6 +1219,8 @@ export interface Memorial {
   /** 赐名落实后建立的新府与新县 id（供铨官折与奏报回查） */
   newPrefectureId?: string;
   newCountyId?: string;
+  /** 新附战役的攻城方略（强攻/长围），供新县民怨等差推导；旧档缺省按常规治理 */
+  newTerritoryStrategy?: '强攻' | '长围';
   // ==== 2026-11-21：监军争端（将领上奏 → 玩家裁决 → 将领反馈） ====
   /** 监军姓名（入内内侍省所遣随军中使） */
   supervisorName?: string;

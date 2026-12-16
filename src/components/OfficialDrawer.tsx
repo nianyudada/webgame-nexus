@@ -25,7 +25,10 @@ import { findRecommender, recommendationCreditLabel } from '../core/engine/recom
 import { clerkReliabilityLine } from '../core/engine/clerkReliability';
 import { centralDutyEvidence, centralDutyEvidenceText } from '../core/engine/dutyDeeds';
 import { GameState, Official } from '../core/types/game';
-import { officeDutyNote } from '../core/engine/officeDutySystem';
+import {
+  officeDutyNote, prefectureCivilEffect, prefectureMilitaryEffect, shumiFushiAuditFactor,
+  sanshiCounselEffect, isSanshiIncumbent,
+} from '../core/engine/officeDutySystem';
 import { getOfficialQuestionDoubts } from '../core/engine/dossierView';
 import { isHeavyPunishment, checkHeavyPunishmentEvidence } from '../core/engine/heavyPunishmentEvidence';
 import { MemoTarget } from '../core/engine/memoNotes';
@@ -377,6 +380,26 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     本朝职掌：{officeDutyNote(officeId ?? targetOfficial.officeId, targetOfficial.officeLabel)}
                   </div>
                 )}
+                {(() => {
+                  // v2.3：府州文/武职与同知枢密院事卷宗显示本任成效的中文定性说明，不暴露公式与内部 ID
+                  const oid = officeId ?? targetOfficial.officeId ?? '';
+                  const pfMatch = /^pf:([^:]+):(gov|mil)$/.exec(oid);
+                  let fx = '';
+                  if (pfMatch) {
+                    fx = pfMatch[2] === 'gov'
+                      ? prefectureCivilEffect(state, pfMatch[1]).note
+                      : prefectureMilitaryEffect(state, pfMatch[1]).note;
+                  } else if (oid === 'shumi_fushi') {
+                    fx = shumiFushiAuditFactor(state).note;
+                  } else if (isSanshiIncumbent(state, targetOfficial.id)) {
+                    fx = sanshiCounselEffect(state).note;
+                  }
+                  return fx ? (
+                    <div className="mt-1 text-[11px] text-[var(--color-ochre)] leading-relaxed">
+                      本任成效：{fx}
+                    </div>
+                  ) : null;
+                })()}
                 {targetOfficial.careerHistory && targetOfficial.careerHistory.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-[rgba(31,28,24,0.08)]">
                     <div className="text-[11px] text-[var(--color-ink-muted)] mb-1.5">历任履历（铨选资历以高级任职累计季数计）</div>

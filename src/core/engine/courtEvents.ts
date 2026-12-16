@@ -17,6 +17,7 @@ import { applyGroupEffect } from './groupAttitude';
 import { noteBarrackDrill, noteBarrackIdleness } from './barrackMood';
 import { REBELLION_CRISIS_TEMPLATE } from './rebellionResponse';
 import { NANMAN_CRISIS_TEMPLATE } from './nanmanResponse';
+import { supervisorProfile } from './supervisorEffect';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -73,7 +74,9 @@ function rollCourtOutcome(
   minister: Official | undefined,
   mode: 'admin' | 'military' | 'balanced',
   baseGreat = 0.2,
-  baseBad = 0.34
+  baseBad = 0.34,
+  /** v2.3 监军督公素质额外修正（反间/核勋贵专用）；缺省 0，其余调用零漂移 */
+  extraSkillAdj = 0
 ): OutcomeTier {
   const stat =
     mode === 'military'
@@ -84,7 +87,7 @@ function rollCourtOutcome(
   const corrupt = minister?.corruption ?? 35;
 
   // 主官能力优异且清廉可微幅提升上佳概率，贪庸则拖累；中枢均值锚定 ~20% 上佳率
-  const skillAdj = (stat - 73) * 0.0018 - (corrupt - 34) * 0.0014;
+  const skillAdj = (stat - 73) * 0.0018 - (corrupt - 34) * 0.0014 + extraSkillAdj;
   const greatProb = clamp(baseGreat - 0.01 + skillAdj, 0.12, 0.25);
   const badProb = clamp(baseBad - skillAdj * 1.15, 0.24, 0.46);
 
@@ -1440,7 +1443,8 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
     }),
     resolve: (state, rng, choiceId, _daoId, minister) => {
       if (choiceId === 'fund_scheme') {
-        const tier = rollCourtOutcome(rng, minister, 'balanced', 0.21, 0.35);
+        // v2.3 共用监军督公真相源：清正者反间更易建功、贪鄙者更易败事（不改 rng 次数）
+        const tier = rollCourtOutcome(rng, minister, 'balanced', 0.21, 0.35, supervisorProfile(state).counterIntelAdj);
         if (tier === 'great') {
           state.frontiers.beidi.pressure = Math.max(0, state.frontiers.beidi.pressure - 28);
           state.frontiers.xirong.pressure = Math.max(0, state.frontiers.xirong.pressure - 20);
@@ -1956,15 +1960,16 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
           : '【平妥】边军稍得慰勉，士气与勋贵好感略有回升。' };
       }
       if (choiceId === 'probe_nobles') {
-        const tier = rollCourtOutcome(rng, minister, 'admin', 0.2, 0.34);
+        // v2.3 共用监军督公真相源：清正者核勋贵更易得实、贪鄙者更易走漏（不改 rng 次数）
+        const tier = rollCourtOutcome(rng, minister, 'admin', 0.2, 0.34, supervisorProfile(state).counterIntelAdj);
         if (tier === 'great' && frontier) {
           frontier.pressure = Math.max(0, frontier.pressure - 10);
           state.factions.xungui.favor = clamp(state.factions.xungui.favor - 6, 0, 100);
-          return { tier, note: '【上佳】密探查实边镇勋贵冒功之情，朝廷按问数人，边患压力稍缓、勋贵为之敛迹。', chronicle: '遣监军密核边镇勋贵，冒功者见黜，边政一清。', notable: true };
+          return { tier, note: '【上佳】密探查实边镇勋贵冒功之情，朝廷按问数人：边患压力−10、勋贵好感−6，边患稍缓而勋贵敛迹。', chronicle: '遣监军密核边镇勋贵，冒功者见黜，边政一清。', notable: true };
         }
         if (tier === 'bad') {
           state.factions.xungui.favor = clamp(state.factions.xungui.favor - 8, 0, 100);
-          return { tier, note: '【受挫】密探走漏风声，边镇勋贵汹汹质疑朝廷，反生龃龉。' };
+          return { tier, note: '【受挫】密探走漏风声，边镇勋贵汹汹质疑朝廷：勋贵好感−8，反生龃龉。' };
         }
         return { tier, note: '【平妥】暗核未有实据，边镇勋贵略生戒心而止。' };
       }

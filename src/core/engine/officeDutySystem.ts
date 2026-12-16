@@ -5,7 +5,8 @@
  * 只提供纯计算/查询函数，不写状态、不产生文案事件；状态写入交由调用方（simulation/taxSystem/supplyTransfer/imperialIntelligence）。
  * 全部字段按旧档缺省兼容：缺员一律按"废弛"处理，不抛错。
  */
-import { CountyData, GameState } from '../types/game';
+import { CountyData, GameState, Official } from '../types/game';
+import { PREFECTURE_STATIONED_TROOPS } from '../data/prefectureTroops';
 import { effectiveStats } from './officialCapacity';
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -35,14 +36,14 @@ export const OFFICE_DUTY_NOTE: Record<string, string> = {
   hanlin_xueshi: '掌教习宗室与起草制诰，东宫讲读亦出其手。',
   zongzheng_qing: '掌宗室谱牒与禄米；在任可核减虚冒禄米，然宗室有怨；缺员则禄米虚耗。',
   shumishi: '枢密院长官，主持作战议事；主战或持重视朝廷形势，可封驳出师之诏。',
-  shumi_fushi: '佐枢密院议事，无封驳之权；枢密使缺员时权署主议。',
+  shumi_fushi: '佐枢密院议事，掌兵籍核销与军费稽核；吏治高则虚冒稍清、实到兵额稍足，操守差则兵籍虚耗。平时无封驳之权，枢密使缺员时权署主议。',
   shumi_qianshu: '枢密院武职副贰，掌军议方略、兵籍勘核与军械采办稽核，并汇总边情军报（与皇城司主动密探分途）；无统兵权、无封驳权。吏治高则兵籍账清、军械成色足，操守差则采办虚冒。为武官由经略使/京畿防御使升入枢密使的必经台阶。',
   dianqiansi: '掌殿前司直属禁军，每预枢密院战议，常主战说；可校阅操练、与京畿互调兵额，禁军独立出征时由都指挥使统率。',
-  guanfeng_1: '三年一任的地方乡绅代表；在席者按人数为朝廷访察隐田与民情，无行政任免权。',
-  guanfeng_2: '三年一任的地方乡绅代表；在席者按人数为朝廷访察隐田与民情，无行政任免权。',
-  guanfeng_3: '三年一任的地方乡绅代表；在席者按人数为朝廷访察隐田与民情，无行政任免权。',
+  guanfeng_1: '三年一任的地方乡绅代表；左中右只是班次。在席者各护本籍、合访外道田册民情，两席同籍则转查另一席本籍，无行政任免权。',
+  guanfeng_2: '三年一任的地方乡绅代表；左中右只是班次。在席者各护本籍、合访外道田册民情，两席同籍则转查另一席本籍，无行政任免权。',
+  guanfeng_3: '三年一任的地方乡绅代表；左中右只是班次。在席者各护本籍、合访外道田册民情，两席同籍则转查另一席本籍，无行政任免权。',
   bingbi_taijian: '入内内侍省都知，掌内帑奏报与中旨传递；非常朝官，不预外朝铨政。',
-  jianjun_dugong: '监军督公；在任且操守尚可时，边情密报更为的确，贪鄙则反致误报。',
+  jianjun_dugong: '监军督公；在任者操守决定随军监军成色——清正则探报得实、掣肘少、反间核勋贵易建功，贪鄙则掣肘频仍、边报多误、边镇勋贵好感逐季下滑。',
   suwei_taijian: '宿卫太监，掌宫禁宿卫；协理内廷密查，其操守影响探访所得详略。',
   xuncha_zhongshi: '巡察中使，奉旨分道密查；为差遣之首，其操守影响刺探所得详略。',
   chenghuangsi: '提举皇城司，直属皇权，专司密奏查获；不属宦官派系，亦不预外朝政务。',
@@ -55,10 +56,15 @@ const LABEL_DUTY: [string, string][] = [
   ['观察使', '掌一道监察与民情风闻；转运使缺员时与安抚使代署转运。'],
   ['经略使', '边镇主将，武略直接决定野战战力；缺员则边备不修。'],
   ['防御使', '掌本道防务；京畿道防御使常驻在京，得与闻枢密院战议。'],
+  ['知府', '掌一府民政钱粮；督率属县稽核赋税、抚辑流民，吏治高则钱粮清、流民归农，贪惰则钱粮耗、民不安。'],
+  ['知州', '掌一州民政钱粮；督率属县稽核赋税、抚辑流民，吏治高则钱粮清、流民归农，贪惰则钱粮耗、民不安。'],
+  ['兵马钤辖', '掌本府州驻军守备与军纪；武略高则城守坚、本道士气肃，贪惰则军纪废弛。兵籍仍归本道，不另征兵。'],
+  ['兵马都监', '掌本府州驻军守备与军纪；武略高则城守坚、本道士气肃，贪惰则军纪废弛。兵籍仍归本道，不另征兵。'],
+  ['知军', '掌边地军事区守备与军纪；武略高则城守坚、本道士气肃，贪惰则军纪废弛。兵籍仍归本道，不另征兵。'],
   ['知县', '掌一县赋税与治安；贪腐直接漏税，吏治缓图民生，不入朝班。'],
   ['县尉', '掌一县捕盗、治安与弓手操练；武略定巡辑之效，贪腐侵蚀弓手粮饷。'],
-  ['寨主', '边地寨堡武职，兼捕盗与守御，不另设县尉。'],
-  ['堡监押', '边地寨堡武职，兼捕盗与守御，不另设县尉。'],
+  ['寨主', '边地寨堡武职，不另设县尉；武略与操守决定本道寨堡守御加成，缺员则边备无增。'],
+  ['堡监押', '边地寨堡武职，不另设县尉；武略与操守决定本道寨堡守御加成，缺员则边备无增。'],
 ];
 
 /**
@@ -160,8 +166,9 @@ export function guanfengSeatCount(state: GameState): number {
 }
 
 /**
- * 观风参议访察力度（2026-12-10）：席位不变，但各席吏治决定访察县数与隐田下调成效。
+ * 观风参议访察力度（2026-12-10，v2.3 第 6 批扩面）：席位不变，各席吏治决定访察县数与隐田下调成效。
  * 吏治 50 → 权重 1.0（与旧口径一致）；25 → 0.7；75 → 1.3；封顶 1.5。
+ * 访察县数上限由 3 抬到 5；随机掷取仍最多 3 次（不漂移主 RNG），超出部分按隐田排序确定性补足。
  * 纯函数、零 RNG；旧档无实效字段时按 50 计。
  */
 export function guanfengSurveyStrength(state: GameState): { seats: number; weight: number; targetCount: number } {
@@ -172,31 +179,122 @@ export function guanfengSurveyStrength(state: GameState): { seats: number; weigh
   const weight = officials.reduce(
     (sum, off) => sum + clamp(1 + (effectiveStats(off).admin - 50) * 0.012, 0.7, 1.5), 0,
   ) / seats;
-  return { seats, weight, targetCount: Math.min(3, Math.max(0, Math.round(seats * weight))) };
+  return { seats, weight, targetCount: Math.min(5, Math.max(0, Math.round(seats * weight))) };
 }
 
-/** 观风参议单县隐田下调幅度：吏治 50 时仍为旧口径 0.01。 */
+/** 观风参议单县隐田下调幅度：v2.3 基幅由 0.01 抬到 0.015，仍按吏治权重缩放，隐田硬上限 0.55 不变。 */
 export function guanfengHiddenLandDelta(state: GameState): number {
-  return 0.01 * guanfengSurveyStrength(state).weight;
+  return 0.015 * guanfengSurveyStrength(state).weight;
+}
+
+export interface GuanfengSurveyScope {
+  /** 本席本籍：只受保护，不下调 */
+  protectedDaoIds: string[];
+  /** 本季可访察的道（含被同籍两席指向的政敌本籍道） */
+  targetDaoIds: string[];
+  /** 两席同籍时优先查访的少数席本籍道 */
+  focusDaoIds: string[];
+  /** 风闻折开头：明写哪几席、何人主访，不写隐田数值 */
+  rumorLead: string;
+  conflict: boolean;
+}
+
+function daoNameOf(state: GameState, daoId?: string): string {
+  if (!daoId) return '本道';
+  return Object.values(state.daos).find((d) => d.id === daoId)?.name ?? '本道';
+}
+
+function guanfengSeatLabel(officeId?: string | null): string {
+  if (officeId === 'guanfeng_1') return '观风左参议';
+  if (officeId === 'guanfeng_2') return '观风中参议';
+  if (officeId === 'guanfeng_3') return '观风右参议';
+  return '观风参议';
 }
 
 /**
- * 观风参议本季可访察的县（隐田较高者优先）；实际隐田下调与风闻由 simulation 写入。
+ * v2.3 访察分道真相源：本籍只受保护不下调；三席分属三道时合查另外四道。
+ * 两席同籍时保护多数席本籍，少数席的本籍道纳入并优先查访（政敌相攻）；全席同籍则只护该道。
+ * 旧档无 hometownDaoId 时不臆造籍贯，按旧例全国访察。
+ */
+export function guanfengSurveyScope(state: GameState): GuanfengSurveyScope {
+  const allDaoIds = Object.values(state.daos).map((d) => d.id as string);
+  const seats = GUANFENG_IDS
+    .map((id) => ({ id, off: holder(state, id) }))
+    .filter((s): s is { id: typeof GUANFENG_IDS[number]; off: Official } => Boolean(s.off && s.off.status === 'active'));
+  if (!seats.length) {
+    return { protectedDaoIds: [], targetDaoIds: allDaoIds, focusDaoIds: [], rumorLead: '观风参议分访州县', conflict: false };
+  }
+
+  const homeIds = seats
+    .map((s) => s.off.hometownDaoId)
+    .filter((id): id is string => Boolean(id && allDaoIds.includes(id)));
+  const counts = new Map<string, number>();
+  homeIds.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
+  const majorityIds = [...counts.entries()].filter(([, n]) => n >= 2).map(([id]) => id);
+  const focusIds = majorityIds.length
+    ? [...counts.entries()].filter(([id, n]) => n === 1 && !majorityIds.includes(id)).map(([id]) => id)
+    : [];
+  const protectedIds = majorityIds.length ? majorityIds : homeIds;
+  const targetIds = allDaoIds.filter((id) => !protectedIds.includes(id));
+
+  const seatText = seats.map((s) => {
+    const home = s.off.hometownDaoId && allDaoIds.includes(s.off.hometownDaoId)
+      ? daoNameOf(state, s.off.hometownDaoId)
+      : '';
+    return home ? `${guanfengSeatLabel(s.id)}（${home}人）` : guanfengSeatLabel(s.id);
+  }).join('、');
+  const rumorLead = focusIds.length
+    ? `${seatText}中同籍两席先向${focusIds.map((id) => daoNameOf(state, id)).join('、')}本籍发难`
+    : protectedIds.length
+      ? `${seatText}合访外道`
+      : `${seatText}分访州县`;
+
+  return {
+    protectedDaoIds: protectedIds,
+    targetDaoIds: targetIds,
+    focusDaoIds: focusIds,
+    rumorLead,
+    conflict: focusIds.length > 0,
+  };
+}
+
+/**
+ * 观风参议本季可访察的县：按来源道过滤，本籍受保护；两席同籍时政敌本籍优先。
+ * v2.3：军寨也是军管田亩，纳入访察；主 RNG 掷取仍最多 3 次，超出按优先级与田册情形确定性补足。
  */
 export function guanfengSurveyTargets(state: GameState, pick: <T>(arr: T[]) => T): CountyData[] {
   const { targetCount } = guanfengSurveyStrength(state);
   if (targetCount <= 0) return [];
+  const scope = guanfengSurveyScope(state);
+  const focusRank = new Map(scope.focusDaoIds.map((id, idx) => [id, idx]));
   const pool = Object.values(state.counties)
-    .filter((c) => !c.isFrontierFort && (c.hiddenLandRate ?? 0.12) > 0.03)
-    .sort((a, b) => (b.hiddenLandRate ?? 0) - (a.hiddenLandRate ?? 0));
+    .filter((c) => scope.targetDaoIds.includes(c.daoId as string))
+    .filter((c) => (c.hiddenLandRate ?? 0.12) > 0.03)
+    .sort((a, b) => {
+      const rankA = focusRank.get(a.daoId as string);
+      const rankB = focusRank.get(b.daoId as string);
+      if (rankA !== undefined || rankB !== undefined) {
+        if (rankA === undefined) return 1;
+        if (rankB === undefined) return -1;
+        if (rankA !== rankB) return rankA - rankB;
+      }
+      return (b.hiddenLandRate ?? 0) - (a.hiddenLandRate ?? 0);
+    });
   if (!pool.length) return [];
   const chosen: CountyData[] = [];
-  for (let i = 0; i < targetCount && pool.length; i++) {
-    // 在隐田最高者中取一人，避免每次都是同一县
+  // v2.3：随机掷取次数保持旧版上限 3（主 RNG 零漂移）；超出部分按优先级确定性补足。
+  const randomCount = Math.min(3, targetCount);
+  for (let i = 0; i < randomCount && pool.length; i++) {
+    // 在优先级最高者中取一人，避免每次都是同一县
     const top = pool.slice(0, Math.min(4, pool.length));
     const c = pick(top);
     chosen.push(c);
     pool.splice(pool.indexOf(c), 1);
+  }
+  for (let i = chosen.length; i < targetCount && pool.length; i++) {
+    const c = pool[0];
+    chosen.push(c);
+    pool.splice(0, 1);
   }
   return chosen;
 }
@@ -219,12 +317,16 @@ export function eunuchIntelBonus(state: GameState, kind: 'frontier' | 'investiga
 }
 
 /** 宗正寺卿对宗室禄米的核减与宗室怨望：核减得力则省银而招怨，缺员/贪腐则虚耗而见好。 */
-export function royalStipendEffect(state: GameState): { factor: number; favorDelta: number } {
+export function royalStipendEffect(state: GameState): { factor: number; favorDelta: number; note: string } {
   const off = holder(state, 'zongzheng_qing');
   if (!off || off.status !== 'active' || off.corruption >= 55) {
-    return { factor: 1.06, favorDelta: 1 };
+    return { factor: 1.06, favorDelta: 1, note: '' };
   }
-  return { factor: clamp(1.06 - off.admin * 0.0015, 0.9, 1.02), favorDelta: -1 };
+  return {
+    factor: clamp(1.06 - off.admin * 0.002, 0.88, 1.04),
+    favorDelta: -1,
+    note: off.admin >= 70 ? '宗正寺卿核减虚冒禄米有方，宗室稍怨' : '宗正寺卿核减虚冒禄米，宗室怨望',
+  };
 }
 
 // ==================== E：中枢统筹与机要办事系数（v2.2）====================
@@ -360,4 +462,201 @@ export function qianshuArmoryAuditFactor(state: GameState): number {
   if (!off || off.status !== 'active') return 1;
   const s = effectiveStats(off);
   return clamp(1 + (s.admin - 50) * 0.0008 - Math.max(0, s.corruption - 45) * 0.0012, 0.96, 1.04);
+}
+
+// ==================== E2：同知枢密院事与三公坐议（v2.3 第 4–5 批）====================
+// 约定（用户 2026-12-16 拍板「做实官职、不减官职」第 4–7 批）：
+// 1. 同知管兵籍核销与军费稽核（佥书管军械采办，两者分工不重叠）；三公只影响朝议风向，不预行政任免。
+// 2. 全部确定性纯函数、零 RNG、零状态写入；不新增 GameState 字段，旧档只读现有槽位。
+// 3. 玩家侧只返回中文定性 note，不暴露概率、公式与内部 officeId。
+
+export interface ShumiFushiAuditEffect {
+  /** 议事三档实际出兵的核销系数（0.97~1.03）；玩家亲定人数不折 */
+  troopRoll: number;
+  /** 并入口径的每季军费核销减免（0~1） */
+  supplyRelief: number;
+  note: string;
+}
+
+/**
+ * 同知枢密院事：兵籍核销与军费稽核。吏治高则虚冒稍清、实到兵额稍足；
+ * 操守差则兵籍虚耗、实到稍减。缺员按中性返回，旧档零漂移。
+ */
+export function shumiFushiAuditFactor(state: GameState): ShumiFushiAuditEffect {
+  const off = holder(state, 'shumi_fushi');
+  if (!off || off.status !== 'active') return { troopRoll: 1, supplyRelief: 0, note: '' };
+  const s = effectiveStats(off);
+  const troopRoll = clamp(
+    1 + (s.admin - 50) * 0.0012 - Math.max(0, s.corruption - 45) * 0.0012, 0.97, 1.03,
+  );
+  const supplyRelief = s.admin >= 65 && s.corruption < 55 ? 1 : 0;
+  const note = troopRoll > 1.005
+    ? `同知枢密院事${off.name}核销兵籍、军费稍清，虚冒渐少`
+    : troopRoll < 0.995
+      ? `同知枢密院事${off.name}稽核不力，兵籍军费多所虚耗`
+      : '';
+  return { troopRoll, supplyRelief, note };
+}
+
+export interface SanshiCounselEffect {
+  /** 季末朝议观望衰减修正（-1 迟滞 / 0 如常 / +1 回稳更快） */
+  stabilizeDelta: number;
+  note: string;
+}
+
+/**
+ * 三公坐议：在册未起复者按声望与忠诚给季末朝议观望衰减修正。
+ * 高声望忠诚者坐镇议风、观望速释；贪鄙低声望者迟滞。只影响朝议风向，
+ * 不改廷议席权重与属性立场、不碰荣养/起复损益、不新增奏折。
+ */
+export function sanshiCounselEffect(state: GameState): SanshiCounselEffect {
+  const records = (state.sanshi ?? []).filter((r) => !r.restoredTurn);
+  if (!records.length) return { stabilizeDelta: 0, note: '' };
+  let sum = 0;
+  let count = 0;
+  let virtuous = 0;
+  let flawed = 0;
+  for (const rec of records) {
+    const off = state.officials[rec.officialId];
+    if (!off) continue;
+    const prestige = effectiveStats(off).prestige;
+    const loyalty = off.loyalty ?? 50;
+    const corruption = off.corruption ?? 0;
+    const delta = prestige >= 68 && loyalty >= 60 && corruption < 50 ? 1
+      : corruption >= 60 || prestige < 40 || loyalty < 40 ? -1 : 0;
+    sum += delta;
+    count += 1;
+    if (delta > 0) virtuous += 1;
+    if (delta < 0) flawed += 1;
+  }
+  if (!count) return { stabilizeDelta: 0, note: '' };
+  const stabilizeDelta = clamp(Math.round(sum / count), -1, 1);
+  const note = stabilizeDelta > 0 ? `${virtuous}位三公坐议持重，朝议观望渐释`
+    : stabilizeDelta < 0 ? `${flawed}位三公声望不孚，朝议观望难平` : '';
+  return { stabilizeDelta, note };
+}
+
+/** 某官员是否在册三公且未起复：供卷宗判定是否显示坐议说明。 */
+export function isSanshiIncumbent(state: GameState, officialId?: string | null): boolean {
+  if (!officialId) return false;
+  return (state.sanshi ?? []).some((r) => r.officialId === officialId && !r.restoredTurn);
+}
+
+// ==================== F：府州与寨堡守御实职（v2.3）====================
+// 约定（用户 2026-12-16 拍板「做实官职、不减官职」第 1–3 批）：
+// 1. 只补「府州统筹 / 府州守备 / 边寨守御」这一层，不覆盖知县税课、县尉巡辑、
+//    道级经略/防御与长城可达的既有口径；兵籍仍归道，府州武职不另征兵。
+// 2. 全部确定性纯函数、零 RNG、零状态写入；不新增 GameState 字段，旧档只读现有槽位。
+// 3. 玩家侧只返回中文定性 note，不暴露概率、公式与内部 officeId。
+
+/** 取地方槽位在任者：与中央 holder 分开查 localOffices，且要求 active。 */
+function localHolder(state: GameState, officeId?: string | null) {
+  if (!officeId) return undefined;
+  const hid = state.localOffices[officeId]?.holderId;
+  const off = hid ? state.officials[hid] : undefined;
+  return off && off.status === 'active' ? off : undefined;
+}
+
+export interface PrefectureCivilEffect {
+  /** 辖县田赋与商税统筹系数（0.94~1.06） */
+  taxFactor: number;
+  /** 辖县流民抚辑：+1 良吏多消化，-1 贪惰多流亡，0 如常 */
+  refugeeRelief: number;
+  note: string;
+}
+
+/**
+ * 知府 / 知州：统筹辖县钱粮稽核与流民抚辑。
+ * 边地「军」不设文官（governorOfficeId 为 null），按制度中性返回 1，不误判为缺员。
+ */
+export function prefectureCivilEffect(state: GameState, pfId: string): PrefectureCivilEffect {
+  const pf = state.prefectures[pfId];
+  if (!pf || !pf.governorOfficeId) return { taxFactor: 1, refugeeRelief: 0, note: '' };
+  const off = localHolder(state, pf.governorOfficeId);
+  if (!off) {
+    return { taxFactor: 0.97, refugeeRelief: -1, note: `${pf.name}知府缺员，属县钱粮失于稽核、流民抚辑无人` };
+  }
+  const s = effectiveStats(off);
+  const taxFactor = clamp(1 + (s.admin - 50) * 0.0024 - Math.max(0, s.corruption - 45) * 0.0012, 0.94, 1.06);
+  const refugeeRelief = s.admin >= 65 && s.corruption < 55 ? 1
+    : s.corruption >= 65 || s.admin < 35 ? -1 : 0;
+  const note = refugeeRelief > 0
+    ? `${pf.name}知府${off.name}督率得力，属县钱粮清、流民渐归`
+    : refugeeRelief < 0
+      ? `${pf.name}知府${off.name}贪惰，属县钱粮耗、流民失抚`
+      : '';
+  return { taxFactor, refugeeRelief, note };
+}
+
+export interface PrefectureMilitaryEffect {
+  /** 本府州守备系数（0.94~1.06） */
+  defenseFactor: number;
+  /** 军纪对本道士气的季末修正（-1/0/+1） */
+  moraleDelta: number;
+  note: string;
+}
+
+/** 钤辖 / 都监 / 知军：本府州守备与军纪；缺员按废弛处理。 */
+export function prefectureMilitaryEffect(state: GameState, pfId: string): PrefectureMilitaryEffect {
+  const pf = state.prefectures[pfId];
+  if (!pf || !pf.militaryOfficeId) return { defenseFactor: 1, moraleDelta: 0, note: '' };
+  const off = localHolder(state, pf.militaryOfficeId);
+  if (!off) {
+    return { defenseFactor: 0.97, moraleDelta: -1, note: `${pf.name}武职缺员，城守无人、军纪渐弛` };
+  }
+  const s = effectiveStats(off);
+  const defenseFactor = clamp(1 + (s.military - 50) * 0.0022 - Math.max(0, s.corruption - 45) * 0.0012, 0.94, 1.06);
+  const moraleDelta = s.military >= 65 && s.corruption < 55 ? 1
+    : s.corruption >= 65 || s.military < 35 ? -1 : 0;
+  const note = moraleDelta > 0
+    ? `${pf.name}${off.name}训练有方，城守坚、军纪肃`
+    : moraleDelta < 0 ? `${pf.name}${off.name}贪惰废弛，城守薄、军纪坏` : '';
+  return { defenseFactor, moraleDelta, note };
+}
+
+/** 道级府州武职汇总：按各府分防兵额加权，只在外层乘一次，不逐府叠加。 */
+export function prefectureMilitaryDaoFactor(state: GameState, daoId: string): {
+  factor: number; moraleDelta: number; note: string;
+} {
+  const pfs = Object.values(state.prefectures).filter((pf) => pf.daoId === daoId && pf.militaryOfficeId);
+  if (!pfs.length) return { factor: 1, moraleDelta: 0, note: '' };
+  let weightSum = 0;
+  let factorSum = 0;
+  let moraleSum = 0;
+  let weakCount = 0;
+  for (const pf of pfs) {
+    const weight = Math.max(1, PREFECTURE_STATIONED_TROOPS[pf.id] ?? pf.stationedTroops ?? 1);
+    const fx = prefectureMilitaryEffect(state, pf.id);
+    weightSum += weight;
+    factorSum += fx.defenseFactor * weight;
+    moraleSum += fx.moraleDelta * weight;
+    if (fx.moraleDelta < 0) weakCount += 1;
+  }
+  const factor = clamp(factorSum / weightSum, 0.94, 1.06);
+  const moraleDelta = clamp(Math.round(moraleSum / weightSum), -1, 1);
+  const note = moraleDelta > 0 ? '本道府州武职训练有方，守备增色'
+    : moraleDelta < 0 ? `本道${weakCount}处府州武职废弛，军心稍懈` : '';
+  return { factor, moraleDelta, note };
+}
+
+/**
+ * 寨主 / 堡监押：本道边寨堡在任者武略与操守的守御加成（−2～+3）。
+ * 县级主官不在 officials 字典时按平铺字段算；在任实体缺失者不计加成，也不额外惩罚。
+ */
+export function fortWardenDaoBonus(state: GameState, daoId: string): number {
+  const forts = Object.values(state.counties).filter(
+    (c) => c.isFrontierFort && c.daoId === daoId && c.magistrateName,
+  );
+  if (!forts.length) return 0;
+  let sum = 0;
+  let count = 0;
+  for (const c of forts) {
+    const oid = c.magistrateOfficialId ?? c.magistrateId;
+    const off = oid ? state.officials[oid] : undefined;
+    if (!off || off.status !== 'active') continue;
+    const s = effectiveStats(off);
+    sum += clamp((s.military - 50) * 0.06 - Math.max(0, s.corruption - 55) * 0.04, -2, 3);
+    count += 1;
+  }
+  return count ? clamp(sum / count, -2, 3) : 0;
 }

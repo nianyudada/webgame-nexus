@@ -104,11 +104,23 @@ import {
   applyPopulationLoss, breedFrontierPopulation, snapshotYearlyPopulation,
 } from './frontierPopulationSystem';
 import {
+  reclaimWarFallow, warFallowReclaimFactor, warFallowTaxFactor,
+} from './warFallowSystem';
+import {
   applyTerritoryNaming,
   buildNewTerritoryOfficialMemorial,
   buildTerritoryNamingMemorial,
   generateTerritoryNameCandidates,
 } from './territoryNamingSystem';
+import {
+  applyNewTerritoryGrace,
+  buildNewTerritoryGraceMemorial,
+  isNewTerritoryCounty,
+  isNewTerritoryInGrace,
+  newTerritoryGraceEndNote,
+  newTerritoryGraceUpkeep,
+  resolveAnnexDaoId,
+} from './newTerritorySystem';
 import {
   adjustScholarMood, cultureProjectPlan, getRitualPolicy, recordCultureDeed,
   ritualMoodDelta, scholarMoodCommonerBias, scholarMoodLoyaltyDrift, scholarMoodLabel, wenhuaOfficeFactor,
@@ -458,9 +470,13 @@ import {
 } from './ministrySystem';
 import {
   magistrateTaxFactor, anfuAdminFactor, marshalPatrolFactor, marshalCorruptionLeak,
-  guanfengSurveyTargets, guanfengHiddenLandDelta, royalStipendEffect,
-  observerIntelFactor,
+  guanfengSurveyTargets, guanfengSurveyScope, guanfengHiddenLandDelta, royalStipendEffect,
+  observerIntelFactor, prefectureCivilEffect, prefectureMilitaryDaoFactor,
+  shumiFushiAuditFactor, sanshiCounselEffect,
 } from './officeDutySystem';
+import {
+  supervisorProfile, fieldSupervisorBenefits, chastenedSupplyRelief,
+} from './supervisorEffect';
 
 /**
  * 皇帝亲生子女在世人数上限（不含远支宗室与外戚）。
@@ -3141,13 +3157,13 @@ function resolveMemorialCore(
         break;
       case 'reprimand':
         eunuchFavorDelta = -3;
-        note = `帝申斥${supName}恪守本分、勿挠军权。将帅稍慰，中使敛迹。`;
+        note = `帝申斥${supName}恪守本分、勿挠军权。将帅稍慰，中使敛迹，军需稽核复常（本战役补给损耗再减）。`;
         break;
       case 'replace':
         eunuchFavorDelta = -5;
         // 白名单：取消宦官差遣
         noteEunuchSuppression(state, 'revoke_dispatch');
-        note = `帝命另派妥员替换${supName}。前线将帅感悦，内廷微有不快。`;
+        note = `帝命另派妥员替换${supName}。前线将帅感悦、将帅不复相挠，内廷微有不快。`;
         break;
       case 'punish':
         eunuchFavorDelta = -10;
@@ -3168,10 +3184,15 @@ function resolveMemorialCore(
     }
     adjustFavor(state, 'eunuch', eunuchFavorDelta);
     state.factions.xungui.favor = clamp(state.factions.xungui.favor + xunguiFavorDelta, 0, 100);
-    if (choiceId === 'replace' || choiceId === 'punish' || choiceId === 'execute') {
-      // 监军更替/受 punish 后，本战役不再越权；进度回复部分
+    if (choiceId === 'reprimand' || choiceId === 'replace' || choiceId === 'punish' || choiceId === 'execute') {
+      // v2.3 裁决后果落地：申斥/换人后中使收敛（本战役补给损耗再减、进度部分回复）；
+      // 换人/严惩/处死则连将帅不和一并消解，让五选一有机制差异而非只动好感数字。
       const cmp = state.campaigns.find((c) => c.commanderId === genId && c.eunuchInterfered);
-      if (cmp) cmp.progressScore = clamp(cmp.progressScore + 6, 0, 100);
+      if (cmp) {
+        if (choiceId === 'reprimand' || choiceId === 'replace') cmp.supervisorChastened = true;
+        if (choiceId === 'replace' || choiceId === 'punish' || choiceId === 'execute') cmp.commanderMismatch = false;
+        cmp.progressScore = clamp(cmp.progressScore + 6, 0, 100);
+      }
     }
     mem.resolved = true;
     mem.resolutionNote = note;
@@ -3439,14 +3460,16 @@ function resolveMemorialCore(
       state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 7, 0, 100);
       state.factions.haoqiang.favor = clamp(state.factions.haoqiang.favor - 10, 0, 100);
       Object.values(state.counties).forEach((c) => {
-        if (!c.isFrontierFort) c.hiddenLandRate = clamp(c.hiddenLandRate - 0.02, 0.02, 0.55);
+        // v2.3：军寨也是军管田亩，清丈一并入册；普通税粮/商税仍按军管旧例不另征。
+        c.hiddenLandRate = clamp(c.hiddenLandRate - 0.02, 0.02, 0.55);
       });
       state.legacy.landSurveySuccesses += 1;
       mem.resolutionNote = '坚持清丈国计，天下隐田稍敛，豪强怨望。';
     } else {
       state.factions.haoqiang.eventModifier -= 8;
       Object.values(state.counties).forEach((c) => {
-        if (!c.isFrontierFort) c.hiddenLandRate = clamp(c.hiddenLandRate - 0.03, 0.02, 0.55);
+        // v2.3：同上，中旨强推清丈亦覆盖军寨田册。
+        c.hiddenLandRate = clamp(c.hiddenLandRate - 0.03, 0.02, 0.55);
       });
       state.legacy.landSurveySuccesses += 1;
       mem.resolutionNote = '以中旨严饬豪强，清丈强推，然留违制之柄。';
@@ -3768,7 +3791,7 @@ function resolveMemorialCore(
   } else if (mem.kind === 'campaign_settlement' && mem.zoneId) {
     const zone = state.frontierZones[mem.zoneId];
     if (zone) {
-      applyCampaignOutcome(state, zone, choiceId, rng);
+      applyCampaignOutcome(state, zone, choiceId, rng, mem.newTerritoryStrategy);
     }
     mem.resolved = true;
     mem.resolutionNote = `已裁定${zone?.name ?? '边疆'}战后区划处置。`;
@@ -3790,7 +3813,7 @@ function resolveMemorialCore(
     const chosenName = (mem.namingCandidates ?? [])[idx] ?? choiceId;
     const effects = mem.territoryNameEffects?.[idx];
     if (zone && idx >= 0) {
-      const result = applyTerritoryNaming(state, zone, chosenName, rng);
+      const result = applyTerritoryNaming(state, zone, chosenName, rng, mem.newTerritoryStrategy);
       // 赐名取向的政治效果：新县民心、异族仇恨、朝臣派系好感
       if (result && effects) {
         const county = state.counties[result.countyId];
@@ -3809,7 +3832,16 @@ function resolveMemorialCore(
         const officialsMem = buildNewTerritoryOfficialMemorial(state, zone, pfId, chosenName, rng);
         if (officialsMem) state.memorials.unshift(officialsMem);
       }
-      state.toastMessage = `已钦定新附之地名"${chosenName}"，吏部铨官折已上。`;
+      // v2.3：善后折由主帅续奏，玩家钦定休养 1/2/3 年；旧档已建县而未定年数也会补出。
+      if (result && !state.memorials.some((m) => m.kind === 'new_territory_grace' && m.zoneId === zone.id)) {
+        const county = state.counties[result.countyId];
+        if (county && !county.newTerritoryGraceYears) {
+          state.memorials.unshift(buildNewTerritoryGraceMemorial(
+            state, zone, result.countyId, state.prefectures[result.pfId]?.name ?? chosenName
+          ));
+        }
+      }
+      state.toastMessage = `已钦定新附之地名"${chosenName}"，吏部铨官折与善后折已上。`;
     } else {
       mem.resolutionNote = '所拟之名与折上候选不符，未予施行。';
     }
@@ -3847,6 +3879,21 @@ function resolveMemorialCore(
     }
     mem.resolved = true;
     calculateAllFactionPowers(state);
+    return state;
+  } else if (mem.kind === 'new_territory_grace' && mem.newCountyId) {
+    // 新附善后：玩家钦定休养年数；期内免税不入考课，国库供军饷俸禄口粮。
+    const years = /^grace_([123])$/.exec(choiceId)?.[1] as '1' | '2' | '3' | undefined;
+    const county = state.counties[mem.newCountyId];
+    if (years && county && isNewTerritoryCounty(state, county)) {
+      const graceYears = Number(years) as 1 | 2 | 3;
+      mem.resolutionNote = applyNewTerritoryGrace(state, mem.newCountyId, graceYears);
+      addChronicle(state, '政事', mem.resolutionNote, true);
+      state.toastMessage = `新附之地善后已定：休养生息${years}年。`;
+    } else {
+      mem.resolutionNote = '所奏善后之年数与折上候选不符，未予施行。';
+      state.toastMessage = mem.resolutionNote;
+    }
+    mem.resolved = true;
     return state;
   } else if (mem.kind === 'court_event' && (mem.eventTemplateId ?? '').startsWith('keju_fraud_')) {
     // 科场舞弊风闻折：复用严查/复试/掩盖处置链
@@ -4090,7 +4137,8 @@ function resolveMemorialCore(
       const newFactor = 1 + nextRatio * 0.55;
       if (deltaRatio !== 0) {
         Object.values(state.counties).forEach((c) => {
-          if (c.daoId === dao.id && !c.isFrontierFort) {
+          if (c.daoId === dao.id) {
+            // v2.3：军寨有田可屯，纳入本道税基扩缩；商税与流民等民政链仍排除军寨。
             // 先除旧屯田乘数、再乘新乘数：非屯田的税基变动原样保留
             c.taxBase = Math.max(1, Math.round((c.taxBase / oldFactor) * newFactor));
             c.hiddenLandRate = clamp(c.hiddenLandRate + appliedRatio * 0.08 - nextRatio * 0.08, 0.02, 0.55);
@@ -4780,9 +4828,15 @@ const DUTY_KIND_LABEL: Record<string, string> = {
   routine_ministry: '六部奏报', court_event: '朝政议事',
 };
 
-function applyCampaignOutcome(state: GameState, zone: GameState['frontierZones'][string], choiceId: string, rng: SeededRng): void {
+function applyCampaignOutcome(
+  state: GameState,
+  zone: GameState['frontierZones'][string],
+  choiceId: string,
+  rng: SeededRng,
+  strategy?: '强攻' | '长围'
+): void {
   const frontier = state.frontiers[zone.factionId];
-  const dao = state.daos[zone.linkedDaoId];
+  const dao = state.daos[resolveAnnexDaoId(zone)];
   const used = collectUsedNames(state);
 
   // 人口损耗：击溃削丁口、劫掠轻损；占领该部人口大减，王庭/盟城陷落另有全族斩首效应
@@ -4808,8 +4862,11 @@ function applyCampaignOutcome(state: GameState, zone: GameState['frontierZones']
   if (zone.factionId === 'nanman') {
     // 南蛮只有一条路：改土归流（或仅击溃招抚）
     if (choiceId === 'gaituguiliu') {
-      // 2026-12-09：与镇抚折编户共用同一函数，计数也只在此处记一次
+      // 2026-12-09：与镇抚折编户共用同一函数；v2.3 拓地计数在此处只记一次，
+      // 不再由 applyPostWarSettlement 重复累加（镇抚折路径不计拓地，沿用旧例）。
       gaituguiliuZone(state, zone);
+      state.legacy.territoriesExpanded += 1;
+      state.legacy.territoriesAnnexed = (state.legacy.territoriesAnnexed ?? 0) + 1;
     } else {
       zone.status = 'pacified';
       frontier.threatLevel = Math.max(1, frontier.threatLevel - 1) as 1 | 2 | 3 | 4 | 5;
@@ -4856,8 +4913,7 @@ function applyCampaignOutcome(state: GameState, zone: GameState['frontierZones']
     frontier.threatLevel = Math.max(1, frontier.threatLevel - drop) as 1 | 2 | 3 | 4 | 5;
     frontier.pressure = 5;
     dao.troops += 4000; // 未赐名前先以征讨军留守
-    state.legacy.territoriesExpanded += 1;
-    state.legacy.territoriesAnnexed = (state.legacy.territoriesAnnexed ?? 0) + 1;
+    // v2.3：裁定阶段只标 pendingNaming；拓地/实土计数移到赐名建置完成时记一次（见 applyTerritoryNaming）。
     state.legacy.notableAchievements.push(`${state.emperor.eraName}${formatYear(state.year)}犁庭扫穴破${zone.name}，地入版图，待陛下赐名`);
     addChronicle(state, '军务', `犁庭扫穴攻克${zone.name}，废其旧政。主帅奏请：新得一州之地，伏请陛下赐名以垂永久。`, true);
 
@@ -4867,7 +4923,7 @@ function applyCampaignOutcome(state: GameState, zone: GameState['frontierZones']
       const commanderName = state.officials[state.centralOffices.shumishi?.holderId ?? '']?.name
         ?? state.officials[dao.expeditionOfficeId ? state.localOffices[dao.expeditionOfficeId]?.holderId ?? '' : '']?.name
         ?? '征讨主帅';
-      state.memorials.unshift(buildTerritoryNamingMemorial(state, zone, commanderName, candidates));
+      state.memorials.unshift(buildTerritoryNamingMemorial(state, zone, commanderName, candidates, strategy));
     }
   }
 
@@ -5102,7 +5158,8 @@ export function launchCampaign(
   includeEunuchSupervisor: boolean,
   prepaid = false,
   armySource: 'dao' | 'guard' = 'dao',
-  purpose: 'punitive' | 'conquest' = 'conquest'
+  purpose: 'punitive' | 'conquest' = 'conquest',
+  siegeStrategy?: '强攻' | '长围'
 ): GameState {
   const state = cloneState(prevState);
   const zone = state.frontierZones[zoneId];
@@ -5154,7 +5211,14 @@ export function launchCampaign(
     return state;
   }
   const rng = new SeededRng(state.rngSeed);
-  const totalSeasons = rng.int(zone.minSeasons, zone.maxSeasons);
+  // v2.3：作战方式决定战期——rng.int 仍按原次数原区间抽一次 base，之后按方略确定性微调（主 RNG 零漂移）：
+  // 强攻 −1 季（下限 1），长围 +2 季（上限 maxSeasons+2），野战为正保持 base。
+  const baseTotalSeasons = rng.int(zone.minSeasons, zone.maxSeasons);
+  const totalSeasons = siegeStrategy === '强攻'
+    ? Math.max(1, baseTotalSeasons - 1)
+    : siegeStrategy === '长围'
+      ? Math.min(zone.maxSeasons + 2, baseTotalSeasons + 2)
+      : baseTotalSeasons;
 
   // 2026-12-07：战后军报台账初始化。prepaid（枢密议事）时开拔费与规模银粮由 decideWarCouncilAction 回填，避免重复计入。
   const ledgerOpeningSilver = prepaid ? 0 : baseLaunchSilver;
@@ -5176,6 +5240,7 @@ export function launchCampaign(
     supplyHealth: zone.seasonalType === 'summer_camp' && state.season === '夏' ? 58 : 88,
     progressScore: 50,
     extraSupplyCostPerSeason: extraPerSeason,
+    siegeStrategy,
     warLedger: {
       committedTroops: 0,
       silverSpent: ledgerOpeningSilver,
@@ -5185,7 +5250,7 @@ export function launchCampaign(
     },
     prefectureId: isRecovery ? zoneId.slice('recover_'.length) : undefined,
     logs: [
-      `${state.emperor.eraName}${formatYear(state.year)}${state.season}，${guard ? `陛下亲命殿前司都指挥使${commander.name}率直属禁军（${guard.troops.toLocaleString()}人）` : `枢密院签发调令，命${commander.name}率${dao.name}${dao.armyType}`}出征${zone.name}，预计跨战 ${totalSeasons} 季。${includeEunuchSupervisor ? '（随军派遣宦官监军）' : '（未派监军，勋贵用命但耳目受限）'}`,
+      `${state.emperor.eraName}${formatYear(state.year)}${state.season}，${guard ? `陛下亲命殿前司都指挥使${commander.name}率直属禁军（${guard.troops.toLocaleString()}人）` : `枢密院签发调令，命${commander.name}率${dao.name}${dao.armyType}`}出征${zone.name}，以${siegeStrategy === '强攻' ? '强攻' : siegeStrategy === '长围' ? '长围' : '野战'}之策，预计跨战 ${totalSeasons} 季。${includeEunuchSupervisor ? '（随军派遣宦官监军）' : '（未派监军，勋贵用命但耳目受限）'}`,
     ],
   };
 
@@ -7052,6 +7117,11 @@ export function advanceSeason(prevState: GameState): GameState {
   (Object.keys(state.daos) as DaoId[]).forEach((did) => {
     observerFactorByDao[did] = observerIntelFactor(state, did).factor;
   });
+  // v2.3：府州知府/知州统筹系数按府缓存；纯函数零 RNG，「军」不设文官返回中性。
+  const prefCivilByPf: Partial<Record<string, ReturnType<typeof prefectureCivilEffect>>> = {};
+  Object.keys(state.prefectures).forEach((pid) => {
+    prefCivilByPf[pid] = prefectureCivilEffect(state, pid);
+  });
 
   Object.values(state.counties).forEach((c) => {
     // V1.4：失守州府所属县不复向朝廷缴税/出丁，流民照常累积
@@ -7068,12 +7138,24 @@ export function advanceSeason(prevState: GameState): GameState {
     maybeFlareCountyCases(state, c);
 
     // 改土归流怨恨衰减与叛乱风险
+    // v2.3：新附休养年数越多，反叛触发门槛与概率越低；沿用原有单次 rng.chance 调用骨架，不新增掷取。
+    const inGrace = isNewTerritoryInGrace(state, c);
+    const graceYears = inGrace ? (c.newTerritoryGraceYears ?? 1) : 0;
+    const unrestThreshold = graceYears ? Math.max(35, 60 - graceYears * 8) : 60;
+    const unrestChance = graceYears ? Math.max(0.04, 0.22 - graceYears * 0.06) : 0.22;
     if (c.manUnrest && c.manUnrest > 0) {
-      c.manUnrest = Math.max(0, c.manUnrest - 7);
-      if (c.manUnrest > 60 && rng.chance(0.22)) {
+      c.manUnrest = Math.max(0, c.manUnrest - (inGrace ? 9 : 7));
+      if (c.manUnrest > unrestThreshold && rng.chance(unrestChance)) {
         state.frontiers.nanman.pressure = clamp(state.frontiers.nanman.pressure + 12, 0, 100);
         addRumor(state, '边塞急递', `${c.name}改土归流未久，峒民怨恨尚深，山林屡有骚动。`, 'haoqiang');
       }
+    }
+
+    // v2.3：休养期新县缓征田赋商税、不记积欠、不入考课；只做定性安辑，不扩大税基。
+    if (inGrace) {
+      c.morale = clamp(c.morale + 1, 0, 100);
+      c.security = clamp(c.security + 1, 0, 100);
+      return;
     }
 
     if (!c.isFrontierFort) {
@@ -7086,11 +7168,13 @@ export function advanceSeason(prevState: GameState): GameState {
         const leak = marshalCorruptionLeak(c);
         // 县尉巡辑独立于知县良劣生效：武略高则治安自增，贪腐侵蚀弓手粮饷
         if (secGain > 0 && c.security < 88) c.security = clamp(c.security + secGain, 10, 100);
+        // v2.3：府州知府/知州的抚辑成效叠加在本县良吏/贪庸判定之上，封顶仍为 ±1、保底 20 不变
+        const civilRelief = prefCivilByPf[c.prefectureId]?.refugeeRelief ?? 0;
         if (c.vacantSeasons === 0 && c.magistrateAdmin >= 56 && c.magistrateCorruption < 54) {
           if (c.morale < 86) c.morale = clamp(c.morale + 1, 5, 100);
           if (c.refugees > 20) {
             // 2026-12-10：流民规模上调后，良吏消化力度同比下调、保底抬到 20，避免流民被迅速吃光导致募兵无源
-            c.refugees = Math.max(20, c.refugees - Math.round(4 + (c.magistrateAdmin - 50) * 0.2));
+            c.refugees = Math.max(20, c.refugees - Math.round(4 + (c.magistrateAdmin - 50) * 0.2) - Math.max(0, civilRelief));
           }
         } else if (c.vacantSeasons >= 2 || c.magistrateCorruption >= 62) {
           c.morale = clamp(c.morale - 1, 5, 100);
@@ -7104,7 +7188,7 @@ export function advanceSeason(prevState: GameState): GameState {
             haoqiangUnrestSource(state),
             countyAttachmentUnrestSource(state, c),
             localCaseBacklogUnrestSource(c),
-          )) * observerF));
+          )) * observerF)) + Math.max(0, -civilRelief);
         }
         if (leak > 0) {
           c.security = clamp(c.security - 1, 10, 100);
@@ -7118,7 +7202,8 @@ export function advanceSeason(prevState: GameState): GameState {
       // 理论额按"田亩出力 + 人丁出力"合成，再乘隐田/隐丁折损；清丈与编审直接抬高real税基。
       const registeredPop = c.registeredPop ?? Math.round(c.taxBase * 12);
       const hiddenPopRate = c.hiddenPopRate ?? 0.12;
-      const landYield = c.taxBase * 23;
+      // v2.3：抛荒之田当年不计田赋，随复垦渐复；荒芜率由 warFallowSystem 真相源维护。
+      const landYield = c.taxBase * 23 * warFallowTaxFactor(c);
       // 2026-12-10 方案B：普通县在册丁 ×8 后丁税系数按比例降至 0.07，逐县丁税精确不变；
       // 寨/堡为纯军事据点、人丁未放大，仍用 0.56。可加性公式，仅改系数不影响清丈/编审的增量口径。
       const pollCoef = c.isFrontierFort ? 0.56 : 0.07;
@@ -7128,6 +7213,13 @@ export function advanceSeason(prevState: GameState): GameState {
       // - 田亩：非边境、无灾荒、民心尚可之县每年自然垦辟 +0.5%；边境道不自然增长。
       // - 人丁：基础 +1.2%+民心加成，再乘 (1 - 本道战事压力/100)，压力高时趋近持平。
       if (isNewYear && (!dao.disaster || dao.disasterRelieved)) {
+        // v2.3：兵燹荒芜每年复垦一次（民心/边境/灾情定快慢）；失守县在上方已 return，不复垦。
+        if ((c.warFallowRate ?? 0) > 0) {
+          reclaimWarFallow(c, warFallowReclaimFactor(c, {
+            isFrontier: !!dao.isFrontier,
+            hasDisaster: !!dao.disaster && !dao.disasterRelieved,
+          }));
+        }
         if (!dao.isFrontier && c.morale >= 45) {
           c.taxBase = Math.round(c.taxBase * 1.005);
         }
@@ -7147,9 +7239,11 @@ export function advanceSeason(prevState: GameState): GameState {
         // 隐田与隐丁双重漏税；清查田亩/人丁即降低这两项
         const hiddenLeak = 1 - c.hiddenLandRate * 0.7 - hiddenPopRate * 0.3;
         // 知县吏治：±10% 实收系数（贪腐≥60 者不给加成），与贪腐漏损叠加
+        // v2.3：再乘知府/知州统筹系数（属县钱粮稽核），两层独立；军不设文官者按中性 1
+        const prefTax = prefCivilByPf[c.prefectureId]?.taxFactor ?? 1;
         const collected = Math.max(
           0,
-          Math.round(theoretical * hiddenLeak * corruptLeak * vacancyPenalty * stallPenalty * disasterPenalty * hubuPenalty * magistrateTaxFactor(c))
+          Math.round(theoretical * hiddenLeak * corruptLeak * vacancyPenalty * stallPenalty * disasterPenalty * hubuPenalty * magistrateTaxFactor(c) * prefTax)
         );
         // 蠲免诏令：该道处于蠲免期时，本季田赋全免（收买民心的代价即此缺口）
         const effectiveCollected = isDaoRemitted(state, c.daoId as DaoId) ? 0 : collected;
@@ -7181,13 +7275,16 @@ export function advanceSeason(prevState: GameState): GameState {
     let commercialDuty = 0;
     Object.values(state.counties).forEach((c) => {
       if (c.isFrontierFort) return;
+      if (isNewTerritoryInGrace(state, c)) return; // v2.3：休养期新附县缓征商税
       if (isCountyInOccupiedPrefecture(state, c.id)) return; // V1.4：失地无商税
       const commerce = c.commerce ?? 30;
       const pop = c.registeredPop ?? Math.round(c.taxBase * 12);
       // 商业越盛、人丁越众、治安越好，杂课越厚；民心低则商旅不前
       // 2026-12-10 方案B：人丁 ×8 后杂课人丁项系数按比例降至 0.03，维持原商税基线
       const local = commerce * 8.4 + pop * 0.03 + c.security * 14 + c.morale * 5;
-      const duty = Math.max(120, Math.round(local * (0.55 + state.nationalMorale / 220) * magistrateTaxFactor(c)));
+      // v2.3：商税同乘知府/知州统筹系数，与田赋同源、不与转运使途耗重复
+      const prefTax = prefCivilByPf[c.prefectureId]?.taxFactor ?? 1;
+      const duty = Math.max(120, Math.round(local * (0.55 + state.nationalMorale / 220) * magistrateTaxFactor(c) * prefTax));
       const fiefRate = c.fiefOwnerRoyalId ? Math.min(0.5, c.fiefLeakRate ?? 0) : 0;
       const fiefShare = Math.round(duty * fiefRate);
       if (fiefShare > 0 && c.fiefOwnerRoyalId) {
@@ -7205,13 +7302,14 @@ export function advanceSeason(prevState: GameState): GameState {
   if (!isTaxSeason) {
     Object.values(state.counties).forEach((c) => {
       if (c.isFrontierFort) return;
+      if (isNewTerritoryInGrace(state, c)) return; // 休养期商路未复，商业发展度暂缓演化
       const daoDisaster = state.daos[c.daoId as DaoId]?.disaster && !state.daos[c.daoId as DaoId]?.disasterRelieved;
       const delta = (c.security - 60) / 90 + (c.morale - 65) / 110 - (daoDisaster ? 0.9 : 0);
       c.commerce = clamp(Math.round((c.commerce ?? 30) + delta), 0, 100);
     });
   }
 
-  // 羁縻州岁贡（冬季纳贡）
+  // 羁縻州岁贡：名实相符，冬季一次入账（四季不重复）；UI 文案亦按「岁贡」口径。
   if (state.season === '冬') {
     Object.values(state.prefectures).forEach((p) => {
       if (p.isJimi && p.annualTribute) {
@@ -7316,6 +7414,11 @@ export function advanceSeason(prevState: GameState): GameState {
   let seasonExpense = ADMIN_MISC_QUARTER + salarySilverExpense;
   Object.values(state.daos).forEach((dao) => {
     if (dao.stallSeasons > 0) dao.stallSeasons -= 1;
+    // v2.3：府州钤辖/都监/知军的军纪按分防兵额加权，季末只修正本道士气一次（±1），不改主将战力
+    const pfMilitary = prefectureMilitaryDaoFactor(state, dao.id);
+    if (pfMilitary.moraleDelta) {
+      dao.armyMorale = clamp(dao.armyMorale + pfMilitary.moraleDelta, 10, 100);
+    }
     if (dao.armyType === '禁军') {
       addMilitary(Math.round(dao.troops * 0.075 * ECONOMY_SCALE)); // 朝廷全额
     } else if (dao.armyType === '边军') {
@@ -7426,6 +7529,15 @@ export function advanceSeason(prevState: GameState): GameState {
     } else {
       state.grain = Math.max(0, state.grain - seasonalGrain);
     }
+  });
+
+  // v2.3 新附善后：休养期新县不纳税反而耗国库——军饷、官员俸禄与归附民口粮一并计入边务支出。
+  Object.values(state.counties).forEach((c) => {
+    if (!isNewTerritoryInGrace(state, c)) return;
+    const upkeep = newTerritoryGraceUpkeep(c);
+    seasonExpense += upkeep.silver;
+    campaignExpense += upkeep.silver; // 结算台账并入边务项，不另开 UI 分类
+    state.grain = Math.max(0, state.grain - upkeep.grain);
   });
 
   // V1.2税制：加税入库、积欠追征、到期停征、苛敛值透出
@@ -7556,6 +7668,14 @@ export function advanceSeason(prevState: GameState): GameState {
   // === 本季结算完毕，此刻才真正跨入下一季 ===
   const seasonBeforeAdvance = state.season;
   state.turn += 1;
+  // v2.3：新附休养期满，自本季起照例起征；只写定性编年，不露年数与字段。
+  Object.values(state.counties).forEach((c) => {
+    if (!isNewTerritoryCounty(state, c) || typeof c.newTerritoryGraceEndTurn !== 'number') return;
+    if (state.turn < c.newTerritoryGraceEndTurn) return;
+    addChronicle(state, '政事', newTerritoryGraceEndNote(c));
+    delete c.newTerritoryGraceYears;
+    delete c.newTerritoryGraceEndTurn;
+  });
   // 2026-12-10：封驳回退目标锁与移屯组合锁只在本季有效，换季即清。
   settleTurnScopedLocks(state);
   state.season = SEASONS[(state.turn - 1) % 4];
@@ -7608,19 +7728,22 @@ export function advanceSeason(prevState: GameState): GameState {
   applyMinistryVacancyPenalties(state);
   // 2026-12-10：兵部尚书能力档位每年春季调边军士气一次（缺员已在上式每季扣，不重复）
   if (state.season === '春') applyBingbuMoraleTier(state);
-  // 观风参议：在席者按吏治权重访察隐田较高之县，稍敛隐田并上一则民情风闻
+  // 观风参议：在席者按来源道互护/互攻，访察外道田册并上一则民情风闻
   {
     const hiddenDelta = guanfengHiddenLandDelta(state);
+    const scope = guanfengSurveyScope(state);
     const surveyed = guanfengSurveyTargets(state, (arr) => rng.pick(arr));
     if (surveyed.length) {
       surveyed.forEach((c) => {
         c.hiddenLandRate = clamp((c.hiddenLandRate ?? 0.12) - hiddenDelta, 0.02, 0.55);
       });
-      addRumor(state, '市井清议', `观风参议分访州县，奏${surveyed.map((c) => c.name).join('、')}等处田册尚有遗漏、乡民疾苦可悯，已饬有司更正。`, 'haoqiang');
+      addRumor(state, '市井清议', `${scope.rumorLead}，奏${surveyed.map((c) => c.name).join('、')}等处田册尚有遗漏、乡民疾苦可悯，已饬有司更正。`, 'haoqiang');
     }
   }
   // 朝中观望随季缓释，避免中旨一次失当永久累积
-  state.courtEdictCaution = Math.max(0, (state.courtEdictCaution ?? 0) - 3);
+  // v2.3 第 5 批：三公坐议——高声望忠诚者助观望速释，贪鄙低声望者迟滞（观望值仍隐藏）
+  const sanshiCounsel = sanshiCounselEffect(state);
+  state.courtEdictCaution = Math.max(0, (state.courtEdictCaution ?? 0) - (3 + sanshiCounsel.stabilizeDelta));
   // 部务指令在下一次结算（即所下令之季的后续一季）仍生效，再下一季清除；冷却保留
   SIX_MINISTRIES.forEach((mid) => {
     const a = state.ministryAffairs?.[mid];
@@ -8328,14 +8451,18 @@ export function advanceSeason(prevState: GameState): GameState {
     const deathsAtSeasonStart = cmp.warLedger?.deaths ?? 0;
 
     // 夏营地/极西补给线衰减；兵种差异：镇军屯田就地补给省耗，禁军远征耗大
+    // v2.3 监督军需：有监军（督公非贪鄙）时堵住军需贪墨损耗，申斥/换人后中使收敛再减一档
     const armyTrait = getArmyTrait(cmp);
+    // v2.3 第 4 批：同知枢密院事军费核销减免，与监军减免并列、不共用公式
+    const supplyGraftRelief = fieldSupervisorBenefits(state, cmp).supplyGraftRelief + chastenedSupplyRelief(cmp) + shumiFushiAuditFactor(state).supplyRelief;
     const supplyDrain = Math.max(2,
       (zone?.seasonalType === 'summer_camp' ? 22 : zone?.id === 'xr_shazhou' ? 20 : 8) +
-      (isTreasuryDeficit(state) ? 18 : 0) + armyTrait.supplyDrain);
+      (isTreasuryDeficit(state) ? 18 : 0) + armyTrait.supplyDrain - supplyGraftRelief);
     cmp.supplyHealth = clamp(cmp.supplyHealth - supplyDrain + (state.grain > 800000 ? 6 : 0), 0, 100);
 
     // 监军掣肘判定（祖制默认随军；越权时由将领先上奏，玩家裁决后才反馈好恶）
-    if (cmp.eunuchSupervisor && !cmp.eunuchInterfered && rng.chance(0.24)) {
+    // v2.3：掣肘概率改由监军督公素质决定（清正低/贪鄙高），rng.chance 仍在原位原次数，零漂移
+    if (cmp.eunuchSupervisor && !cmp.eunuchInterfered && rng.chance(supervisorProfile(state).frictionChance)) {
       cmp.eunuchInterfered = true;
       cmp.progressScore -= 8; // 掣肘当下仅小挫战局，怨望留待玩家裁决
       const supervisorName = state.tutorial?.eunuchName ?? '随军中使';
@@ -8348,35 +8475,41 @@ export function advanceSeason(prevState: GameState): GameState {
       const offense = rng.pick(offenses);
       const severity: '轻' | '中' | '重' = offense.includes('擅扣') || offense.includes('临阵') ? '重' : offense.includes('拘讯') ? '中' : '轻';
       const generalId = cmp.commanderId;
-      state.memorials.unshift({
-        id: `mem_supervisor_${state.turn}_${cmp.id}`,
-        turn: state.turn,
-        kind: 'supervisor_dispute',
-        title: `前线将帅奏劾随军监军（${cmp.zoneName}）`,
-        senderName: cmd?.name ?? cmp.commanderName,
-        senderOffice: `${dao?.name ?? ''}前线主帅`,
-        senderFaction: cmd?.faction ?? 'xungui',
-        senderId: generalId,
-        body:
-          `臣${cmd?.name ?? cmp.commanderName}顿首：奉诏征讨${cmp.zoneName}，本欲竭力效命。` +
-          `奈随军监军${supervisorName}${offense}` +
-          `臣恐因此误国，谨据实上闻，请陛下裁示——或谓中使举动得宜、臣言过当，亦不敢辩。`,
-        resolved: false,
-        urgent: severity === '重',
-        supervisorName,
-        supervisorOffense: offense,
-        supervisorSeverity: severity,
-        reportingGeneralId: generalId,
-        choices: [
-          { id: 'uphold', label: '监军所行得体，将帅宜遵', costEnergy: 0, hint: '维护中使与祖制，然前线将领怨望', style: 'primary' },
-          { id: 'reprimand', label: '申斥监军，令其恪守本分', costEnergy: 1, hint: '稍慰将心，中使敛迹', style: 'secondary' },
-          { id: 'replace', label: '另派妥员更换监军', costEnergy: 1, hint: '将帅感悦，内廷微有不快', style: 'secondary' },
-          { id: 'punish', label: '夺俸降级，严惩监军', costEnergy: 1, hint: '勋贵大悦，宦官怨怼', style: 'danger' },
-          { id: 'execute', label: '奉旨处死监军以肃军纪', costEnergy: 1, hint: '监军越权自取其罪，将帅死心效命、皇权稍振，唯宦官切齿', style: 'danger' },
-        ],
-      });
-      cmp.logs.push(`${state.emperor.eraName}${formatYear(state.year)}${state.season}：【监军掣肘】${supervisorName}${offense}主帅已上奏请裁。`);
-      addChronicle(state, '军务', `征讨${cmp.zoneName}途中，主帅${cmd?.name ?? cmp.commanderName}奏劾监军${supervisorName}掣肘，请圣裁。`, true);
+      // v2.3 降噪：只有「擅扣军饷/临阵误报」这类重度掣肘才上奏请裁；轻/中度仅记军报日志，不生成折子
+      if (severity === '重') {
+        state.memorials.unshift({
+          id: `mem_supervisor_${state.turn}_${cmp.id}`,
+          turn: state.turn,
+          kind: 'supervisor_dispute',
+          title: `前线将帅奏劾随军监军（${cmp.zoneName}）`,
+          senderName: cmd?.name ?? cmp.commanderName,
+          senderOffice: `${dao?.name ?? ''}前线主帅`,
+          senderFaction: cmd?.faction ?? 'xungui',
+          senderId: generalId,
+          body:
+            `臣${cmd?.name ?? cmp.commanderName}顿首：奉诏征讨${cmp.zoneName}，本欲竭力效命。` +
+            `奈随军监军${supervisorName}${offense}` +
+            `臣恐因此误国，谨据实上闻，请陛下裁示——或谓中使举动得宜、臣言过当，亦不敢辩。`,
+          resolved: false,
+          urgent: true,
+          supervisorName,
+          supervisorOffense: offense,
+          supervisorSeverity: severity,
+          reportingGeneralId: generalId,
+          choices: [
+            { id: 'uphold', label: '监军所行得体，将帅宜遵', costEnergy: 0, hint: '维护中使与祖制，然前线将领怨望', style: 'primary' },
+            { id: 'reprimand', label: '申斥监军，令其恪守本分', costEnergy: 1, hint: '稍慰将心，中使敛迹；本战役补给损耗再减', style: 'secondary' },
+            { id: 'replace', label: '另派妥员更换监军', costEnergy: 1, hint: '将帅感悦，内廷微有不快；本战役补给损耗再减', style: 'secondary' },
+            { id: 'punish', label: '夺俸降级，严惩监军', costEnergy: 1, hint: '勋贵大悦，宦官怨怼', style: 'danger' },
+            { id: 'execute', label: '奉旨处死监军以肃军纪', costEnergy: 1, hint: '监军越权自取其罪，将帅死心效命、皇权稍振，唯宦官切齿', style: 'danger' },
+          ],
+        });
+        cmp.logs.push(`${state.emperor.eraName}${formatYear(state.year)}${state.season}：【监军掣肘·重】${supervisorName}${offense}主帅已上奏请裁。`);
+        addChronicle(state, '军务', `征讨${cmp.zoneName}途中，主帅${cmd?.name ?? cmp.commanderName}奏劾监军${supervisorName}掣肘，请圣裁。`, true);
+      } else {
+        // 轻/中度：将帅就地申饬、中使稍敛，战局小挫已计入进度，不再惊动圣听
+        cmp.logs.push(`${state.emperor.eraName}${formatYear(state.year)}${state.season}：【监军掣肘·${severity}】${supervisorName}${offense}主帅就地申饬了事，未专门上奏。`);
+      }
     }
 
     // V1.2：战果推进改为野战五档结算（战力五项相乘）
@@ -8386,7 +8519,9 @@ export function advanceSeason(prevState: GameState): GameState {
     // 2026-12-10：惩创之战逐季削敌有生力量——每遇小胜/大胜即按 raid 档削当季据点丁口，
     // 让"限制其实力而不占地"在战事推进过程中即见效（打赢才削是征伐，逐季削是惩创）。
     if (cmp.purpose === 'punitive' && zone && (battle.tier === '大胜' || battle.tier === '小胜')) {
-      const lost = applyPopulationLoss(state, zone, 'raid');
+      // v2.3 军功不虚报：监军随军核实战果，惩创削丁口加成略升（真相源给出，无监军为 0）
+      const punitiveBonus = fieldSupervisorBenefits(state, cmp).punitiveLossBonus;
+      const lost = applyPopulationLoss(state, zone, 'raid', punitiveBonus);
       if (lost > 0) cmp.logs.push(`${state.emperor.eraName}${formatYear(state.year)}${state.season}：【惩创】${battle.tier}，${zone.name}丁口折损约${lost.toLocaleString()}。`);
     }
 
@@ -8477,6 +8612,13 @@ export function advanceSeason(prevState: GameState): GameState {
         edictNotes.forEach((n) => cmp.logs.push(n));
       }
       if (victory && zone) {
+        // v2.3 胜仗政治回报：有监军且督公非贪鄙时，「天子耳目在军中」——皇权与宦官好感小幅上升
+        const fieldFx = fieldSupervisorBenefits(state, cmp);
+        if (fieldFx.victoryAuthority > 0 || fieldFx.victoryEunuchFavor > 0) {
+          state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + fieldFx.victoryAuthority, 0, 100);
+          adjustFavor(state, 'eunuch', fieldFx.victoryEunuchFavor);
+          cmp.logs.push(`${state.emperor.eraName}${formatYear(state.year)}${state.season}：【监军奏捷】${fieldFx.note}圣心嘉许，皇权与内廷之谊稍固。`);
+        }
         // 收复战役：胜利即落地州府，不再进入羁縻/占领的域外裁定
         if (cmp.prefectureId && state.prefectures[cmp.prefectureId]?.occupiedBy) {
           recoverPrefecture(state, cmp.prefectureId, cmp.factionId);
@@ -8514,7 +8656,7 @@ export function advanceSeason(prevState: GameState): GameState {
             : [
                 { id: 'raid_only', label: '击溃不占，缴获战马牛羊班师', costEnergy: 1, hint: '降敌威胁并获财粮，不增长期驻兵负担', style: 'secondary' as const },
                 { id: 'jimi', label: '册封其酋设羁縻州，岁纳贡赋', costEnergy: 1, hint: '低成本稳住边境，不派流官不入正税', style: 'primary' as const },
-                { id: 'annex_frontier', label: '犁庭扫穴纳入版图，改设新府新县', costEnergy: 1, costSilver: 100000, hint: '永久增田赋税基，但须长驻边军四季养兵', style: 'danger' as const },
+                { id: 'annex_frontier', label: '犁庭扫穴纳入版图，改设新府新县', costEnergy: 1, costSilver: 100000, hint: '纳入版图后须先休养生息：数年内田赋不入，国库仍供军饷俸禄口粮', style: 'danger' as const },
               ]);
         state.memorials.unshift({
           id: `mem_win_${state.turn}_${zone.id}`,
@@ -8525,6 +8667,7 @@ export function advanceSeason(prevState: GameState): GameState {
           senderOffice: `${dao.name}前线捷报`,
           senderFaction: 'xungui',
           zoneId: zone.id,
+          newTerritoryStrategy: cmp.siegeStrategy,
           urgent: true,
           body: `仰赖陛下天威，我军历经${cmp.totalSeasons}季苦战，终破${cmp.zoneName}！今前线待命，请陛下裁定战后区划处置之策。`,
           // 枢密院录案：由主事者署名附处置建议，裁定权仍归宣政殿（2026-12-01）
@@ -8856,6 +8999,12 @@ export function advanceSeason(prevState: GameState): GameState {
   // 监军督公定期密折：有边情每季一封、无事每两季一封（独立于随机事件池）
   const jianjunReport = generateJianjunPeriodicReport(state, rng);
   if (jianjunReport) state.memorials.unshift(jianjunReport);
+  // v2.3 兑现 staticData「干政致边镇怨」空头承诺：贪鄙督公在任时，边镇勋贵好感逐季下滑。
+  // 每季仅扣一次、共用 supervisorProfile 真相源，零 RNG、不动主循环其他派系演化。
+  const supProfile = supervisorProfile(state);
+  if (supProfile.nobleFavorDrain > 0) {
+    state.factions.xungui.favor = clamp(state.factions.xungui.favor - supProfile.nobleFavorDrain, 0, 100);
+  }
 
   // 2026-12-07 文武主官并缺：生成急折不掷 rng，最后 unshift 置顶，勿让常规荐举抢先。
   const pairedVacancyMem = generatePairedVacancyEmergency(state);
@@ -10022,11 +10171,8 @@ export function openWarCouncilAction(
 ): GameState {
   const state = cloneState(prevState);
   const zone = state.frontierZones[zoneId];
-  // 2026-12-10：征伐（可占地）须先宣战；未宣战只能惩创（击溃/招抚，逐季削敌丁口）
-  if (purpose === 'conquest' && zone && !isFactionAtWar(state, zone.factionId)) {
-    state.toastMessage = `未与${state.frontiers[zone.factionId]?.name ?? '该族'}宣战，不得征伐占地；可先遣兵惩创，或下诏宣战。`;
-    return state;
-  }
+  // v2.3：未宣战不再挡住开议——野战惩创（逐季削敌、不占地）任何时节皆可。
+  // 是否占地交由作战议事内的作战方式决定：强攻/长围方可占地，且须已宣战（弹窗禁用 + decide 层兜底）。
   if (armySource !== 'guard' && !getShumiChief(state)) {
     state.toastMessage = '枢密院两使并缺，无人签发调兵文书；宣政殿军国急递已催请补授。';
     return state;
@@ -10046,13 +10192,12 @@ export function openWarCouncilAction(
     state.toastMessage = '无法获取该战场信息。';
     return state;
   }
-  // 2026-12-10：开议即定战役性质——惩创或征伐，写入议事与后续 campaign
+  // 开议仅记初始意图，战役性质由议事内所选作战方式在拍板时最终确定（野战=惩创，强攻/长围=征伐占地）
   council.purpose = purpose;
   state.warCouncil = council;
-  const purposeLabel = purpose === 'punitive' ? '边界惩创（不占地）' : '宣战征伐';
   state.toastMessage = (council.authority === 'palace'
     ? '御前定策已开，殿前司都指挥使听命，不受枢密封驳。'
-    : `${council.shumishiLabel ?? '枢密使'}${council.shumishiName}已发文，作战议事开议。`) + ` 性质：${purposeLabel}。`;
+    : `${council.shumishiLabel ?? '枢密使'}${council.shumishiName}已发文，作战议事开议。`) + ' 请于议事内择作战方式：野战惩创不占地，强攻或长围方可占地。';
   return state;
 }
 
@@ -10212,13 +10357,24 @@ export function decideWarCouncilAction(
     Object.assign(state, edicted);
   }
 
+  // v2.3：作战方式决定战役性质——野战为正即惩创（不占地），强攻/长围方为征伐（可占地）。
+  // core 兜底：未宣战者强攻/长围一律降级为惩创，杜绝绕过 UI 的占地。收复战役（recover）不走此限。
+  const battleZone = state.frontierZones[council.zoneId];
+  const canOccupy = council.purpose === 'recover' || (!!battleZone && isFactionAtWar(state, battleZone.factionId));
+  const effectivePurpose: 'punitive' | 'conquest' = siegeStrategy && canOccupy ? 'conquest' : 'punitive';
+  const effectiveStrategy = canOccupy ? siegeStrategy : undefined;
+  council.purpose = effectivePurpose;
+
   // 调用现有出征逻辑（读 warCouncil 的规模覆盖默认兵力）
-  const launched = launchCampaign(state, council.zoneId, council.sourceDaoId, includeSupervisor, true, council.armySource ?? 'dao', council.purpose === 'punitive' ? 'punitive' : 'conquest');
+  const launched = launchCampaign(state, council.zoneId, council.sourceDaoId, includeSupervisor, true, council.armySource ?? 'dao', effectivePurpose, effectiveStrategy);
   const cmp = launched.campaigns.find((c) => c.zoneId === council.zoneId);
   if (cmp) {
     // 中旨 + 边将谨慎：实际投入兵力打折（进入战力计算）
     const factor = viaEdict ? warEdictExecutionFactor(state) : 1;
-    const actualTroops = Math.round(scale.troops * factor / 100) * 100;
+    // v2.3 第 4 批：同知枢密院事核销兵籍——议事三档按核销成色微调实到之数；
+    // 玩家亲定人数（custom）不折、尊重圣断；不改银粮预扣与封驳判定，零 RNG 漂移。
+    const auditRoll = scaleId === 'custom' ? 1 : shumiFushiAuditFactor(state).troopRoll;
+    const actualTroops = Math.round(scale.troops * factor * auditRoll / 100) * 100;
     cmp.committedTroops = actualTroops;
     // 2026-12-07：议事已预扣银粮，回填军报台账（含粮饷），避免与每季补给重复
     if (cmp.warLedger) {
@@ -10231,13 +10387,21 @@ export function decideWarCouncilAction(
       cmp.edictChiefId = council.shumishiOfficialId;
       cmp.edictChiefLabel = council.shumishiLabel;
     }
-    // 围城两策（2026-12-01 接线）：此前 siegeStrategy 从未写入，攻坚/长围分支恒不触发
-    if (siegeStrategy) {
-      cmp.siegeStrategy = siegeStrategy;
-      cmp.logs.push(`${isPalaceCouncil ? '御前' : '枢密院'}定攻取方略：${siegeStrategy}${siegeStrategy === '长围' ? '（缓攻城寨、以困守为上）' : '（亟攻拔栅、伤亡较众）'}。`);
+    // 围城两策（2026-12-01 接线）：此前 siegeStrategy 从未写入，攻坚/长围分支恒不触发。
+    // v2.3：以 effectiveStrategy 为准——未宣战已降级为野战，杜绝"惩创之名、占地之实"。
+    if (effectiveStrategy) {
+      cmp.siegeStrategy = effectiveStrategy;
+      cmp.logs.push(`${isPalaceCouncil ? '御前' : '枢密院'}定攻取方略：${effectiveStrategy}${effectiveStrategy === '长围' ? '（缓攻城寨、以困守为上）' : '（亟攻拔栅、伤亡较众）'}。`);
+    } else if (siegeStrategy && !canOccupy) {
+      cmp.logs.push(`未宣战不得攻城占地，所择${siegeStrategy}已改为野战惩创。`);
     }
     if (viaEdict && factor < 1) {
       cmp.logs.push(`【中旨趣战】帝越枢密使径命出征，前线将领观望，实到${actualTroops.toLocaleString()}人（约${Math.round(factor * 100)}%）。`);
+    }
+    if (auditRoll < 1) {
+      cmp.logs.push(`【军籍核销】同知枢密院事稽核不力，兵籍虚冒，实到${actualTroops.toLocaleString()}人。`);
+    } else if (auditRoll > 1) {
+      cmp.logs.push(`【军籍核销】同知枢密院事核减虚冒，实到${actualTroops.toLocaleString()}人。`);
     }
     cmp.logs.push(`${isPalaceCouncil ? '殿前司奉御前之命' : viaEdict ? '中旨越过枢密使' : '枢密院奉诏'}发兵${scale.troops.toLocaleString()}人征讨${council.zoneName}，开拔费银${scale.silverCost.toLocaleString()}两。`);
   }

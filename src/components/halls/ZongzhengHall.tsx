@@ -45,7 +45,8 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
   const crownPrince = livingRoyals.find((r) => r.isCrownPrince);
   const childrenCount = state.royals.filter((r) => r.relation === '皇子' || r.relation === '皇女').length;
   const stipendUnits = royalStipendUnits(state);
-  const stipendFactor = royalStipendEffect(state).factor;
+  const stipendEffect = royalStipendEffect(state);
+  const stipendFactor = stipendEffect.factor;
   const fiefOffset = Object.values(state.royalFiefIncome ?? {}).reduce((a, b) => a + b, 0);
   const stipendCost = Math.max(0, Math.round(stipendUnits * 500 * ECONOMY_SCALE * stipendFactor) - fiefOffset);
   const branchCount = state.royals.filter((r) => r.relation === '远支宗室' && r.alive).length;
@@ -281,6 +282,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
             note={
               <>
                 在册健在宗室 {livingRoyals.length} 位；远支宗室 {branchCount} 位（宗室力量）。
+                {stipendEffect.note && ` ${stipendEffect.note}。`}
                 {isTreasuryDeficit(state) && ' 国库亏空中，本季暂缓四成禄米、记为欠禄。'}
               </>
             }

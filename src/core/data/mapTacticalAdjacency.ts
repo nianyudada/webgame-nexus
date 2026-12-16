@@ -80,8 +80,10 @@ export interface TacticalSelectionSummary {
   selectedSide: 'friendly' | 'enemy' | 'none';
   /** 当前选中标题 */
   selectedLabel: string;
-  /** 动态进攻箭头列表（全部严格接壤，且敌方箭头已剔除被长城阻断之段） */
+  /** 主箭头：以选中地块为焦点——选中我方为敌方来犯方向，选中敌方为我方进讨方向（严格接壤，已剔除长城阻断之段） */
   arrows: TacticalArrow[];
+  /** 次要反向箭头：选中我方为可反击方向，选中敌方为敌可犯我方向；仅供面板小字提示，不主导行动入口 */
+  reverseArrows: TacticalArrow[];
   /** 虽在地理上接壤、但尚未打通前置战线的敌方据点（仅提示，不画虚假进攻箭头） */
   blockedEnemyNeighbors: TacticalBlockedNeighbor[];
   /** 因我方对应段长城已筑成而被阻断南犯的接壤区域（敌方不可跨长城接壤进攻） */
@@ -408,6 +410,7 @@ function computeEnemySelectedSummary(
     selectedSide: 'enemy',
     selectedLabel: enemyName,
     arrows,
+    reverseArrows: [],
     blockedEnemyNeighbors: [],
     wallBlockedTargets,
     counterOrigins,
@@ -419,7 +422,70 @@ function computeEnemySelectedSummary(
 }
 
 /**
+ * 镜像一：给定我方节点，求"哪些接壤敌方地块能来犯它"（敌方→我方箭头）。
+ * 完全复用 computeEnemySelectedSummary 的箭头/长城/可达真相源，只按 to=本我方节点过滤，不重造判定。
+ */
+function incomingEnemyArrows(
+  state: GameState,
+  friendlyNode: TacticalNodeRef,
+  pfCenters: Readonly<Record<string, { x: number; y: number }>>,
+  pfTroops?: Readonly<Record<string, number>>
+): TacticalArrow[] {
+  const out: TacticalArrow[] = [];
+  const seen = new Set<string>();
+  for (const nb of getBorderNeighbors(state, friendlyNode)) {
+    if (isNodeFriendly(state, nb)) continue;
+    const enemySummary = computeEnemySelectedSummary(state, nb, pfCenters, pfTroops);
+    for (const a of enemySummary.arrows) {
+      if (a.to.kind !== friendlyNode.kind || a.to.id !== friendlyNode.id) continue;
+      if (seen.has(a.id)) continue;
+      seen.add(a.id);
+      out.push(a);
+    }
+  }
+  return out;
+}
+
+/**
+ * 镜像二：给定敌方节点，求"我方可从哪些接壤地块进讨它"（我方→敌方箭头）。
+ * 完全复用 computeFriendlyOriginArrows 的箭头/长城/可达真相源，只按 to=本敌方节点过滤，不重造判定。
+ */
+function outgoingFriendlyArrows(
+  state: GameState,
+  enemyNode: TacticalNodeRef,
+  pfCenters: Readonly<Record<string, { x: number; y: number }>>,
+  pfTroops?: Readonly<Record<string, number>>
+): { arrows: TacticalArrow[]; blocked: TacticalBlockedNeighbor[] } {
+  const arrows: TacticalArrow[] = [];
+  const blocked: TacticalBlockedNeighbor[] = [];
+  const seenArrow = new Set<string>();
+  const seenBlocked = new Set<string>();
+  for (const nb of getBorderNeighbors(state, enemyNode)) {
+    if (!isNodeFriendly(state, nb)) continue;
+    const friendly = computeFriendlyOriginArrows(state, nb, pfCenters, pfTroops);
+    for (const a of friendly.arrows) {
+      if (a.to.kind !== enemyNode.kind || a.to.id !== enemyNode.id) continue;
+      if (seenArrow.has(a.id)) continue;
+      seenArrow.add(a.id);
+      arrows.push(a);
+    }
+    for (const b of friendly.blocked) {
+      if (b.node.kind !== enemyNode.kind || b.node.id !== enemyNode.id) continue;
+      if (seenBlocked.has(b.node.id)) continue;
+      seenBlocked.add(b.node.id);
+      blocked.push(b);
+    }
+  }
+  return { arrows, blocked };
+}
+
+/**
  * 统一入口：根据当前战守视图选中对象（二级府州 / 一级道 / 边疆据点）计算全部严格接壤的战术进攻箭头与攻守摘要。
+ *
+ * 主/次箭头以"当前选中地块"为焦点重新分配（2026-12-16 战守点击逻辑反转）：
+ * - 选中我方地块/道：主 = 敌方来犯方向（incomingEnemyArrows），次 = 我方反击方向（computeFriendlyOriginArrows）。
+ * - 选中敌方地块：主 = 我方可进讨方向（outgoingFriendlyArrows，带可发起行动字段），次 = 敌方来犯方向（computeEnemySelectedSummary.arrows）。
+ * 两类箭头均复用同一批真相源函数，长城双向阻隔与可达性口径与反转前完全一致。
  */
 export function computeTacticalSelection(params: {
   state: GameState;
@@ -436,6 +502,7 @@ export function computeTacticalSelection(params: {
     selectedSide: 'none',
     selectedLabel: '',
     arrows: [],
+    reverseArrows: [],
     blockedEnemyNeighbors: [],
     wallBlockedTargets: [],
     counterOrigins: [],
@@ -448,9 +515,19 @@ export function computeTacticalSelection(params: {
     if (!pf) return empty;
     const node: TacticalNodeRef = { kind: 'prefecture', id: pf.id };
     if (pf.occupiedBy) {
-      return computeEnemySelectedSummary(state, node, pfCenters, pfTroops);
+      // 失守府州（敌方）：主 = 我方可从接壤处兴兵收复，次 = 该敌境仍可犯我何处
+      const enemySummary = computeEnemySelectedSummary(state, node, pfCenters, pfTroops);
+      const outgoing = outgoingFriendlyArrows(state, node, pfCenters, pfTroops);
+      return {
+        ...enemySummary,
+        arrows: outgoing.arrows,
+        reverseArrows: enemySummary.arrows,
+        blockedEnemyNeighbors: outgoing.blocked,
+      };
     }
-    const { arrows, blocked } = computeFriendlyOriginArrows(state, node, pfCenters, pfTroops);
+    // 我方府州：主 = 接壤敌境来犯方向，次 = 我方可出击方向
+    const incoming = incomingEnemyArrows(state, node, pfCenters, pfTroops);
+    const { arrows: outgoing, blocked } = computeFriendlyOriginArrows(state, node, pfCenters, pfTroops);
     // 检查本府北疆是否已有对应长城屏蔽敌军南犯（用于面板展示“已筑长城阻敌”）
     const wallBlockedTargets: TacticalWallBlockedTarget[] = [];
     for (const nb of getBorderNeighbors(state, node)) {
@@ -468,7 +545,8 @@ export function computeTacticalSelection(params: {
     return {
       selectedSide: 'friendly',
       selectedLabel: pf.name,
-      arrows,
+      arrows: incoming,
+      reverseArrows: outgoing,
       blockedEnemyNeighbors: blocked,
       wallBlockedTargets,
       counterOrigins: [],
@@ -484,11 +562,13 @@ export function computeTacticalSelection(params: {
       if (selectedZoneId === 'bd_wall_pass') {
         const zhenrongNode: TacticalNodeRef = { kind: 'prefecture', id: 'pf_zhenrong' };
         if (isPrefectureFriendly(state, 'pf_zhenrong')) {
-          const { arrows, blocked } = computeFriendlyOriginArrows(state, zhenrongNode, pfCenters, pfTroops);
+          const incoming = incomingEnemyArrows(state, zhenrongNode, pfCenters, pfTroops);
+          const { arrows: outgoing, blocked } = computeFriendlyOriginArrows(state, zhenrongNode, pfCenters, pfTroops);
           return {
             selectedSide: 'friendly',
             selectedLabel: '玄朔关址',
-            arrows,
+            arrows: incoming,
+            reverseArrows: outgoing,
             blockedEnemyNeighbors: blocked,
             wallBlockedTargets: [],
             counterOrigins: [],
@@ -500,43 +580,62 @@ export function computeTacticalSelection(params: {
     }
     const node: TacticalNodeRef = { kind: 'zone', id: z.id };
     if (isZoneFriendly(z)) {
-      const { arrows, blocked } = computeFriendlyOriginArrows(state, node, pfCenters, pfTroops);
+      // 归附/羁縻据点（我方）：主 = 来犯方向，次 = 出击方向
+      const incoming = incomingEnemyArrows(state, node, pfCenters, pfTroops);
+      const { arrows: outgoing, blocked } = computeFriendlyOriginArrows(state, node, pfCenters, pfTroops);
       return {
         selectedSide: 'friendly',
         selectedLabel: z.name,
-        arrows,
+        arrows: incoming,
+        reverseArrows: outgoing,
         blockedEnemyNeighbors: blocked,
         wallBlockedTargets: [],
         counterOrigins: [],
         canCounterAttackNow: false,
       };
     }
-    return computeEnemySelectedSummary(state, node, pfCenters, pfTroops);
+    // 敌境据点：主 = 我方可进讨方向，次 = 该敌境来犯方向
+    const enemySummary = computeEnemySelectedSummary(state, node, pfCenters, pfTroops);
+    const outgoing = outgoingFriendlyArrows(state, node, pfCenters, pfTroops);
+    return {
+      ...enemySummary,
+      arrows: outgoing.arrows,
+      reverseArrows: enemySummary.arrows,
+      blockedEnemyNeighbors: outgoing.blocked,
+    };
   }
 
   // 3. 选中一级道（七道竖牌）—— 汇总本道全部我方辖府对直接接壤敌境的进攻路线
   if ((selectionKind === 'dao' || (!selectionKind && selectedDaoId)) && selectedDaoId) {
     const dao = state.daos[selectedDaoId];
     if (!dao) return empty;
-    const allArrows: TacticalArrow[] = [];
+    const incomingArrows: TacticalArrow[] = [];
+    const outgoingArrows: TacticalArrow[] = [];
+    const seenIncoming = new Set<string>();
+    const seenOutgoing = new Set<string>();
     const blockedMap = new Map<string, TacticalBlockedNeighbor>();
     const wallMap = new Map<string, TacticalWallBlockedTarget>();
     const pfList = Object.values(state.prefectures).filter(
       (p) => p.daoId === selectedDaoId && !p.isJimi && !p.occupiedBy
     );
     for (const pf of pfList) {
-      const { arrows, blocked } = computeFriendlyOriginArrows(
-        state,
-        { kind: 'prefecture', id: pf.id },
-        pfCenters,
-        pfTroops
-      );
-      allArrows.push(...arrows);
+      const node: TacticalNodeRef = { kind: 'prefecture', id: pf.id };
+      for (const a of incomingEnemyArrows(state, node, pfCenters, pfTroops)) {
+        if (seenIncoming.has(a.id)) continue;
+        seenIncoming.add(a.id);
+        incomingArrows.push(a);
+      }
+      const { arrows, blocked } = computeFriendlyOriginArrows(state, node, pfCenters, pfTroops);
+      for (const a of arrows) {
+        if (seenOutgoing.has(a.id)) continue;
+        seenOutgoing.add(a.id);
+        outgoingArrows.push(a);
+      }
       for (const b of blocked) {
         const k = `${b.node.kind}:${b.node.id}`;
         if (!blockedMap.has(k)) blockedMap.set(k, b);
       }
-      for (const nb of getBorderNeighbors(state, { kind: 'prefecture', id: pf.id })) {
+      for (const nb of getBorderNeighbors(state, node)) {
         if (nb.kind !== 'zone' || isNodeFriendly(state, nb)) continue;
         const segId = getBlockingGreatWallSegmentForBorder(state, pf.id, nb.id);
         if (segId) {
@@ -555,7 +654,8 @@ export function computeTacticalSelection(params: {
     return {
       selectedSide: 'friendly',
       selectedLabel: dao.name,
-      arrows: allArrows,
+      arrows: incomingArrows,
+      reverseArrows: outgoingArrows,
       blockedEnemyNeighbors: Array.from(blockedMap.values()),
       wallBlockedTargets: Array.from(wallMap.values()),
       counterOrigins: [],

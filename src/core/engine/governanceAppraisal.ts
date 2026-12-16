@@ -23,6 +23,7 @@ import {
   getQualitativeArmyMorale,
   getQualitativeFrontierPressure,
 } from '../data/staticData';
+import { isNewTerritoryInGrace } from './newTerritorySystem';
 import { isStationInWar } from './retirementRules';
 import { displayOfficeText } from './officeLabel';
 import { resolveLevel } from './officialRelations';
@@ -93,17 +94,19 @@ function inverseScore(value: number, perUnit: number): number {
 function countiesOf(state: GameState, off: Official): CountyData[] {
   const oid = off.officeId;
   if (!oid) return [];
+  // v2.3：休养期新附县不纳赋、不入考课，故不纳入辖区实绩证据，回退到官员本等口径。
+  const assessable = (cs: CountyData[]): CountyData[] => cs.filter((c) => !isNewTerritoryInGrace(state, c));
   if (oid.startsWith('county:')) {
     const c = state.counties[oid.slice('county:'.length)];
-    return c ? [c] : [];
+    return c && !isNewTerritoryInGrace(state, c) ? [c] : [];
   }
   if (oid.startsWith('pf:')) {
     const pfId = oid.slice('pf:'.length).replace(/:(gov|mil)$/, '');
-    return Object.values(state.counties).filter((c) => c.prefectureId === pfId);
+    return assessable(Object.values(state.counties).filter((c) => c.prefectureId === pfId));
   }
   if (oid.startsWith('dao:')) {
     const daoId = oid.slice('dao:'.length).split(':')[0];
-    return Object.values(state.counties).filter((c) => c.daoId === daoId);
+    return assessable(Object.values(state.counties).filter((c) => c.daoId === daoId));
   }
   return [];
 }

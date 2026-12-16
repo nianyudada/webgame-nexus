@@ -9,6 +9,7 @@
 // - 失守州府：停税、兵权失、官员撤离；收复后恢复。
 
 import {
+  CountyData,
   DaoId,
   FactionId,
   FrontierFactionId,
@@ -28,7 +29,11 @@ import { ECONOMY_SCALE } from './economyScale';
 import { getDifficultyConfig } from './difficulty';
 import { GUARD_MIN_TROOPS } from './imperialGuardSystem';
 import { addTaggedChronicle } from './eventTag';
+import { addWarFallow, warFallowLabel, WAR_FALLOW_ON_FALL, WAR_FALLOW_SIEGE } from './warFallowSystem';
 import { isNanmanPacified, raidByNanman } from './nanmanResponse';
+import {
+  fortWardenDaoBonus, prefectureMilitaryDaoFactor,
+} from './officeDutySystem';
 import { registerVacancy } from './nominationSystem';
 import {
   isGreatWallGateOpen,
@@ -337,7 +342,9 @@ function fallPrefecture(state: GameState, pfId: string, faction: FrontierFaction
     c.security = clamp(c.security - 16, 5, 100);
     c.refugees += 24;
     c.hiddenLandRate = clamp(c.hiddenLandRate + 0.05, 0, 0.6);
-    // 失守减丁 5%：田亩不因兵祸骤减，损失的是在册丁口
+    // v2.3：田册不骤减，但兵燹抛荒——荒芜率上升，收复后逐年复垦（田赋按 1−荒芜率 折算）
+    addWarFallow(c, WAR_FALLOW_ON_FALL);
+    // 失守减丁 5%：田册不因兵祸骤减，损失的是在册丁口与当期收不成赋的田亩
     const pop = c.registeredPop ?? Math.round(c.taxBase * 12);
     c.registeredPop = Math.max(0, Math.round(pop * 0.95));
   });
@@ -439,11 +446,19 @@ export function recoverPrefecture(state: GameState, pfId: string, byFaction?: Fr
 
   const dao = state.daos[pf.daoId as DaoId];
   if (dao) dao.armyMorale = clamp(dao.armyMorale + 5, 10, 100);
+  let worstFallow: CountyData | undefined;
   Object.values(state.counties).forEach((c) => {
     if (c.prefectureId !== pfId) return;
     c.morale = clamp(c.morale + 8, 5, 100);
     c.refugees = Math.max(0, c.refugees - 8);
+    // v2.3：兵燹荒芜率不因收复清零——田册虽归，抛荒之田须逐年招垦复业，田赋渐复。
+    if ((c.warFallowRate ?? 0) > 0 && (!worstFallow || (c.warFallowRate ?? 0) > (worstFallow.warFallowRate ?? 0))) {
+      worstFallow = c;
+    }
   });
+  if (worstFallow) {
+    pushChronicle(state, '政事', `${pf.name}收复，然${warFallowLabel(worstFallow)}，田赋须待招垦渐复。`, true);
+  }
 
   // 收复初始治所 → 治所回归
   if (dao && dao.originalSeatPfId === pfId && dao.seatPfId !== pfId) {
@@ -575,7 +590,12 @@ export function garrisonDefenseScore(state: GameState, daoId: DaoId): number {
   // 满编边军守备≈100，常态攻方≈55 打不破、满状态能压制，避免失守率常年触底导致永不围城。
   const troopScore = clamp(dao.troops / 1500, 6, 35);
   const passBonus = passDefenseModifier(state, daoId);
-  return ((dao.fortification ?? 60) * 0.35 + (dao.armyMorale ?? 60) * 0.25 + troopScore + passBonus) * commanderFactor * armyFactor;
+  // v2.3 第2–3批：府州武职守备系数（按分防兵额加权，外层只乘一次），
+  // 以及边寨主/堡监押的独立守御小项；二者都不改兵籍归道、长城可达与攻方强度。
+  const pfMilitaryFactor = prefectureMilitaryDaoFactor(state, daoId).factor;
+  const fortBonus = fortWardenDaoBonus(state, daoId);
+  return ((dao.fortification ?? 60) * 0.35 + (dao.armyMorale ?? 60) * 0.25 + troopScore + passBonus + fortBonus)
+    * commanderFactor * armyFactor * pfMilitaryFactor;
 }
 
 /** 攻方强度分（纯函数，攻城判定与围城推进共用同一口径）。常态 2 阶≈55，满状态 5 阶≈145。 */
@@ -671,6 +691,8 @@ function applySiegeWear(
     c.morale = clamp((c.morale ?? 60) - Math.max(1, Math.round(cfg.morale * factor)), 5, 100);
     c.security = clamp((c.security ?? 60) - Math.max(1, Math.round(cfg.security * factor)), 5, 100);
     c.hiddenLandRate = clamp((c.hiddenLandRate ?? 0.02) + cfg.hiddenLand * factor, 0.02, 0.55);
+    // v2.3：围城战乱抛荒，按攻防档位累加荒芜率，复垦在年初结算逐年进行
+    addWarFallow(c, WAR_FALLOW_SIEGE[args.tier] * factor);
     c.taxArrears = Math.round((c.taxArrears ?? 0) + lost * 0.12);
   });
 

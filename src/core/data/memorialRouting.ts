@@ -20,6 +20,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'royal_peerage',                // 宗室封爵：皇子成年定封，国本大事面议
   'territory_naming_request',     // 新附之地请赐名：军国拓土，御前钦定
   'new_territory_officials',      // 新附州县首任铨官
+  'new_territory_grace',          // 新附善后：钦定休养生息年限
   'crisis_event',                 // 派系越线 / 皇弟交权
   'imperial_disobedience',        // 封还诏书疏（政事抗旨；军议另有恕不奉诏叙事）
   'supervisor_dispute',           // 监军争端
@@ -88,6 +89,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   royal_peerage: 2.2,
   territory_naming_request: 2.5,
   new_territory_officials: 2.7,
+  new_territory_grace: 2.8, // 新附善后：紧随铨官折，定休养年限
   supervisor_dispute: 3,
   mutual_impeachment: 4,
   huangchengsi_transfer: 4.5, // 皇城司移文请付法司：密档在案，急递
@@ -153,6 +155,7 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   royal_peerage: '宗室封爵',
   territory_naming_request: '新附赐名',
   new_territory_officials: '新附铨官',
+  new_territory_grace: '新附善后',
   paired_vacancy_emergency: '文武并缺急递',
   mourning_notice: '丁忧请辞',
   retirement_request: '乞骸致仕',

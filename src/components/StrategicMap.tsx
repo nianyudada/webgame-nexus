@@ -57,6 +57,7 @@ import {
   RenderStrategicMapParams,
   resolveWealthTier,
   screenToWorld,
+  visibleDisasterInfo,
   WEALTH_TIER_META,
 } from './mapCanvasRenderer';
 
@@ -2499,6 +2500,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     const isFriendly = tacticalSelection.selectedSide === 'friendly';
     const {
       arrows,
+      reverseArrows,
       blockedEnemyNeighbors,
       wallBlockedTargets,
       counterOrigins,
@@ -2513,10 +2515,10 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         <div className="flex items-center justify-between gap-2">
           <strong className="font-serif text-[var(--color-ink)] inline-flex items-center gap-1.5">
             <Swords className="w-3.5 h-3.5 text-[var(--color-cinnabar)] shrink-0" />
-            <span>{isFriendly ? '我方接壤进攻态势' : '敌方接壤攻守态势'}</span>
+            <span>{isFriendly ? '我方接壤攻守态势 · 敌军来犯方向' : '敌方接壤攻守态势 · 我军进讨方向'}</span>
           </strong>
           <span className="px-1.5 py-0.5 text-[10px] font-medium bg-[var(--color-paper)] border border-[rgba(31,28,24,0.18)] text-[var(--color-ink-soft)]">
-            限接壤进攻
+            限接壤
           </span>
         </div>
 
@@ -2524,56 +2526,32 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
           <>
             {arrows.length > 0 ? (
               <div className="space-y-1.5">
-                {arrows.map((arrow) => {
-                  const canLaunchCampaign =
-                    arrow.actionKind === 'campaign' && Boolean(onOpenWarCouncil && arrow.targetZoneId && arrow.sourceDaoId);
-                  const canLaunchRecover =
-                    arrow.actionKind === 'recover' && Boolean(onOpenRecoverCouncil && arrow.targetPfId && arrow.sourceDaoId);
-                  return (
-                    <div
+                <div className="text-[10px] text-[var(--color-ink-muted)]">敌军可自以下接壤方向来犯（点击敌境可转往进讨）：</div>
+                <div className="grid grid-cols-1 gap-1">
+                  {arrows.map((arrow) => (
+                    <button
                       key={arrow.id}
-                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--color-paper-bright)] border border-[rgba(158,42,43,0.28)]"
+                      type="button"
+                      onClick={() => handleSelectTacticalNode(arrow.from)}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--color-paper-bright)] hover:bg-[rgba(246,232,226,0.95)] border border-[rgba(200,71,30,0.3)] text-left transition-colors"
                     >
-                      <button
-                        type="button"
-                        onClick={() => handleSelectTacticalNode(arrow.to)}
-                        className="min-w-0 flex-1 text-left group"
-                      >
-                        <div className="flex items-center gap-1 text-[11px] font-serif font-semibold text-[var(--color-ink)] group-hover:text-[var(--color-cinnabar)]">
-                          <span className="truncate">{arrow.fromName}</span>
-                          <ArrowRight className="w-3 h-3 shrink-0 text-[var(--color-cinnabar)]" />
-                          <span className="truncate text-[var(--color-cinnabar)]">{arrow.toName}</span>
-                        </div>
-                        <div className="text-[10px] font-mono tabular-nums text-[var(--color-ink-muted)] mt-0.5">
-                          {arrow.tag}
-                          {arrow.targetTroops ? ` · 守敌约 ${arrow.targetTroops.toLocaleString()}` : ''}
-                        </div>
-                      </button>
-                      {(canLaunchCampaign || canLaunchRecover) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (canLaunchCampaign && arrow.targetZoneId && arrow.sourceDaoId) {
-                              const purpose = arrow.targetFactionId === 'nanman' ? 'punitive' : 'conquest';
-                              onOpenWarCouncil?.(arrow.targetZoneId, arrow.sourceDaoId, 'dao', purpose);
-                            } else if (canLaunchRecover && arrow.targetPfId && arrow.sourceDaoId) {
-                              onOpenRecoverCouncil?.(arrow.targetPfId, arrow.sourceDaoId);
-                            }
-                          }}
-                          className="px-2 py-1 text-[11px] font-serif font-semibold bg-[var(--color-cinnabar-dark)] hover:bg-[var(--color-cinnabar)] text-white rounded-none shrink-0 transition-colors"
-                        >
-                          {arrow.actionKind === 'recover' ? '兴兵收复' : '议兵进讨'}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
+                      <span className="flex items-center gap-1 text-[11px] font-serif font-semibold text-[var(--color-ink)] truncate">
+                        <span className="text-[#B8431B] truncate">{arrow.fromName}</span>
+                        <ArrowRight className="w-3 h-3 shrink-0 text-[#B8431B]" />
+                        <span className="truncate">{arrow.toName}</span>
+                      </span>
+                      <span className="text-[10px] font-mono tabular-nums text-[var(--color-ink-soft)] shrink-0">
+                        {arrow.targetTroops ? `我军 ${arrow.targetTroops.toLocaleString()}` : arrow.tag}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
-                {blockedEnemyNeighbors.length > 0
-                  ? '虽与域外敌境相邻，但前置战线尚未打通，暂不可直接越线出兵。'
-                  : '周边接壤皆为我朝辖境，不可越境进攻；可自下方调兵移屯或驰援边关。'}
+                {wallBlockedTargets.length > 0
+                  ? '正面已为长城所阻，接壤敌境暂不得南犯；可自下方调兵移屯或驰援边关。'
+                  : '周边接壤暂无敌境可来犯；可自下方调兵移屯或驰援边关。'}
               </p>
             )}
 
@@ -2611,29 +2589,47 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                 ))}
               </div>
             )}
+
+            {reverseArrows.length > 0 && (
+              <div className="pt-1 border-t border-dashed border-[rgba(31,28,24,0.14)]">
+                <div className="text-[10px] text-[var(--color-ink-muted)]">反向参考 · 我亦可自此处出塞进讨（点击转往该敌境）：</div>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {reverseArrows.map((arrow) => (
+                    <button
+                      key={arrow.id}
+                      type="button"
+                      onClick={() => handleSelectTacticalNode(arrow.to)}
+                      className="px-2 py-0.5 text-[10px] font-serif bg-[var(--color-paper)] hover:bg-[rgba(235,228,214,0.9)] border border-[rgba(31,28,24,0.12)] text-[var(--color-ink-soft)] transition-colors"
+                    >
+                      {arrow.fromName} → {arrow.toName}（{arrow.tag}）
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         ) : (
           <>
             {arrows.length > 0 ? (
               <div className="space-y-1.5">
                 <div className="text-[10px] text-[var(--color-ink-muted)]">
-                  该敌境可直接进攻的接壤我方区域（点击可转往布防）：
+                  我朝可自以下接壤防线进讨（点击敌境可再查看其来犯方向）：
                 </div>
                 <div className="grid grid-cols-1 gap-1">
                   {arrows.map((arrow) => (
                     <button
                       key={arrow.id}
                       type="button"
-                      onClick={() => handleSelectTacticalNode(arrow.to)}
-                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--color-paper-bright)] hover:bg-[rgba(246,232,226,0.95)] border border-[rgba(200,71,30,0.3)] text-left transition-colors"
+                      onClick={() => handleSelectTacticalNode(arrow.from)}
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[var(--color-paper-bright)] hover:bg-[rgba(246,232,226,0.95)] border border-[rgba(158,42,43,0.28)] text-left transition-colors"
                     >
                       <span className="flex items-center gap-1 text-[11px] font-serif font-semibold text-[var(--color-ink)] truncate">
-                        <span className="text-[#B8431B] truncate">{arrow.fromName}</span>
-                        <ArrowRight className="w-3 h-3 shrink-0 text-[#B8431B]" />
-                        <span className="truncate">{arrow.toName}</span>
+                        <span className="truncate">{arrow.fromName}</span>
+                        <ArrowRight className="w-3 h-3 shrink-0 text-[var(--color-cinnabar)]" />
+                        <span className="truncate text-[var(--color-cinnabar)]">{arrow.toName}</span>
                       </span>
                       <span className="text-[10px] font-mono tabular-nums text-[var(--color-ink-soft)] shrink-0">
-                        {arrow.targetTroops ? `我军 ${arrow.targetTroops.toLocaleString()}` : '接壤防线'}
+                        {arrow.targetTroops ? `守敌约 ${arrow.targetTroops.toLocaleString()}` : arrow.tag}
                       </span>
                     </button>
                   ))}
@@ -2681,8 +2677,8 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const purpose = selectedZoneObj.factionId === 'nanman' ? 'punitive' : 'conquest';
-                      onOpenWarCouncil(selectedZoneObj.id, counterSourceDaoId, 'dao', purpose);
+                      // v2.3：地图入口不再预设占地性质，统一入议事择作战方式（野战不占地，强攻/长围可占地）
+                      onOpenWarCouncil(selectedZoneObj.id, counterSourceDaoId, 'dao', 'conquest');
                     }}
                     className="w-full py-1.5 text-xs font-serif font-semibold bg-[var(--color-cinnabar-dark)] hover:bg-[var(--color-cinnabar)] text-white rounded-none transition-colors"
                   >
@@ -2704,6 +2700,24 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                 {counterBlockedReason}
               </p>
             ) : null}
+
+            {reverseArrows.length > 0 && (
+              <div className="pt-1 border-t border-dashed border-[rgba(31,28,24,0.14)]">
+                <div className="text-[10px] text-[var(--color-ink-muted)]">反向参考 · 该敌境亦可犯我以下接壤地（点击可转往布防）：</div>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {reverseArrows.map((arrow) => (
+                    <button
+                      key={arrow.id}
+                      type="button"
+                      onClick={() => handleSelectTacticalNode(arrow.to)}
+                      className="px-2 py-0.5 text-[10px] font-serif bg-[var(--color-paper)] hover:bg-[rgba(246,232,226,0.9)] border border-[rgba(200,71,30,0.22)] text-[#B8431B] transition-colors"
+                    >
+                      {arrow.fromName} → {arrow.toName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )}
       </section>
@@ -3061,7 +3075,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             : ''
                         }`
                       : selectionKind === 'dao' && selectedDaoObj
-                      ? `${selectedDaoObj.armyType}驻防 · 辖 ${selectedDaoPrefectures.length} 府州军 · ${selectedDaoObj.disaster ? `灾情：${selectedDaoObj.disaster}` : '境内无大灾'}`
+                      ? `${selectedDaoObj.armyType}驻防 · 辖 ${selectedDaoPrefectures.length} 府州军 · ${visibleDisasterInfo(selectedDaoObj)?.badge ?? '境内无灾情'}`
                       : selectionKind === 'zone' && selectedZoneObj
                       ? `${selectedZoneObj.tierLabel} · ${zoneStatusLabel[selectedZoneObj.status] ?? selectedZoneObj.status}`
                       : activeModeMeta?.hint}

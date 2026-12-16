@@ -8,6 +8,7 @@ import { ECONOMY_SCALE, formatSilver } from '../../../core/engine/economyScale';
 import { localGrainBurden } from '../../../core/engine/supplyTransfer';
 import { tuntianDeployVetoAssessment } from '../../../core/engine/powerSystem';
 import { turnActionUsed } from '../../../core/engine/turnScope';
+import { supervisorProfile } from '../../../core/engine/supervisorEffect';
 import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
 import { PersonNameLink } from '../../PersonNameLink';
 import { HallSection, MetricCard } from '../../HallSection';
@@ -88,6 +89,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
 
   const dugongId = state.centralOffices.jianjun_dugong?.holderId;
   const dugong = dugongId ? state.officials[dugongId] : null;
+  const supProfile = supervisorProfile(state);
   const sieges = state.sieges ?? [];
   const chosenSiege = sieges.find((s) => s.id === reliefSiegeId) ?? sieges[0];
   const allDaos = Object.values(state.daos);
@@ -199,7 +201,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                 : '空缺'
             }
             meta="内廷职务 · 外朝不预除授"
-            note={dugong && dugong.status === 'active' ? (dugong.corruption >= 60 ? '操守贪鄙，边报容有讹误。' : '操守尚可，边情密报较的。') : '边情密报无所增益。'}
+            note={supProfile.intelNote}
             footer={
               onGoHall ? (
                 <button

@@ -19,7 +19,7 @@ import { isGuardBloodExemptFromDismissal } from './royalPeerageSystem';
 import { isStationInWar } from './retirementRules';
 import { gradeOfOffice } from './promotionRules';
 import { getOfficialGrade } from './officialRelations';
-import { findAppraisalVacancy, grantAppraisalSalaryBonus } from './appraisalPlacement';
+import { diagnoseVacancyRejection, findAppraisalVacancy, grantAppraisalSalaryBonus } from './appraisalPlacement';
 import { findDemotionVacancy } from './demotionPlacement';
 
 function clearCurrentSlot(state: GameState, off: Official): void {
@@ -176,9 +176,17 @@ export function applyAppraisalConsequence(
     off.appraisalPending = grade;
     const bonusNote = bonused
       ? `，特加俸${((off.salaryBonusTimes ?? 0) * 20)}%以奖其绩（有阙优先擢用）` : '';
+    // 2026-12-16：折上直接说明「有阙却补不上」的缘由，避免玩家误以为漏补。
+    const vacancyCount = (state.pendingVacancies ?? []).length;
+    const rejections = diagnoseVacancyRejection(state, off, grade);
+    const diagnosis = vacancyCount === 0
+      ? '（朝中并无登记空阙）'
+      : rejections.length
+        ? `（现有空阙 ${vacancyCount} 处：${rejections.join('；')}）`
+        : '（空阙已由本届他途占用）';
     return {
       kind: 'unchanged',
-      note: `吏部考课${grade}：${off.name}绩优，朝无相应空阙，记名待擢、暂仍原任${bonusNote}。`,
+      note: `吏部考课${grade}：${off.name}绩优，朝无相应空阙${diagnosis}，记名待擢、暂仍原任${bonusNote}。`,
     };
   }
 
@@ -219,9 +227,17 @@ export function applySilentAppraisalConsequence(
     off.prestige = Math.min(100, off.prestige + 4);
     off.loyalty = Math.min(100, off.loyalty + 3);
     off.appraisalPending = '上上'; // v2.3.3：记名待擢落库
+    // 2026-12-16：静默处置同样给出诊断，口径与折上分支一致。
+    const vacancyCount = (state.pendingVacancies ?? []).length;
+    const rejections = diagnoseVacancyRejection(state, off, grade);
+    const diagnosis = vacancyCount === 0
+      ? '（朝中并无登记空阙）'
+      : rejections.length
+        ? `（现有空阙 ${vacancyCount} 处：${rejections.join('；')}）`
+        : '（空阙已由本届他途占用）';
     return {
       kind: 'unchanged',
-      note: `吏部考课上上：${off.name}绩优，朝无相应空阙，记名待擢、暂仍原任${bonused ? `，特加俸${(off.salaryBonusTimes ?? 0) * 20}%以奖其绩` : ''}。`,
+      note: `吏部考课上上：${off.name}绩优，朝无相应空阙${diagnosis}，记名待擢、暂仍原任${bonused ? `，特加俸${(off.salaryBonusTimes ?? 0) * 20}%以奖其绩` : ''}。`,
     };
   }
   if (grade === '上中' || grade === '中') {

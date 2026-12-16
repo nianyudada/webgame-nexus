@@ -111,7 +111,7 @@ export const ShumiDiplomacyTab: React.FC<ShumiDiplomacyTabProps> = ({
       <HallSection
         zone="action"
         title="战和之诏 · 宣战与议和"
-        subtitle="平时只遣兵惩创不占地；欲羁縻、改土归流或纳入版图须先下诏宣战。主动启衅须经廷议「和战之议」授权。"
+        subtitle="南蛮山峒久不编户，开局即在征讨；北狄、西戎为异族，平时只遣兵惩创不占地，欲羁縻或纳入版图须先下诏宣战。主动启衅须经廷议「和战之议」授权。"
       >
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           {FRONTIER_FACTIONS.map((fid) => {
@@ -126,6 +126,11 @@ export const ShumiDiplomacyTab: React.FC<ShumiDiplomacyTabProps> = ({
                     {atWar ? '交战中' : authorized ? '廷议已授权启衅' : '未宣战'}
                   </span>
                 </div>
+                {fid === 'nanman' && (
+                  <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                    山峒之民久不附编户，自开局即处征讨之局。
+                  </div>
+                )}
                 <button
                   type="button"
                   disabled={!onDeclareWar || !onMakePeace}

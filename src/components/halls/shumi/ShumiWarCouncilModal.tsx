@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { GUARD_INITIAL_TROOPS } from '../../../core/engine/imperialGuardSystem';
 import { formatGrain, formatSilver } from '../../../core/engine/economyScale';
 import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
+import { isFactionAtWar } from '../../../core/engine/simulation';
 import { PersonNameLink } from '../../PersonNameLink';
 import { GameState, WarCouncil } from '../../../core/types/game';
 import { useEscapeClose } from '../../../hooks/useEscapeClose';
@@ -39,6 +40,9 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
     : `${councilSourceDao?.name ?? '本道'}${councilSourceDao?.armyType ?? '兵'}`;
   const councilSourceCap = councilGuardSource ? guardTroops : (councilSourceDao?.troops ?? 0);
   const councilIsPalace = warCouncil.authority === 'palace' || warCouncil.armySource === 'guard';
+  // v2.3：作战方式决定能否占地——未宣战只能野战惩创，强攻/长围须先下诏宣战（收复战役不受此限）
+  const targetZone = state.frontierZones[warCouncil.zoneId];
+  const canOccupy = warCouncil.purpose === 'recover' || (!!targetZone && isFactionAtWar(state, targetZone.factionId));
 
   return (
     <div className="modal-backdrop z-50" onClick={onCloseWarCouncil}>
@@ -181,35 +185,50 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
                 </p>
               </div>
 
-              {/* 围城两策 */}
+              {/* 作战方式：一人一门，野战只削敌不占地，强攻/长围方可占地 */}
               <div>
-                <h4 className="font-serif font-bold text-sm text-[var(--color-ink)] mb-2">攻取方略（填入战局裁定）</h4>
+                <h4 className="font-serif font-bold text-sm text-[var(--color-ink)] mb-2">作战方式（决定能否占地与战期长短）</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setSiegeStrategy(undefined)}
                     className={`p-2.5 text-left border text-[11px] ${siegeStrategy === undefined ? 'border-[var(--color-cinnabar)] bg-[rgba(154,99,36,0.08)]' : 'border-[rgba(31,28,24,0.15)]'}`}
                   >
-                    <span className="font-semibold text-[var(--color-ink)]">野战为正</span>
-                    <span className="block text-[var(--color-ink-muted)] mt-0.5">依兵种野战特长，不预设攻坚</span>
+                    <span className="font-semibold text-[var(--color-ink)]">野战惩创</span>
+                    <span className="block text-[var(--color-ink-muted)] mt-0.5">依兵种野战特长，逐季削敌有生力量、降边患，不占地</span>
+                    <span className="block text-[var(--color-jade)] mt-0.5">战期如旧 · 无论宣战与否皆可用</span>
                   </button>
                   <button
                     type="button"
+                    disabled={!canOccupy}
+                    title={canOccupy ? undefined : '未宣战，不得攻城占地；可先野战惩创，或下诏宣战'}
                     onClick={() => setSiegeStrategy('强攻')}
-                    className={`p-2.5 text-left border text-[11px] ${siegeStrategy === '强攻' ? 'border-[var(--color-cinnabar)] bg-[rgba(154,99,36,0.08)]' : 'border-[rgba(31,28,24,0.15)]'}`}
+                    className={`p-2.5 text-left border text-[11px] disabled:opacity-40 ${siegeStrategy === '强攻' ? 'border-[var(--color-cinnabar)] bg-[rgba(154,99,36,0.08)]' : 'border-[rgba(31,28,24,0.15)]'}`}
                   >
-                    <span className="font-semibold text-[var(--color-ink)]">强攻</span>
-                    <span className="block text-[var(--color-ink-muted)] mt-0.5">亟图拔栅，进展快而伤亡、耗粮重</span>
+                    <span className="font-semibold text-[var(--color-ink)]">强攻坚城</span>
+                    <span className="block text-[var(--color-ink-muted)] mt-0.5">战期缩短一季、推进快；伤亡与主帅风险高，新附之民怨气重</span>
+                    <span className="block text-[var(--color-ochre)] mt-0.5">可占地 · 须已宣战</span>
                   </button>
                   <button
                     type="button"
+                    disabled={!canOccupy}
+                    title={canOccupy ? undefined : '未宣战，不得攻城占地；可先野战惩创，或下诏宣战'}
                     onClick={() => setSiegeStrategy('长围')}
-                    className={`p-2.5 text-left border text-[11px] ${siegeStrategy === '长围' ? 'border-[var(--color-cinnabar)] bg-[rgba(154,99,36,0.08)]' : 'border-[rgba(31,28,24,0.15)]'}`}
+                    className={`p-2.5 text-left border text-[11px] disabled:opacity-40 ${siegeStrategy === '长围' ? 'border-[var(--color-cinnabar)] bg-[rgba(154,99,36,0.08)]' : 'border-[rgba(31,28,24,0.15)]'}`}
                   >
-                    <span className="font-semibold text-[var(--color-ink)]">长围</span>
-                    <span className="block text-[var(--color-ink-muted)] mt-0.5">缓攻城寨、断其粮援，耗时久但损兵少</span>
+                    <span className="font-semibold text-[var(--color-ink)]">长围困城</span>
+                    <span className="block text-[var(--color-ink-muted)] mt-0.5">伤亡低、敌骑难施，新附户口较全；战期延长、耗银粮最重</span>
+                    <span className="block text-[var(--color-ochre)] mt-0.5">可占地 · 须已宣战</span>
                   </button>
                 </div>
+                {!canOccupy && (
+                  <p className="mt-2 text-[10px] text-[var(--color-ochre)] leading-relaxed">
+                    此族尚未宣战，暂不能攻城占地；可择「野战惩创」削其有生力量，或往战和之诏下诏宣战后再议。
+                  </p>
+                )}
+                <p className="mt-1.5 text-[10px] text-[var(--color-ink-muted)] leading-relaxed">
+                  体系口径：野战只削敌不占地；强攻、长围方可羁縻或纳入版图。强攻快而险、长围稳而费，须按国库盈绌与将帅勇怯取舍。
+                </p>
               </div>
 
               {/* 监军勾选 */}
@@ -221,7 +240,7 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
                   className="accent-[var(--color-cinnabar)] mt-0.5"
                 />
                 <span>
-                  遣入内内侍省中使监军（祖制，默认随军；中使只代陛下监察，不预战术。若其越权掣肘，将帅自会上奏，由陛下裁决）
+                  遣入内内侍省中使监军（祖制，默认随军）：中使代陛下察敌情、稽军需，敌情更明、补给少耗，捷报不易虚报；成色系于监军督公操守，贪鄙则探报反误、掣肘频仍。中使不预战术，若越权掣肘，将帅自会上奏，由陛下裁决
                 </span>
               </label>
 

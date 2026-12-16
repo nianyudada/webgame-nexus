@@ -161,6 +161,10 @@ export function createOfficial(
     minAdmin?: number;
     minMilitary?: number;
     hometownDaoId?: DaoId;
+    /** v2.3：限定籍贯候选池；仍只调用一次 rng.pick，主 RNG 次数不变 */
+    forcedHometownDaoIds?: readonly DaoId[];
+    /** v2.3：排除籍贯候选池；开局观风三席据此来自不同道 */
+    forbiddenHometownDaoIds?: readonly DaoId[];
     overrideName?: string;
     royalMemberId?: string;
   }
@@ -235,7 +239,16 @@ export function createOfficial(
       : rng.int(10, 52);
 
   const daoIds: DaoId[] = ['jingji', 'shuofang', 'hanning', 'qinglan', 'xuanhe', 'taining', 'chengping'];
-  const hometownDaoId = opts?.hometownDaoId ?? rng.pick(daoIds);
+  // v2.3：开局观风三席分道、换届候选承主荐人本籍，都通过过滤候选池实现；
+  // 无论是否过滤，仍只掷一次 rng.pick，避免主 RNG 次数漂移。
+  const forcedHometown = opts?.forcedHometownDaoIds;
+  const forbiddenHometown = opts?.forbiddenHometownDaoIds;
+  const hometownPool = forcedHometown?.length
+    ? forcedHometown
+    : forbiddenHometown?.length
+    ? daoIds.filter((id) => !forbiddenHometown.includes(id))
+    : daoIds;
+  const hometownDaoId = opts?.hometownDaoId ?? rng.pick(hometownPool.length ? hometownPool : daoIds);
 
   const official: Official = {
     id,
@@ -583,6 +596,8 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     xuncha_zhongshi: 'eunuch',
   };
 
+  // v2.3：开局三名观风参议来自不同道，避免「三方同籍」破坏本籍互护的可玩性。
+  const guanfengOpeningDaoIds: DaoId[] = [];
   (Object.keys(CENTRAL_OFFICES) as CentralOfficeId[]).forEach((oid) => {
     if (oid === 'dianqiansi') {
       // 皇室掌京城禁军：开局即由皇弟（靖安亲王）暂领殿前司都指挥使，不再由宦官占位。
@@ -593,13 +608,18 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     const def = CENTRAL_OFFICES[oid];
     const faction = centralInitialFaction[oid];
     const offId = `off_c_${oid}`;
+    const isGuanfeng = oid.startsWith('guanfeng_');
     const off = createOfficial(rng, offId, faction, usedNames, config.surname, {
       officeId: oid,
       officeLabel: def.name,
       intelLevel: 1,
       minAdmin: def.isMilitary ? 45 : 64,
       minMilitary: def.isMilitary ? 68 : 25,
+      forbiddenHometownDaoIds: isGuanfeng ? [...guanfengOpeningDaoIds] : undefined,
     });
+    if (isGuanfeng && off.hometownDaoId && !guanfengOpeningDaoIds.includes(off.hometownDaoId as DaoId)) {
+      guanfengOpeningDaoIds.push(off.hometownDaoId as DaoId);
+    }
     officials[offId] = off;
     centralOffices[oid] = { officeId: oid, holderId: offId, vacantSeasons: 0 };
   });
@@ -874,21 +894,26 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   });
 
   // ==== V1.2：异族外交三项状态（盟约值/内部派系/记仇值） ====
+  // v2.3：开局战和分族——南蛮山峒久不编户，自开局即处征讨；北狄、西戎为异族，须外交/廷议决定是否开战。
+  // 旧档无 warState 者由 isFactionAtWar 按"已在战争"兜底，不动老进度。
   const diplomacy: Record<FrontierFactionId, DiplomacyState> = {
     beidi: {
       factionId: 'beidi', covenant: 48, covenantCeiling: 100, grudge: 10,
       hawkPower: 55, dovePower: 45, rulingFaction: 'contested',
       yearlyTribute: false, noTributeYears: 0, breachCount: 0,
+      warState: 'peace',
     },
     xirong: {
       factionId: 'xirong', covenant: 42, covenantCeiling: 100, grudge: 14,
       hawkPower: 52, dovePower: 48, rulingFaction: 'contested',
       yearlyTribute: false, noTributeYears: 0, breachCount: 0,
+      warState: 'peace',
     },
     nanman: {
       factionId: 'nanman', covenant: 55, covenantCeiling: 100, grudge: 8,
       hawkPower: 50, dovePower: 50, rulingFaction: 'dove',
       yearlyTribute: false, noTributeYears: 0, breachCount: 0,
+      warState: 'war', warStartTurn: 0,
     },
   };
 
@@ -1038,6 +1063,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
 
   const shangshu = officials[centralOffices.shangshuling.holderId!];
   const guanfeng1 = officials[centralOffices.guanfeng_1.holderId!];
+  const guanfeng1DaoName = RAW_GEO_TABLE.find((d) => d.id === guanfeng1.hometownDaoId)?.name ?? '本道';
 
   const initialMemorials: Memorial[] = [
     {
@@ -1099,7 +1125,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       senderOffice: guanfeng1.officeLabel,
       senderFaction: 'haoqiang',
       senderId: guanfeng1.id,
-      body: `新君初立，四海望治。臣等忝列观风参议，代东、南诸州父老陈情：近岁民间田契纷繁，若户部急行清丈加赋，恐惊扰乡里、逼生流民。乞陛下暂缓清丈，以安地方。`,
+      body: `新君初立，四海望治。臣等忝列观风参议，代${guanfeng1DaoName}与四方乡里父老陈情：近岁民间田契纷繁，若户部急行清丈加赋，恐惊扰乡里、逼生流民。乞陛下暂缓清丈，以安地方。`,
       resolved: false,
       choices: [
         { id: 'soothe', label: '温旨抚慰，暂缓清丈', costEnergy: 1, hint: '豪强与世家好感上升，清流略显失望', style: 'secondary' },

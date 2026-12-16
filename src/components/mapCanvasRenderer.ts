@@ -75,13 +75,51 @@ export interface MapCamera {
   zoom: number;
 }
 
-export type LegendKind = 'swatch' | 'line' | 'dot' | 'oval' | 'diamond' | 'wave' | 'mountain' | 'hatch' | 'citadel';
+export type LegendKind =
+  | 'swatch'
+  | 'line'
+  | 'dot'
+  | 'oval'
+  | 'diamond'
+  | 'wave'
+  | 'mountain'
+  | 'hatch'
+  | 'citadel'
+  | 'refugee'
+  | 'high_tax'
+  | 'disaster';
 
 export interface LegendItem {
   label: string;
   kind: LegendKind;
   color?: string;
 }
+
+/** 版籍贫富档位：色块只按可见在册田赋分色，边军屯戍单独成档，绝不读取隐田隐丁。 */
+export type WealthTier = 'rich' | 'comfortable' | 'moderate' | 'lean' | 'garrison';
+
+export const WEALTH_TIER_META: Record<
+  WealthTier,
+  { label: string; fill: string; textColor: string }
+> = {
+  rich: { label: '殷富之地', fill: '#B6D8BE', textColor: '#2B5B4E' },
+  comfortable: { label: '丰足中邑', fill: '#D4E6D6', textColor: '#3B6A58' },
+  moderate: { label: '寻常下邑', fill: '#EDE9D8', textColor: '#6A5A46' },
+  lean: { label: '瘠贫之地', fill: '#E2CCB0', textColor: '#8A5A2B' },
+  // 军屯免征，不按田赋比贫富；沿用丰足色，避免图例之外多出一种色块。
+  garrison: { label: '边军屯戍', fill: '#D4E6D6', textColor: '#3B6A58' },
+};
+
+/** 府/县贫富分色真相源：只看在册税基与军屯身份，不含任何隐田隐丁数据。 */
+export function resolveWealthTier(taxBase: number, isMilitaryZone = false): WealthTier {
+  if (isMilitaryZone) return 'garrison';
+  if (taxBase >= 480) return 'rich';
+  if (taxBase >= 320) return 'comfortable';
+  if (taxBase >= 180) return 'moderate';
+  return 'lean';
+}
+
+export type CensusOmenKind = Extract<LegendKind, 'refugee' | 'high_tax' | 'disaster'>;
 
 export interface PrefectureGeoSpec {
   id: string;
@@ -112,12 +150,20 @@ export interface PrefectureMetrics {
   isMilitaryZone: boolean;
   countyCount: number;
   taxTotal: number;
+  avgTaxBase: number;
+  wealthTier: WealthTier;
+  wealthLabel: string;
   registeredPopTotal: number;
   avgMorale: number;
   avgSecurity: number;
   avgCommerce: number;
   totalArrears: number;
   refugees: number;
+  avgRefugees: number;
+  hasExcessRefugees: boolean;
+  hasHighTax: boolean;
+  isTaxRemitted: boolean;
+  knownDisaster: string | null;
   garrisonShare: number;
   armyMorale: number;
   fortification: number;
@@ -428,6 +474,187 @@ function formatCompactTroops(troops: number): string {
   if (troops >= 10000) return `${(troops / 10000).toFixed(1)}万`;
   if (troops >= 1000) return `${(troops / 1000).toFixed(1)}千`;
   return `${troops}`;
+}
+
+/** 流民图徽：破笠行杖，版籍视图与凡例共用。 */
+function drawRefugeeIconScreen(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 5.4, 0, Math.PI * 2);
+  ctx.fillStyle = '#FBF3E2';
+  ctx.fill();
+  ctx.strokeStyle = '#B45309';
+  ctx.lineWidth = 0.95;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(-2.6, 2.9);
+  ctx.lineTo(2.8, -2.0);
+  ctx.strokeStyle = '#6B3B14';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(-3.6, -0.6);
+  ctx.quadraticCurveTo(-1.2, -4.0, 2.5, -0.8);
+  ctx.closePath();
+  ctx.fillStyle = '#D99438';
+  ctx.fill();
+  ctx.strokeStyle = '#5A2E0E';
+  ctx.lineWidth = 0.65;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(2.0, -0.4, 1.0, 0, Math.PI * 2);
+  ctx.fillStyle = '#6B3B14';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(0.4, 3.0);
+  ctx.quadraticCurveTo(1.9, 1.1, 3.3, 3.0);
+  ctx.closePath();
+  ctx.fillStyle = '#8C4A19';
+  ctx.fill();
+  ctx.restore();
+}
+
+/** 重赋图徽：方孔钱加朱红加征箭标，仅用于已知赋役偏重，蠲免道不显示。 */
+function drawHighTaxIconScreen(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+  ctx.lineJoin = 'round';
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 5.4, 0, Math.PI * 2);
+  ctx.fillStyle = '#FDF4E3';
+  ctx.fill();
+  ctx.strokeStyle = '#9E2A2B';
+  ctx.lineWidth = 0.95;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(-0.2, 0.4, 3.1, 0, Math.PI * 2);
+  ctx.fillStyle = '#D69A2D';
+  ctx.fill();
+  ctx.strokeStyle = '#6B4310';
+  ctx.lineWidth = 0.7;
+  ctx.stroke();
+
+  ctx.fillStyle = '#FDF4E3';
+  ctx.fillRect(-1.3, -0.7, 2.2, 2.2);
+  ctx.strokeStyle = '#6B4310';
+  ctx.lineWidth = 0.55;
+  ctx.strokeRect(-1.3, -0.7, 2.2, 2.2);
+
+  ctx.beginPath();
+  ctx.moveTo(1.6, -0.8);
+  ctx.lineTo(3.4, -3.2);
+  ctx.lineTo(4.4, -0.8);
+  ctx.closePath();
+  ctx.fillStyle = '#9E2A2B';
+  ctx.fill();
+  ctx.strokeStyle = '#FDF4E3';
+  ctx.lineWidth = 0.4;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 已知灾情图徽：按灾种取旱焰、洪涛、飞蝗或疫瘴意象；只接收玩家已奏报/已勘实的灾种。 */
+function drawDisasterIconScreen(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  s: number,
+  disasterName = ''
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  ctx.beginPath();
+  ctx.arc(0, 0, 5.4, 0, Math.PI * 2);
+  ctx.fillStyle = '#FDEEEB';
+  ctx.fill();
+  ctx.strokeStyle = '#9E2A2B';
+  ctx.lineWidth = 1.05;
+  ctx.stroke();
+
+  if (disasterName.includes('蝗')) {
+    ctx.strokeStyle = '#6E1612';
+    ctx.lineWidth = 0.55;
+    ctx.beginPath();
+    ctx.moveTo(-4.0, -1.4);
+    ctx.quadraticCurveTo(-1.2, -3.2, 0, -0.4);
+    ctx.quadraticCurveTo(1.2, -3.2, 4.0, -1.4);
+    ctx.moveTo(-4.0, 1.4);
+    ctx.quadraticCurveTo(-1.2, 3.2, 0, 0.4);
+    ctx.quadraticCurveTo(1.2, 3.2, 4.0, 1.4);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 1.1, 2.6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#C62E24';
+    ctx.fill();
+    ctx.stroke();
+  } else if (disasterName.includes('洪') || disasterName.includes('水') || disasterName.includes('涝')) {
+    ctx.strokeStyle = '#C62E24';
+    ctx.lineWidth = 1.0;
+    for (let i = 0; i < 3; i++) {
+      const wy = -2.2 + i * 2.1;
+      ctx.beginPath();
+      ctx.moveTo(-3.5, wy);
+      ctx.quadraticCurveTo(-1.7, wy - 1.6, 0, wy);
+      ctx.quadraticCurveTo(1.7, wy + 1.6, 3.5, wy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#F0A432';
+    ctx.fillRect(-1.2, -4.2, 2.4, 1.2);
+  } else if (disasterName.includes('疫') || disasterName.includes('瘴')) {
+    ctx.strokeStyle = '#2B5B4E';
+    ctx.lineWidth = 0.85;
+    for (let i = 0; i < 3; i++) {
+      const hy = -2.4 + i * 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-3.6, hy);
+      ctx.quadraticCurveTo(-1.6, hy - 1.5, 0.2, hy);
+      ctx.quadraticCurveTo(2.0, hy + 1.5, 3.8, hy);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0.6, 1.1, 0, Math.PI * 2);
+    ctx.fillStyle = '#9E2A2B';
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(0, -4.0);
+    ctx.quadraticCurveTo(2.8, -0.8, 2.2, 1.6);
+    ctx.quadraticCurveTo(1.5, 3.2, 0, 3.2);
+    ctx.quadraticCurveTo(-1.5, 3.2, -2.2, 1.6);
+    ctx.quadraticCurveTo(-2.8, -0.8, 0, -4.0);
+    ctx.closePath();
+    ctx.fillStyle = '#C62E24';
+    ctx.fill();
+    ctx.strokeStyle = '#6E1612';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, -1.6);
+    ctx.quadraticCurveTo(1.3, 0.8, 0.8, 2.0);
+    ctx.quadraticCurveTo(0, 2.8, -0.8, 2.0);
+    ctx.quadraticCurveTo(-1.3, 0.8, 0, -1.6);
+    ctx.closePath();
+    ctx.fillStyle = '#F0A432';
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function boundsFromEdges(edges: Array<{ pts: readonly MapPt[] }>): RectBounds {
@@ -884,9 +1111,8 @@ function resolvePrefectureFill(
   if (isHovered) return theme.pfHoverFill;
 
   if (viewMode === 'census' && metrics) {
-    if (metrics.avgMorale < 50 || metrics.refugees >= 350) return '#EAD0C8';
-    if (metrics.avgMorale >= 72 && metrics.refugees < 100) return '#D6E7D9';
-    return '#E8EFE2';
+    // 版籍色块只辨贫富；流民、重赋、灾情一律走图徽，不再混进底色。
+    return WEALTH_TIER_META[metrics.wealthTier].fill;
   }
 
   if (viewMode === 'war' && metrics) {
@@ -1851,6 +2077,7 @@ export function renderStrategicMapCanvas(
     pop: number;
     morale: number;
     isFort: boolean;
+    wealthTier: WealthTier;
     cx: number;
     cy: number;
   }> = [];
@@ -1899,12 +2126,8 @@ export function renderStrategicMapCanvas(
           const shape = compiledCounties.shapes[c.id];
           if (!shape) continue;
           const isFort = c.type === '寨' || c.type === '堡';
-          const lowMorale = c.morale < 50;
-          ctx.fillStyle = lowMorale
-            ? 'rgba(182, 74, 62, 0.14)'
-            : isFort
-            ? 'rgba(122, 102, 62, 0.10)'
-            : 'rgba(68, 124, 96, 0.10)';
+          const wealthTier = resolveWealthTier(c.taxBase, isFort);
+          ctx.fillStyle = WEALTH_TIER_META[wealthTier].fill;
           ctx.fill(shape.path2D);
 
           if (
@@ -1919,6 +2142,7 @@ export function renderStrategicMapCanvas(
               pop: c.registeredPop,
               morale: c.morale,
               isFort,
+              wealthTier,
               cx: shape.cx,
               cy: shape.cy,
             });
@@ -2612,6 +2836,26 @@ export function renderStrategicMapCanvas(
         ctx.fillText(row.text, statColX, ry);
       }
     }
+
+    // 版籍视图三类警象图徽：流民过多、赋税偏重、已知灾情；只按玩家可知信息绘制。
+    if (viewMode === 'census') {
+      const omenKinds: CensusOmenKind[] = [];
+      if (metrics.hasExcessRefugees) omenKinds.push('refugee');
+      if (metrics.hasHighTax) omenKinds.push('high_tax');
+      if (metrics.knownDisaster) omenKinds.push('disaster');
+      if (omenKinds.length > 0) {
+        const iconScale = ls(0.95);
+        const gap = ls(9.4);
+        const startX = nameColX - ((omenKinds.length - 1) * gap) / 2;
+        const iconY = syCenter + nameTotalH / 2 + ls(10.5);
+        omenKinds.forEach((kind, idx) => {
+          const ix = startX + idx * gap;
+          if (kind === 'refugee') drawRefugeeIconScreen(ctx, ix, iconY, iconScale);
+          else if (kind === 'high_tax') drawHighTaxIconScreen(ctx, ix, iconY, iconScale);
+          else drawDisasterIconScreen(ctx, ix, iconY, iconScale, metrics.knownDisaster ?? '');
+        });
+      }
+    }
   }
   ctx.restore();
 
@@ -3255,6 +3499,12 @@ export function renderStrategicMapCanvas(
           ctx.strokeStyle = '#3D2B14';
           ctx.lineWidth = u(0.65);
           ctx.stroke();
+        } else if (item.kind === 'refugee') {
+          drawRefugeeIconScreen(ctx, ix + u(16), iy - u(3), u(0.92));
+        } else if (item.kind === 'high_tax') {
+          drawHighTaxIconScreen(ctx, ix + u(16), iy - u(3), u(0.92));
+        } else if (item.kind === 'disaster') {
+          drawDisasterIconScreen(ctx, ix + u(16), iy - u(3), u(0.92));
         }
         ctx.fillStyle = theme.cartoucheInk;
         ctx.fillText(item.label, ix + u(30), iy);

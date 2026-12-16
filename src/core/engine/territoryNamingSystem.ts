@@ -1,8 +1,9 @@
-import { FactionId, FrontierZone, GameState, HistoricalRecord, Memorial, MemorialChoice, PrefectureType } from '../types/game';
+import { DaoId, FactionId, FrontierZone, GameState, HistoricalRecord, Memorial, MemorialChoice, PrefectureType } from '../types/game';
 import { formatYear } from '../utils/chrono';
 import { SeededRng } from './rng';
 import { createOfficial } from './initGame';
 import { registerVacancy } from './nominationSystem';
+import { deriveNewTerritoryProfile, newTerritoryProfileNote, resolveAnnexDaoId } from './newTerritorySystem';
 
 /** 编年记录（与 simulation.addChronicle 同构，避免循环依赖） */
 function addChronicle(state: GameState, category: HistoricalRecord['category'], summary: string, notable = false): void {
@@ -96,9 +97,11 @@ export function buildTerritoryNamingMemorial(
   state: GameState,
   zone: FrontierZone,
   commanderName: string,
-  candidates: NameCandidate[]
+  candidates: NameCandidate[],
+  strategy?: '强攻' | '长围'
 ): Memorial {
   const isHighTier = zone.tierLabel === '王庭' || zone.tierLabel === '盟城';
+  const daoId = resolveAnnexDaoId(zone);
   const choices: MemorialChoice[] = candidates.map((c, i) => ({
     id: `name_${i}`,
     label: `钦定「${c.name}」`,
@@ -111,15 +114,16 @@ export function buildTerritoryNamingMemorial(
     turn: state.turn,
     title: `捷后续奏：新得${zone.name}之地，伏请赐名`,
     senderName: commanderName || '征讨主帅',
-    senderOffice: zone.linkedDaoId === 'shuofang' ? '朔方道经略使司' : '瀚宁道经略使司',
+    senderOffice: state.daos[daoId]?.name ? `${state.daos[daoId]!.name}经略使司` : '边道经略使司',
     senderFaction: 'xungui',
     body:
       `臣某言：仰赖天威，克定${zone.name}。其地${zone.nature}，今部众离散、旧政已废，` +
       `新得${isHighTier ? '一府' : '一州'}之地，不可无名。礼部谨依山川形胜与绥靖之宜拟三名上进，` +
-      `伏请陛下钦定其一，然后建官置守、编户定赋，垂之永久。`,
+      `伏请陛下钦定其一，然后建官置守、编户定赋，垂之永久。${newTerritoryProfileNote(zone, strategy)}`,
     resolved: false,
     urgent: true,
     zoneId: zone.id,
+    newTerritoryStrategy: strategy,
     namingCandidates: candidates.map((c) => c.name),
     namingMeanings: candidates.map((c) => c.meaning),
     namingRelation: '新附州县',
@@ -136,14 +140,17 @@ export function applyTerritoryNaming(
   state: GameState,
   zone: FrontierZone,
   chosenName: string,
-  rng: SeededRng
+  rng: SeededRng,
+  strategy?: '强攻' | '长围'
 ): { pfId: string; countyId: string; note: string } | null {
   if (!chosenName) return null;
   const isHighTier = zone.tierLabel === '王庭' || zone.tierLabel === '盟城';
   const type: PrefectureType = isHighTier ? '府' : '州';
   const pfId = `pf_new_${zone.id}`;
   const countyId = `ct_annex_${zone.id}`;
-  const dao = state.daos[zone.linkedDaoId];
+  const daoId = resolveAnnexDaoId(zone);
+  const dao = state.daos[daoId];
+  const profile = deriveNewTerritoryProfile(zone, strategy);
   const used = collectUsedPlaceNames(state);
   const countyTail = pickUnused(COUNTY_TAIL, used, rng, '川');
   const countyName = `${chosenName.charAt(0)}${countyTail}县`;
@@ -152,7 +159,7 @@ export function applyTerritoryNaming(
     id: pfId,
     name: chosenName,
     type,
-    daoId: zone.linkedDaoId,
+    daoId,
     isMilitaryZone: false,
     isNewTerritory: true,
     annexedTurn: state.turn,
@@ -166,26 +173,26 @@ export function applyTerritoryNaming(
     officeId: `county:${countyId}`,
     officeLabel: `${countyName}知县`,
     minAdmin: 60,
-    hometownDaoId: zone.linkedDaoId,
+    hometownDaoId: daoId,
   });
   state.officials[mag.id] = mag;
 
+  // v2.3：田亩、在册丁、商税与民怨按据点人口/层级/难度推导；强攻怨重、长围户口较全。
   state.counties[countyId] = {
     id: countyId,
     name: countyName,
     type: '县',
     prefectureId: pfId,
-    daoId: zone.linkedDaoId,
+    daoId,
     isFrontierFort: false,
-    taxBase: isHighTier ? 340 : 280,
+    taxBase: profile.taxBase,
     hiddenLandRate: 0.06,
-    // 2026-12-10 方案B：新附之县在册丁 ×8（与全局人丁尺度一致）；流民按新规模上调
-    registeredPop: isHighTier ? 36800 : 25600,
+    registeredPop: profile.registeredPop,
     hiddenPopRate: 0.12,
-    commerce: 14,
-    security: 58,
-    morale: 52,
-    refugees: 120,
+    commerce: profile.commerce,
+    security: profile.security,
+    morale: profile.morale,
+    refugees: profile.refugees,
     magistrateId: mag.id,
     magistrateFaction: mag.faction,
     magistrateAdmin: mag.admin,
@@ -195,7 +202,7 @@ export function applyTerritoryNaming(
     magistrateOfficialId: mag.id,
     vacantSeasons: 0,
     underInvestigation: false,
-    manUnrest: 38,
+    manUnrest: profile.manUnrest,
   };
 
   // 府文官与武官两槽皆空，登记进铨选体系；县级知县已权署，待下季考课转正
@@ -214,20 +221,23 @@ export function applyTerritoryNaming(
   registerVacancy(state, `pf:${pfId}:gov`, 'transfer');
   registerVacancy(state, `pf:${pfId}:mil`, 'transfer');
 
-  if (dao) dao.troops += 6000;
+  // v2.3：常驻兵额随新县规模派生，不再固定 6000；归属道按分族真相源锁定。
+  if (dao) dao.troops += profile.stationedTroops;
+  zone.linkedDaoId = daoId;
 
   zone.status = 'annexed';
   zone.pendingNaming = false;
 
-  state.legacy.territoriesExpanded += 2;
-  state.legacy.territoriesAnnexed = (state.legacy.territoriesAnnexed ?? 0) + 2;
+  // v2.3：一处只计一次——胜利裁定只标 pendingNaming，赐名建置完成时才正式计入拓地/实土。
+  state.legacy.territoriesExpanded += 1;
+  state.legacy.territoriesAnnexed = (state.legacy.territoriesAnnexed ?? 0) + 1;
   state.legacy.notableAchievements.push(
     `${state.emperor.eraName}${formatYear(state.year)}平${zone.name}，赐名${chosenName}，新置${chosenName}及${countyName}`
   );
   addChronicle(
     state,
     '政事',
-    `帝钦定新附之地名曰"${chosenName}"，于${dao?.name ?? zone.linkedDaoId}下新置${chosenName}（${type}）及${countyName}。吏部奏请铨官，府中文武二职俱缺。`,
+    `帝钦定新附之地名曰"${chosenName}"，于${dao?.name ?? daoId}下新置${chosenName}（${type}）及${countyName}。吏部奏请铨官，府中文武二职俱缺。${newTerritoryProfileNote(zone, strategy)}`,
     true
   );
 
@@ -248,6 +258,7 @@ export function buildNewTerritoryOfficialMemorial(
 ): Memorial | null {
   const pf = state.prefectures[pfId];
   if (!pf) return null;
+  const daoId = pf.daoId as DaoId;
   const usedNames = new Set<string>(Object.values(state.officials).map((o) => o.name));
   const factions: FactionId[] = ['qingliu', 'xungui', 'shijia'];
   const candidates = factions.map((f, i) =>
@@ -255,7 +266,7 @@ export function buildNewTerritoryOfficialMemorial(
       officeId: `pf:${pfId}:gov`,
       officeLabel: `${chosenName}知${pf.type === '府' ? '府' : '州'}`,
       minAdmin: 62,
-      hometownDaoId: zone.linkedDaoId,
+      hometownDaoId: daoId,
     })
   );
   candidates.forEach((c) => { state.officials[c.id] = c; });
@@ -274,7 +285,7 @@ export function buildNewTerritoryOfficialMemorial(
     senderOffice: '吏部',
     senderFaction: 'qingliu',
     body:
-      `吏部奏：新置${chosenName}隶${state.daos[zone.linkedDaoId]?.name ?? zone.linkedDaoId}，` +
+      `吏部奏：新置${chosenName}隶${state.daos[daoId]?.name ?? daoId}，` +
       `文官、兵官二缺俱未除授。新附之地民情未洽，须择晓畅边务、宽猛相济之臣前往镇抚。` +
       `谨拟三人，伏请陛下钦点其一，余者注册听用。`,
     resolved: false,

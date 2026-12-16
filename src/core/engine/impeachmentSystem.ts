@@ -393,11 +393,12 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
   // 移交密档按条数加成（3 条封顶 18）；外朝证据（中使密折/旧案卷）权重自 11 提至 14
   const dossierBoost = Math.min(18, transferred.length * 6);
   const evidenceBoost = (c.evidence.includes('密折') || c.evidence.includes('旧案卷') ? 14 : 0) + dossierBoost;
-  // 立场权重与事实相当：法司从严/从宽能真正左右结论，而非被高贪腐或强证据淹没
-  const stanceBoost = c.xingbuStance === 'severe' ? 16 : c.xingbuStance === 'lenient' ? -16 : 0;
-  const yushiBoost = c.yushiStance === 'severe' ? 10 : c.yushiStance === 'lenient' ? -10 : 0;
+  // 2026-12-16：立场权重收窄（刑部±12/御史±8/大理±4，合计±24），避免派系把事实完全翻转；
+  // 仍保留法司左右结论的空间，但不再出现「巨贪三票从宽即坐诬告」的失真。
+  const stanceBoost = c.xingbuStance === 'severe' ? 12 : c.xingbuStance === 'lenient' ? -12 : 0;
+  const yushiBoost = c.yushiStance === 'severe' ? 8 : c.yushiStance === 'lenient' ? -8 : 0;
   // 2026-12-03：大理寺复核票（权重略轻于刑部/御史台，体现"复核"定位）
-  const daliBoost = c.daliStance === 'severe' ? 6 : c.daliStance === 'lenient' ? -6 : 0;
+  const daliBoost = c.daliStance === 'severe' ? 4 : c.daliStance === 'lenient' ? -4 : 0;
   // 欺罔（大灾瞒报）证据来自勘灾硬据，事实分独立于官员贪腐，仍可被法司立场左右
   const fraudBoost = c.crime === '欺罔' ? 20 : 0;
   const integrity = evidenceScoreModifier(state, c);
@@ -405,12 +406,16 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
   // 纯确定性加分，不改弹劾触发条件、不消费 rng（rng.int 仍在原位原序），只改判决分。
   const localDaoId = c.jurisdiction === 'local' ? targetJurisdiction(state, target).daoId : undefined;
   const verify = censorVerificationBonus(state, localDaoId);
+  // 2026-12-16：贪墨事实分 0.55→0.60（用户拍板退档），证据/密档两项权重不动，防止放大证据操纵。
+  // rng.int(-14,14) 仍在原位原序调用，零漂移。
   let score =
-    corruption * 0.55 + secretBoost * 0.55 + evidenceBoost * 0.55 + fraudBoost
+    corruption * 0.60 + secretBoost * 0.55 + evidenceBoost * 0.55 + fraudBoost
     + stanceBoost + yushiBoost + daliBoost + integrity.bonus + verify.bonus + rng.int(-14, 14)
     + qingliuImpeachmentHeatSource(state);
   // 孤证封顶只压证据分，不替换 45/18 硬阈值。
-  if (typeof integrity.cap === 'number') score = Math.min(score, integrity.cap);
+  // 2026-12-16：贪墨 ≥75 的巨贪豁免封顶——事实本身已足，不再被「仅一条密档」数学上卡死；
+  // 豁免后仍受法司立场与 rng 影响，从宽三票照样压到证据不足，不动摇「风闻不可单凭定罪」。
+  if (typeof integrity.cap === 'number' && corruption < 75) score = Math.min(score, integrity.cap);
   // 2026-12-15：宗室世掌禁军者查实门槛提高 +12（须 score≥57），避免开局即被查实而逼出
   // 「皇弟罢免→皇子未成年→太监掌兵」链锁；纯确定性、不消费 rng，玩家手动付法司不受此限。
   const substantiateThreshold = isRoyalGuardCommander(target) ? 57 : 45;
@@ -421,6 +426,25 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
 
 function resultLabel(r: ImpeachmentCase['result']): string {
   return r === 'substantiated' ? '查实' : r === 'false_charge' ? '诬告' : '证据不足';
+}
+
+/**
+ * 2026-12-16：证据不足时按案件实际缺口提示补证路径。
+ * 纯读案件字段，不消费 RNG、不改存档结构；只写玩家可知的外朝证据与公文移文。
+ */
+function insufficientEvidenceHint(c: ImpeachmentCase): string {
+  const hasExternal = c.evidence.includes('密折') || c.evidence.includes('旧案卷');
+  const transferred = c.transferredDossiers?.length ?? 0;
+  if (!hasExternal && transferred === 0) {
+    return '宜令巡察中使按验取密折入卷，或朱批函询令皇城司移送密档，勿恃风闻。';
+  }
+  if (transferred === 0) {
+    return '外朝已有旧牍，然皇城司密档尚未付法司，可朱批函询移送相参。';
+  }
+  if (transferred <= 1) {
+    return '密档已入卷，然旁证未足，宜续访外朝证据，勿以孤证定谳。';
+  }
+  return '密档虽多而未得旁证相合，宜再勘验，勿遽定谳。';
 }
 
 /** 回报折：按结论给不同处置；查实才开放依律极刑，特旨始终可选 */
@@ -505,7 +529,7 @@ export function reportImpeachments(state: GameState, rng: SeededRng): void {
       false_charge:
         `按验无实：${c.targetName}并无${c.crime}实据，原劾多出风闻揣测，系御史误听流言。${transferLine}请雪其诬。`,
       insufficient:
-        `按验未竟：${c.targetName}一案线索零碎，有嫌疑而无铁证。${c.evidence}，${transferLine}未足定谳，请圣上裁度。`,
+        `按验未竟：${c.targetName}一案线索零碎，有嫌疑而无铁证。${c.evidence}，${transferLine}未足定谳。${insufficientEvidenceHint(c)}请圣上裁度。`,
     };
     c.reportText = reportMap[result];
     const mem = buildImpeachmentReportMemorial(state, c);

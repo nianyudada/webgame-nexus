@@ -13,6 +13,7 @@ import { isNanmanPacified } from './nanmanResponse';
 import { getMinistryEfficiency } from './ministrySystem';
 import { qianshuArmoryAuditFactor, shumishiStrategyFactor } from './officeDutySystem';
 import { xunguiArmoryFactor } from './factionEntrenchment';
+import { fieldSupervisorBenefits } from './supervisorEffect';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -155,7 +156,10 @@ export function resolveSeasonBattle(
   const troopsFactor = zone ? enemyTroopFactor(zone, state) : 0.55;
   const battleFactor = enemyBattleFactor(cmp.factionId, cmp.siegeStrategy, zone);
   const terrainBonus = zone ? enemyTerrainFactor(zone) : 1;
-  const enemy = troopsFactor * battleFactor.factor * terrainBonus * (0.92 + rng.next() * 0.16);
+  // v2.3 监军探报：有监军（督公清正/循职）时敌方扰动半幅收窄，体现「敌情更明」；
+  //  rng.next() 仍在原位原次数，主 RNG 零漂移，仅以真相源系数替换 0.16。
+  const enemyNoiseSpan = fieldSupervisorBenefits(state, cmp).enemyNoiseSpan;
+  const enemy = troopsFactor * battleFactor.factor * terrainBonus * (0.92 + rng.next() * enemyNoiseSpan);
 
   const ratio = mine.total / enemy;
   let tier = judgeBattleTier(ratio);
@@ -194,8 +198,9 @@ export function resolveSeasonBattle(
     applyLoss(clamp(1 - trait.casualtyRate, 0, 0.25));
   } else if (cmp.siegeStrategy === '长围') {
     delta = Math.round(delta * 0.8) + 2; // 慢但伤亡小
-    // 2026-12-03：长围旷日费饷，银耗按财政尺度计；库银不足则记入亏空、补给恶化
-    const upkeep = 12000 * ECONOMY_SCALE;
+    // 2026-12-03：长围旷日费饷，银耗按财政尺度计；库银不足则记入亏空、补给恶化。
+    // v2.3：长围费随据点难度上浮（9000+难度*1500），硬骨头长围更费钱，与"稳而贵"定位相称。
+    const upkeep = (9000 + (zone?.difficulty ?? 5) * 1500) * ECONOMY_SCALE;
     if (state.treasury >= upkeep) {
       state.treasury -= upkeep;
     } else {
@@ -252,10 +257,9 @@ export function applyPostWarSettlement(
       d.grudge = Math.max(0, d.grudge - 5);
       return '羁縻：扶立亲我首领、恢复朝贡，成本最低，然部众记仇，十数年后仍可能再叛。';
     case 'occupy':
-      state.legacy.territoriesExpanded += 1;
-      state.legacy.territoriesAnnexed = (state.legacy.territoriesAnnexed ?? 0) + 1;
-      // 2026-12-09 南疆悉平：改流计数统一由 gaituguiliuZone 记一次（此前两处各 +1 致计分虚高）；
-      // 南蛮改流不再结怨，切断「越平定越复起」的悖论（grudge 原本 +20 会撑破复起阈值 25）。
+      // v2.3：拓地/实土计数只在凯旋裁定 annex_frontier 处记一次（南蛮由 gaituguiliuZone 记）；
+      // 本函数只管外交记仇与改流实绩，不再重复 +1，避免一次占领计作两至四处。
+      // 南蛮改流不再结怨，切断「越平定越复起」的悖论。
       if (factionId !== 'nanman') {
         state.legacy.gaituguiliuSuccesses += 1;
         d.grudge = clamp(d.grudge + 20, 0, 100);

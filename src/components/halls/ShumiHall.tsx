@@ -90,8 +90,6 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   onSubViewChange,
 }) => {
   const inspectors = { onInspectOfficial };
-  // 出征性质：未宣战时自动回退为边界惩创，避免主出征按钮被卡死在禁用状态
-  const [warPurpose, setWarPurpose] = useState<'punitive' | 'conquest'>('conquest');
   const [selectedDaoId, setSelectedDaoId] = useState<DaoId>('shuofang');
   const [selectedPrefectureId, setSelectedPrefectureId] = useState<string | null>('pf_dingshuo');
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>('bd_dongying');
@@ -116,8 +114,6 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
     ? (state.warVetoLockedTargets ?? []).includes(`${state.turn}:${selectedZone.id}`)
     : false;
   const selectedZoneAtWar = selectedZone ? isFactionAtWar(state, selectedZone.factionId) : false;
-  const effectiveWarPurpose: 'punitive' | 'conquest' =
-    warPurpose === 'conquest' && !selectedZoneAtWar ? 'punitive' : warPurpose;
 
   const guardTroops = state.imperialGuard?.troops ?? GUARD_INITIAL_TROOPS;
   const isGuardSource = expeditionSourceKey === '__guard__';
@@ -548,38 +544,20 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
                         );
                       })()}
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] text-[var(--color-ink-muted)] shrink-0">出兵用途</span>
-                        <div className="seg-control">
-                          {(['punitive', 'conquest'] as const).map((p) => {
-                            const disabled = p === 'conquest' && !selectedZoneAtWar;
-                            return (
-                              <button
-                                key={p}
-                                type="button"
-                                disabled={disabled}
-                                onClick={() => setWarPurpose(p)}
-                                title={disabled ? '未宣战，不得征伐占地；须先下诏宣战' : undefined}
-                                className={`seg-option ${effectiveWarPurpose === p ? 'seg-option-active' : ''}`}
-                              >
-                                {p === 'punitive' ? '边界惩创（击溃不占）' : '宣战征伐（可羁縻/占领）'}
-                              </button>
-                            );
-                          })}
-                        </div>
+                      <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                        能否占地取决于议事内所选作战方式：野战惩创只削敌有生力量、不占地；强攻或长围方可羁縻、纳入版图，且须已宣战。
+                        {!selectedZoneAtWar && ' 此族尚未宣战，入议事后可先择野战惩创，或往战和之诏下诏宣战。'}
                       </div>
                       <button
                         type="button"
                         disabled={state.campaigns.some((c) => c.zoneId === selectedZone.id) || !isZoneReachable(state, selectedZone.id) || selectedZoneVetoLocked}
-                        onClick={() => onOpenWarCouncil(selectedZone.id, expeditionSourceDao, isGuardSource ? 'guard' : 'dao', effectiveWarPurpose)}
+                        onClick={() => onOpenWarCouncil(selectedZone.id, expeditionSourceDao, isGuardSource ? 'guard' : 'dao', 'conquest')}
                         className="btn-base btn-primary btn-md w-full"
                       >
                         <Swords className="w-4 h-4" />
-                        {effectiveWarPurpose === 'punitive'
-                          ? `遣兵惩创${selectedZone.name}（逐季削敌，不占地）`
-                          : isGuardSource
-                            ? `御前定策 · 殿前司统禁军征讨${selectedZone.name}（不受枢密封驳）`
-                            : `出征 · 开议征讨${selectedZone.name}（问策·定规模·枢密使签发）`}
+                        {isGuardSource
+                          ? `御前定策 · 殿前司统禁军讨${selectedZone.name}（不受枢密封驳）`
+                          : `开议 · 议兵${selectedZone.name}（问策·定规模·择作战方式）`}
                       </button>
                       <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
                         {isGuardSource

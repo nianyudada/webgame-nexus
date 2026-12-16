@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Coins, Search, Wheat } from 'lucide-react';
 import { FACTION_META, getQualitativeResentment } from '../../core/data/staticData';
+import { newTerritoryGraceLabel } from '../../core/engine/newTerritorySystem';
 import { FinanceActionType, RecruitOptions } from '../../core/engine/simulation';
 import { DaoId, GameState } from '../../core/types/game';
 import {
@@ -590,10 +591,14 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
             <tbody className="divide-y divide-[rgba(31,28,24,0.08)] bg-[var(--color-paper-bright)]">
               {filteredCounties.map((c) => {
                 const pf = state.prefectures[c.prefectureId];
+                const graceLabel = newTerritoryGraceLabel(c);
                 return (
                   <tr key={c.id} className="hover:bg-[var(--color-paper)]">
                     <td className="py-2.5 px-3.5 font-medium text-[var(--color-ink)]">
                       {c.name}
+                      {graceLabel ? (
+                        <span className="ml-1.5 text-[var(--color-ink-muted)]">· {graceLabel}</span>
+                      ) : null}
                       {c.manUnrest && c.manUnrest > 0 ? (
                         <span className="ml-1.5 text-[var(--color-ochre)]">· 归流怨{getQualitativeResentment(c.manUnrest)}</span>
                       ) : null}

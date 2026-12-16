@@ -12,6 +12,7 @@ import { CENTRAL_OFFICES } from '../data/staticData';
 import { guardCommanderRestrictions } from './royalPeerageSystem';
 import { classifyMove, crossesGate, gradeOfOffice } from './promotionRules';
 import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
+import { tuituiOfficeLabel } from './officeLabel';
 
 /** 考课擢升不碰的空阙 prefix（县级/三师/皇城司/内廷等专门通路） */
 const EXCLUDED_PREFIXES = ['county:', 'ct:', 'sanshi:', 'chenghuangsi', 'palace:', 'eunuch:'];
@@ -67,6 +68,48 @@ export function findAppraisalVacancy(
     }
   }
   return lateralFallback;
+}
+
+/**
+ * 2026-12-16：为优叙折解释「明明有空阙却没补上」的原因。
+ * 纯只读、不掷骰；与 findAppraisalVacancy 复用同一套过滤常量与判定函数，
+ * 避免诊断文案与实际择阙口径漂移。只输出玩家可见的中文官名，不泄漏槽位 ID。
+ */
+export function diagnoseVacancyRejection(
+  state: GameState,
+  candidate: Official,
+  grade: AppraisalGrade,
+): string[] {
+  const reasons: string[] = [];
+  for (const v of state.pendingVacancies ?? []) {
+    const oid = v.officeId;
+    let reason: string | undefined;
+    if (oid.startsWith('county:')) {
+      reason = '县级走县举荐折，不由考课补';
+    } else if (EXCLUDED_PREFIXES.some((p) => oid.startsWith(p))) {
+      reason = '祖制另有通路，不由考课补';
+    } else if (DIRECT_APPOINT_OFFICE_IDS.has(oid)) {
+      reason = '皇帝直授';
+    } else if ((state.appointedOfficesThisTurn ?? []).includes(oid)) {
+      reason = '本届已授他人';
+    } else if (!(oid in CENTRAL_OFFICES) && !state.localOffices?.[oid]) {
+      reason = '非在册职阙';
+    } else if (guardCommanderRestrictions(state, oid, candidate)) {
+      reason = '禁军血亲祖制限制';
+    } else if (oid in CENTRAL_OFFICES && CENTRAL_OFFICES[oid as CentralOfficeId]?.requiresSeniorExperience) {
+      reason = '须六季高级履历，由廷推权署处理';
+    } else {
+      const move = classifyMove(candidate, oid, state);
+      if (move === 'promotion' && grade === '上上') continue;
+      if (move === 'lateral_heavier') continue;
+      reason = '品级路线不合（考课只补晋升或同秩迁重）';
+    }
+    if (reason) {
+      const line = `${tuituiOfficeLabel(state, oid)}：${reason}`;
+      if (!reasons.includes(line)) reasons.push(line);
+    }
+  }
+  return reasons;
 }
 
 /** 绩优无阙时的加俸：20%/次，至多两次；返回本次是否加上。 */
