@@ -23,6 +23,7 @@ import { Portrait } from './Portrait';
 import { getClanName, isConsortClanMember } from '../core/engine/clanSystem';
 import { findRecommender, recommendationCreditLabel } from '../core/engine/recommendationCredit';
 import { clerkReliabilityLine } from '../core/engine/clerkReliability';
+import { playSound } from '../core/utils/sound';
 import { centralDutyEvidence, centralDutyEvidenceText } from '../core/engine/dutyDeeds';
 import { GameState, Official } from '../core/types/game';
 import {
@@ -189,11 +190,36 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       });
   }, [officeMeta, state, countySeat, currentHolderId, showNonXunguiOverride, officeId]);
 
+  const dossierPortraitSrc = targetOfficial
+    ? getOfficialDossierPortrait({
+        officeId: targetOfficial.officeId,
+        officeLabel: targetOfficial.officeLabel,
+        honoraryTitle: targetOfficial.honoraryTitle,
+        countyType: countyForSeat?.type,
+      })
+    : officeId
+    ? getOfficialDossierPortrait({
+        officeId,
+        officeLabel: officeMeta?.label,
+        countyType: countyForSeat?.type,
+      })
+    : null;
+  const dossierOfficeLabel =
+    targetOfficial?.officeLabel
+    ?? (targetOfficial?.officeId ? getOfficeMeta(targetOfficial.officeId, state).label : null)
+    ?? officeMeta?.label
+    ?? '';
+
   return (
-    <div className="drawer-backdrop z-50" onClick={onClose}>
-      <div className="drawer-shell" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-backdrop z-[70]" onClick={onClose}>
+      <div
+        className="modal-shell max-w-4xl"
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="drawer-header">
+        <div className="modal-header items-start shrink-0">
           <div className="min-w-0">
             <h2 className="font-serif text-lg font-bold text-[var(--color-ink)] flex items-center gap-2">
               {officeMeta ? officeMeta.label : targetOfficial?.name ?? '官员卷宗'}
@@ -227,66 +253,94 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
           </button>
         </div>
 
-        {/* Sub-tabs */}
-        <div className="px-6 py-2.5 border-b border-[rgba(31,28,24,0.1)] bg-[var(--color-paper)]/60">
-          <div className="tab-bar w-fit">
-            {canShowInfo && (
-              <button
-                type="button"
-                onClick={() => setTab('info')}
-                className={`tab-item ${effectiveTab === 'info' ? 'tab-item-active' : ''}`}
-              >
-                现任卷宗
-              </button>
-            )}
-            {canShowAppoint && (
-              <button
-                type="button"
-                onClick={() => setTab('appoint')}
-                className={`tab-item ${effectiveTab === 'appoint' ? 'tab-item-active' : ''}`}
-              >
-                任免遴选（{candidates.length}）
-              </button>
-            )}
-            {canShowPunish && (
-              <button
-                type="button"
-                onClick={() => setTab('punish')}
-                className={`tab-item ${effectiveTab === 'punish' ? 'tab-item-active' : ''}`}
-              >
-                贬黜与刑处置
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4 sm:space-y-5">
-          {effectiveTab === 'info' && targetOfficial && (
-            <div className="space-y-5">
-              {/* 官职立绘：官职一致、换人不换图；三公荣养虚衔按其官名取像 */}
-              {(targetOfficial.officeId || targetOfficial.honoraryTitle) && (
-                <div className="flex items-start gap-4 p-3 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)]">
-                  <Portrait
-                    src={getOfficialDossierPortrait({
-                      officeId: targetOfficial.officeId,
-                      officeLabel: targetOfficial.officeLabel,
-                      honoraryTitle: targetOfficial.honoraryTitle,
-                    })}
-                    alt={`${targetOfficial.officeLabel ?? targetOfficial.officeId}官服像`}
-                    size="lg"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="font-serif text-sm font-bold text-[var(--color-ink)]">
-                      {targetOfficial.officeLabel ?? (targetOfficial.officeId ? getOfficeMeta(targetOfficial.officeId, state).label : '')}
-                    </div>
-                    <div className="text-[11px] text-[var(--color-ink-muted)] mt-1 leading-relaxed">
-                      {targetOfficial.name} · {targetOfficial.honoraryTitle ? '荣养优礼' : '现任此职'}
-                    </div>
-                  </div>
+        {/* 左右分栏：左独立大立绘区 + 右功能区 */}
+        <div className="dossier-split">
+          {dossierPortraitSrc && (
+            <aside className="dossier-portrait-pane">
+              <div className="dossier-portrait-frame">
+                <Portrait
+                  src={dossierPortraitSrc}
+                  alt={`${dossierOfficeLabel || targetOfficial?.name || '官员'}官服像`}
+                  size="hero"
+                  grayscale={!targetOfficial || targetOfficial.status === 'dead'}
+                  imgClassName={!targetOfficial ? 'opacity-50' : ''}
+                />
+              </div>
+              <div className="w-full text-center space-y-1">
+                <div className="font-serif text-base font-bold text-[var(--color-ink)]">
+                  {targetOfficial ? targetOfficial.name : <span className="text-[var(--color-cinnabar)]">官职空缺</span>}
                 </div>
-              )}
-              {/* 三公荣养卷宗：升任辞、原职、俸禄、起复条件 */}
+                {dossierOfficeLabel && (
+                  <div className="text-xs text-[var(--color-ink-soft)] leading-snug">
+                    {dossierOfficeLabel}
+                  </div>
+                )}
+                <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed pt-0.5 border-t border-[rgba(31,28,24,0.1)]">
+                  {targetOfficial ? (
+                    <>
+                      {FACTION_META[targetOfficial.faction].name} · {targetOfficial.age}岁
+                      {targetOfficial.status === 'dead'
+                        ? ' · 已故'
+                        : targetOfficial.honoraryTitle
+                        ? ' · 荣养优礼'
+                        : ` · 任 ${targetOfficial.tenureSeasons} 季`}
+                    </>
+                  ) : (
+                    '此职待补 · 可于右栏遴选授官'
+                  )}
+                </div>
+              </div>
+            </aside>
+          )}
+
+          <div className="dossier-content-pane">
+            {/* Sub-tabs */}
+            <div className="px-6 py-2.5 border-b border-[rgba(31,28,24,0.1)] bg-[var(--color-paper)]/60 shrink-0">
+              <div className="tab-bar w-fit">
+                {canShowInfo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (effectiveTab !== 'info') playSound('wood');
+                      setTab('info');
+                    }}
+                    className={`tab-item ${effectiveTab === 'info' ? 'tab-item-active' : ''}`}
+                  >
+                    现任卷宗
+                  </button>
+                )}
+                {canShowAppoint && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (effectiveTab !== 'appoint') playSound('wood');
+                      setTab('appoint');
+                    }}
+                    className={`tab-item ${effectiveTab === 'appoint' ? 'tab-item-active' : ''}`}
+                  >
+                    任免遴选（{candidates.length}）
+                  </button>
+                )}
+                {canShowPunish && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (effectiveTab !== 'punish') playSound('wood');
+                      setTab('punish');
+                    }}
+                    className={`tab-item ${effectiveTab === 'punish' ? 'tab-item-active' : ''}`}
+                  >
+                    贬黜与刑处置
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4 sm:space-y-5">
+              {effectiveTab === 'info' && targetOfficial && (
+                <div className="space-y-5">
+                  {/* 三公荣养卷宗：升任辞、原职、俸禄、起复条件 */}
               {targetOfficial.honoraryTitle && (() => {
                 const rec = (state.sanshi ?? []).find((r) => r.officialId === targetOfficial.id);
                 return (
@@ -758,6 +812,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
               })}
             </div>
           )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

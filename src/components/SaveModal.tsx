@@ -14,6 +14,8 @@ import {
 } from '../core/engine/saveSystem';
 import { GameState, SaveEnvelope } from '../core/types/game';
 import { formatSilver } from '../core/engine/economyScale';
+import { useEscapeClose } from '../hooks/useEscapeClose';
+import { playSound } from '../core/utils/sound';
 
 export interface SaveManagerPanelProps {
   currentState: GameState | null;
@@ -48,17 +50,20 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
     if (!currentState) return;
     const res = saveToLocalSlot(slotId, currentState);
     if (res.ok) {
+      playSound('brush');
       refreshSlots();
       setFeedback({
         kind: 'ok',
         text: `已写入本地存档槽位（${slotId === AUTO_SLOT_ID ? '自动档' : slotId.replace('slot_', '档位 ')}）。`,
       });
     } else {
+      playSound('alert');
       setFeedback({ kind: 'err', text: res.error ?? '保存失败。' });
     }
   };
 
   const handleDeleteSlot = (slotId: string) => {
+    playSound('wood');
     deleteLocalSlot(slotId);
     refreshSlots();
     setFeedback({ kind: 'ok', text: '已清除该本地存档槽位。' });
@@ -72,14 +77,17 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
       const text = typeof reader.result === 'string' ? reader.result : '';
       const parsed = parseSaveJsonText(text);
       if (parsed.ok) {
+        playSound('page');
         setImportPreview(parsed.envelope);
         setFeedback({ kind: 'ok', text: '校验通过！请核对下方存档摘要后点击“确认载入”。' });
       } else {
+        playSound('alert');
         setImportPreview(null);
         setFeedback({ kind: 'err', text: parsed.error });
       }
     };
     reader.onerror = () => {
+      playSound('alert');
       setFeedback({ kind: 'err', text: '读取本地文件失败，请重试。' });
     };
     reader.readAsText(file, 'utf-8');
@@ -88,6 +96,7 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
 
   const handleGenerateCode = () => {
     if (!currentState) return;
+    playSound('brush');
     const code = encodeSaveCode(currentState);
     setExportedCode(code);
     setFeedback({ kind: 'ok', text: '已生成当前进度的完整存档码，可复制至任意设备恢复。' });
@@ -97,9 +106,11 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
     if (!exportedCode) return;
     try {
       await navigator.clipboard.writeText(exportedCode);
+      playSound('brush');
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
+      playSound('alert');
       setFeedback({ kind: 'err', text: '无法自动写入剪贴板，请手动全选文本框复制。' });
     }
   };
@@ -107,9 +118,11 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
   const handleParseCode = () => {
     const parsed = decodeSaveCode(codeInput);
     if (parsed.ok) {
+      playSound('page');
       setImportPreview(parsed.envelope);
       setFeedback({ kind: 'ok', text: '存档码校验通过！请核对摘要后确认载入。' });
     } else {
+      playSound('alert');
       setImportPreview(null);
       setFeedback({ kind: 'err', text: parsed.error });
     }
@@ -143,6 +156,7 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
             key={id}
             type="button"
             onClick={() => {
+              if (activeTab !== id) playSound('wood');
               setActiveTab(id);
               setFeedback(null);
             }}
@@ -271,6 +285,7 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
               disabled={!currentState}
               onClick={() => {
                 if (currentState) {
+                  playSound('brush');
                   exportSaveAsJsonFile(currentState);
                   setFeedback({ kind: 'ok', text: '已触发 JSON 存档文件下载。' });
                 }
@@ -403,10 +418,14 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
 };
 
 export const SaveModal: React.FC<SaveManagerPanelProps> = (props) => {
+  useEscapeClose(props.onClose);
   return (
-    <div className="fixed inset-0 z-50 bg-[rgba(31,28,24,0.52)] flex items-center justify-center p-4">
-      <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.22)] max-w-3xl w-full max-h-[92vh] sm:max-h-[88vh] flex flex-col">
-        <div className="px-4 sm:px-6 py-4 border-b border-[rgba(31,28,24,0.12)] flex items-center justify-between gap-2">
+    <div className="modal-backdrop z-50" onClick={props.onClose}>
+      <div
+        className="modal-shell max-w-3xl max-h-[92vh] sm:max-h-[88vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-header shrink-0">
           <div>
             <h2 className="font-serif text-xl font-bold text-[var(--color-ink)]">起居注 · 存档阁</h2>
             <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
@@ -416,7 +435,7 @@ export const SaveModal: React.FC<SaveManagerPanelProps> = (props) => {
           <button
             type="button"
             onClick={props.onClose}
-            className="p-2 text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]"
+            className="btn-base btn-ghost p-2 shrink-0"
             aria-label="关闭存档阁"
           >
             <X className="w-5 h-5" />

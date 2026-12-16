@@ -1273,8 +1273,14 @@ export function maybeProposePurserGrant(state: GameState, rng: SeededRng): boole
 
 function addRumorInternal(state: GameState, source: '御史风闻' | '宦官密报' | '市井清议' | '边塞急递' | '太医院脉案' | string, text: string): void {
   if (!state.rumors) state.rumors = [];
+  let seq = state.rumors.length;
+  let id = `rumor_intel_${state.turn}_${seq}`;
+  while (state.rumors.some((r) => r.id === id)) {
+    seq += 1;
+    id = `rumor_intel_${state.turn}_${seq}`;
+  }
   state.rumors.unshift({
-    id: `rumor_intel_${state.turn}_${state.rumors.length}`,
+    id,
     turn: state.turn,
     source: source as any,
     text,

@@ -12,6 +12,8 @@ import { isZoneReachable, zoneReachabilityNote } from '../../core/data/zoneAdjac
 import { StrategicMap } from '../StrategicMap';
 import { ECONOMY_SCALE, formatSilver } from '../../core/engine/economyScale';
 import { PersonNameLink } from '../PersonNameLink';
+import { PersonCard, PresidingOfficeCard } from '../PersonCard';
+import { getOfficialDossierPortrait } from '../../core/data/portraits';
 import { MemoTarget } from '../../core/engine/memoNotes';
 import { isFactionAtWar } from '../../core/engine/simulation';
 import { shumiFactionCollusion } from '../../core/engine/shumiFactionCollusion';
@@ -130,9 +132,6 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   const shumiFushiHolder = state.centralOffices.shumi_fushi?.holderId
     ? state.officials[state.centralOffices.shumi_fushi.holderId]
     : null;
-  const shumiQianshuHolder = state.centralOffices.shumi_qianshu?.holderId
-    ? state.officials[state.centralOffices.shumi_qianshu.holderId]
-    : null;
   // 佥书甲：同派坐大三处判定共用单一真相源——同知被枢密使/佥书武官集团同化才算，武官内部同派或同知权署不算。
   const shumiCollusion = shumiFactionCollusion(state);
   const dianqianHolder = state.centralOffices.dianqiansi.holderId
@@ -162,64 +161,76 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
         </div>
       </div>
 
-      {/* 枢密院主官态势条 */}
-      <div className="flex flex-wrap items-center gap-2.5 text-xs">
-        <button
-          type="button"
-          onClick={() => onInspectOffice('shumishi')}
-          className="office-chip"
-        >
-          枢密使（掌调令）：<strong>{shumishiHolder ? <><PersonNameLink state={state} name={shumishiHolder.name} preferredId={shumishiHolder.id} kind="official" inspectors={inspectors} />·{FACTION_META[shumishiHolder.faction].name}</> : '空缺'}</strong>
-        </button>
-        <button
-          type="button"
-          onClick={() => onInspectOffice('shumi_fushi')}
-          className="office-chip"
-        >
-          同知枢密院事（文官佐议）：<strong>{shumiFushiHolder ? <><PersonNameLink state={state} name={shumiFushiHolder.name} preferredId={shumiFushiHolder.id} kind="official" inspectors={inspectors} />·{FACTION_META[shumiFushiHolder.faction].name}</> : '空缺'}</strong>
-        </button>
-        {state.centralOffices.shumi_qianshu && (
+      {/* 枢密院与禁军主官 */}
+      <HallSection
+        zone={shumiCollusion.colluded || (!shumishiHolder && !shumiFushiHolder) ? 'alert' : 'display'}
+        title="本院与禁军主官"
+        subtitle="调兵与统兵分权：枢密使掌调令，同知文官佐议，佥书核兵籍方略，殿前司统禁军"
+        right={(
           <button
             type="button"
-            onClick={() => onInspectOffice('shumi_qianshu')}
-            className="office-chip"
+            onClick={() => { setActiveTab('war'); setSelectedZoneId('bd_wall_pass'); }}
+            className="btn-base btn-secondary btn-sm text-[var(--color-ochre)] border-[var(--color-ochre)]/60"
           >
-            佥书枢密院事（兵籍方略）：<strong>{shumiQianshuHolder ? <><PersonNameLink state={state} name={shumiQianshuHolder.name} preferredId={shumiQianshuHolder.id} kind="official" inspectors={inspectors} />·{FACTION_META[shumiQianshuHolder.faction].name}</> : '空缺'}</strong>
+            玄朔关工程：{wallPassZone?.status === 'hostile' ? '关隘已陷' : greatWallStatusLabel(state)}
           </button>
         )}
-        <span className={`px-3 py-1.5 border text-[11px] ${
-          shumishiHolder
-            ? 'bg-[var(--color-paper-muted)] border-[var(--color-paper-deep)] text-[var(--color-ink-soft)]'
-            : shumiFushiHolder
-            ? 'bg-[var(--color-paper-muted)] border-[var(--color-ochre)] text-[var(--color-ochre)]'
-            : 'bg-[var(--color-paper-muted)] border-[var(--color-cinnabar)] text-[var(--color-cinnabar)]'
-        }`}>
-          主事：{shumishiHolder
-            ? <>枢密使<PersonNameLink state={state} name={shumishiHolder.name} preferredId={shumishiHolder.id} kind="official" inspectors={inspectors} /></>
-            : shumiFushiHolder
-            ? <>同知<PersonNameLink state={state} name={shumiFushiHolder.name} preferredId={shumiFushiHolder.id} kind="official" inspectors={inspectors} />暂代枢密使（至新授枢密使止）</>
-            : '两使并缺·枢密院停摆（宣政殿已下军国急递）'}
-        </span>
-        {shumiCollusion.colluded && shumiCollusion.faction && (
-          <span className="px-3 py-1.5 bg-[var(--color-paper-muted)] border border-[var(--color-ochre)] text-[var(--color-ochre)]">
-            同知{shumiCollusion.supervisorName}与枢密院武臣{shumiCollusion.colluderName}同出{FACTION_META[shumiCollusion.faction].name}，监督失效——每次军议皇权-3、该派势焰+3
+        bodyClassName="space-y-3"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <PresidingOfficeCard
+            state={state}
+            officeId="shumishi"
+            primary
+            roleLabel="枢密使 · 掌调令"
+            onInspectOffice={onInspectOffice}
+            inspectors={inspectors}
+          />
+          <PresidingOfficeCard
+            state={state}
+            officeId="shumi_fushi"
+            roleLabel="同知枢密院事 · 文官佐议"
+            onInspectOffice={onInspectOffice}
+            inspectors={inspectors}
+          />
+          {state.centralOffices.shumi_qianshu && (
+            <PresidingOfficeCard
+              state={state}
+              officeId="shumi_qianshu"
+              roleLabel="佥书枢密院事 · 兵籍方略"
+              onInspectOffice={onInspectOffice}
+              inspectors={inspectors}
+            />
+          )}
+          <PresidingOfficeCard
+            state={state}
+            officeId="dianqiansi"
+            roleLabel="殿前司都指挥使 · 统禁军"
+            onInspectOffice={onInspectOffice}
+            inspectors={inspectors}
+          />
+        </div>
+        <div className="pt-2.5 border-t border-[rgba(31,28,24,0.1)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+          <span className={
+            shumishiHolder
+              ? 'text-[var(--color-ink-soft)]'
+              : shumiFushiHolder
+              ? 'text-[var(--color-ochre)] font-medium'
+              : 'text-[var(--color-cinnabar)] font-medium'
+          }>
+            主事：{shumishiHolder
+              ? <>枢密使 <PersonNameLink state={state} name={shumishiHolder.name} preferredId={shumishiHolder.id} kind="official" inspectors={inspectors} /></>
+              : shumiFushiHolder
+              ? <>同知 <PersonNameLink state={state} name={shumiFushiHolder.name} preferredId={shumiFushiHolder.id} kind="official" inspectors={inspectors} /> 暂代枢密使（至新授枢密使止）</>
+              : '两使并缺 · 枢密院停摆（宣政殿已下军国急递）'}
           </span>
-        )}
-        <button
-          type="button"
-          onClick={() => onInspectOffice('dianqiansi')}
-          className="office-chip"
-        >
-          殿前司都指挥使（统禁军）：<strong>{dianqianHolder ? <><PersonNameLink state={state} name={dianqianHolder.name} preferredId={dianqianHolder.id} kind="official" inspectors={inspectors} />·{FACTION_META[dianqianHolder.faction].name}</> : '空缺'}</strong>
-        </button>
-        <button
-          type="button"
-          onClick={() => { setActiveTab('war'); setSelectedZoneId('bd_wall_pass'); }}
-          className="office-chip border-[var(--color-ochre)] text-[var(--color-ochre)] bg-[var(--color-paper-muted)]"
-        >
-          玄朔关工程：{wallPassZone?.status === 'hostile' ? '关隘已陷' : greatWallStatusLabel(state)}
-        </button>
-      </div>
+          {shumiCollusion.colluded && shumiCollusion.faction && (
+            <span className="text-[var(--color-ochre)] font-medium">
+              同派坐大：同知{shumiCollusion.supervisorName}与枢密院武臣{shumiCollusion.colluderName}同出{FACTION_META[shumiCollusion.faction].name}，监督失效——每次军议皇权-3、该派势焰+3
+            </span>
+          )}
+        </div>
+      </HallSection>
 
       {/* 邦交页 */}
       <ShumiDiplomacyTab
@@ -287,26 +298,33 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
                     const slot = state.localOffices[row.id];
                     const holder = slot?.holderId ? state.officials[slot.holderId] : null;
                     return (
-                      <div
+                      <PersonCard
                         key={row.id}
-                        className="p-3 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] flex items-center justify-between gap-2 text-xs"
-                      >
-                        <div>
-                          <div className="font-medium text-[var(--color-ink)]">{row.label}</div>
-                          <div className="text-[var(--color-ink-soft)] mt-0.5">
-                            {holder
-                              ? <><PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />（{FACTION_META[holder.faction].name} · {holder.age}岁）</>
-                              : <span className="text-[var(--color-cinnabar)]">空缺（已缺 {slot?.vacantSeasons ?? 0} 季）</span>}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => onInspectOffice(row.id)}
-                          className={`btn-base btn-sm ${holder ? 'btn-secondary' : 'btn-accent'}`}
-                        >
-                          任免 / 卷宗
-                        </button>
-                      </div>
+                        layout="row"
+                        compact
+                        tone={holder ? 'paper' : 'muted'}
+                        portraitSrc={getOfficialDossierPortrait(holder ?? { officeId: row.id, officeLabel: row.label })}
+                        portraitAlt={holder ? holder.name : row.label}
+                        portraitMuted={!holder}
+                        name={holder ? (
+                          <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
+                        ) : (
+                          <span className="text-[var(--color-cinnabar)]">空缺</span>
+                        )}
+                        role={row.label}
+                        meta={holder
+                          ? `${FACTION_META[holder.faction].name} · ${holder.age}岁`
+                          : `已缺 ${slot?.vacantSeasons ?? 0} 季`}
+                        actions={(
+                          <button
+                            type="button"
+                            onClick={() => onInspectOffice(row.id)}
+                            className={`btn-base btn-sm ${holder ? 'btn-secondary' : 'btn-accent'}`}
+                          >
+                            任免 / 卷宗
+                          </button>
+                        )}
+                      />
                     );
                   })}
                 </div>

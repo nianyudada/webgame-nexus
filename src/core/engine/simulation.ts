@@ -670,8 +670,14 @@ function addRumor(
   text: string,
   relatedFaction?: FactionId
 ): void {
+  let seq = state.rumors.length + 1;
+  let id = `rm_${state.turn}_${seq}`;
+  while (state.rumors.some((r) => r.id === id)) {
+    seq += 1;
+    id = `rm_${state.turn}_${seq}`;
+  }
   state.rumors.unshift({
-    id: `rm_${state.turn}_${state.rumors.length + 1}`,
+    id,
     turn: state.turn,
     source,
     text,

@@ -4,6 +4,8 @@ import { formatGrain, formatSilver } from '../../../core/engine/economyScale';
 import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
 import { isFactionAtWar } from '../../../core/engine/simulation';
 import { PersonNameLink } from '../../PersonNameLink';
+import { PersonCard } from '../../PersonCard';
+import { getOfficialDossierPortrait } from '../../../core/data/portraits';
 import { GameState, WarCouncil } from '../../../core/types/game';
 import { useEscapeClose } from '../../../hooks/useEscapeClose';
 
@@ -86,26 +88,33 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
               {councilIsPalace ? '御前问策 · 殿前司 / 在京武将' : '枢密院问策 · 枢密使 / 同知 / 佥书 / 殿前司 / 在京武将'}
             </h4>
             <div className="space-y-2">
-              {warCouncil.opinions.map((op, i) => (
-                <div key={i} className="p-3 border border-[rgba(31,28,24,0.12)] bg-[var(--color-paper)]">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-serif font-bold text-[var(--color-ink)]">
-                      <PersonNameLink state={state} name={op.name} preferredId={op.officialId} kind="official" inspectors={inspectors} />
-                    </span>
-                    <span className="text-[10px] text-[var(--color-ink-muted)]">{op.officeLabel}</span>
-                    <span className={`text-[10px] px-1.5 py-0.5 border ${
-                      op.stance === 'hawk'
-                        ? 'border-[var(--color-cinnabar)] text-[var(--color-cinnabar)]'
-                        : op.stance === 'cautious'
-                        ? 'border-[var(--color-jade)] text-[var(--color-jade)]'
-                        : 'border-[var(--color-paper-deep)] text-[var(--color-ink-muted)]'
-                    }`}>
-                      {op.stance === 'hawk' ? '主战' : op.stance === 'cautious' ? '持重' : '中立'}
-                    </span>
-                  </div>
-                  <p className="leading-relaxed">{op.text}</p>
-                </div>
-              ))}
+              {warCouncil.opinions.map((op, i) => {
+                const off = op.officialId ? state.officials[op.officialId] : undefined;
+                return (
+                  <PersonCard
+                    key={i}
+                    layout="row"
+                    compact
+                    tone="paper"
+                    portraitSrc={getOfficialDossierPortrait(off ?? { officeLabel: op.officeLabel })}
+                    portraitAlt={op.name}
+                    name={<PersonNameLink state={state} name={op.name} preferredId={op.officialId} kind="official" inspectors={inspectors} />}
+                    role={op.officeLabel}
+                    status={(
+                      <span className={`font-medium ${
+                        op.stance === 'hawk'
+                          ? 'text-[var(--color-cinnabar)]'
+                          : op.stance === 'cautious'
+                          ? 'text-[var(--color-jade)]'
+                          : 'text-[var(--color-ink-muted)]'
+                      }`}>
+                        {op.stance === 'hawk' ? '主战' : op.stance === 'cautious' ? '持重' : '中立'}
+                      </span>
+                    )}
+                    details={op.text}
+                  />
+                );
+              })}
             </div>
           </div>
 

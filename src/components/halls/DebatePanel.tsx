@@ -7,7 +7,7 @@ import React from 'react';
 import { Users, ScrollText } from 'lucide-react';
 import { CourtDebate, DebateOpinion } from '../../core/types/game';
 import { getOfficePortrait } from '../../core/data/portraits';
-import { Portrait } from '../Portrait';
+import { PersonCard } from '../PersonCard';
 import { FACTION_META } from '../../core/data/staticData';
 import { CATEGORY_CLASS, DebateEventCategory } from '../../core/engine/debateEvents';
 import { NominationTally } from '../NominationTally';
@@ -24,10 +24,10 @@ interface DebatePanelProps {
 
 const stanceLabel = (s: DebateOpinion['stance']) => s === 'support' ? '附议' : s === 'oppose' ? '异议' : '中立';
 const opinionBadge = (op: DebateOpinion) => op.stanceLevel ? levelLabel(op.stanceLevel) : stanceLabel(op.stance);
-const stanceClass = (s: DebateOpinion['stance']) =>
-  s === 'support' ? 'text-[#2B5B4E] border-[#2B5B4E]'
-    : s === 'oppose' ? 'text-[var(--color-cinnabar)] border-[var(--color-cinnabar)]'
-    : 'text-[var(--color-ink-muted)] border-[rgba(31,28,24,0.25)]';
+const stanceTextClass = (s: DebateOpinion['stance']) =>
+  s === 'support' ? 'text-[#2B5B4E]'
+    : s === 'oppose' ? 'text-[var(--color-cinnabar)]'
+    : 'text-[var(--color-ink-muted)]';
 
 export function DebatePanel({ debate, onQuestion, onResolve, onReturnToGrandCourt }: DebatePanelProps) {
   const [openGroup, setOpenGroup] = React.useState<Record<DebateOpinion['stance'], boolean>>({
@@ -110,39 +110,45 @@ export function DebatePanel({ debate, onQuestion, onResolve, onReturnToGrandCour
                     <span className="text-[var(--color-ink-muted)] text-xs shrink-0">{isOpen ? '收起 ▴' : '展开 ▾'}</span>
                   </button>
                   {isOpen && (
-                    <div className="border-t border-[rgba(31,28,24,0.1)] divide-y divide-[rgba(31,28,24,0.08)]">
+                    <div className="border-t border-[rgba(31,28,24,0.1)] p-2.5 space-y-2 bg-[var(--color-paper)]/40">
                       {opinions.map((op) => {
                         const questioned = debate.questionedIds.includes(op.officialId);
                         return (
-                          <div key={op.officialId} className="p-3">
-                            <div className="flex items-center gap-3">
-                              <Portrait src={getOfficePortrait(op.officeId ?? '')} alt="" size="sm" />
-                              <div className="min-w-0 flex-1">
-                                <div className="text-sm font-semibold text-[var(--color-ink)]">
-                                  {op.name} <span className="text-xs font-normal text-[var(--color-ink-muted)]">· {op.officeLabel}</span>
-                                </div>
-                                <div className="text-[11px] text-[var(--color-ink-muted)]">
-                                  {FACTION_META[op.faction].name}
-                                  {op.motive && ` · ${op.motive}`}
-                                  {op.silverSuggestion !== undefined && ` · 议减至 ${formatSilver(op.silverSuggestion)}`}
-                                </div>
-                              </div>
-                              <span className={`text-[10px] px-2 py-0.5 border shrink-0 ${stanceClass(op.stance)}`}>{opinionBadge(op)}</span>
-                            </div>
-                            <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed mt-2">{op.publicText}</p>
-                            {questioned && op.privateText && (
-                              <div className="mt-2 text-xs text-[var(--color-ink-soft)] bg-[var(--color-paper-muted)] border-l-2 border-[var(--color-cinnabar)] p-2 leading-relaxed">{op.privateText}</div>
+                          <PersonCard
+                            key={op.officialId}
+                            layout="row"
+                            compact
+                            tone="paper"
+                            portraitSrc={getOfficePortrait(op.officeId ?? '')}
+                            portraitAlt={op.name}
+                            name={op.name}
+                            role={op.officeLabel}
+                            status={<span className={`font-medium ${stanceTextClass(op.stance)}`}>{opinionBadge(op)}</span>}
+                            meta={`${FACTION_META[op.faction].name}${op.motive ? ` · ${op.motive}` : ''}${op.silverSuggestion !== undefined ? ` · 议减至 ${formatSilver(op.silverSuggestion)}` : ''}`}
+                            body={(
+                              <>
+                                <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">{op.publicText}</p>
+                                {questioned && op.privateText && (
+                                  <div className="mt-2 text-xs text-[var(--color-ink-soft)] bg-[var(--color-paper-muted)] border-l-2 border-[var(--color-cinnabar)] p-2 leading-relaxed">{op.privateText}</div>
+                                )}
+                              </>
                             )}
-                              {!debate.resolved && !questioned && (
-                                <button type="button" onClick={() => onQuestion(op.officialId)} className="mt-2 text-[11px] px-2 py-1 border border-[rgba(31,28,24,0.25)] text-[var(--color-ink-soft)] hover:border-[var(--color-ink)]">
-                                  {debate.reshapeCount === undefined
-                                    ? '追问 · 听其详'
-                                    : debate.reshapeCount > 0
-                                      ? `拉拢 · 试其口风（余 ${debate.reshapeCount}）`
-                                      : '问其详（拉拢之机已尽）'}
-                                </button>
-                              )}
-                          </div>
+                            actions={!debate.resolved && !questioned ? (
+                              <button
+                                type="button"
+                                onClick={() => onQuestion(op.officialId)}
+                                className="btn-base btn-secondary btn-sm"
+                              >
+                                {debate.reshapeCount === undefined
+                                  ? '追问 · 听其详'
+                                  : debate.reshapeCount > 0
+                                    ? `拉拢 · 试其口风（余 ${debate.reshapeCount}）`
+                                    : '问其详（拉拢之机已尽）'}
+                              </button>
+                            ) : questioned ? (
+                              <span className="text-[11px] text-[var(--color-ink-muted)]">已问其详</span>
+                            ) : undefined}
+                          />
                         );
                       })}
                     </div>

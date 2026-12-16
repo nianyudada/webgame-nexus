@@ -11,7 +11,9 @@ import { getMinistryEfficiency, MINISTRY_ORDERS, SIX_MINISTRIES } from '../../co
 import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
 import { buildVacancyOverview } from '../../core/engine/vacancyOverview';
 import { PersonNameLink } from '../PersonNameLink';
+import { PersonCard } from '../PersonCard';
 import { HallSection } from '../HallSection';
+import { getOfficePortrait } from '../../core/data/portraits';
 import { FoldableBody, MemorialDesk } from './MemorialDesk';
 import { DebatePanel } from './DebatePanel';
 import { GrandCourtAssembly } from './GrandCourtAssembly';
@@ -170,6 +172,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
         <ImpeachmentDocket
           state={state}
           onResolveVerdict={(caseId, choiceId) => onResolveImpeachmentVerdict?.(caseId, choiceId)}
+          onInspectOffice={onInspectOffice}
           onInspectOfficial={(oid) => {
             if (onInspectOfficial) { onInspectOfficial(oid); return; }
             const off = state.officials[oid];
@@ -260,45 +263,41 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                   const slot = state.centralOffices[oid];
                   const holder = slot.holderId ? state.officials[slot.holderId] : null;
                   return (
-                    <div
+                    <PersonCard
                       key={oid}
-                      className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] flex flex-col justify-between gap-3"
-                    >
-                      <div>
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-serif font-bold text-base text-[var(--color-ink)]">{def.name}</span>
-                          <span className="text-xs text-[var(--color-ink-muted)]">{def.department}</span>
-                        </div>
-                        <div className="mt-2 text-sm">
-                          {holder ? (
-                            <span className="text-[var(--color-ink)] font-medium">
-                              {holder.name}
-                              <span className="text-xs text-[var(--color-ink-soft)] font-normal ml-2">
-                                {FACTION_META[holder.faction].name} · {holder.age}岁 · 任{holder.tenureSeasons}季
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="text-[var(--color-cinnabar)] font-medium">
-                              空缺（已缺 {slot.vacantSeasons} 季，政务折损）
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-[var(--color-ink-muted)] mt-2 leading-relaxed">{def.summary}</p>
-                      </div>
-
-                      <div className="pt-2.5 border-t border-[rgba(31,28,24,0.08)] flex items-center justify-between gap-2 text-xs">
-                        <span className="text-[var(--color-ink-muted)] truncate">
-                          倾向：{def.preferredFactions.map((f) => FACTION_META[f].name).join('/')}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => onInspectOffice(oid)}
-                          className={`btn-base btn-sm ${holder ? 'btn-secondary' : 'btn-accent'}`}
-                        >
-                          {holder ? '卷宗 / 任免' : '遴选补位'}
-                        </button>
-                      </div>
-                    </div>
+                      layout="card"
+                      portraitSize="md"
+                      tone={holder ? 'paper' : 'muted'}
+                      portraitSrc={getOfficePortrait(oid)}
+                      portraitAlt={holder ? holder.name : def.name}
+                      portraitMuted={!holder}
+                      name={holder ? (
+                        <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
+                      ) : (
+                        <span className="text-[var(--color-cinnabar)]">空缺</span>
+                      )}
+                      role={def.name}
+                      status={<span className="text-[var(--color-ink-muted)]">{def.department}</span>}
+                      meta={holder
+                        ? `${FACTION_META[holder.faction].name} · ${holder.age}岁 · 任${holder.tenureSeasons}季`
+                        : `已缺 ${slot.vacantSeasons} 季，政务折损`}
+                      details={def.summary}
+                      actionsAlign="between"
+                      actions={(
+                        <>
+                          <span className="text-[11px] text-[var(--color-ink-muted)] truncate">
+                            倾向：{def.preferredFactions.map((f) => FACTION_META[f].name).join('/')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onInspectOffice(oid)}
+                            className={`btn-base btn-sm shrink-0 ${holder ? 'btn-secondary' : 'btn-accent'}`}
+                          >
+                            {holder ? '卷宗 / 任免' : '遴选补位'}
+                          </button>
+                        </>
+                      )}
+                    />
                   );
                 })}
               </div>
@@ -334,58 +333,53 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
               const onCooldown = (affair?.cooldownUntil ?? -1) > state.turn;
               const tone = eff.label === '得力' ? 'text-[var(--color-jade)]' : eff.label === '废弛' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-soft)]';
               return (
-                <div key={mid} className="action-card space-y-3">
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-serif font-bold text-base text-[var(--color-ink)]">{def.name}</div>
-                        <div className="text-[11px] text-[var(--color-ink-muted)]">{def.department}</div>
-                      </div>
-                      <span className={`text-xs font-medium ${tone}`}>{eff.label}</span>
-                    </div>
-                    {holder ? (
-                      <div className="text-xs">
-                        <button
-                          type="button"
-                          onClick={() => onInspectOffice(mid)}
-                          className="font-medium text-[var(--color-ink)] hover:text-[var(--color-cinnabar)] underline underline-offset-2"
-                        >
-                          {holder.name}
-                        </button>
-                        <span className="ml-2 text-[var(--color-ink-soft)]">
-                          {FACTION_META[holder.faction].name} · 忠诚{getQualitativeLoyalty(holder.loyalty, holder.intelLevel ?? 0)} · 任 {holder.tenureSeasons} 季
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="text-xs text-[var(--color-cinnabar)]">
-                        空缺已 {slot.vacantSeasons} 季 · 政务折损
-                      </div>
-                    )}
-                    <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">{def.summary}</div>
-                    <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed border-t border-[rgba(31,28,24,0.08)] pt-2">
+                <PersonCard
+                  key={mid}
+                  layout="card"
+                  portraitSize="md"
+                  tone={holder ? 'paper' : 'muted'}
+                  portraitSrc={getOfficePortrait(mid)}
+                  portraitAlt={holder ? holder.name : def.name}
+                  portraitMuted={!holder}
+                  name={holder ? (
+                    <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
+                  ) : (
+                    <span className="text-[var(--color-cinnabar)]">空缺</span>
+                  )}
+                  role={def.name}
+                  status={<span className={`font-medium ${tone}`}>{eff.label}</span>}
+                  meta={holder
+                    ? `${FACTION_META[holder.faction].name} · 忠诚${getQualitativeLoyalty(holder.loyalty, holder.intelLevel ?? 0)} · 任 ${holder.tenureSeasons} 季`
+                    : `空缺已 ${slot.vacantSeasons} 季 · 政务折损`}
+                  details={def.summary}
+                  body={(
+                    <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
                       {affair?.effectNote && affair.orderTurn !== undefined && state.turn - affair.orderTurn <= 1
                         ? `近令：${affair.effectNote}`
                         : `可下：${order.name} — ${order.summary}`}
                     </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[rgba(31,28,24,0.08)]">
-                    <button
-                      type="button"
-                      onClick={() => onInspectOffice(mid)}
-                      className="btn-base btn-ghost btn-sm"
-                    >
-                      卷宗 / 任免
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!holder || onCooldown || (affair?.orderTurn !== undefined && state.turn - affair.orderTurn <= 1)}
-                      onClick={() => onIssueMinistryOrder(mid)}
-                      className="btn-base btn-accent btn-sm"
-                    >
-                      {onCooldown ? `冷却至第 ${affair?.cooldownUntil} 季` : '下令'}
-                    </button>
-                  </div>
-                </div>
+                  )}
+                  actionsAlign="between"
+                  actions={(
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onInspectOffice(mid)}
+                        className="btn-base btn-ghost btn-sm"
+                      >
+                        卷宗 / 任免
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!holder || onCooldown || (affair?.orderTurn !== undefined && state.turn - affair.orderTurn <= 1)}
+                        onClick={() => onIssueMinistryOrder(mid)}
+                        className="btn-base btn-accent btn-sm"
+                      >
+                        {onCooldown ? `冷却至第 ${affair?.cooldownUntil} 季` : '下令'}
+                      </button>
+                    </>
+                  )}
+                />
               );
             })}
           </div>

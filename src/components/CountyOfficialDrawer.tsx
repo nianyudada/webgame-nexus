@@ -16,6 +16,7 @@ import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
 import { PersonNameLink } from './PersonNameLink';
 import { useEscapeClose } from '../hooks/useEscapeClose';
+import { playSound } from '../core/utils/sound';
 
 interface CountyOfficialDrawerProps {
   state: GameState;
@@ -51,12 +52,14 @@ export const CountyOfficialDrawer: React.FC<CountyOfficialDrawerProps> = ({ stat
   const inspectors = { onInspectOfficial };
 
   return (
-    <div className="drawer-backdrop z-50" onClick={onClose}>
+    <div className="modal-backdrop z-[70]" onClick={onClose}>
       <div
-        className="drawer-shell max-w-md"
+        className="modal-shell max-w-lg"
+        role="dialog"
+        aria-modal="true"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="drawer-header">
+        <div className="modal-header items-start shrink-0">
           <div className="min-w-0">
             <h2 className="font-serif text-lg font-bold text-[var(--color-ink)] flex items-center gap-2">
               {county.name} · 县况
@@ -77,14 +80,20 @@ export const CountyOfficialDrawer: React.FC<CountyOfficialDrawerProps> = ({ stat
               <div className="tab-bar w-fit mt-2.5">
                 <button
                   type="button"
-                  onClick={() => setTab('magistrate')}
+                  onClick={() => {
+                    if (tab !== 'magistrate') playSound('wood');
+                    setTab('magistrate');
+                  }}
                   className={`tab-item ${tab === 'magistrate' ? 'tab-item-active' : ''}`}
                 >
                   {civilTitle}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setTab('marshal')}
+                  onClick={() => {
+                    if (tab !== 'marshal') playSound('wood');
+                    setTab('marshal');
+                  }}
                   className={`tab-item ${tab === 'marshal' ? 'tab-item-active' : ''}`}
                 >
                   县尉

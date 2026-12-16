@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import {
   ActionFeedback,
@@ -7,6 +8,7 @@ import {
   FeedbackSeverity,
   MetricDelta,
 } from '../core/engine/feedbackDiff';
+import { useEscapeClose } from '../hooks/useEscapeClose';
 
 interface ToastStackProps {
   toasts: ActionFeedback[];
@@ -62,79 +64,85 @@ function getSeverityAccent(severity: FeedbackSeverity): {
 }
 
 export const ToastStack: React.FC<ToastStackProps> = ({ toasts, onDismiss }) => {
-  if (toasts.length === 0) return null;
-
   return (
     <div
       aria-live="polite"
       aria-label="政令数值变动提示"
-      className="fixed bottom-5 right-5 z-[60] flex flex-col gap-2.5 w-[min(24rem,calc(100vw-2rem))] pointer-events-none"
+      className="fixed bottom-[calc(var(--dock-height)+2rem)] left-5 z-[60] flex flex-col gap-2.5 w-[min(24rem,calc(100vw-2rem))] pointer-events-none"
     >
-      {toasts.map((item) => {
-        const accent = getSeverityAccent(item.severity);
-        return (
-          <div
-            key={item.id}
-            role="status"
-            className={`pointer-events-auto bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] border-t-2 ${accent.topBorder} shadow-[0_8px_24px_rgba(31,28,24,0.14)] px-3.5 py-3 space-y-2 transition-all`}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`shrink-0 px-1.5 py-0.5 text-[10px] leading-none font-serif font-semibold border ${accent.stampClass}`}
+      <AnimatePresence initial={false}>
+        {toasts.map((item) => {
+          const accent = getSeverityAccent(item.severity);
+          return (
+            <motion.div
+              key={item.id}
+              layout
+              initial={{ opacity: 0, x: -16, y: 12, scale: 0.98 }}
+              animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+              exit={{ opacity: 0, x: -16, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              role="status"
+              className={`pointer-events-auto bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] border-t-2 ${accent.topBorder} shadow-[0_8px_24px_rgba(31,28,24,0.14)] px-3.5 py-3 space-y-2`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`shrink-0 px-1.5 py-0.5 text-[10px] leading-none font-serif font-semibold border ${accent.stampClass}`}
+                  >
+                    {item.stamp}
+                  </span>
+                  <h4 className="font-serif text-sm font-bold text-[var(--color-ink)] truncate">
+                    {item.title}
+                  </h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDismiss(item.id)}
+                  className="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] shrink-0 p-0.5"
+                  aria-label="关闭提示"
                 >
-                  {item.stamp}
-                </span>
-                <h4 className="font-serif text-sm font-bold text-[var(--color-ink)] truncate">
-                  {item.title}
-                </h4>
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => onDismiss(item.id)}
-                className="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] shrink-0 p-0.5"
-                aria-label="关闭提示"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
 
-            {item.summary && (
-              <p className="text-xs leading-relaxed text-[var(--color-ink-soft)]">
-                {item.summary}
-              </p>
-            )}
+              {item.summary && (
+                <p className="text-xs leading-relaxed text-[var(--color-ink-soft)]">
+                  {item.summary}
+                </p>
+              )}
 
-            {item.deltas.length > 0 && (
-              <div className="pt-1.5 border-t border-[rgba(31,28,24,0.1)] flex flex-wrap gap-x-3 gap-y-1 text-xs font-mono tabular-nums">
-                {item.deltas.slice(0, 8).map((d, idx) => (
-                  <span key={`${d.label}_${idx}`} className="inline-flex items-baseline gap-1 whitespace-nowrap">
-                    <span className="text-[var(--color-ink-muted)] font-sans">{d.label}</span>
-                    <strong className={`font-semibold ${getDeltaToneClass(d.tone)}`}>
-                      {d.deltaText}
-                    </strong>
-                  </span>
-                ))}
-                {item.deltas.length > 8 && (
-                  <span className="text-[var(--color-ink-muted)] font-sans">
-                    等共 {item.deltas.length} 项变动
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
+              {item.deltas.length > 0 && (
+                <div className="pt-1.5 border-t border-[rgba(31,28,24,0.1)] flex flex-wrap gap-x-3 gap-y-1 text-xs font-mono tabular-nums">
+                  {item.deltas.slice(0, 8).map((d, idx) => (
+                    <span key={`${d.label}_${idx}`} className="inline-flex items-baseline gap-1 whitespace-nowrap">
+                      <span className="text-[var(--color-ink-muted)] font-sans">{d.label}</span>
+                      <strong className={`font-semibold ${getDeltaToneClass(d.tone)}`}>
+                        {d.deltaText}
+                      </strong>
+                    </span>
+                  ))}
+                  {item.deltas.length > 8 && (
+                    <span className="text-[var(--color-ink-muted)] font-sans">
+                      等共 {item.deltas.length} 项变动
+                    </span>
+                  )}
+                </div>
+              )}
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
     </div>
   );
 };
 
 export const EventOutcomeModal: React.FC<EventOutcomeModalProps> = ({ feedback, onClose }) => {
   const accent = getSeverityAccent(feedback.severity);
+  useEscapeClose(onClose);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || e.key === 'Enter') {
+      if (e.key === 'Enter') {
         e.preventDefault();
         onClose();
       }
@@ -150,14 +158,14 @@ export const EventOutcomeModal: React.FC<EventOutcomeModalProps> = ({ feedback, 
 
   return (
     <div
-      className="fixed inset-0 z-[70] bg-[rgba(24,21,17,0.48)] backdrop-blur-[1px] flex items-center justify-center p-4"
+      className="modal-backdrop z-[70]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="event-outcome-modal-title"
       onClick={onClose}
     >
       <div
-        className={`max-w-xl w-full max-h-[90vh] sm:max-h-[85vh] flex flex-col bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.28)] border-t-2 ${accent.topBorder} shadow-[0_18px_48px_rgba(24,21,17,0.26)]`}
+        className={`modal-shell max-w-xl max-h-[90vh] sm:max-h-[85vh] border border-[rgba(31,28,24,0.28)] border-t-2 ${accent.topBorder}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 顶栏印鉴与标题 */}

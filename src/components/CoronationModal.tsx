@@ -4,6 +4,7 @@ import { CORONATION_LINES } from '../core/data/tutorialText';
 import { BACKGROUNDS, getEmperorPortrait } from '../core/data/portraits';
 import { Portrait } from './Portrait';
 import { GameState } from '../core/types/game';
+import { playSound } from '../core/utils/sound';
 
 interface CoronationModalProps {
   state: GameState;
@@ -24,8 +25,10 @@ export const CoronationModal: React.FC<CoronationModalProps> = ({ state, onCompl
 
   const next = () => {
     if (index >= CORONATION_LINES.length - 1) {
+      playSound('drum');
       onComplete();
     } else {
+      playSound('page');
       setIndex((i) => i + 1);
     }
   };
@@ -139,7 +142,10 @@ export const CoronationModal: React.FC<CoronationModalProps> = ({ state, onCompl
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={onComplete}
+              onClick={() => {
+                playSound('wood');
+                onComplete();
+              }}
               className="px-4 py-2 text-xs tracking-wide text-[#a99e88] hover:text-[#e8e0cf] transition-colors"
             >
               跳过文本
@@ -147,7 +153,10 @@ export const CoronationModal: React.FC<CoronationModalProps> = ({ state, onCompl
             {index > 0 && (
               <button
                 type="button"
-                onClick={() => setIndex((i) => i - 1)}
+                onClick={() => {
+                  playSound('page');
+                  setIndex((i) => i - 1);
+                }}
                 className="px-4 py-2 text-xs border border-[#4a4438] text-[#c9bda4] hover:bg-[#2a2620] transition-colors"
               >
                 上一段

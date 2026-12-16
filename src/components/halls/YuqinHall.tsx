@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Heart, ScrollText } from 'lucide-react';
 import { PersonNameLink } from '../PersonNameLink';
+import { PersonCard } from '../PersonCard';
 import { HallSection, MetricCard } from '../HallSection';
 import { getEmperorPortrait, CONSORT_PORTRAITS, resolvePersonagePortrait } from '../../core/data/portraits';
-import { Portrait } from '../Portrait';
 import { FACTION_META, getAgeStage, getHealthLabel, getQualitativeClanPower } from '../../core/data/staticData';
 import { YUQIN_THRIFT_FIRST_POPUP, YUQIN_THRIFT_RULES } from '../../core/data/tutorialText';
 import { RoyalActionType } from '../../core/engine/simulation';
@@ -184,111 +184,97 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
               : '可承圣恩';
             const portraitSrc = resolvePersonagePortrait('女', c.age, c.portrait, CONSORT_PORTRAITS[c.rank], c.id);
             return (
-              <div
+              <PersonCard
                 key={c.id}
-                className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] flex flex-col justify-between gap-4"
-              >
-                <div>
-                  {portraitSrc && (
-                    <div className="mb-3">
-                      <Portrait
-                        src={portraitSrc}
-                        alt={`${c.name}画像`}
-                        size="sm"
-                        grayscale={!c.alive}
-                      />
-                    </div>
-                  )}
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-serif text-base font-bold text-[var(--color-ink)]">
-                      <PersonNameLink state={state} name={c.name} preferredId={c.id} kind="personage" inspectors={inspectors} />
-                    </span>
-                    <span className={`text-xs font-semibold ${c.rank === '皇后' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
-                      {c.rank}
-                    </span>
-                  </div>
-                  <div className="text-xs text-[var(--color-ink-soft)] mt-1">
-                    母族：{FACTION_META[c.familyFaction].name} · {c.age}岁 · 已产 {c.births}/{c.maxBirths} 胎
-                  </div>
-                  <div className="text-xs mt-2 font-medium text-[var(--color-jade)]">
-                    状态：{statusText}
-                  </div>
-                  <div className="text-xs text-[var(--color-ink-muted)] mt-1">
-                    母体康健：{c.health >= 75 ? '康泰' : c.health >= 50 ? '略显体虚' : '亏虚须慎'}
-                  </div>
-                  <div className="text-xs text-[var(--color-ink-soft)] mt-1 space-y-0.5">
-                    <div>恩宠：{c.favor >= 75 ? '殊宠' : c.favor >= 45 ? '得宠' : c.favor >= 20 ? '寻常' : '疏远'}</div>
-                    <div>势力：{(c.influence ?? 40) >= 70 ? '外戚坐大' : (c.influence ?? 40) >= 45 ? '略有根基' : '势微'}</div>
-                    <div className={(c.resentment ?? 0) >= 60 ? 'text-[var(--color-cinnabar)]' : ''}>
+                layout="card"
+                portraitSize="md"
+                tone={!c.alive ? 'muted' : c.rank === '皇后' ? 'accent' : 'paper'}
+                portraitSrc={portraitSrc}
+                portraitAlt={`${c.name}画像`}
+                portraitGrayscale={!c.alive}
+                name={
+                  <PersonNameLink state={state} name={c.name} preferredId={c.id} kind="personage" inspectors={inspectors} />
+                }
+                role={
+                  <span className={`font-semibold ${c.rank === '皇后' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
+                    {c.rank}
+                  </span>
+                }
+                status={
+                  <span className={c.alive ? 'text-[var(--color-jade)] font-medium' : 'text-[var(--color-ink-muted)]'}>
+                    {statusText}
+                  </span>
+                }
+                meta={`母族：${FACTION_META[c.familyFaction].name} · ${c.age}岁 · 已产 ${c.births}/${c.maxBirths} 胎`}
+                details={
+                  <div className="space-y-0.5">
+                    <div>母体康健：{c.health >= 75 ? '康泰' : c.health >= 50 ? '略显体虚' : '亏虚须慎'}</div>
+                    <div>恩宠：{c.favor >= 75 ? '殊宠' : c.favor >= 45 ? '得宠' : c.favor >= 20 ? '寻常' : '疏远'} · 势力：{(c.influence ?? 40) >= 70 ? '外戚坐大' : (c.influence ?? 40) >= 45 ? '略有根基' : '势微'}</div>
+                    <div className={(c.resentment ?? 0) >= 60 ? 'text-[var(--color-cinnabar)] font-medium' : ''}>
                       怨望：{(c.resentment ?? 0) >= 60 ? '积怨难平（易构祸）' : (c.resentment ?? 0) >= 30 ? '微有怨色' : '安分'}
                     </div>
                   </div>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onInspectPersonage?.(c.id)}
-                    className="btn-base btn-secondary btn-sm flex-1"
-                  >
-                    <ScrollText className="w-3.5 h-3.5" />
-                    卷宗
-                  </button>
-                  {c.alive && (
+                }
+                actionsAlign="between"
+                actions={
+                  <>
                     <button
                       type="button"
-                      disabled={!canVisit || c.lastVisitTurn === state.turn}
-                      onClick={() => onRoyalAction('visit_consort', c.id)}
-                      className="btn-base btn-accent btn-sm flex-1"
+                      onClick={() => onInspectPersonage?.(c.id)}
+                      className="btn-base btn-secondary btn-sm flex-1"
                     >
-                      <Heart className="w-3.5 h-3.5" />
-                      {c.lastVisitTurn === state.turn ? '本季已临幸' : statusText === '可承圣恩' ? '临幸探视' : '探视（不承恩）'}
+                      <ScrollText className="w-3.5 h-3.5" />
+                      卷宗
                     </button>
-                  )}
-                </div>
-              </div>
+                    {c.alive && (
+                      <button
+                        type="button"
+                        disabled={!canVisit || c.lastVisitTurn === state.turn}
+                        onClick={() => onRoyalAction('visit_consort', c.id)}
+                        className="btn-base btn-accent btn-sm flex-1"
+                      >
+                        <Heart className="w-3.5 h-3.5" />
+                        {c.lastVisitTurn === state.turn ? '本季已临幸' : statusText === '可承圣恩' ? '临幸探视' : '探视（不承恩）'}
+                      </button>
+                    )}
+                  </>
+                }
+              />
             );
           })}
         </div>
       </HallSection>
 
       {/* 展示区：陛下御容与镜鉴自省 */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <HallSection
-          zone="display"
-          title="陛下御容"
-          subtitle="寝宫明镜 · 燕居自观"
-          className="lg:col-span-4"
-          bodyClassName="text-center"
-        >
-          <Portrait
-            src={getEmperorPortrait(emperor.age)}
-            alt="陛下御容"
-            size="lg"
-            title={`${emperor.surname}${emperor.emperorName} · 陛下御容`}
-            className="mx-auto"
-          />
-          <div className="text-xs text-[var(--color-ink-muted)] mt-3">
-            <PersonNameLink state={state} name={`${emperor.surname}${emperor.emperorName}`} kind="emperor" inspectors={inspectors} /> · 圣寿 {emperor.age} 岁（{stage}）
-          </div>
-        </HallSection>
-
-        <HallSection
-          zone="display"
-          title="镜鉴自省"
-          icon={<ScrollText className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-          className="lg:col-span-8 flex flex-col"
-          bodyClassName="flex-1 flex flex-col justify-between gap-4"
-        >
-          <div className="space-y-2">
-            <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
-              清宁殿乃天子燕居之内寝。铜镜临妆，所照者不过今日之冠冕；镜外之史笔，方记一生之行事。登基改元、册后立妃、皇嗣诞育、边战凯旋、灾异赈济——凡此大事，皆录入本纪，以为后世观鉴。
-            </p>
-            <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-              此像为陛下御容，随年岁推移而改；镜中见今日之圣颜，卷中见半生之功过。登基大典另有巨幅御容，示天下以正统。
-            </p>
-          </div>
-          <div>
+      <HallSection
+        zone="display"
+        title="陛下御容 · 镜鉴自省"
+        icon={<ScrollText className="w-4 h-4 text-[var(--color-cinnabar)]" />}
+        subtitle="寝宫明镜 · 燕居自观"
+      >
+        <PersonCard
+          layout="row"
+          tone="paper"
+          portraitSrc={getEmperorPortrait(emperor.age)}
+          portraitAlt="陛下御容"
+          portraitSize="lg"
+          portraitTitle={`${emperor.surname}${emperor.emperorName} · 陛下御容`}
+          name={
+            <PersonNameLink state={state} name={`${emperor.surname}${emperor.emperorName}`} kind="emperor" inspectors={inspectors} />
+          }
+          role="今上御容"
+          status={<span className="font-mono tabular-nums text-[var(--color-ink-muted)]">圣寿 {emperor.age} 岁（{stage}）</span>}
+          details={
+            <div className="space-y-1.5">
+              <p>
+                清宁殿乃天子燕居之内寝。铜镜临妆，所照者不过今日之冠冕；镜外之史笔，方记一生之行事。登基改元、册后立妃、皇嗣诞育、边战凯旋、灾异赈济——凡此大事，皆录入本纪，以为后世观鉴。
+              </p>
+              <p className="text-[var(--color-ink-muted)]">
+                此像为陛下御容，随年岁推移而改；镜中见今日之圣颜，卷中见半生之功过。登基大典另有巨幅御容，示天下以正统。
+              </p>
+            </div>
+          }
+          actions={
             <button
               type="button"
               onClick={() => onOpenEmperorArchive?.()}
@@ -296,9 +282,9 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
             >
               御览本纪 · 皇帝卷宗
             </button>
-          </div>
-        </HallSection>
-      </div>
+          }
+        />
+      </HallSection>
 
       {/* 展示区：后族台账——外戚势力/官职/田产一览 */}
       {Object.keys(state.consortClans ?? {}).length > 0 && (

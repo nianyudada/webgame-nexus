@@ -8,6 +8,7 @@ import { AUTO_SLOT_ID, listLocalSlots } from '../core/engine/saveSystem';
 import { GameState, GameDifficulty } from '../core/types/game';
 import { isHardModeUnlocked } from '../core/engine/difficulty';
 import { SettingsTab } from './SettingsModal';
+import { playSound } from '../core/utils/sound';
 
 interface TitleScreenProps {
   /** withScenario：是否先走「东宫习政」新手剧本演练档 */
@@ -50,11 +51,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     ];
     for (const f of fields) {
       if (!f.value) {
+        playSound('alert');
         setFormError(`请拟定${f.label}。`);
         return;
       }
       // 中文一字一码位；1-4 字
       if ([...f.value].length < 1 || [...f.value].length > 4) {
+        playSound('alert');
         setFormError(`${f.label}须为一至四字，请更之。`);
         return;
       }
@@ -62,10 +65,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     // 年号不得与历代（本局崇元庙已录入）重复
     const usedEras = loadAnnals().map((a) => a.eraName.trim());
     if (usedEras.includes(eraName.trim())) {
+      playSound('alert');
       setFormError('此号已见于前朝，请更之。');
       return;
     }
     if (difficulty === 'hard' && !isHardModeUnlocked()) {
+      playSound('alert');
       setFormError('难制尚未开启：须于常制下得一上谥，方得起此难制。');
       return;
     }
@@ -139,7 +144,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <div className="mt-10 pt-6 border-t border-[rgba(31,28,24,0.1)] flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setMode('setup')}
+                  onClick={() => {
+                    playSound('page');
+                    setMode('setup');
+                  }}
                   className="btn-base btn-primary btn-lg"
                 >
                   新启帝业
@@ -156,7 +164,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={() => onOpenSettings('saves')}
+                  onClick={() => {
+                    playSound('wood');
+                    onOpenSettings('saves');
+                  }}
                   className="btn-base btn-secondary btn-lg"
                 >
                   <FileUp className="w-4 h-4" />
@@ -164,7 +175,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onOpenSettings('general')}
+                  onClick={() => {
+                    playSound('wood');
+                    onOpenSettings('general');
+                  }}
                   className="btn-base btn-secondary btn-lg"
                 >
                   <Settings className="w-4 h-4" />
@@ -219,7 +233,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setMode('cover')}
+                onClick={() => {
+                  playSound('page');
+                  setMode('cover');
+                }}
                 className="btn-base btn-ghost btn-sm"
               >
                 返回扉页
@@ -281,7 +298,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => { setDifficulty('normal'); setFormError(''); }}
+                  onClick={() => {
+                    playSound('wood');
+                    setDifficulty('normal');
+                    setFormError('');
+                  }}
                   className={`text-left px-4 py-3 border transition-colors ${
                     difficulty === 'normal'
                       ? 'border-[var(--color-cinnabar)] bg-[rgba(168,58,46,0.06)]'
@@ -302,9 +323,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   title={!hardUnlocked ? '须于常制下得一上谥，方启难制' : undefined}
                   onClick={() => {
                     if (!hardUnlocked) {
+                      playSound('alert');
                       setFormError('难制尚未开启：须于常制下得一上谥，方得起此难制。');
                       return;
                     }
+                    playSound('wood');
                     setDifficulty('hard');
                     setFormError('');
                   }}
@@ -333,7 +356,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <div className="mb-5">
               <button
                 type="button"
-                onClick={() => setWithScenario((v) => !v)}
+                onClick={() => {
+                  playSound('wood');
+                  setWithScenario((v) => !v);
+                }}
                 className={`w-full text-left px-4 py-3 border transition-colors ${
                   withScenario
                     ? 'border-[var(--color-cinnabar)] bg-[rgba(168,58,46,0.06)]'
@@ -377,7 +403,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <span aria-hidden="true">·</span>
         <button
           type="button"
-          onClick={() => onOpenSettings('changelog')}
+          onClick={() => {
+            playSound('wood');
+            onOpenSettings('changelog');
+          }}
           className="font-mono tabular-nums text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] underline underline-offset-4 transition-colors"
         >
           当前版本 {CURRENT_VERSION}（查看版本历史）

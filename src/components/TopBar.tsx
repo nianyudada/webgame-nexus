@@ -4,6 +4,7 @@ import { formatYear } from '../core/utils/chrono';
 import { getAgeStage } from '../core/data/staticData';
 import { GameState, HallId } from '../core/types/game';
 import { useEscapeClose } from '../hooks/useEscapeClose';
+import { playSound } from '../core/utils/sound';
 
 interface TopBarProps {
   state: GameState;
@@ -129,7 +130,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           <div className="relative" ref={hubRef}>
             <button
               type="button"
-              onClick={() => setHubOpen((v) => !v)}
+              onClick={() => {
+                playSound('wood');
+                setHubOpen((v) => !v);
+              }}
               title="中枢：御览备忘与系统设置"
               aria-label="打开中枢"
               aria-expanded={hubOpen}

@@ -4,6 +4,7 @@ import { DaoId, FrontierZone, GameState, GreatWallSegmentId } from '../core/type
 import { MemoTarget } from '../core/engine/memoNotes';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { MAP_VIEW_MODES, MapSelectionKind, MapViewMode, StrategicMap } from './StrategicMap';
+import { playSound } from '../core/utils/sound';
 
 interface StrategicMapOverlayProps {
   state: GameState;
@@ -72,6 +73,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
   };
 
   const handleSelectDao = (id: DaoId) => {
+    playSound('wood');
     setSelectedDaoId(id);
     setSelectedPrefectureId(null);
     setSelectedZoneId(null);
@@ -79,6 +81,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
   };
 
   const handleSelectPrefecture = (pfId: string, daoId: DaoId) => {
+    playSound('wood');
     setSelectedDaoId(daoId);
     setSelectedPrefectureId(pfId);
     setSelectedZoneId(null);
@@ -86,6 +89,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
   };
 
   const handleSelectZone = (zone: FrontierZone) => {
+    playSound('wood');
     setSelectedZoneId(zone.id);
     setSelectedDaoId(zone.linkedDaoId);
     setSelectedPrefectureId(null);
@@ -132,7 +136,10 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setViewMode(m.id)}
+                onClick={() => {
+                  if (viewMode !== m.id) playSound('wood');
+                  setViewMode(m.id);
+                }}
                 className={`subnav-item group ${active ? 'subnav-item-active' : ''}`}
               >
                 <Icon

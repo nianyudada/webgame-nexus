@@ -2,8 +2,8 @@ import { formatYear } from '../../core/utils/chrono';
 import React, { useEffect, useState } from 'react';
 import { GraduationCap, Scroll, Library, ScrollText, Crown, BookOpen, Landmark, UserRound } from 'lucide-react';
 import { FACTION_META, getQualitativeLoyalty, getQualitativeStat } from '../../core/data/staticData';
-import { getSanshiPortrait, getOfficePortrait } from '../../core/data/portraits';
-import { Portrait } from '../Portrait';
+import { getSanshiPortrait, getOfficePortrait, getOfficialDossierPortrait } from '../../core/data/portraits';
+import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { GameState, MinisterShiyiEntry } from '../../core/types/game';
 import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
 import { turnActionUsed } from '../../core/engine/turnScope';
@@ -44,38 +44,42 @@ const ArchiveCard: React.FC<{ entry: MinisterShiyiEntry; shame?: boolean }> = ({
     entry.isMartial ? 'shumishi' : 'shangshuling',
   );
   return (
-    <div className={`bg-[var(--color-paper)] border p-4 flex gap-4 ${shame ? 'border-[rgba(120,40,30,0.35)]' : 'border-[rgba(31,28,24,0.14)]'}`}>
-      <Portrait
-        src={portrait}
-        alt={entry.name}
-        size="sm"
-      />
-      <div className="flex-1 min-w-0 space-y-1.5">
-        <div className="flex flex-wrap items-baseline gap-2">
-          <span className="font-serif text-base font-bold text-[var(--color-ink)]">{entry.name}</span>
-          <span className={`font-serif text-sm font-bold ${shame ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
-            {entry.finalShiyi ? `谥「${entry.finalShiyi}」` : '未定谥'}
-          </span>
-          <span className="text-[11px] text-[var(--color-ink-muted)]">{entry.finalTier ?? ''}</span>
-        </div>
-        <div className="text-xs text-[var(--color-ink-soft)]">
+    <PersonCard
+      layout="card"
+      portraitSize="md"
+      tone={shame ? 'danger' : 'paper'}
+      portraitSrc={portrait}
+      portraitAlt={entry.name}
+      name={entry.name}
+      role={
+        <span className={`font-serif font-bold ${shame ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
+          {entry.finalShiyi ? `谥「${entry.finalShiyi}」` : '未定谥'}
+        </span>
+      }
+      status={entry.finalTier ? <span className="text-[var(--color-ink-muted)]">{entry.finalTier}</span> : undefined}
+      meta={
+        <>
           原任 {entry.peakOfficeLabel} · {entry.eraYearLabel}入录
           {entry.diedInBattle && <span className="text-[var(--color-cinnabar)]"> · 死于王事</span>}
+        </>
+      }
+      details={
+        <div className="space-y-1">
+          {entry.finalMeaning && <div className="italic">谥义：{entry.finalMeaning}</div>}
+          <div>
+            <span className="text-[var(--color-ink-muted)]">生前行状：</span>
+            {entry.notableDeeds.map((d, i) => <span key={i}>· {d}{i < entry.notableDeeds.length - 1 ? '　' : ''}</span>)}
+          </div>
         </div>
-        {entry.finalMeaning && (
-          <div className="text-xs text-[var(--color-ink-soft)] italic">谥义：{entry.finalMeaning}</div>
-        )}
-        <div className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
-          <span className="text-[var(--color-ink-muted)]">生前行状：</span>
-          {entry.notableDeeds.map((d, i) => <span key={i}>· {d}{i < entry.notableDeeds.length - 1 ? '　' : ''}</span>)}
-        </div>
-        {entry.playerComment && (
-          <div className="mt-2 pt-2 border-t border-[rgba(31,28,24,0.08)] text-xs text-[var(--color-ink)]">
+      }
+      body={
+        entry.playerComment ? (
+          <div className="text-xs text-[var(--color-ink)]">
             <strong>御评：</strong>{entry.playerComment}
           </div>
-        )}
-      </div>
-    </div>
+        ) : undefined
+      }
+    />
   );
 };
 
@@ -98,9 +102,6 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
   const libuHolder = state.centralOffices.libu_rites.holderId
     ? state.officials[state.centralOffices.libu_rites.holderId]
     : null;
-  const hanlinHolder = state.centralOffices.hanlin_xueshi.holderId
-    ? state.officials[state.centralOffices.hanlin_xueshi.holderId]
-    : null;
 
   const nextKejuIn = Math.max(1, 12 - (state.turn - state.lastKejuTurn));
 
@@ -113,26 +114,34 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
             科举取士 · 刊书修史兴学 · 礼乐典仪 · 起居注与辅臣佞臣录
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="px-2.5 py-1.5 border border-[rgba(31,28,24,0.12)] bg-[var(--color-paper)] text-[var(--color-ink-soft)]">
+      </div>
+
+      <HallSection
+        zone="display"
+        title="本殿主官"
+        subtitle="礼部尚书主科举礼乐，翰林院学士司词命修史"
+        right={(
+          <span className="text-xs text-[var(--color-ink-soft)]">
             士林风向：<strong className="text-[var(--color-ink)]">{scholarMoodLabel(state)}</strong>
           </span>
-          <button
-            type="button"
-            onClick={() => onInspectOffice('libu_rites')}
-            className="office-chip"
-          >
-            礼部尚书：<strong>{libuHolder ? `${libuHolder.name}·${FACTION_META[libuHolder.faction].name}` : '空缺'}</strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => onInspectOffice('hanlin_xueshi')}
-            className="office-chip"
-          >
-            翰林院学士：<strong>{hanlinHolder ? `${hanlinHolder.name}·${FACTION_META[hanlinHolder.faction].name}` : '空缺'}</strong>
-          </button>
+        )}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <PresidingOfficeCard
+            state={state}
+            officeId="libu_rites"
+            primary
+            onInspectOffice={onInspectOffice}
+            inspectors={inspectors}
+          />
+          <PresidingOfficeCard
+            state={state}
+            officeId="hanlin_xueshi"
+            onInspectOffice={onInspectOffice}
+            inspectors={inspectors}
+          />
         </div>
-      </div>
+      </HallSection>
 
       {subView === 'rites' && (() => {
         const p = state.kejuPolicy ?? { quota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
@@ -233,34 +242,41 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                         <div className="text-xs font-medium text-[var(--color-ink)] mb-2">
                           翰林院待诏（{waiting.length}人 · 须拔擢后方入候选池）
                         </div>
-                        <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                        <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
                           {waiting.map((t) => (
-                            <div key={t.id} className="flex items-center justify-between gap-2 p-2 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                              <div className="text-[11px] text-[var(--color-ink-soft)] min-w-0">
-                                <span className="font-medium text-[var(--color-ink)]">{t.name}</span>
-                                {' · '}{t.source}{' · '}{FACTION_META[t.faction].name} · {t.entryYear}年入馆
-                              </div>
-                              <div className="shrink-0 flex gap-1.5">
-                                {(state.officials[t.id]?.hanlinTeachCount ?? 0) < 2 && (
+                            <PersonCard
+                              key={t.id}
+                              layout="row"
+                              compact
+                              tone="paper"
+                              portraitSrc={getOfficePortrait('hanlin_xueshi')}
+                              portraitAlt={t.name}
+                              name={t.name}
+                              role="翰林待诏"
+                              meta={`${t.source} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
+                              actions={
+                                <>
+                                  {(state.officials[t.id]?.hanlinTeachCount ?? 0) < 2 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onCultureAction('teach_hanlin', undefined, t.id)}
+                                      className="btn-base btn-secondary btn-sm"
+                                      title="10,000两，提才具与忠诚"
+                                    >
+                                      教习{state.officials[t.id]?.hanlinTeachCount ? ` ${state.officials[t.id].hanlinTeachCount}/2` : ''}
+                                    </button>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => onCultureAction('teach_hanlin', undefined, t.id)}
-                                    className="btn-base btn-secondary btn-sm"
-                                    title="10,000两，提才具与忠诚"
+                                    onClick={() => onCultureAction('promote_hanlin', undefined, t.id)}
+                                    className="btn-base btn-accent btn-sm"
+                                    title={(state.officials[t.id]?.hanlinTeachCount ?? 0) > 0 ? '已经教习' : undefined}
                                   >
-                                    教习{state.officials[t.id]?.hanlinTeachCount ? ` ${state.officials[t.id].hanlinTeachCount}/2` : ''}
+                                    拔擢
                                   </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => onCultureAction('promote_hanlin', undefined, t.id)}
-                                  className="btn-base btn-accent btn-sm"
-                                  title={(state.officials[t.id]?.hanlinTeachCount ?? 0) > 0 ? '已经教习' : undefined}
-                                >
-                                  拔擢
-                                </button>
-                              </div>
-                            </div>
+                                </>
+                              }
+                            />
                           ))}
                         </div>
                       </div>
@@ -563,29 +579,51 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
               const rec = (state.sanshi ?? []).find((r) => r.title === title);
               const holder = rec ? state.officials[rec.officialId] : null;
               return (
-                <div key={title} className={`border p-4 space-y-2 ${rec ? 'border-[var(--color-cinnabar)]/55 bg-[var(--color-paper)]' : 'border-[rgba(31,28,24,0.14)] bg-[var(--color-paper-muted)]/60'}`}>
-                  <Portrait src={getSanshiPortrait(title)} alt={title} size="lg" />
-                  <div className="font-serif text-lg font-bold text-[var(--color-ink)]">{title}</div>
-                  {rec ? (
-                    <div className="text-xs text-[var(--color-ink-soft)] space-y-1">
-                      <div>现任：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} name={rec.name} preferredId={rec.officialId} kind="official" inspectors={inspectors} /></strong>（原{rec.formerOfficeLabel}）</div>
-                      <div>派系：{FACTION_META[rec.faction]?.name ?? rec.faction}</div>
-                      <div>忠诚：{holder ? getQualitativeLoyalty(holder.loyalty, holder.intelLevel) : '—'} · 荣养起第{state.turn - rec.promotedTurn}季</div>
-                      {rec.restoredTurn && <div className="text-[var(--color-cinnabar)]">已于第{rec.restoredTurn}季起复</div>}
-                      {holder && onInspectOfficial && (
-                        <button
-                          type="button"
-                          onClick={() => onInspectOfficial(holder.id)}
-                          className="btn-base btn-secondary btn-sm mt-2"
-                        >
-                          查看卷宗 ›
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="text-xs text-[var(--color-ink-muted)]">此席空缺。可于宣政殿/官员卷宗对合资格重臣发起荣养奏请。</div>
-                  )}
-                </div>
+                <PersonCard
+                  key={title}
+                  layout="card"
+                  portraitSize="md"
+                  tone={rec ? 'accent' : 'muted'}
+                  portraitSrc={getSanshiPortrait(title)}
+                  portraitAlt={title}
+                  portraitMuted={!rec}
+                  name={
+                    rec ? (
+                      <PersonNameLink state={state} name={rec.name} preferredId={rec.officialId} kind="official" inspectors={inspectors} />
+                    ) : (
+                      <span className="text-[var(--color-ink-muted)]">虚位以待</span>
+                    )
+                  }
+                  role={<span className="font-serif font-semibold text-[var(--color-cinnabar)]">{title}</span>}
+                  status={
+                    rec ? (
+                      <span className={rec.restoredTurn ? 'text-[var(--color-cinnabar)] font-medium' : 'text-[var(--color-ink-muted)]'}>
+                        {rec.restoredTurn ? `第${rec.restoredTurn}季起复` : `荣养第${state.turn - rec.promotedTurn}季`}
+                      </span>
+                    ) : (
+                      <span className="text-[var(--color-ink-muted)]">空缺</span>
+                    )
+                  }
+                  meta={rec ? `${FACTION_META[rec.faction]?.name ?? rec.faction} · 原${rec.formerOfficeLabel}` : undefined}
+                  details={
+                    rec ? (
+                      <div>忠诚：{holder ? getQualitativeLoyalty(holder.loyalty, holder.intelLevel) : '—'}</div>
+                    ) : (
+                      <div className="text-[var(--color-ink-muted)]">此席空缺。可于宣政殿/官员卷宗对合资格重臣发起荣养奏请。</div>
+                    )
+                  }
+                  actions={
+                    holder && onInspectOfficial ? (
+                      <button
+                        type="button"
+                        onClick={() => onInspectOfficial(holder.id)}
+                        className="btn-base btn-secondary btn-sm"
+                      >
+                        查看卷宗 ›
+                      </button>
+                    ) : undefined
+                  }
+                />
               );
             })}
           </div>
@@ -617,26 +655,30 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                 const waited = state.turn - (off.displacedTurn ?? state.turn);
                 const formerLabel = off.displacedFromOfficeId ? getOfficeMeta(off.displacedFromOfficeId, state).label : '—';
                 return (
-                  <div key={off.id} className="action-card flex-row flex-wrap gap-4 items-start">
-                    <Portrait src={getOfficePortrait('shangshuling')} alt={off.name} size="sm" />
-                    <div className="flex-1 min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-baseline gap-2">
-                        <span className="font-serif text-base font-bold text-[var(--color-ink)]"><PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} /></span>
-                        <span className="text-xs text-[var(--color-cinnabar)]">{DAIZHI_TITLE}</span>
-                        <span className="text-[11px] text-[var(--color-ink-muted)]">{FACTION_META[off.faction]?.name ?? off.faction}</span>
-                      </div>
-                      <div className="text-xs text-[var(--color-ink-soft)]">
-                        原任 {formerLabel} · 第{off.displacedTurn}季入录 · 候缺 {waited} 季
-                        {waited >= DAIZHI_WAIT_SEASONS - 2 && <span className="text-[var(--color-cinnabar)]"> · 将满改授之期</span>}
-                      </div>
-                      <div className="text-xs text-[var(--color-ink-soft)]">
-                        吏治 {getQualitativeStat(off.admin, off.intelLevel)} · 兵略 {getQualitativeStat(off.military, off.intelLevel)} · 声望 {getQualitativeStat(off.prestige, off.intelLevel)} · 忠诚 {getQualitativeLoyalty(off.loyalty, off.intelLevel)}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                  <PersonCard
+                    key={off.id}
+                    layout="row"
+                    tone="paper"
+                    portraitSrc={getOfficialDossierPortrait({ officeId: off.displacedFromOfficeId, officeLabel: formerLabel })}
+                    portraitAlt={off.name}
+                    name={
+                      <PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} />
+                    }
+                    role={<span className="text-[var(--color-cinnabar)]">{DAIZHI_TITLE}</span>}
+                    status={
+                      <span className={waited >= DAIZHI_WAIT_SEASONS - 2 ? 'text-[var(--color-cinnabar)] font-medium' : 'text-[var(--color-ink-muted)]'}>
+                        候缺 {waited} 季{waited >= DAIZHI_WAIT_SEASONS - 2 ? ' · 将满改授之期' : ''}
+                      </span>
+                    }
+                    meta={`${FACTION_META[off.faction]?.name ?? off.faction} · 原任 ${formerLabel} · 第${off.displacedTurn}季入录`}
+                    details={`吏治 ${getQualitativeStat(off.admin, off.intelLevel)} · 兵略 ${getQualitativeStat(off.military, off.intelLevel)} · 声望 ${getQualitativeStat(off.prestige, off.intelLevel)} · 忠诚 ${getQualitativeLoyalty(off.loyalty, off.intelLevel)}`}
+                    actionsClassName="sm:max-w-[380px]"
+                    actions={
+                      <>
                         <select
                           value={chosen}
                           onChange={(e) => setSelectedDaizhiOffice((prev) => ({ ...prev, [off.id]: e.target.value }))}
-                          className="text-xs bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] px-2.5 py-1.5 max-w-[16rem]"
+                          className="text-xs bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] px-2.5 py-1.5 max-w-[14rem]"
                         >
                           {vacancies.length === 0 && <option value="">暂无相当空缺</option>}
                           {vacancies.map((v) => (
@@ -658,9 +700,9 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                             查看卷宗 ›
                           </button>
                         )}
-                      </div>
-                    </div>
-                  </div>
+                      </>
+                    }
+                  />
                 );
               })}
             </div>

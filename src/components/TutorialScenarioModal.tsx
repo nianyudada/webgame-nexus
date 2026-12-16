@@ -151,11 +151,11 @@ export const TutorialScenarioModal: React.FC<TutorialScenarioModalProps> = ({
         </div>
         {showChecklist && season.goal.kind === 'readChecklist' && (
           <div
-            className="fixed inset-0 z-[110] flex items-center justify-center bg-[rgba(18,16,13,0.6)] px-4"
+            className="modal-backdrop z-[110]"
             onClick={() => setShowChecklist(false)}
           >
             <div
-              className="w-full max-w-lg max-h-[80vh] overflow-y-auto bg-[var(--color-paper-bright)] border-2 border-[var(--color-ochre)] shadow-2xl p-5"
+              className="modal-shell max-w-lg max-h-[80vh] overflow-y-auto border-2 border-[var(--color-ochre)] p-5"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="font-serif text-base font-bold text-[var(--color-ochre)] mb-1">入内内侍省都知 · 条陈五事</div>
@@ -205,10 +205,11 @@ export const TutorialScenarioModal: React.FC<TutorialScenarioModalProps> = ({
 
   // 其余阶段：居中弹窗（文案演示）
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[rgba(18,16,13,0.82)] backdrop-blur-sm px-3 py-5">
+    <div className="modal-backdrop z-[100] bg-[rgba(18,16,13,0.82)] backdrop-blur-sm px-3 py-5">
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-3xl max-h-[94vh] flex flex-col bg-[var(--color-paper-bright)] border-2 border-[var(--color-cinnabar)] shadow-2xl paper-texture"
         role="dialog"
         aria-modal="true"

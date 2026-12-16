@@ -23,6 +23,7 @@ import {
   buildOpenPolylineFromEdges,
 } from '../core/data/mapGeometry';
 import { DaoId, FrontierFactionId, FrontierZone, GameState, GreatWallSegmentId } from '../core/types/game';
+import { playSound } from '../core/utils/sound';
 import { ECONOMY_SCALE, formatSilver } from '../core/engine/economyScale';
 import { MemoTarget } from '../core/engine/memoNotes';
 import { GREAT_WALL_SEGMENTS, GREAT_WALL_SEGMENT_ORDER, getGreatWallState, greatWallStatusLabel } from '../core/engine/greatWallSystem';
@@ -2136,6 +2137,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   );
 
   const handleViewMode = (mode: MapViewMode) => {
+    if (viewMode !== mode) playSound('wood');
     if (onViewModeChange) onViewModeChange(mode);
     else setInternalViewMode(mode);
     setFocus({ kind: 'all' });
@@ -2143,6 +2145,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   };
 
   const handleResetView = () => {
+    playSound('wood');
     setFocus({ kind: 'all' });
     setLocalSelectedPfId(null);
     animateCameraTo({ cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 });

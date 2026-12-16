@@ -308,6 +308,34 @@
     color: #FFFFFF;
   }
 
+  /* 底栏收起时保留于视口底缘的居中高度触发檐（零圆角、宣纸朱线，移入或点击即浮出；位移动效由 motion/react 驱动） */
+  .dock-trigger-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 26px;
+    padding: 0 1.125rem;
+    border-radius: 0;
+    background-color: rgba(250, 247, 240, 0.94);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(31, 28, 24, 0.22);
+    border-top: 2px solid rgba(158, 42, 43, 0.78);
+    border-bottom: 0;
+    color: var(--color-ink-soft);
+    box-shadow: 0 -4px 16px rgba(24, 21, 18, 0.09);
+    transition:
+      background-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .dock-trigger-handle:hover {
+    background-color: var(--color-paper-bright);
+    color: var(--color-cinnabar);
+    border-top-color: var(--color-cinnabar);
+  }
+
   /* 殿内二级视图左侧直角占位菜单（深红白字高亮，与右侧正文左右并排布局） */
   .subnav-shell {
     width: 156px;
@@ -387,7 +415,7 @@
     background-color: var(--color-paper);
   }
 
-  /* 统一弹窗与卷宗抽屉外框 */
+  /* 统一弹窗与卷宗弹窗外框（全站统一缓出进场动效，对齐游戏指引弹窗手感） */
   .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -395,17 +423,20 @@
     align-items: center;
     justify-content: center;
     padding: 1rem;
-    background-color: rgba(24, 21, 18, 0.52);
+    background-color: rgba(24, 21, 18, 0.54);
+    backdrop-filter: blur(2px);
+    animation: modal-backdrop-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .modal-shell {
     background-color: var(--color-paper-bright);
     border: 1px solid rgba(31, 28, 24, 0.22);
-    box-shadow: 0 20px 50px rgba(24, 21, 18, 0.22);
+    box-shadow: 0 20px 50px rgba(24, 21, 18, 0.24);
     display: flex;
     flex-direction: column;
     max-height: 90vh;
     width: 100%;
+    animation: modal-shell-in 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .modal-header {
@@ -418,23 +449,91 @@
     background-color: var(--color-paper-bright);
   }
 
+  /* 人物卷宗弹窗左右分栏：左独立大立绘区（定宽固定）+ 右信息与操作滚动区 */
+  .dossier-split {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  @media (min-width: 768px) {
+    .dossier-split {
+      flex-direction: row;
+    }
+  }
+
+  .dossier-portrait-pane {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    padding: 1.25rem;
+    background-color: var(--color-paper);
+    border-bottom: 1px solid rgba(31, 28, 24, 0.12);
+  }
+
+  @media (min-width: 768px) {
+    .dossier-portrait-pane {
+      width: 15.5rem;
+      border-bottom: 0;
+      border-right: 1px solid rgba(31, 28, 24, 0.12);
+      overflow-y: auto;
+    }
+  }
+
+  .dossier-portrait-frame {
+    position: relative;
+    width: 10.5rem;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    flex-shrink: 0;
+    border: 1px solid rgba(31, 28, 24, 0.24);
+    background-color: var(--color-paper-muted);
+    box-shadow: 0 4px 14px rgba(24, 21, 18, 0.08);
+  }
+
+  @media (min-width: 768px) {
+    .dossier-portrait-frame {
+      width: 100%;
+    }
+  }
+
+  .dossier-content-pane {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* 兼容别名：原侧栏抽屉已统一转为居中弹窗，保留类名以防旧处引用 */
   .drawer-backdrop {
     position: fixed;
     inset: 0;
     display: flex;
-    justify-content: flex-end;
-    background-color: rgba(24, 21, 18, 0.48);
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background-color: rgba(24, 21, 18, 0.54);
+    backdrop-filter: blur(2px);
+    animation: modal-backdrop-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .drawer-shell {
     width: 100%;
-    max-width: 36rem;
-    height: 100%;
+    max-width: 42rem;
+    max-height: 88vh;
     display: flex;
     flex-direction: column;
     background-color: var(--color-paper-bright);
-    border-left: 1px solid rgba(31, 28, 24, 0.22);
-    box-shadow: -12px 0 36px rgba(24, 21, 18, 0.16);
+    border: 1px solid rgba(31, 28, 24, 0.22);
+    box-shadow: 0 20px 50px rgba(24, 21, 18, 0.24);
+    animation: modal-shell-in 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .drawer-header {
@@ -446,6 +545,7 @@
     border-bottom: 1px solid rgba(31, 28, 24, 0.12);
     background-color: var(--color-paper-bright);
   }
+
 
   /* ==========================================================================
    * 宣纸朱批 · 殿阁二级/三级语义分区体系
@@ -526,6 +626,151 @@
     flex-direction: column;
     justify-content: space-between;
   }
+
+  /* ==========================================================================
+   * 宣纸朱批 · 全站统一人物卡体系（PersonCard）
+   * 左区（.person-card-portrait-pane）：独立全高立绘区，放大呈现并加画龛底色与竖线分隔
+   * 右区（.person-card-main）：人物信息区（.person-card-info）+ 专属操作带（.person-card-actions）
+   * ========================================================================== */
+  .person-card {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    background-color: var(--color-paper-bright);
+    border: 1px solid rgba(31, 28, 24, 0.14);
+    transition:
+      border-color 150ms cubic-bezier(0.16, 1, 0.3, 1),
+      background-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .person-card-leading {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 0.375rem;
+    background-color: rgba(235, 228, 214, 0.34);
+  }
+
+  .person-card-leading-solo {
+    padding-right: 0.375rem;
+    border-right: 1px solid rgba(31, 28, 24, 0.1);
+  }
+
+  .person-card-portrait-pane {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.625rem;
+    background-color: rgba(235, 228, 214, 0.34);
+    border-right: 1px solid rgba(31, 28, 24, 0.1);
+  }
+
+  .person-card-compact > .person-card-portrait-pane {
+    padding: 0.4375rem;
+  }
+
+  .person-card-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  @media (min-width: 640px) {
+    .person-card-row > .person-card-main {
+      flex-direction: row;
+      align-items: stretch;
+    }
+  }
+
+  .person-card-tone-paper {
+    background-color: var(--color-paper);
+  }
+
+  .person-card-tone-accent {
+    border-color: rgba(158, 42, 43, 0.38);
+    background-color: var(--color-paper-bright);
+  }
+
+  .person-card-tone-accent > .person-card-portrait-pane {
+    border-right-color: rgba(158, 42, 43, 0.18);
+  }
+
+  .person-card-tone-danger {
+    border-color: rgba(158, 42, 43, 0.44);
+    background-color: rgba(158, 42, 43, 0.035);
+  }
+
+  .person-card-tone-danger > .person-card-portrait-pane {
+    border-right-color: rgba(158, 42, 43, 0.22);
+  }
+
+  .person-card-tone-muted {
+    border-color: rgba(31, 28, 24, 0.1);
+    background-color: rgba(235, 228, 214, 0.32);
+  }
+
+  .person-card-interactive {
+    cursor: pointer;
+  }
+
+  .person-card-interactive:hover {
+    border-color: rgba(31, 28, 24, 0.32);
+  }
+
+  .person-card-selected {
+    border-color: var(--color-cinnabar);
+    background-color: rgba(235, 228, 214, 0.55);
+  }
+
+  .person-card-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.875rem 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .person-card-compact > .person-card-main > .person-card-info {
+    padding: 0.625rem 0.75rem;
+    gap: 0.4375rem;
+  }
+
+  .person-card-actions {
+    flex-shrink: 0;
+    padding: 0.625rem 1rem;
+    background-color: rgba(235, 228, 214, 0.36);
+    border-top: 1px solid rgba(31, 28, 24, 0.09);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .person-card-compact > .person-card-main > .person-card-actions {
+    padding: 0.5rem 0.75rem;
+    gap: 0.375rem;
+  }
+
+  @media (min-width: 640px) {
+    .person-card-row > .person-card-main > .person-card-actions {
+      border-top: 0;
+      border-left: 1px solid rgba(31, 28, 24, 0.09);
+      align-content: center;
+    }
+  }
+
+  .person-card-expanded {
+    border: 1px solid rgba(31, 28, 24, 0.14);
+    border-top: 0;
+    background-color: var(--color-paper-muted);
+    padding: 0.625rem 0.875rem;
+  }
 }
 
 .paper-texture {
@@ -564,4 +809,25 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(31, 28, 24, 0.36);
+}
+
+/* 全站统一弹窗缓出进场动画（对齐游戏指引弹窗手感） */
+@keyframes modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-shell-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }

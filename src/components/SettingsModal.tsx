@@ -21,7 +21,7 @@ import {
 import { formatGrain, formatSilver } from '../core/engine/economyScale';
 import { greatWallStatusLabel, isGreatWallFullyRestored } from '../core/engine/greatWallSystem';
 import { GameState } from '../core/types/game';
-import { playSound, SoundKind } from '../core/utils/sound';
+import { getSoundVolume, playSound, setSoundVolume, SoundKind } from '../core/utils/sound';
 import { SaveManagerPanel } from './SaveModal';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 
@@ -47,7 +47,9 @@ interface SettingsModalProps {
 }
 
 const SOUND_PREVIEWS: Array<{ kind: SoundKind; label: string }> = [
+  { kind: 'wood', label: '檀木轻叩' },
   { kind: 'page', label: '宣纸翻页' },
+  { kind: 'brush', label: '朱笔落墨' },
   { kind: 'seal', label: '玉玺落印' },
   { kind: 'drum', label: '宫廷堂鼓' },
   { kind: 'chime', label: '玉磬和鸣' },
@@ -71,6 +73,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const [volumePct, setVolumePct] = useState<number>(() => Math.round(getSoundVolume() * 100));
   const [savedNotice, setSavedNotice] = useState(false);
   const [debugEnabled, setDebugEnabled] = useState<boolean>(() => {
     try {
@@ -92,6 +95,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const wallFullyBuilt = currentState ? isGreatWallFullyRestored(currentState) : false;
 
   const handleToggleDebugMode = () => {
+    playSound('wood');
     const next = !debugEnabled;
     setDebugEnabled(next);
     try {
@@ -110,6 +114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const handleSaveNowClick = () => {
     if (!onSaveAutoNow) return;
+    playSound('brush');
     onSaveAutoNow();
     setSavedNotice(true);
     window.setTimeout(() => setSavedNotice(false), 2200);
@@ -165,7 +170,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
+                onClick={() => {
+                  if (activeTab !== id) playSound('wood');
+                  setActiveTab(id);
+                }}
                 className={`tab-item ${activeTab === id ? 'tab-item-active' : ''}`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -187,7 +195,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       宫廷拟声音效
                     </h3>
                     <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-                      翻折、落印、堂鼓、玉磬与惊堂警锣均由内置声场合成，当前状态：
+                      轻叩、翻折、落墨、落印、堂鼓、玉磬与惊堂警锣均由内置声场合成，当前状态：
                       <span className="font-medium text-[var(--color-ink)] ml-1">
                         {muted ? '已静音' : '已开启'}
                       </span>
@@ -201,6 +209,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                     {muted ? '开启音效' : '切换静音'}
                   </button>
+                </div>
+
+                {/* 音量调节滑块 */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                  <label htmlFor="yuheng-sound-volume" className="text-xs text-[var(--color-ink-soft)] shrink-0">
+                    音效音量
+                    <span className="font-mono tabular-nums font-medium text-[var(--color-ink)] ml-1.5">
+                      {muted ? '静音' : `${volumePct}%`}
+                    </span>
+                  </label>
+                  <input
+                    id="yuheng-sound-volume"
+                    type="range"
+                    min={10}
+                    max={100}
+                    step={5}
+                    disabled={muted}
+                    value={volumePct}
+                    onChange={(e) => {
+                      const nextPct = Number(e.target.value);
+                      setVolumePct(nextPct);
+                      setSoundVolume(nextPct / 100);
+                    }}
+                    onPointerUp={() => {
+                      if (!muted) playSound('wood', false);
+                    }}
+                    onKeyUp={() => {
+                      if (!muted) playSound('wood', false);
+                    }}
+                    className="w-full sm:w-56 accent-[var(--color-cinnabar)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  />
                 </div>
 
                 <div>
@@ -249,7 +288,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onToggleHideNoDoubt(!hideNoDoubt)}
+                      onClick={() => {
+                        playSound('wood');
+                        onToggleHideNoDoubt(!hideNoDoubt);
+                      }}
                       className={`btn-base btn-md ${hideNoDoubt ? 'btn-accent' : 'btn-secondary'}`}
                     >
                       {hideNoDoubt ? '显示全部官员' : '隐去无疑点官员'}
@@ -277,7 +319,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => onToggleDetailAppraisalReview(!detailAppraisalReview)}
+                      onClick={() => {
+                        playSound('wood');
+                        onToggleDetailAppraisalReview(!detailAppraisalReview);
+                      }}
                       className={`btn-base btn-md ${detailAppraisalReview ? 'btn-accent' : 'btn-secondary'}`}
                     >
                       {detailAppraisalReview ? '关闭详审' : '开启详审'}
@@ -294,7 +339,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setActiveTab('saves')}
+                    onClick={() => {
+                      playSound('wood');
+                      setActiveTab('saves');
+                    }}
                     className="btn-base btn-secondary btn-md"
                   >
                     <FolderDown className="w-3.5 h-3.5" />
@@ -328,7 +376,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setActiveTab('changelog')}
+                    onClick={() => {
+                      playSound('wood');
+                      setActiveTab('changelog');
+                    }}
                     className="btn-base btn-secondary btn-md"
                   >
                     <History className="w-3.5 h-3.5" />

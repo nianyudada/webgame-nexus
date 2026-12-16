@@ -2,7 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, MessageSquare, ScrollText, Search, UserCheck } from 'lucide-react';
 import { MemorialDesk } from './MemorialDesk';
 import { PersonNameLink } from '../PersonNameLink';
+import { PersonCard } from '../PersonCard';
 import { HallSection } from '../HallSection';
+import {
+  getJingjiPortrait,
+  getLocalOfficePortrait,
+  getOfficePortrait,
+  getOfficialDossierPortrait,
+} from '../../core/data/portraits';
 import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
 import { MemoTarget } from '../../core/engine/memoNotes';
 import { MemoBadge } from '../MemoBadge';
@@ -206,7 +213,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
       </div>
 
       {subTab === 'memorials' && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <div className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
             人不在殿，只递折子：该准该驳、该赏该罚，不必再议，于此直接落笔。军国急事与须面议的奏事（谥号、立后、战争、灾异等）在宣政殿；此处只接常折、密折与内廷私事。
           </div>
@@ -372,8 +379,8 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
             >
               <div className="divide-y divide-[rgba(31,28,24,0.08)] max-h-[480px] overflow-y-auto">
                 {(() => {
-                  const renderRumor = (r: (typeof state.rumors)[number]) => (
-                    <div key={r.id} className="p-4 space-y-1">
+                  const renderRumor = (r: (typeof state.rumors)[number], idx: number) => (
+                    <div key={`${r.id}_${idx}`} className="p-4 space-y-1">
                       <div className="text-xs text-[var(--color-ink-muted)] flex justify-between">
                         <span>{r.source}</span><span className="font-mono tabular-nums">第 {r.turn} 季</span>
                       </div>
@@ -461,24 +468,30 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                     }
                     return list.map((o) => {
                       const rec = state.summons?.[o.id];
+                      const isSelected = selectedOffId === o.id;
                       return (
-                        <button
+                        <PersonCard
                           key={o.id}
-                          type="button"
+                          layout="row"
+                          compact
+                          tone="paper"
+                          selected={isSelected}
                           onClick={() => setSelectedOffId(o.id)}
-                          className={`w-full text-left px-3 py-2.5 border transition-colors ${
-                            selectedOffId === o.id ? 'border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)]' : 'bg-[var(--color-paper)] border-[rgba(31,28,24,0.12)] hover:border-[rgba(31,28,24,0.3)]'
-                          }`}
-                        >
-                          <div className="text-sm font-medium text-[var(--color-ink)]">
-                            <span className="font-serif font-bold"><PersonNameLink state={state} name={o.name} preferredId={o.id} kind="official" inspectors={inspectors} /></span>
-                            <span className="mx-2 text-[var(--color-ink-muted)]">·</span>
-                            <span>{o.officeLabel}</span>
-                          </div>
-                          <div className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-                            {FACTION_META[o.faction].name} · {o.age}岁 · 已召 {rec?.count ?? 0} 次
-                          </div>
-                        </button>
+                          portraitSrc={getOfficialDossierPortrait(o)}
+                          portraitAlt={o.name}
+                          name={<PersonNameLink state={state} name={o.name} preferredId={o.id} kind="official" inspectors={inspectors} />}
+                          role={o.officeLabel}
+                          meta={`${FACTION_META[o.faction].name} · ${o.age}岁 · 已召 ${rec?.count ?? 0} 次`}
+                          actions={(
+                            <button
+                              type="button"
+                              onClick={() => setSelectedOffId(o.id)}
+                              className={`btn-base btn-sm ${isSelected ? 'btn-primary' : 'btn-secondary'}`}
+                            >
+                              {isSelected ? '已选' : '择问'}
+                            </button>
+                          )}
+                        />
                       );
                     });
                   })()}
@@ -495,12 +508,25 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
             >
               {selectedOff ? (
                 <div className="space-y-4">
-                  <div className="flex items-baseline justify-between pb-3 border-b border-[rgba(31,28,24,0.12)]">
-                    <div className="font-serif text-lg font-bold text-[var(--color-ink)]"><PersonNameLink state={state} name={selectedOff.name} preferredId={selectedOff.id} kind="official" inspectors={inspectors} /></div>
-                    <div className="text-xs text-[var(--color-ink-muted)]">
-                      {selectedOff.officeLabel} · {FACTION_META[selectedOff.faction].name}
-                    </div>
-                  </div>
+                  <PersonCard
+                    layout="row"
+                    compact
+                    tone="accent"
+                    portraitSrc={getOfficialDossierPortrait(selectedOff)}
+                    portraitAlt={selectedOff.name}
+                    name={<PersonNameLink state={state} name={selectedOff.name} preferredId={selectedOff.id} kind="official" inspectors={inspectors} />}
+                    role={selectedOff.officeLabel}
+                    meta={`${FACTION_META[selectedOff.faction].name} · ${selectedOff.age}岁 · 任 ${selectedOff.tenureSeasons} 季`}
+                    actions={onInspectOfficial ? (
+                      <button
+                        type="button"
+                        onClick={() => onInspectOfficial(selectedOff.id)}
+                        className="btn-base btn-secondary btn-sm"
+                      >
+                        查看卷宗
+                      </button>
+                    ) : undefined}
+                  />
 
                   <div>
                     <div className="text-xs font-medium text-[var(--color-ink-muted)] mb-2 flex items-center gap-1.5">
@@ -680,21 +706,31 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                       const isPending = pendingKeys.has(l.stableKey);
                       const recent = recentAuditNote(state, l.stableKey);
                       const noteRecent = recent && !arrivedKeys.has(l.stableKey);
+                      const portrait = l.daoId === 'jingji' && l.level === '道'
+                        ? getJingjiPortrait(/防御|武/.test(l.officeLabel) ? 'military' : 'civil')
+                        : getLocalOfficePortrait(l.officeLabel, l.countyType);
                       return (
-                        <div key={`${l.level}_${l.stableKey}`} className="flex items-center justify-between gap-2 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.14)] px-3.5 py-2.5">
-                          <div className="min-w-0">
-                            <div className="text-sm text-[var(--color-ink)] truncate"><span className="font-serif font-bold"><PersonNameLink state={state} name={l.name} preferredId={l.stableKey} inspectors={inspectors} /></span> · {l.officeLabel}</div>
-                            <div className="text-[11px] text-[var(--color-ink-muted)]">{l.daoName} · {l.level}级{noteRecent ? ` · ${recent}` : ''}</div>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={isPending}
-                            onClick={() => onOrderAudience(l)}
-                            className="btn-base btn-accent btn-sm shrink-0"
-                          >
-                            {isPending ? '已降旨' : '宣召面圣'}
-                          </button>
-                        </div>
+                        <PersonCard
+                          key={`${l.level}_${l.stableKey}`}
+                          layout="row"
+                          compact
+                          tone="paper"
+                          portraitSrc={portrait}
+                          portraitAlt={l.name}
+                          name={<PersonNameLink state={state} name={l.name} preferredId={l.stableKey} inspectors={inspectors} />}
+                          role={l.officeLabel}
+                          meta={`${l.daoName} · ${l.level}级${noteRecent ? ` · ${recent}` : ''}`}
+                          actions={(
+                            <button
+                              type="button"
+                              disabled={isPending}
+                              onClick={() => onOrderAudience(l)}
+                              className="btn-base btn-accent btn-sm shrink-0"
+                            >
+                              {isPending ? '已降旨' : '宣召面圣'}
+                            </button>
+                          )}
+                        />
                       );
                     })}
                   </div>
@@ -742,22 +778,34 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
               const slot = state.centralOffices[oid];
               const holder = slot.holderId ? state.officials[slot.holderId] : null;
               return (
-                <div key={oid} className="action-card gap-3">
-                  <div>
-                    <div className="flex items-baseline justify-between">
-                      <span className="font-serif font-bold text-base text-[var(--color-ink)]">{def.name}</span>
-                      <span className="text-xs text-[var(--color-ink-muted)]">{def.department}</span>
-                    </div>
-                    <div className="mt-2 text-sm font-medium text-[var(--color-ink)]">
-                      {holder ? <><PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />（{holder.age}岁 · 任{holder.tenureSeasons}季）</> : <span className="text-[var(--color-cinnabar)]">空缺</span>}
-                    </div>
-                    <p className="text-xs text-[var(--color-ink-soft)] mt-2 leading-relaxed">{def.summary}</p>
-                    <p className="text-xs text-[var(--color-ochre)] mt-1 leading-relaxed">{def.riskNote}</p>
-                  </div>
-                  <div className="pt-2.5 border-t border-[rgba(31,28,24,0.08)] flex justify-end">
-                    <button type="button" onClick={() => onInspectOffice(oid)} className="btn-base btn-accent btn-sm">卷宗 / 撤换</button>
-                  </div>
-                </div>
+                <PersonCard
+                  key={oid}
+                  layout="card"
+                  portraitSize="md"
+                  tone={holder ? 'paper' : 'muted'}
+                  portraitSrc={getOfficePortrait(oid)}
+                  portraitAlt={holder ? holder.name : def.name}
+                  portraitMuted={!holder}
+                  name={holder ? (
+                    <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
+                  ) : (
+                    <span className="text-[var(--color-cinnabar)]">空缺</span>
+                  )}
+                  role={def.name}
+                  status={<span className="text-[var(--color-ink-muted)]">{def.department}</span>}
+                  meta={holder ? `${holder.age}岁 · 任${holder.tenureSeasons}季` : '待简授'}
+                  details={(
+                    <>
+                      <div>{def.summary}</div>
+                      <div className="text-[var(--color-ochre)] mt-1">{def.riskNote}</div>
+                    </>
+                  )}
+                  actions={(
+                    <button type="button" onClick={() => onInspectOffice(oid)} className="btn-base btn-accent btn-sm">
+                      卷宗 / 撤换
+                    </button>
+                  )}
+                />
               );
             })}
           </div>

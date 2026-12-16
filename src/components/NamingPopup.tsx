@@ -17,8 +17,8 @@ export const NamingPopup: React.FC<NamingPopupProps> = ({ state, entry, onChoose
     ? `宗正寺依字辈「${state.generationName?.heirGenerationChar ?? '承'}」字拟名，皇子共用。`
     : '皇女不设字辈，然名亦须天子亲定。';
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 md:p-6 bg-[rgba(20,18,15,0.62)]">
-      <div className="w-full max-w-md bg-[var(--color-paper-bright)] border-2 border-[var(--color-cinnabar)] shadow-2xl paper-texture">
+    <div className="modal-backdrop z-[90] p-3 md:p-6">
+      <div className="modal-shell max-w-md border-2 border-[var(--color-cinnabar)] paper-texture">
         <div className="px-5 py-4 border-b-2 border-[var(--color-cinnabar)] flex items-center gap-2">
           <Baby className="w-5 h-5 text-[var(--color-cinnabar)]" />
           <span className="font-serif text-lg font-bold text-[var(--color-ink)]">天家添丁 · 钦定御名</span>

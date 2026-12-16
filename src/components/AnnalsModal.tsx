@@ -11,6 +11,7 @@ import {
   updateAnnalsNote,
 } from '../core/engine/annals';
 import { useEscapeClose } from '../hooks/useEscapeClose';
+import { playSound } from '../core/utils/sound';
 
 interface AnnalsModalProps {
   onClose: () => void;
@@ -112,14 +113,20 @@ export const AnnalsModal: React.FC<AnnalsModalProps> = ({ onClose }) => {
                   <button
                     type="button"
                     className={`tab-item ${sortMode === 'recent' ? 'tab-item-active' : ''}`}
-                    onClick={() => setSortMode('recent')}
+                    onClick={() => {
+                      if (sortMode !== 'recent') playSound('wood');
+                      setSortMode('recent');
+                    }}
                   >
                     由近及远
                   </button>
                   <button
                     type="button"
                     className={`tab-item ${sortMode === 'generation' ? 'tab-item-active' : ''}`}
-                    onClick={() => setSortMode('generation')}
+                    onClick={() => {
+                      if (sortMode !== 'generation') playSound('wood');
+                      setSortMode('generation');
+                    }}
                   >
                     世代顺序
                   </button>

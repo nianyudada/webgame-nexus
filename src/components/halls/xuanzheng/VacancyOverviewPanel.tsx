@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, ClipboardList } from 'lucide-react';
 import { VacancyOverview, VacancyRow, VacancyTier } from '../../../core/engine/vacancyOverview';
 import { HallSection, MetricCard } from '../../HallSection';
+import { playSound } from '../../../core/utils/sound';
 
 const SEVERITY_STYLE: Record<string, { border: string; tone: string; label: string }> = {
   critical: { border: 'border-[rgba(158,42,43,0.45)] bg-[rgba(158,42,43,0.025)]', tone: 'text-[var(--color-cinnabar)] font-semibold', label: '久缺' },
@@ -151,7 +152,10 @@ export const VacancyOverviewPanel: React.FC<VacancyOverviewPanelProps> = ({
                 <button
                   key={g.key}
                   type="button"
-                  onClick={() => setTierFilter(g.key)}
+                  onClick={() => {
+                    if (tierFilter !== g.key) playSound('wood');
+                    setTierFilter(g.key);
+                  }}
                   className={`tab-item ${tierFilter === g.key ? 'tab-item-active' : ''}`}
                 >
                   {g.label}
@@ -160,7 +164,10 @@ export const VacancyOverviewPanel: React.FC<VacancyOverviewPanelProps> = ({
             </div>
             <button
               type="button"
-              onClick={onToggleShowFilled}
+              onClick={() => {
+                playSound('wood');
+                onToggleShowFilled();
+              }}
               className="btn-base btn-secondary btn-sm"
             >
               {showFilled ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}

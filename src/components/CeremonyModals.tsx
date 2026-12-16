@@ -98,8 +98,8 @@ export function GrandCourtReminderModal({ year, onProceed }: GrandCourtReminderM
   }, [onProceed]);
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 md:p-6 bg-[rgba(20,18,15,0.6)]">
-      <div className="w-full max-w-lg bg-[var(--color-paper-bright)] border-2 border-[var(--color-cinnabar)] shadow-2xl paper-texture">
+    <div className="modal-backdrop z-[90] p-3 md:p-6">
+      <div className="modal-shell max-w-lg border-2 border-[var(--color-cinnabar)] paper-texture">
         <div className="px-5 py-3 border-b-2 border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)]">
           <div className="font-serif text-base font-bold text-[var(--color-ink)]">入内内侍省都知 · 奏请临朝</div>
           <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">第 {year} 年 · 新春</div>
@@ -154,6 +154,7 @@ interface SeasonSettlementModalProps {
  * 玩家确认后才提交换季，避免结算框与太监催请弹窗叠成多层提醒。
  */
 export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onNameRoyal, nextGrandCourt, checklistMandatory, checklistReadIds, onToggleChecklist, onGoHall }: SeasonSettlementModalProps) {
+  useEscapeClose(onCancel);
   const checklistItems = buildSeasonChecklist(next);
   const checklistRead = checklistReadIds ?? [];
   const checklistAllRead = CHECKLIST_IDS.every((id) => checklistRead.includes(id));
@@ -170,13 +171,19 @@ export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onName
   const moraleDelta = next.nationalMorale - state.nationalMorale;
   const namingQueue = next.pendingRoyalNaming ?? [];
   const eunuch = state.tutorial?.eunuchName ?? '王谨';
+  // 结算时新急报以 state.turn（结算季）记录：turn 严格等于结算季者即本季新增
+  const urgentIntelCount = (next.intelligence?.surveillanceLog ?? []).filter((l) => l.urgent && l.turn === state.turn).length;
 
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center p-3 md:p-6 bg-[rgba(20,18,15,0.6)]">
-      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-[var(--color-paper-bright)] border-2 border-[var(--color-cinnabar)] shadow-2xl paper-texture">
-        <div className="sticky top-0 z-10 px-5 py-3 border-b-2 border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)] flex items-start justify-between gap-3">
+    <div className="modal-backdrop z-[95] p-3 md:p-6">
+      <div
+        className="modal-shell max-w-5xl max-h-[90vh] border-2 border-[var(--color-cinnabar)] paper-texture"
+        role="dialog"
+        aria-modal="true"
+      >
+        <div className="shrink-0 px-5 py-3 border-b-2 border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)] flex items-start justify-between gap-3">
           <div className="flex items-start gap-2">
-            <CalendarClock className="w-5 h-5 text-[var(--color-cinnabar)] mt-0.5" />
+            <CalendarClock className="w-5 h-5 text-[var(--color-cinnabar)] mt-0.5 shrink-0" />
             <div>
               <div className="font-serif text-base font-bold text-[var(--color-ink)]">季末结算 · 请御览</div>
               <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">
@@ -185,194 +192,234 @@ export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onName
               </div>
             </div>
           </div>
-          <button type="button" onClick={onCancel} aria-label="暂不换季" className="p-1 text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)]">
+          <button type="button" onClick={onCancel} aria-label="暂不换季" className="btn-base btn-ghost p-1.5 shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-5 md:p-6 space-y-4">
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-2 text-center">
-            <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]">
-              <div className="text-[11px] text-[var(--color-ink-muted)]">本季国库进项</div>
-              <div className="font-mono text-sm text-[var(--color-ink)] mt-1">{formatSilver(next.lastSeasonRevenue)}</div>
+        {/* 左右分栏：左栏指标与政况、右栏都知条陈点阅与本季要务 */}
+        <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+          {/* 左栏：本季指标 */}
+          <div className="lg:w-[44%] lg:shrink-0 p-5 border-b lg:border-b-0 lg:border-r border-[rgba(31,28,24,0.12)] bg-[var(--color-paper)]/65 lg:overflow-y-auto space-y-4">
+            <div className="font-serif text-xs font-semibold tracking-wider text-[var(--color-ink-muted)]">
+              本季度支与政况指标
             </div>
-            <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]">
-              <div className="text-[11px] text-[var(--color-ink-muted)]">加税入库</div>
-              <div className="font-mono text-sm text-[var(--color-ink)] mt-1">{formatSilver(next.lastSeasonAdditionalTaxRevenue ?? 0)}</div>
-              <div className="text-[10px] text-[var(--color-ink-muted)] mt-1">已含于进项</div>
-            </div>
-            <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]">
-              <div className="text-[11px] text-[var(--color-ink-muted)]">本季田赋征粮</div>
-              <div className="font-mono text-sm text-[var(--color-ink)] mt-1">{formatGrain(next.lastSeasonGrainRevenue ?? 0)}</div>
-              {(next.lastSeasonOfficialSalaryGrain ?? 0) > 0 && (
-                <div className="text-[10px] text-[var(--color-ink-muted)] mt-1">
-                  其中禄米折俸支 {formatGrain(next.lastSeasonOfficialSalaryGrain!)}
-                </div>
-              )}
-            </div>
-            <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]">
-              <div className="text-[11px] text-[var(--color-ink-muted)]">本季支出</div>
-              <div className="font-mono text-sm text-[var(--color-ink)] mt-1">{formatSilver(next.lastSeasonExpense)}</div>
-            </div>
-            <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]">
-              <div className="text-[11px] text-[var(--color-ink-muted)]">府库增减</div>
-              <div className="font-mono text-sm text-[var(--color-ink)] mt-1">{formatSignedSilver(treasuryDelta)}</div>
-              {isTreasuryDeficit(next) && (
-                <div className="text-[11px] text-[var(--color-cinnabar)] mt-1">
-                  亏空 {formatSilver(treasuryDeficitAmount(next))}
-                </div>
-              )}
-              {(next.stipendArrears ?? 0) > 0 && (
-                <div className="text-[11px] text-[var(--color-ink-muted)] mt-1">
-                  宗室欠禄 {formatSilver(next.stipendArrears!)}
-                </div>
-              )}
-              {(next.officialSalaryArrears ?? 0) > 0 && (
-                <div className="text-[11px] text-[var(--color-cinnabar)] mt-1">
-                  官俸积欠 {formatSilver(next.officialSalaryArrears!)}
-                </div>
-              )}
-            </div>
-            <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper)]">
-              <div className="text-[11px] text-[var(--color-ink-muted)]">仓廪增减</div>
-              <div className="font-mono text-sm text-[var(--color-ink)] mt-1">{formatSignedGrain(grainDelta)}</div>
-            </div>
-          </div>
 
-          <div className="text-xs text-[var(--color-ink-soft)] leading-relaxed border-l-2 border-[var(--color-cinnabar)] pl-3">
-            本季民心{moraleTrend(moraleDelta)} · 新递奏折 {newMemorials} 封 · 待批 {pendingMemorials} 封 ·
-            廷议 {debateCount} 件 · 澄闻殿述职 {auditCount} 人
-          </div>
-
-          {(() => {
-            // 结算时新急报以 state.turn（结算季）记录：turn 严格等于结算季者即本季新增
-            const count = (next.intelligence?.surveillanceLog ?? []).filter((l) => l.urgent && l.turn === state.turn).length;
-            if (count <= 0) return null;
-            return (
-              <div className="text-xs text-[var(--color-cinnabar)] bg-[var(--color-paper)] border border-[var(--color-cinnabar)] p-2 leading-relaxed">
-                本季有 <strong>{count}</strong> 条皇城司急报（灾情/边情），已置于密档顶部，请至皇城司御览。
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper-bright)]">
+                <div className="text-[11px] text-[var(--color-ink-muted)]">本季国库进项</div>
+                <div className="font-mono tabular-nums text-sm font-semibold text-[var(--color-ink)] mt-1">
+                  {formatSilver(next.lastSeasonRevenue)}
+                </div>
               </div>
-            );
-          })()}
-
-          {/* 2026-12-03：季末内廷奏报逐条展示，不再被统一换季提示覆盖 */}
-          {(next.seasonNotices ?? []).length > 0 && (
-            <div className="p-3 border border-[rgba(31,28,24,0.16)] bg-[var(--color-paper)]">
-              <div className="text-xs font-semibold text-[var(--color-ink)] mb-1.5">本季内廷奏报</div>
-              <ul className="space-y-1 text-[11px] text-[var(--color-ink-soft)] leading-relaxed list-disc pl-4">
-                {next.seasonNotices!.map((note, i) => <li key={i}>{note}</li>)}
-              </ul>
-            </div>
-          )}
-
-          {/* 都知条陈：财/民/灾/党/边五项必看清单（跳过剧本者前三年强制逐项打勾） */}
-          <div className="p-3 md:p-4 border border-[var(--color-ochre)] bg-[var(--color-paper)]">
-            <div className="flex gap-3 items-start mb-2">
-              <Portrait src={getOfficePortrait('bingbi_taijian')} alt="内侍都知" size="sm" />
-              <div className="flex-1">
-                <div className="font-serif text-sm font-bold text-[var(--color-ochre)] mb-1">入内内侍省都知 · 条陈五事</div>
-                <p className="text-xs text-[var(--color-ink)] leading-relaxed">
-                  「陛下，今日有五事须过目：财、民、灾、党、边。臣逐条陈之，陛下阅过再签押不迟。」
-                </p>
+              <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper-bright)]">
+                <div className="text-[11px] text-[var(--color-ink-muted)]">加税入库</div>
+                <div className="font-mono tabular-nums text-sm font-semibold text-[var(--color-ink)] mt-1">
+                  {formatSilver(next.lastSeasonAdditionalTaxRevenue ?? 0)}
+                </div>
+                <div className="text-[10px] text-[var(--color-ink-muted)] mt-0.5">已含于进项</div>
               </div>
-            </div>
-            <div className="space-y-1.5">
-              {checklistItems.map((item) => {
-                const read = checklistRead.includes(item.id);
-                const toneClass: Record<ChecklistTone, string> = {
-                  安: 'text-[var(--color-jade)] border-[var(--color-jade)]',
-                  留意: 'text-[var(--color-ochre)] border-[var(--color-ochre)]',
-                  危: 'text-[var(--color-cinnabar)] border-[var(--color-cinnabar)]',
-                };
-                return (
-                  <div key={item.id} className="border-t border-[var(--color-paper-deep)] pt-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!read) onToggleChecklist?.(item.id);
-                        else onGoHall?.(item.hall);
-                      }}
-                      className="w-full text-left flex items-center gap-2 py-1 text-xs hover:bg-[var(--color-paper-muted)] px-1 transition-colors"
-                    >
-                      <span className={`w-5 text-center border px-1 ${toneClass[item.tone]}`}>{item.tone}</span>
-                      <span className="font-serif font-semibold text-[var(--color-ink)]">{item.label}</span>
-                      <span className="flex-1 text-[var(--color-ink-soft)]">{item.current}</span>
-                      <span className="text-[var(--color-ink-muted)] shrink-0">{read ? '✓ 已阅' : '○ 点阅'}</span>
-                    </button>
+              <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper-bright)]">
+                <div className="text-[11px] text-[var(--color-ink-muted)]">本季田赋征粮</div>
+                <div className="font-mono tabular-nums text-sm font-semibold text-[var(--color-ink)] mt-1">
+                  {formatGrain(next.lastSeasonGrainRevenue ?? 0)}
+                </div>
+                {(next.lastSeasonOfficialSalaryGrain ?? 0) > 0 && (
+                  <div className="text-[10px] text-[var(--color-ink-muted)] mt-0.5 leading-snug">
+                    其中禄米折俸支 {formatGrain(next.lastSeasonOfficialSalaryGrain!)}
                   </div>
-                );
-              })}
+                )}
+              </div>
+              <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper-bright)]">
+                <div className="text-[11px] text-[var(--color-ink-muted)]">本季支出</div>
+                <div className="font-mono tabular-nums text-sm font-semibold text-[var(--color-ink)] mt-1">
+                  {formatSilver(next.lastSeasonExpense)}
+                </div>
+              </div>
+              <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper-bright)]">
+                <div className="text-[11px] text-[var(--color-ink-muted)]">府库增减</div>
+                <div className="font-mono tabular-nums text-sm font-semibold text-[var(--color-ink)] mt-1">
+                  {formatSignedSilver(treasuryDelta)}
+                </div>
+                {isTreasuryDeficit(next) && (
+                  <div className="text-[11px] text-[var(--color-cinnabar)] mt-0.5">
+                    亏空 {formatSilver(treasuryDeficitAmount(next))}
+                  </div>
+                )}
+                {(next.stipendArrears ?? 0) > 0 && (
+                  <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">
+                    宗室欠禄 {formatSilver(next.stipendArrears!)}
+                  </div>
+                )}
+                {(next.officialSalaryArrears ?? 0) > 0 && (
+                  <div className="text-[11px] text-[var(--color-cinnabar)] mt-0.5">
+                    官俸积欠 {formatSilver(next.officialSalaryArrears!)}
+                  </div>
+                )}
+              </div>
+              <div className="p-3 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper-bright)]">
+                <div className="text-[11px] text-[var(--color-ink-muted)]">仓廪增减</div>
+                <div className="font-mono tabular-nums text-sm font-semibold text-[var(--color-ink)] mt-1">
+                  {formatSignedGrain(grainDelta)}
+                </div>
+              </div>
             </div>
-            {checklistMandatory && !checklistAllRead && (
-              <p className="mt-2 text-[11px] text-[var(--color-cinnabar)]">
-                初登大宝，须逐项点阅五事方可签押换季（已阅 {checklistRead.length}/5）。
-              </p>
+
+            <div className="p-3.5 border border-[rgba(31,28,24,0.14)] bg-[var(--color-paper-bright)] space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-[var(--color-ink-muted)]">本季民心走势</span>
+                <span className="font-serif font-semibold text-[var(--color-ink)]">{moraleTrend(moraleDelta)}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 pt-2 border-t border-[rgba(31,28,24,0.08)] text-xs text-[var(--color-ink-soft)] tabular-nums">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--color-ink-muted)]">新递奏折</span>
+                  <strong className="font-mono text-[var(--color-ink)]">{newMemorials} 封</strong>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--color-ink-muted)]">待批奏折</span>
+                  <strong className="font-mono text-[var(--color-ink)]">{pendingMemorials} 封</strong>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--color-ink-muted)]">待决廷议</span>
+                  <strong className="font-mono text-[var(--color-ink)]">{debateCount} 件</strong>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--color-ink-muted)]">澄闻殿述职</span>
+                  <strong className="font-mono text-[var(--color-ink)]">{auditCount} 人</strong>
+                </div>
+              </div>
+            </div>
+
+            {urgentIntelCount > 0 && (
+              <div className="text-xs text-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] border border-[var(--color-cinnabar)] p-3 leading-relaxed">
+                本季有 <strong>{urgentIntelCount}</strong> 条皇城司急报（灾情/边情），已置于密档顶部，请至皇城司御览。
+              </div>
+            )}
+
+            {next.phase === 'ENDGAME' && (
+              <div className="p-3 border border-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] text-xs text-[var(--color-cinnabar)] leading-relaxed">
+                本季换季将触发结局，请确认后查看结局卷宗。
+              </div>
             )}
           </div>
 
-          {/* 次年春大朝会催请并入结算框：一处御览即知换季后须临朝，不再另弹太监催请窗 */}
-          {nextGrandCourt && (
-            <div className="p-3 md:p-4 border border-[var(--color-ochre)] bg-[var(--color-paper)]">
-              <div className="flex gap-3 items-start">
+          {/* 右栏：都知条陈点阅与本季要务 */}
+          <div className="flex-1 min-w-0 p-5 lg:overflow-y-auto space-y-4 bg-[var(--color-paper-bright)]">
+            {/* 都知条陈：财/民/灾/党/边五项必看清单（跳过剧本者前三年强制逐项打勾） */}
+            <div className="p-3.5 md:p-4 border border-[var(--color-ochre)] bg-[var(--color-paper)]">
+              <div className="flex gap-3 items-start mb-2.5">
                 <Portrait src={getOfficePortrait('bingbi_taijian')} alt="内侍都知" size="sm" />
-                <div className="flex-1">
-                  <div className="font-serif text-sm font-bold text-[var(--color-ochre)] mb-1">入内内侍省都知 · 奏请临朝</div>
-                  <p className="text-xs text-[var(--color-ink)] leading-loose">
-                    「陛下，新岁肇启，去岁岁政已毕。确认换季后，百官齐集宣政殿，恭请陛下移驾临朝，听六部述职、议定新岁大计。」
+                <div className="flex-1 min-w-0">
+                  <div className="font-serif text-sm font-bold text-[var(--color-ochre)] mb-1">入内内侍省都知 · 条陈五事</div>
+                  <p className="text-xs text-[var(--color-ink)] leading-relaxed">
+                    「陛下，今日有五事须过目：财、民、灾、党、边。臣逐条陈之，陛下阅过再签押不迟。」
                   </p>
                 </div>
               </div>
-            </div>
-          )}
-
-          {namingQueue.length > 0 && (
-            <div className="border border-[var(--color-cinnabar)] bg-[var(--color-paper)] p-3 md:p-4">
-              <div className="flex items-start gap-2 mb-2">
-                <Baby className="w-4 h-4 text-[var(--color-cinnabar)] mt-0.5 shrink-0" />
-                <div>
-                  <div className="font-serif text-sm font-bold text-[var(--color-ink)]">天家添丁 · 钦定御名</div>
-                  <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed mt-0.5">
-                    {eunuch}叩贺：本季新生{namingQueue.length}位皇嗣。宗正寺已拟三名，须先钦定，方可换季入玉牒。
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-3">
-                {namingQueue.map((entry) => {
-                  const isPrince = entry.relation === '皇子';
+              <div className="space-y-1.5">
+                {checklistItems.map((item) => {
+                  const read = checklistRead.includes(item.id);
+                  const toneClass: Record<ChecklistTone, string> = {
+                    安: 'text-[var(--color-jade)] border-[var(--color-jade)]',
+                    留意: 'text-[var(--color-ochre)] border-[var(--color-ochre)]',
+                    危: 'text-[var(--color-cinnabar)] border-[var(--color-cinnabar)]',
+                  };
                   return (
-                    <div key={entry.id} className="border-t border-[var(--color-paper-deep)] pt-2">
-                      <div className="text-xs text-[var(--color-ink-soft)] mb-2">
-                        {entry.motherName ? `${entry.motherName}所出` : '后宫所出'} · {isPrince ? '皇子' : '皇女'}
-                        {isPrince ? ` · 字辈「${state.generationName?.heirGenerationChar ?? '承'}」` : ' · 不设字辈'}
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        {(entry.candidates ?? []).map((name, i) => (
-                          <button
-                            key={name}
-                            type="button"
-                            onClick={() => onNameRoyal(entry.id, name)}
-                            className="py-2.5 border border-[rgba(31,28,24,0.28)] bg-[var(--color-paper-bright)] hover:border-[var(--color-cinnabar)] hover:bg-[var(--color-paper-muted)] transition-colors text-center"
-                          >
-                            <div className="text-[10px] text-[var(--color-ink-muted)]">{['上', '中', '下'][i] ?? '次'}拟</div>
-                            <div className="font-serif text-sm font-bold tracking-widest text-[var(--color-ink)]">{name}</div>
-                          </button>
-                        ))}
-                      </div>
+                    <div key={item.id} className="border-t border-[var(--color-paper-deep)] pt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!read) onToggleChecklist?.(item.id);
+                          else onGoHall?.(item.hall);
+                        }}
+                        className="w-full text-left flex items-center gap-2 py-1.5 text-xs hover:bg-[var(--color-paper-muted)] px-1.5 transition-colors"
+                      >
+                        <span className={`min-w-8 text-center border px-1 shrink-0 ${toneClass[item.tone]}`}>{item.tone}</span>
+                        <span className="font-serif font-semibold text-[var(--color-ink)] shrink-0">{item.label}</span>
+                        <span className="flex-1 text-[var(--color-ink-soft)] leading-snug">{item.current}</span>
+                        <span className={`shrink-0 ${read ? 'text-[var(--color-jade)] font-medium' : 'text-[var(--color-cinnabar)]'}`}>
+                          {read ? '✓ 已阅' : '○ 点阅'}
+                        </span>
+                      </button>
                     </div>
                   );
                 })}
               </div>
+              {checklistMandatory && !checklistAllRead && (
+                <p className="mt-2.5 text-[11px] text-[var(--color-cinnabar)]">
+                  初登大宝，须逐项点阅五事方可签押换季（已阅 {checklistRead.length}/5）。
+                </p>
+              )}
             </div>
-          )}
 
-          {next.phase === 'ENDGAME' && (
-            <div className="p-3 border border-[var(--color-cinnabar)] text-xs text-[var(--color-cinnabar)]">
-              本季换季将触发结局，请确认后查看结局卷宗。
-            </div>
-          )}
+            {namingQueue.length > 0 && (
+              <div className="border border-[var(--color-cinnabar)] bg-[var(--color-paper)] p-3.5 md:p-4">
+                <div className="flex items-start gap-2 mb-2">
+                  <Baby className="w-4 h-4 text-[var(--color-cinnabar)] mt-0.5 shrink-0" />
+                  <div>
+                    <div className="font-serif text-sm font-bold text-[var(--color-ink)]">天家添丁 · 钦定御名</div>
+                    <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed mt-0.5">
+                      {eunuch}叩贺：本季新生{namingQueue.length}位皇嗣。宗正寺已拟三名，须先钦定，方可换季入玉牒。
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  {namingQueue.map((entry) => {
+                    const isPrince = entry.relation === '皇子';
+                    return (
+                      <div key={entry.id} className="border-t border-[var(--color-paper-deep)] pt-2">
+                        <div className="text-xs text-[var(--color-ink-soft)] mb-2">
+                          {entry.motherName ? `${entry.motherName}所出` : '后宫所出'} · {isPrince ? '皇子' : '皇女'}
+                          {isPrince ? ` · 字辈「${state.generationName?.heirGenerationChar ?? '承'}」` : ' · 不设字辈'}
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          {(entry.candidates ?? []).map((name, i) => (
+                            <button
+                              key={name}
+                              type="button"
+                              onClick={() => onNameRoyal(entry.id, name)}
+                              className="py-2.5 border border-[rgba(31,28,24,0.28)] bg-[var(--color-paper-bright)] hover:border-[var(--color-cinnabar)] hover:bg-[var(--color-paper-muted)] transition-colors text-center"
+                            >
+                              <div className="text-[10px] text-[var(--color-ink-muted)]">{['上', '中', '下'][i] ?? '次'}拟</div>
+                              <div className="font-serif text-sm font-bold tracking-widest text-[var(--color-ink)]">{name}</div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* 次年春大朝会催请并入结算框：一处御览即知换季后须临朝，不再另弹太监催请窗 */}
+            {nextGrandCourt && (
+              <div className="p-3.5 md:p-4 border border-[var(--color-ochre)] bg-[var(--color-paper)]">
+                <div className="flex gap-3 items-start">
+                  <Portrait src={getOfficePortrait('bingbi_taijian')} alt="内侍都知" size="sm" />
+                  <div className="flex-1 min-w-0">
+                    <div className="font-serif text-sm font-bold text-[var(--color-ochre)] mb-1">入内内侍省都知 · 奏请临朝</div>
+                    <p className="text-xs text-[var(--color-ink)] leading-loose">
+                      「陛下，新岁肇启，去岁岁政已毕。确认换季后，百官齐集宣政殿，恭请陛下移驾临朝，听六部述职、议定新岁大计。」
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 2026-12-03：季末内廷奏报逐条展示，不再被统一换季提示覆盖 */}
+            {(next.seasonNotices ?? []).length > 0 && (
+              <div className="p-3.5 border border-[rgba(31,28,24,0.16)] bg-[var(--color-paper)]">
+                <div className="text-xs font-semibold text-[var(--color-ink)] mb-1.5">本季内廷奏报</div>
+                <ul className="space-y-1 text-[11px] text-[var(--color-ink-soft)] leading-relaxed list-disc pl-4">
+                  {next.seasonNotices!.map((note, i) => <li key={i}>{note}</li>)}
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="sticky bottom-0 flex justify-end gap-2 px-5 py-3 border-t border-[rgba(31,28,24,0.12)] bg-[var(--color-paper-bright)]">
+        <div className="shrink-0 flex justify-end gap-2 px-5 py-3 border-t border-[rgba(31,28,24,0.12)] bg-[var(--color-paper-bright)]">
           <button type="button" onClick={onCancel} className="btn-base btn-secondary btn-md">
             暂不换季
           </button>

@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { getOfficePortrait, getLocalOfficePortrait, getJingjiPortrait } from '../../core/data/portraits';
-import { Portrait } from '../Portrait';
+import { PersonCard } from '../PersonCard';
 import { CourtQaEntry, CourtQuestionId, GrandCourt, NationalPolicyId } from '../../core/types/game';
 import { NATIONAL_POLICY_TEXT } from '../../core/engine/nationalPolicy';
 import { COURT_QUESTIONS } from '../../core/engine/courtCeremony';
@@ -100,30 +100,35 @@ export function GrandCourtAssembly({
         {/* 六部述职：点选展开 */}
         <div>
           <div className="font-serif text-sm font-bold text-[var(--color-ink)] mb-2">六部尚书奏岁政</div>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {court.reports.map((r) => {
               const portrait = r.officeId ? getOfficePortrait(r.officeId) : undefined;
               const isOpen = expanded === r.officeId;
               return (
-                <button
+                <PersonCard
                   key={r.officeId}
-                  type="button"
+                  layout="card"
+                  compact
+                  tone="paper"
+                  selected={isOpen}
                   onClick={() => setExpanded(isOpen ? null : r.officeId)}
-                  className={`text-left border p-2.5 transition-colors ${isOpen ? 'border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)]' : 'border-[rgba(31,28,24,0.16)] hover:border-[var(--color-paper-deep)]'}`}
-                >
-                  <div className="flex items-center gap-2">
-                    {portrait && <Portrait src={portrait} alt="" size="sm" />}
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-[var(--color-ink)] truncate">{r.officeLabel}</div>
-                      <div className="text-[11px] text-[var(--color-ink-muted)] truncate">{r.name}</div>
-                    </div>
-                  </div>
-                  {isOpen && (
-                    <p className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed mt-2 border-t border-[var(--color-paper-deep)] pt-2">
-                      {r.text}
-                    </p>
+                  portraitSrc={portrait}
+                  portraitAlt={r.name}
+                  name={r.name}
+                  role={r.officeLabel}
+                  body={isOpen ? (
+                    <p className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">{r.text}</p>
+                  ) : undefined}
+                  actions={(
+                    <button
+                      type="button"
+                      onClick={() => setExpanded(isOpen ? null : r.officeId)}
+                      className="btn-base btn-ghost btn-sm"
+                    >
+                      {isOpen ? '收起奏报' : '展阅岁政'}
+                    </button>
                   )}
-                </button>
+                />
               );
             })}
           </div>
@@ -135,10 +140,17 @@ export function GrandCourtAssembly({
             <div className="font-serif text-sm font-bold text-[var(--color-ink)] mb-2">辖区官陈情</div>
             <div className="space-y-2">
               {court.regionalReports.map((r) => (
-                <div key={r.key} className="text-xs bg-[var(--color-paper)] border border-[var(--color-paper-deep)] p-3">
-                  <div className="font-semibold text-[var(--color-ink)] mb-1">{r.name} · {r.officeLabel}</div>
-                  <p className="text-[var(--color-ink-soft)] leading-relaxed">{r.text}</p>
-                </div>
+                <PersonCard
+                  key={r.key}
+                  layout="row"
+                  compact
+                  tone="paper"
+                  portraitSrc={getLocalOfficePortrait(r.officeLabel)}
+                  portraitAlt={r.name}
+                  name={r.name}
+                  role={r.officeLabel}
+                  details={r.text}
+                />
               ))}
             </div>
           </div>
@@ -226,7 +238,7 @@ export function GrandCourtAssembly({
               </div>
             )}
 
-            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2 max-h-[230px] overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[280px] overflow-y-auto pr-1">
               {court.attendees.map((a, i) => {
                 const portrait = a.officeId?.startsWith('dao:') && a.officeId.endsWith(':transport')
                   ? getOfficePortrait(a.officeId)
@@ -239,25 +251,31 @@ export function GrandCourtAssembly({
                 const askedIds = court.askedIds ?? [];
                 const asked = askedIds.some((id) => id === key || id.startsWith(`${key}:`));
                 const canAsk = !court.courtQa || !!court.courtQa[`${key}:${selectedQuestion}`];
+                const disabled = court.resolved || asked || askedIds.length >= 6;
                 return (
-                  <div key={`${a.name}_${i}`} className="text-center" title={`${a.officeLabel}${a.group === 'jingji' ? '（京畿/京兆府·常朝）' : a.group === 'audit' ? '（本季述职）' : ''}`}>
-                    <div className="flex justify-center"><Portrait src={portrait} alt={a.name} size="sm" /></div>
-                    <div className="text-[10px] text-[var(--color-ink)] truncate mt-0.5">{a.name}</div>
-                    <div className="text-[9px] text-[var(--color-ink-muted)] truncate">{a.officeLabel}</div>
-                    {onAsk && canAsk && (
+                  <PersonCard
+                    key={`${a.name}_${i}`}
+                    layout="row"
+                    compact
+                    tone="paper"
+                    portraitSrc={portrait}
+                    portraitAlt={a.name}
+                    title={`${a.officeLabel}${a.group === 'jingji' ? '（京畿/京兆府·常朝）' : a.group === 'audit' ? '（本季述职）' : ''}`}
+                    name={a.name}
+                    role={a.officeLabel}
+                    meta={a.group === 'jingji' ? '京畿/京兆府·常朝' : a.group === 'audit' ? '本季述职' : undefined}
+                    actions={onAsk && canAsk ? (
                       <button
                         type="button"
                         title={court.resolved ? '朝会已定夺，公问已闭' : undefined}
-                        disabled={court.resolved || asked || askedIds.length >= 6}
+                        disabled={disabled}
                         onClick={() => onAsk(key, selectedQuestion)}
-                        className={`text-[9px] px-1.5 mt-0.5 border ${court.resolved || asked || askedIds.length >= 6
-                          ? 'border-[rgba(31,28,24,0.12)] text-[var(--color-ink-muted)] opacity-60 cursor-not-allowed'
-                          : 'border-[rgba(31,28,24,0.2)] text-[var(--color-ink-soft)] hover:border-[var(--color-cinnabar)]'}`}
+                        className={`btn-base btn-sm ${disabled ? 'btn-secondary' : 'btn-accent'}`}
                       >
                         {court.resolved ? '已闭' : asked ? '已问' : askedIds.length >= 6 ? '额满' : '问'}
                       </button>
-                    )}
-                  </div>
+                    ) : undefined}
+                  />
                 );
               })}
             </div>

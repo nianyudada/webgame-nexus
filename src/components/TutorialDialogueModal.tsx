@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { playSound } from '../core/utils/sound';
 
 interface TutorialDialogueModalProps {
   title: string;
@@ -38,15 +39,15 @@ export const TutorialDialogueModal: React.FC<TutorialDialogueModalProps> = ({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.35 }}
+      transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel}
     >
       <motion.div
-        initial={{ opacity: 0, y: 18, scale: 0.98 }}
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.35 }}
+        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-2xl bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] shadow-2xl"
       >
         <div className="px-7 pt-6 pb-4 border-b border-[rgba(31,28,24,0.1)]">
@@ -97,7 +98,10 @@ export const TutorialDialogueModal: React.FC<TutorialDialogueModalProps> = ({
               {onSecondary && secondaryLabel && (
                 <button
                   type="button"
-                  onClick={onSecondary}
+                  onClick={() => {
+                    playSound('wood');
+                    onSecondary();
+                  }}
                   className="px-4 py-2 text-xs border border-[rgba(31,28,24,0.22)] text-[var(--color-ink-soft)] hover:bg-[var(--color-paper-deep)] transition-colors"
                 >
                   {secondaryLabel}
@@ -106,7 +110,10 @@ export const TutorialDialogueModal: React.FC<TutorialDialogueModalProps> = ({
               {index < lines.length - 1 ? (
                 <button
                   type="button"
-                  onClick={() => setIndex((i) => i + 1)}
+                  onClick={() => {
+                    playSound('wood');
+                    setIndex((i) => i + 1);
+                  }}
                   className="px-5 py-2 text-xs bg-[var(--color-ink)] text-[var(--color-paper-bright)] hover:opacity-90 transition-opacity"
                 >
                   续
@@ -114,7 +121,10 @@ export const TutorialDialogueModal: React.FC<TutorialDialogueModalProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={onPrimary}
+                  onClick={() => {
+                    playSound('page');
+                    onPrimary();
+                  }}
                   className="px-5 py-2 text-xs bg-[var(--color-cinnabar)] text-white hover:bg-[var(--color-cinnabar-dark)] transition-colors"
                 >
                   {primaryLabel}

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Landmark } from 'lucide-react';
 import { getLocalOfficePortrait } from '../../core/data/portraits';
-import { Portrait } from '../Portrait';
+import { PersonCard } from '../PersonCard';
 import { HallSection } from '../HallSection';
 import { GameState, SummonQuestionId } from '../../core/types/game';
 import { stripPersonalityAside } from '../../core/engine/summonDialogue';
@@ -168,188 +168,181 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {audits.map((a) => (
-              <div key={a.id} className="bg-[var(--color-paper)] border border-[rgba(31,28,24,0.14)] flex flex-col overflow-hidden">
-                <div className="flex gap-3 p-4 border-b border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)]">
-                  <Portrait
-                    src={getLocalOfficePortrait(a.officeLabel, a.countyType)}
-                    alt={`${a.officialName}官服像`}
-                    size="lg"
-                    title={displayOfficeText(state, a.officeLabel)}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-serif font-bold text-base text-[var(--color-ink)]">
-                      <PersonNameLink state={state} name={a.officialName} preferredId={a.stableKey ?? a.officialId} inspectors={inspectors} />
-                    </div>
-                    <div className="text-xs text-[var(--color-cinnabar)] mt-0.5">{displayOfficeText(state, a.officeLabel)}</div>
-                    {a.isSummoned && (
-                      <div className="text-[10px] px-1.5 py-0.5 mt-1 inline-block border border-[var(--color-ochre)] text-[var(--color-ochre)]">
-                        宣召抵京 · 不占述职名额
-                      </div>
-                    )}
-                    <div className="text-[11px] text-[var(--color-ink-muted)] mt-1.5 leading-relaxed">
-                      {a.level}级述职 · {a.daoName}
-                      {a.countyType === '寨' || a.countyType === '堡' ? ' · 勋贵武职' : ''}
-                    </div>
-                    {a.isFrontier && (
-                      <div className="text-[11px] text-[var(--color-ochre)] mt-1.5 leading-relaxed">
-                        {a.borderNote}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-4 flex-1 space-y-2.5">
-                  {(() => {
-                    const asked = getAsked(a.id);
-                    const askedCount = asked.length;
-                    return (
-                      <>
-                        <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed font-mono tabular-nums">
-                          问对进度 {askedCount}/{QUESTION_LIMIT} 题（每季上限）{askedCount < QUESTION_LIMIT ? ' · 可继续追问未问之题' : ' · 已问满'}
-                        </p>
-                        {a.dialogue && a.dialogue.length > 0 ? (
-                          a.dialogue.map((d, i) => {
-                            // 对质候选：被评者若也在本季述职（含县级官），可传其当殿自陈
-                            const peers = audits.filter(
-                              (p) => p.id !== a.id && d.targetName?.includes(p.officialName)
-                                && !(a.confrontedTargets ?? []).includes(p.officialName),
-                            );
-                            return (
-                              <div key={i} className="text-xs bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] p-3 leading-relaxed">
-                                <div className="flex items-baseline justify-between gap-2 mb-1">
-                                  <div className="font-serif font-semibold text-[var(--color-ink)]">
-                                    上问：{d.questionLabel}{d.targetName ? <>（<PersonNameLink state={state} name={d.targetName} inspectors={inspectors} />）</> : ''}
-                                  </div>
-                                  <span className={`text-[10px] whitespace-nowrap ${d.disposition === 'published' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-muted)]'}`}>
-                                    {d.disposition === 'published' ? '宣付外朝' : '留中'}
-                                  </span>
+          <div className="space-y-3">
+            {audits.map((a) => {
+              const asked = getAsked(a.id);
+              const askedCount = asked.length;
+              return (
+                <PersonCard
+                  key={a.id}
+                  layout="row"
+                  portraitSize="md"
+                  tone={a.isSummoned ? 'accent' : 'paper'}
+                  portraitSrc={getLocalOfficePortrait(a.officeLabel, a.countyType)}
+                  portraitAlt={`${a.officialName}官服像`}
+                  portraitTitle={displayOfficeText(state, a.officeLabel)}
+                  name={
+                    <PersonNameLink state={state} name={a.officialName} preferredId={a.stableKey ?? a.officialId} inspectors={inspectors} />
+                  }
+                  role={<span className="text-[var(--color-cinnabar)]">{displayOfficeText(state, a.officeLabel)}</span>}
+                  status={
+                    a.isSummoned ? (
+                      <span className="text-[var(--color-ochre)] font-medium">宣召抵京</span>
+                    ) : undefined
+                  }
+                  meta={`${a.level}级述职 · ${a.daoName}${a.countyType === '寨' || a.countyType === '堡' ? ' · 勋贵武职' : ''}${a.isSummoned ? ' · 不占名额' : ''}`}
+                  details={
+                    a.isFrontier ? (
+                      <span className="text-[var(--color-ochre)]">{a.borderNote}</span>
+                    ) : undefined
+                  }
+                  body={
+                    <div className="space-y-2.5">
+                      <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed font-mono tabular-nums">
+                        问对进度 {askedCount}/{QUESTION_LIMIT} 题（每季上限）{askedCount < QUESTION_LIMIT ? ' · 可继续追问未问之题' : ' · 已问满'}
+                      </p>
+                      {a.dialogue && a.dialogue.length > 0 ? (
+                        a.dialogue.map((d, i) => {
+                          const peers = audits.filter(
+                            (p) => p.id !== a.id && d.targetName?.includes(p.officialName)
+                              && !(a.confrontedTargets ?? []).includes(p.officialName),
+                          );
+                          return (
+                            <div key={i} className="text-xs bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] p-3 leading-relaxed">
+                              <div className="flex items-baseline justify-between gap-2 mb-1">
+                                <div className="font-serif font-semibold text-[var(--color-ink)]">
+                                  上问：{d.questionLabel}{d.targetName ? <>（<PersonNameLink state={state} name={d.targetName} inspectors={inspectors} />）</> : ''}
                                 </div>
-                                <p className="text-[var(--color-ink-soft)]">{stripPersonalityAside(d.answer)}</p>
-                                {d.intel && (
-                                  <p className="mt-2 text-[11px] text-[var(--color-indigo-ink)] bg-[rgba(47,72,88,0.04)] border border-[rgba(47,72,88,0.24)] p-2">
-                                    密档摘记：{d.intel.text}{d.intel.reliability ? ` · 可靠度：${d.intel.reliability}` : ''}
-                                  </p>
-                                )}
-                                {d.confrontation && (
-                                  <div className="mt-2 p-2.5 border border-[rgba(154,99,36,0.3)] bg-[var(--color-paper-muted)] space-y-1">
-                                    <p className="text-[var(--color-ink-soft)]">{stripPersonalityAside(d.confrontation.challengerAnswer)}</p>
-                                    <p className={`text-[11px] ${d.confrontation.verdict === 'disputed' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
-                                      {d.confrontation.summary}
-                                    </p>
-                                  </div>
-                                )}
-                                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                                  {d.disposition !== 'published' && onPublishExchange && (
-                                    <button
-                                      type="button"
-                                      onClick={() => onPublishExchange(a.id, i)}
-                                      className="btn-base btn-secondary btn-sm"
-                                    >
-                                      宣付外朝 ›
-                                    </button>
-                                  )}
-                                  {d.questionId === 'peer' && onConfrontExchange && peers.map((p) => (
-                                    <button
-                                      key={p.id}
-                                      type="button"
-                                      onClick={() => onConfrontExchange(a.id, i, p.officialName)}
-                                      className="btn-base btn-accent btn-sm"
-                                    >
-                                      传{p.officialName}对质 ›
-                                    </button>
-                                  ))}
-                                  {a.countyId && onInvestigateCounty && i === 0 && !state.counties[a.countyId]?.underInvestigation && (
-                                    <button
-                                      type="button"
-                                      onClick={() => onInvestigateCounty(a.countyId!, 'yushi')}
-                                      className="btn-base btn-accent btn-sm"
-                                    >
-                                      疑点覆核 · 遣巡按御史 ›
-                                    </button>
-                                  )}
-                                </div>
+                                <span className={`text-[10px] whitespace-nowrap ${d.disposition === 'published' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-muted)]'}`}>
+                                  {d.disposition === 'published' ? '宣付外朝' : '留中'}
+                                </span>
                               </div>
-                            );
-                          })
-                        ) : (
-                          <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
-                            地方官于此殿接见，可问其职掌、施政，亦可问其同僚（上官、同级、下属并为一问）。
-                          </p>
-                        )}
-                        {!a.questioned && (
-                          <>
-                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                              <span className="text-[10px] text-[var(--color-ink-muted)]">问询预设</span>
-                              {QUESTION_PRESETS.map((preset) => (
+                              <p className="text-[var(--color-ink-soft)]">{stripPersonalityAside(d.answer)}</p>
+                              {d.intel && (
+                                <p className="mt-2 text-[11px] text-[var(--color-indigo-ink)] bg-[rgba(47,72,88,0.04)] border border-[rgba(47,72,88,0.24)] p-2">
+                                  密档摘记：{d.intel.text}{d.intel.reliability ? ` · 可靠度：${d.intel.reliability}` : ''}
+                                </p>
+                              )}
+                              {d.confrontation && (
+                                <div className="mt-2 p-2.5 border border-[rgba(154,99,36,0.3)] bg-[var(--color-paper-muted)] space-y-1">
+                                  <p className="text-[var(--color-ink-soft)]">{stripPersonalityAside(d.confrontation.challengerAnswer)}</p>
+                                  <p className={`text-[11px] ${d.confrontation.verdict === 'disputed' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
+                                    {d.confrontation.summary}
+                                  </p>
+                                </div>
+                              )}
+                              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                {d.disposition !== 'published' && onPublishExchange && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onPublishExchange(a.id, i)}
+                                    className="btn-base btn-secondary btn-sm"
+                                  >
+                                    宣付外朝 ›
+                                  </button>
+                                )}
+                                {d.questionId === 'peer' && onConfrontExchange && peers.map((p) => (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => onConfrontExchange(a.id, i, p.officialName)}
+                                    className="btn-base btn-accent btn-sm"
+                                  >
+                                    传{p.officialName}对质 ›
+                                  </button>
+                                ))}
+                                {a.countyId && onInvestigateCounty && i === 0 && !state.counties[a.countyId]?.underInvestigation && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onInvestigateCounty(a.countyId!, 'yushi')}
+                                    className="btn-base btn-accent btn-sm"
+                                  >
+                                    疑点覆核 · 遣巡按御史 ›
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      ) : (
+                        <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
+                          地方官于此殿接见，可问其职掌、施政，亦可问其同僚（上官、同级、下属并为一问）。
+                        </p>
+                      )}
+                      {!a.questioned && (
+                        <>
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            <span className="text-[10px] text-[var(--color-ink-muted)]">问询预设</span>
+                            {QUESTION_PRESETS.map((preset) => (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                title={preset.hint}
+                                onClick={() => applyQuestionPreset(a, preset.id)}
+                                className={`text-[10px] px-1.5 py-0.5 border transition-colors ${
+                                  (presetByAudit[a.id] ?? DEFAULT_QUESTION_PRESET) === preset.id
+                                    ? 'border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] font-semibold'
+                                    : 'border-[rgba(31,28,24,0.2)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {orderedAuditOptions(a, state, presetByAudit[a.id] ?? DEFAULT_QUESTION_PRESET).map((q) => {
+                              const isAsked = asked.includes(q.id);
+                              const on = getQuestions(a.id).includes(q.id);
+                              return (
                                 <button
-                                  key={preset.id}
+                                  key={q.id}
                                   type="button"
-                                  title={preset.hint}
-                                  onClick={() => applyQuestionPreset(a, preset.id)}
-                                  className={`text-[10px] px-1.5 py-0.5 border transition-colors ${
-                                    (presetByAudit[a.id] ?? DEFAULT_QUESTION_PRESET) === preset.id
-                                      ? 'border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] font-semibold'
+                                  disabled={isAsked}
+                                  onClick={() => toggleQuestion(a.id, q.id)}
+                                  className={`text-[11px] px-2 py-1 border transition-colors ${
+                                    isAsked
+                                      ? 'border-[rgba(31,28,24,0.12)] text-[var(--color-ink-muted)] opacity-50 cursor-not-allowed line-through'
+                                      : on
+                                      ? 'border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] font-medium'
                                       : 'border-[rgba(31,28,24,0.2)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
                                   }`}
                                 >
-                                  {preset.label}
+                                  {isAsked ? `${q.label}·已问` : q.label}
                                 </button>
-                              ))}
-                            </div>
-                            <div className="flex flex-wrap gap-1.5 pt-1">
-                              {orderedAuditOptions(a, state, presetByAudit[a.id] ?? DEFAULT_QUESTION_PRESET).map((q) => {
-                                const isAsked = asked.includes(q.id);
-                                const on = getQuestions(a.id).includes(q.id);
-                                return (
-                                  <button
-                                    key={q.id}
-                                    type="button"
-                                    disabled={isAsked}
-                                    onClick={() => toggleQuestion(a.id, q.id)}
-                                    className={`text-[11px] px-2 py-1 border transition-colors ${
-                                      isAsked
-                                        ? 'border-[rgba(31,28,24,0.12)] text-[var(--color-ink-muted)] opacity-50 cursor-not-allowed line-through'
-                                        : on
-                                        ? 'border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] font-medium'
-                                        : 'border-[rgba(31,28,24,0.2)] text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]'
-                                    }`}
-                                  >
-                                    {isAsked ? `${q.label}·已问` : q.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </>
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
-
-                <div className="p-3 pt-0 space-y-2">
-                  {a.countyId && onInspectCounty && (
-                    <button
-                      type="button"
-                      onClick={() => onInspectCounty(a.countyId!)}
-                      className="btn-base btn-secondary btn-md w-full"
-                      title="查看本县县况台账（人物卷宗请点上方姓名）"
-                    >
-                      查看本县县况 ›
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={a.questioned || getQuestions(a.id).length === 0}
-                    onClick={() => onQuestionAudit(a.id, getQuestions(a.id))}
-                    className="btn-base btn-primary btn-md w-full"
-                  >
-                    {a.questioned ? '已问对（本季问毕）' : '召见问对'}
-                  </button>
-                </div>
-              </div>
-            ))}
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  }
+                  actionsAlign="start"
+                  actionsClassName="sm:flex-col sm:items-stretch sm:justify-center sm:w-44"
+                  actions={
+                    <>
+                      {a.countyId && onInspectCounty && (
+                        <button
+                          type="button"
+                          onClick={() => onInspectCounty(a.countyId!)}
+                          className="btn-base btn-secondary btn-sm flex-1 sm:flex-none"
+                          title="查看本县县况台账（人物卷宗请点上方姓名）"
+                        >
+                          查看本县县况 ›
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={a.questioned || getQuestions(a.id).length === 0}
+                        onClick={() => onQuestionAudit(a.id, getQuestions(a.id))}
+                        className="btn-base btn-primary btn-sm flex-1 sm:flex-none"
+                      >
+                        {a.questioned ? '已问对（本季问毕）' : '召见问对'}
+                      </button>
+                    </>
+                  }
+                />
+              );
+            })}
           </div>
         )}
       </HallSection>

@@ -23,7 +23,6 @@ import {
   drillGuardAction,
   ensureAccessionMemorials,
   FinanceActionType,
-  getOfficeMeta,
   grantRemissionAction,
   guardRallyAction,
   intelligenceCommand,
@@ -79,7 +78,7 @@ import {
 } from './core/engine/greatWallSystem';
 import { SummonDialogueModal, SeasonSettlementModal } from './components/CeremonyModals';
 import { DaoId, FactionId, GameState, HallId } from './core/types/game';
-import { playSound } from './core/utils/sound';
+import { playSound, setSoundMuted, SoundKind } from './core/utils/sound';
 import { EndgameModal } from './components/EndgameModal';
 import { AnnalsModal } from './components/AnnalsModal';
 import { EventOutcomeModal, ToastStack } from './components/FeedbackOverlay';
@@ -98,7 +97,6 @@ import { HallSubNav } from './components/HallSubNav';
 import { HALL_VIEWS, HallViewFocus } from './components/hallViews';
 import { StrategicMapOverlay } from './components/StrategicMapOverlay';
 import { TodoPanel } from './components/TodoPanel';
-import { DossierBreadcrumb, DossierEntry } from './components/DossierBreadcrumb';
 import { NamingPopup } from './components/NamingPopup';
 import { DasinongHall } from './components/halls/DasinongHall';
 import { ShumiHall } from './components/halls/ShumiHall';
@@ -167,11 +165,13 @@ export default function App() {
   const [tourDialogOpen, setTourDialogOpen] = useState(false);
 
   /**
-   * 卷宗下钻栈（纯 UI，不入 GameState）：栈顶即当前显示的卷宗抽屉。
-   * 从人物/官员/官职逐级点开时压栈，返回或 Esc 逐层出栈，面包屑显示整条路径。
+   * 卷宗下钻栈（纯 UI，不入 GameState）：栈顶即当前显示的卷宗弹窗。
+   * 从人物/官员/官职逐级点开时压栈，关闭或按 Esc 逐层出栈。
    * 下列 inspecting* 变量由栈顶派生，渲染层与既有回调零改动。
    */
-  const [dossierTrail, setDossierTrail] = useState<DossierEntry[]>([]);
+  const [dossierTrail, setDossierTrail] = useState<
+    Array<{ kind: 'office' | 'official' | 'county' | 'personage' | 'emperor'; id: string }>
+  >([]);
   const dossierTop = dossierTrail[dossierTrail.length - 1] ?? null;
   const inspectingOfficeId = dossierTop?.kind === 'office' ? dossierTop.id : null;
   const inspectingOfficialId = dossierTop?.kind === 'official' ? dossierTop.id : null;
@@ -206,51 +206,22 @@ export default function App() {
 
   const { stateRef, persistAuto } = useAutoSave(state, pushToast);
 
-  /** 卷宗下钻标签：按类型取人名/官名/县名，供面包屑显示 */
-  const dossierLabel = useCallback(
-    (kind: DossierEntry['kind'], id: string): string => {
-      switch (kind) {
-        case 'official':
-          return state?.officials[id]?.name ?? '官员卷宗';
-        case 'office':
-          return state ? getOfficeMeta(id, state).label : '官职卷宗';
-        case 'county':
-          return state?.counties[id]?.name ? `${state.counties[id].name} · 县务` : '县务卷宗';
-        case 'personage': {
-          const consort = state?.consorts?.find((c) => c.id === id);
-          const royal = state?.royals?.find((r) => r.id === id)
-            ?? state?.externalRelatives?.find((r) => r.id === id);
-          return consort?.name ?? royal?.name ?? '人物卷宗';
-        }
-        case 'emperor':
-          return '御览本纪';
-        default:
-          return '卷宗';
-      }
-    },
-    [state]
-  );
-
   /** 打开/下钻卷宗：压入栈顶；回到同类型同一实体时不重复堆叠 */
   const pushDossier = useCallback(
-    (kind: DossierEntry['kind'], id: string) => {
+    (kind: 'office' | 'official' | 'county' | 'personage' | 'emperor', id: string) => {
       setDossierTrail((prev) => {
         const top = prev[prev.length - 1];
         if (top && top.kind === kind && top.id === id) return prev;
-        return [...prev, { kind, id, label: dossierLabel(kind, id) }];
+        playSound('page');
+        return [...prev, { kind, id }];
       });
     },
-    [dossierLabel]
+    []
   );
 
   /** 逐层返回一层 */
   const popDossier = useCallback(() => {
     setDossierTrail((prev) => prev.slice(0, -1));
-  }, []);
-
-  /** 面包屑点某层：回到该层（保留该层，丢弃其后的下钻） */
-  const jumpDossier = useCallback((index: number) => {
-    setDossierTrail((prev) => prev.slice(0, index + 1));
   }, []);
 
   const clearDossier = useCallback(() => setDossierTrail([]), []);
@@ -279,7 +250,11 @@ export default function App() {
   }, [clearDossier]);
 
   const navigateToHall = useCallback((hall: HallId) => {
-    setState((prev) => (prev ? { ...prev, activeHall: hall } : prev));
+    setState((prev) => {
+      if (!prev) return prev;
+      if (prev.activeHall !== hall) playSound('page', prev.settings.muted);
+      return { ...prev, activeHall: hall };
+    });
   }, []);
 
   const startFreshGame = useCallback(
@@ -309,9 +284,14 @@ export default function App() {
 
   const effectiveMuted = state ? state.settings.muted : globalMuted;
 
+  useEffect(() => {
+    setSoundMuted(effectiveMuted);
+  }, [effectiveMuted]);
+
   const handleToggleMute = useCallback(() => {
     const nextMuted = !effectiveMuted;
     setGlobalMuted(nextMuted);
+    setSoundMuted(nextMuted);
     try {
       window.localStorage.setItem(MUTED_PREF_KEY, nextMuted ? '1' : '0');
     } catch {
@@ -425,6 +405,7 @@ export default function App() {
 
   /** 御览备忘：点条目角标打开速记浮笺 */
   const openMemo = useCallback((target: MemoTarget) => {
+    playSound('wood');
     setShowMemoBook(false);
     setMemoTarget(target);
   }, []);
@@ -435,14 +416,17 @@ export default function App() {
    * 也不改任何压力值、结局评分或季次推进；setState 变化由既有 300ms 防抖自动落盘。
    */
   const saveMemo = useCallback((key: string, text: string, label: string) => {
+    playSound('brush');
     setState((prev) => (prev ? setMemoEntry(prev, key, text, label) : prev));
   }, []);
 
   const removeMemo = useCallback((key: string) => {
+    playSound('wood');
     setState((prev) => (prev ? deleteMemoEntry(prev, key) : prev));
   }, []);
 
   const openNewMiscMemo = useCallback(() => {
+    playSound('wood');
     setShowMemoBook(false);
     setMemoTarget({ key: makeMemoKey('misc', `note_${Date.now()}`), label: '', category: 'misc' });
   }, []);
@@ -511,6 +495,7 @@ export default function App() {
 
   /** 返回标题页：当前进度已自动落盘，可从标题页续档或另启新朝 */
   const handleReturnToTitle = () => {
+    playSound('page');
     persistAuto(stateRef.current, true);
     clearAllFeedback();
     closeAllOverlays();
@@ -526,6 +511,7 @@ export default function App() {
     resetScenario();
     setPendingSeason(null);
     setDebateFromGrandCourt(false);
+    setSoundMuted(loaded.settings.muted);
     playSound('page', loaded.settings.muted);
     setState({ ...loaded, toastMessage: null });
     pushToast({
@@ -544,14 +530,16 @@ export default function App() {
     prev: GameState,
     next: GameState,
     context: ActionContext,
-    sound: 'seal' | 'page' | 'drum' | 'chime' | 'alert' = 'seal',
+    sound: SoundKind = 'seal',
     autoSave = false
   ) => {
     const feedback = buildActionFeedback(prev, next, context);
     const cleanNext: GameState = { ...next, toastMessage: null };
 
-    const effectiveSound =
-      feedback?.mode === 'modal' && feedback.severity === 'danger'
+    const effectiveSound: SoundKind =
+      context.kind === 'advance_season'
+        ? sound
+        : feedback?.mode === 'modal' && feedback.severity === 'danger'
         ? 'alert'
         : feedback?.mode === 'modal' && feedback.severity === 'success'
         ? 'chime'
@@ -768,7 +756,7 @@ export default function App() {
   /** 统一弹劾处理（官员卷宗用） */
   const handleImpeachOfficial = (offId: string) => {
     const next = startImpeachmentAction(state, offId, 'manual');
-    applyTransition(state, next, { kind: 'royal', actionKey: 'impeach_official' }, 'drum');
+    applyTransition(state, next, { kind: 'royal', actionKey: 'impeach_official' }, 'alert');
     focusXuanzhengView('impeachments');
     navigateToHall('xuanzheng');
   };
@@ -776,6 +764,7 @@ export default function App() {
   /** 点"进入下一季"只预演结算，不直接提交；统一结算框确认后才换季 */
   const handleAdvance = () => {
     if (isScenarioActive) return;
+    playSound('page', state.settings.muted);
     const next = advanceSeason(state);
     setPendingSeason(next);
   };
@@ -825,6 +814,7 @@ export default function App() {
 
   /** 巡殿步进（底部浮条与当前殿禀报弹窗共用） */
   const advanceTourStep = () => {
+    playSound('page', state.settings.muted);
     setTourDialogOpen(false);
     const idx = state.tutorial?.tourIndex ?? 0;
     if (idx >= TOUR_HALL_ORDER.length - 1) {
@@ -850,14 +840,23 @@ export default function App() {
         activeHall={state.activeHall}
         pendingCount={pendingCount}
         onInspectEmperor={() => pushDossier('emperor', 'emperor')}
-        onOpenTodos={() => setShowTodos(true)}
-        onOpenSettings={() => setSettingsModalTab('general')}
-        onOpenMemoBook={() => setShowMemoBook(true)}
+        onOpenTodos={() => {
+          playSound('wood', state.settings.muted);
+          setShowTodos(true);
+        }}
+        onOpenSettings={() => {
+          playSound('wood', state.settings.muted);
+          setSettingsModalTab('general');
+        }}
+        onOpenMemoBook={() => {
+          playSound('page', state.settings.muted);
+          setShowMemoBook(true);
+        }}
         memoCount={countMemos(state)}
       />
 
       {/* Main Hall Viewport：宽屏下保证主内容与无侧栏殿阁同宽（max-w-7xl），左侧二级菜单置于最大内容宽度之外；窄屏自动左右并排收缩 */}
-      <main className={`flex-1 min-w-0 px-4 lg:px-8 pb-32 ${state.activeHall === 'home' ? 'pt-2' : 'pt-5'}`}>
+      <main className={`flex-1 min-w-0 px-4 lg:px-8 pb-14 ${state.activeHall === 'home' ? 'pt-2' : 'pt-5'}`}>
         <div
           className={
             hasSubNav
@@ -925,7 +924,10 @@ export default function App() {
                 'chime'
               )
             }
-            onOpenFullAnnals={() => setShowAnnals(true)}
+            onOpenFullAnnals={() => {
+              playSound('page', state.settings.muted);
+              setShowAnnals(true);
+            }}
           />
         )}
 
@@ -965,6 +967,7 @@ export default function App() {
               )
             }
             onQuestionDebate={(officialId) => {
+              playSound('wood', state.settings.muted);
               setState(questionDebateOfficialAction(state, officialId));
             }}
             onConveneActiveDebate={(eventId, target, plan) => {
@@ -980,8 +983,12 @@ export default function App() {
                 focusXuanzhengView('grandCourt');
               }
             }}
-            onAskGrandCourt={(key, questionId) => setState(askGrandCourtAction(state, key, questionId))}
+            onAskGrandCourt={(key, questionId) => {
+              playSound('wood', state.settings.muted);
+              setState(askGrandCourtAction(state, key, questionId));
+            }}
             onReturnToGrandCourt={() => {
+              playSound('page', state.settings.muted);
               setDebateFromGrandCourt(false);
               focusXuanzhengView('grandCourt');
             }}
@@ -999,7 +1006,19 @@ export default function App() {
             }}
             onResolveImpeachmentVerdict={(caseId, choiceId) => {
               const next = resolveImpeachmentVerdict(state, caseId, choiceId);
-              applyTransition(state, next, { kind: 'memorial', actionKey: `impeach_${choiceId}` }, 'seal');
+              const isSevere =
+                choiceId === 'law_execute' ||
+                choiceId === 'law_implicate' ||
+                choiceId === 'special_execute' ||
+                choiceId === 'special_implicate' ||
+                choiceId === 'law_dismiss' ||
+                choiceId === 'law_demote';
+              applyTransition(
+                state,
+                next,
+                { kind: 'memorial', actionKey: `impeach_${choiceId}` },
+                isSevere ? 'alert' : 'seal'
+              );
             }}
             focusSubView={xuanzhengFocus.view}
             focusToken={xuanzhengFocus.token}
@@ -1075,14 +1094,18 @@ export default function App() {
         {state.activeHall === 'zichen' && (
           <ZichenHall
             state={state}
-            onResolveInvestigation={(caseId, action) =>
+            onResolveInvestigation={(caseId, action) => {
+              const isSevere =
+                action === 'arrest_and_blame' ||
+                action === 'dismiss_incumbent' ||
+                action === 'confiscate_incumbent';
               applyTransition(
                 state,
                 resolveInvestigation(state, caseId, action),
                 { kind: 'investigation', actionKey: action },
-                'seal'
-              )
-            }
+                isSevere ? 'alert' : 'seal'
+              );
+            }}
             onSummonOfficial={handleSummonOfficial}
             onReferCouncil={(memId) =>
               applyTransition(state, referMemorialToCouncil(state, memId), { kind: 'memorial' }, 'seal')
@@ -1148,11 +1171,11 @@ export default function App() {
                 state,
                 openWarCouncilAction(state, zoneId, sourceDaoId, armySource, purpose),
                 { kind: 'royal' },
-                'chime'
+                'drum'
               )
             }
             onDeclareWar={(factionId) =>
-              applyTransition(state, declareWarOnFaction(state, factionId), { kind: 'royal' }, 'chime')
+              applyTransition(state, declareWarOnFaction(state, factionId), { kind: 'royal' }, 'drum')
             }
             onMakePeace={(factionId) =>
               applyTransition(state, makePeaceWithFaction(state, factionId), { kind: 'royal' }, 'chime')
@@ -1170,7 +1193,7 @@ export default function App() {
                 state,
                 openRecoverWarCouncilAction(state, pfId, sourceDaoId),
                 { kind: 'royal' },
-                'chime'
+                'drum'
               )
             }
             onDrillGuard={() =>
@@ -1184,7 +1207,7 @@ export default function App() {
                 state,
                 requestTuntianDeployAction(state, fromDaoId, toDaoId, troops, seasons),
                 { kind: 'royal' },
-                'chime'
+                'drum'
               )
             }
             onDispatchReinforcement={(siegeId, fromDaoId) =>
@@ -1200,11 +1223,11 @@ export default function App() {
                 state,
                 orderGreatWallSegmentAction(state, segmentId),
                 { kind: 'royal' },
-                'chime'
+                'seal'
               )
             }
             onOpenRebellionCrisis={() =>
-              applyTransition(state, openRebellionCrisisAction(state), { kind: 'royal' }, 'chime')
+              applyTransition(state, openRebellionCrisisAction(state), { kind: 'royal' }, 'alert')
             }
             onGuardRally={(pfId) =>
               applyTransition(state, guardRallyAction(state, pfId), { kind: 'campaign' }, 'drum')
@@ -1225,9 +1248,10 @@ export default function App() {
               )
             }
             onWithdrawWar={() =>
-              applyTransition(state, withdrawWarCouncilAction(state), { kind: 'royal' }, 'chime')
+              applyTransition(state, withdrawWarCouncilAction(state), { kind: 'royal' }, 'seal')
             }
             onCloseWarCouncil={() => {
+              playSound('wood', state.settings.muted);
               setState(closeWarCouncilAction(state));
             }}
             onOpenMarket={(fid) =>
@@ -1243,7 +1267,7 @@ export default function App() {
                 state,
                 sowDiscordAction(state, spend),
                 { kind: 'finance', actionKey: 'sow_discord' },
-                'chime'
+                'brush'
               )
             }
             onGoHall={navigateToHall}
@@ -1347,6 +1371,7 @@ export default function App() {
               )
             }
             onMarkRulesSeen={() => {
+              playSound('brush', state.settings.muted);
               const next = markYuqinRulesSeen(state);
               saveToLocalSlot(AUTO_SLOT_ID, next);
               setState(next);
@@ -1362,16 +1387,7 @@ export default function App() {
         </div>
       </main>
 
-      {/* 卷宗下钻面包屑：逐层返回，Esc 逐层出栈（单一栈的可视化） */}
-      {dossierTrail.length > 0 && (
-        <DossierBreadcrumb
-          trail={dossierTrail}
-          onBack={popDossier}
-          onJump={jumpDossier}
-        />
-      )}
-
-      {/* 统一官员/官职卷宗抽屉（互斥渲染，避免双抽屉叠层） */}
+      {/* 统一官员/官职卷宗弹窗（互斥渲染，避免双弹窗叠层） */}
       {hasOfficialDrawer && (
         <OfficialDrawer
           state={state}
@@ -1451,7 +1467,10 @@ export default function App() {
           onToggleHideNoDoubt={handleToggleHideNoDoubt}
           onToggleDetailAppraisalReview={handleToggleDetailAppraisalReview}
           onSaveAutoNow={() => persistAuto(state, true)}
-          onOpenAnnals={() => setShowAnnals(true)}
+          onOpenAnnals={() => {
+            playSound('page', state.settings.muted);
+            setShowAnnals(true);
+          }}
           onLoadState={handleLoadState}
           onReturnToTitle={handleReturnToTitle}
           onDebugCompleteGreatWall={handleDebugCompleteGreatWall}
@@ -1515,6 +1534,7 @@ export default function App() {
           onConfirm={confirmSeason}
           onCancel={() => setPendingSeason(null)}
           onNameRoyal={(royalId, name) => {
+            playSound('chime', state.settings.muted);
             setPendingSeason((prev) => (prev ? chooseRoyalNameAction(prev, royalId, name) : prev));
           }}
           nextGrandCourt={Boolean(
@@ -1531,6 +1551,7 @@ export default function App() {
             const cur = state.tutorial?.seasonChecklist;
             const readIds = cur?.turn === state.turn ? cur!.readIds : [];
             if (readIds.includes(id)) return;
+            playSound('brush', state.settings.muted);
             const nextState: GameState = {
               ...state,
               tutorial: {
@@ -1590,7 +1611,10 @@ export default function App() {
         <button
           type="button"
           title="先帝遗命，御案待阅"
-          onClick={() => setShowLetter(true)}
+          onClick={() => {
+            playSound('page', state.settings.muted);
+            setShowLetter(true);
+          }}
           className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-40 font-serif text-xl md:text-2xl font-bold px-8 py-5 border-2 border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] shadow-2xl hover:bg-[var(--color-cinnabar)] hover:text-white transition-colors animate-pulse tracking-widest"
         >
           📜 先帝遗命 · 御案待阅
@@ -1603,6 +1627,7 @@ export default function App() {
           state={state}
           onNext={advanceTourStep}
           onSkip={() => {
+            playSound('wood', state.settings.muted);
             setTourDialogOpen(false);
             updateTutorial({ stage: 'done', tourSkipped: true, tourIndex: TOUR_HALL_ORDER.length });
             setShowLetter(false);
@@ -1627,10 +1652,12 @@ export default function App() {
               updateTutorial({ letterReadIds: [...read, sectionId] });
             }
           }}
-          onSkipAll={() =>
-            updateTutorial({ letterReadIds: LETTER_SECTIONS.map((s) => s.id), letterSkipped: true })
-          }
+          onSkipAll={() => {
+            playSound('brush', state.settings.muted);
+            updateTutorial({ letterReadIds: LETTER_SECTIONS.map((s) => s.id), letterSkipped: true });
+          }}
           onArchive={() => {
+            playSound('seal', state.settings.muted);
             updateTutorial({ letterArchived: true, stage: 'return' });
             setShowLetter(false);
           }}
@@ -1670,7 +1697,7 @@ export default function App() {
               state,
               requestTuntianDeployAction(state, fromDaoId, toDaoId, troops, seasons),
               { kind: 'royal' },
-              'chime'
+              'drum'
             )
           }
           onDispatchReinforcement={(siegeId, fromDaoId) =>
@@ -1692,7 +1719,7 @@ export default function App() {
               state,
               orderGreatWallSegmentAction(state, segmentId),
               { kind: 'royal' },
-              'chime'
+              'seal'
             )
           }
           onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) => {
@@ -1701,7 +1728,7 @@ export default function App() {
               state,
               openWarCouncilAction(state, zoneId, sourceDaoId, armySource, purpose),
               { kind: 'royal' },
-              'chime'
+              'drum'
             );
           }}
           onOpenRecoverCouncil={(pfId, sourceDaoId) => {
@@ -1710,7 +1737,7 @@ export default function App() {
               state,
               openRecoverWarCouncilAction(state, pfId, sourceDaoId),
               { kind: 'royal' },
-              'chime'
+              'drum'
             );
           }}
         />

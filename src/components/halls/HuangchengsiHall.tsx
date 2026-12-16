@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Shield } from 'lucide-react';
-import { CHENGHUANGSI_PORTRAIT } from '../../core/data/portraits';
-import { Portrait } from '../Portrait';
+import { CHENGHUANGSI_PORTRAIT, getOfficePortrait } from '../../core/data/portraits';
+import { PersonCard } from '../PersonCard';
 import { DaoId, GameState } from '../../core/types/game';
 import { CENTRAL_OFFICES, FACTION_META, getQualitativeFavorDelta } from '../../core/data/staticData';
 import { formatSilver } from '../../core/engine/economyScale';
@@ -174,30 +174,53 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
             zone="display"
             title="提举皇城司"
             subtitle="天子耳目 · 隶属皇权"
-            bodyClassName="text-center"
           >
-            <Portrait
-              src={CHENGHUANGSI_PORTRAIT}
-              alt="皇城司主官"
-              size="lg"
-              title="皇城司主官 · 内廷缉察服制"
-              className="mx-auto"
-            />
-            <div className="text-[11px] text-[var(--color-ink-muted)] mt-3 leading-relaxed">
-              皇城司主官，直禀帝王，掌侦缉密探之事。
-              {(state.intelligence?.level ?? 0) > 0
-                ? `配副手勾当皇城司公事 ${(state.intelligence?.gouDangOfficers ?? []).length} 员，专司探查，朝野、边境，百官、外族动向，密奏直达御前。`
-                : '今尚未设司，须内帑积足、提举奏请方立。'}
-            </div>
-            {onInspectOffice && (
-              <button
-                type="button"
-                onClick={() => onInspectOffice('chenghuangsi')}
-                className="btn-base btn-secondary btn-sm mt-3"
-              >
-                查阅官职卷宗
-              </button>
-            )}
+            {(() => {
+              const chiefHolder = intel?.chiefId ? state.officials[intel.chiefId] : null;
+              return (
+                <PersonCard
+                  layout="card"
+                  portraitSize="md"
+                  tone="accent"
+                  portraitSrc={CHENGHUANGSI_PORTRAIT}
+                  portraitAlt="皇城司主官"
+                  portraitTitle="皇城司主官 · 内廷缉察服制"
+                  name={
+                    chiefHolder ? (
+                      <PersonNameLink state={state} name={chiefHolder.name} preferredId={chiefHolder.id} kind="official" inspectors={inspectors} />
+                    ) : (
+                      '提举皇城司'
+                    )
+                  }
+                  role={chiefHolder ? '提举皇城司' : '直禀帝王'}
+                  status={
+                    <span className={(state.intelligence?.level ?? 0) > 0 ? 'text-[var(--color-jade)] font-medium' : 'text-[var(--color-ink-muted)]'}>
+                      {(state.intelligence?.level ?? 0) > 0 ? '已设司' : '尚未设司'}
+                    </span>
+                  }
+                  meta={chiefHolder ? `${chiefHolder.age}岁 · 任 ${chiefHolder.tenureSeasons} 季` : '内廷缉察服制'}
+                  details={
+                    <>
+                      皇城司主官，直禀帝王，掌侦缉密探之事。
+                      {(state.intelligence?.level ?? 0) > 0
+                        ? `配副手勾当皇城司公事 ${(state.intelligence?.gouDangOfficers ?? []).length} 员，专司探查，朝野、边境，百官、外族动向，密奏直达御前。`
+                        : '今尚未设司，须内帑积足、提举奏请方立。'}
+                    </>
+                  }
+                  actions={
+                    onInspectOffice ? (
+                      <button
+                        type="button"
+                        onClick={() => onInspectOffice('chenghuangsi')}
+                        className="btn-base btn-secondary btn-sm"
+                      >
+                        查阅官职卷宗
+                      </button>
+                    ) : undefined
+                  }
+                />
+              );
+            })()}
           </HallSection>
 
           <HallSection
@@ -248,7 +271,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
             subtitle="祖制分权：殿前司管兵、宿卫太监管门、监军督公监军，是为宿卫三职；本司掌缉察，与三职不得合于一人。宿卫调遣归枢密院，内廷任免在紫宸殿。"
             bodyClassName="space-y-3"
           >
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {GUARD_DUTY_ROLES.map(({ officeId, role }) => {
                 const def = CENTRAL_OFFICES[officeId as keyof typeof CENTRAL_OFFICES];
                 const holderId = officeId === 'chenghuangsi'
@@ -256,21 +279,36 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
                   : state.centralOffices[officeId as 'dianqiansi']?.holderId;
                 const holder = holderId ? state.officials[holderId] : null;
                 return (
-                  <div key={officeId} className="p-3 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                    <div className="font-serif text-xs font-semibold text-[var(--color-ink)]">
-                      <span className="text-[var(--color-cinnabar)] mr-1">{role}</span>{def?.name ?? '提举皇城司'}
-                    </div>
-                    <div className="text-xs text-[var(--color-ink-soft)] mt-1">
-                      {holder ? (
-                        <>
-                          <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />（{holder.age}岁）
-                        </>
-                      ) : '空缺'}
-                    </div>
-                    <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">
-                      {holder ? `任 ${holder.tenureSeasons} 季` : '待简授'}
-                    </div>
-                  </div>
+                  <PersonCard
+                    key={officeId}
+                    layout="row"
+                    compact
+                    tone={holder ? 'paper' : 'muted'}
+                    portraitSrc={getOfficePortrait(officeId)}
+                    portraitAlt={def?.name ?? '提举皇城司'}
+                    portraitMuted={!holder}
+                    name={
+                      holder ? (
+                        <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
+                      ) : (
+                        <span className="text-[var(--color-cinnabar)]">空缺</span>
+                      )
+                    }
+                    role={def?.name ?? '提举皇城司'}
+                    status={<span className="text-[var(--color-cinnabar)] font-medium">{role}</span>}
+                    meta={holder ? `${holder.age}岁 · 任 ${holder.tenureSeasons} 季` : '待简授'}
+                    actions={
+                      onInspectOffice ? (
+                        <button
+                          type="button"
+                          onClick={() => onInspectOffice(officeId)}
+                          className="btn-base btn-secondary btn-sm"
+                        >
+                          卷宗
+                        </button>
+                      ) : undefined
+                    }
+                  />
                 );
               })}
             </div>

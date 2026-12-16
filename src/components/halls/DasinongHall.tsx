@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Coins, Search, Wheat } from 'lucide-react';
-import { FACTION_META, getQualitativeResentment } from '../../core/data/staticData';
+import { getQualitativeResentment } from '../../core/data/staticData';
 import { newTerritoryGraceLabel } from '../../core/engine/newTerritorySystem';
 import { FinanceActionType, RecruitOptions } from '../../core/engine/simulation';
 import { DaoId, GameState } from '../../core/types/game';
@@ -15,6 +15,8 @@ import { nationalPolicyBriefLine } from '../../core/engine/nationalPolicy';
 import { clerkReliabilityLine } from '../../core/engine/clerkReliability';
 import { useEscapeClose } from '../../hooks/useEscapeClose';
 import { HallSection, MetricCard } from '../HallSection';
+import { PresidingOfficeCard } from '../PersonCard';
+import { playSound } from '../../core/utils/sound';
 
 interface DasinongHallProps {
   state: GameState;
@@ -59,9 +61,6 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
     ? daoCounties.filter((c) => !c.isFrontierFort && (c.vacantSeasons > 0 || c.morale < 45 || c.refugees > 200))
     : daoCounties;
 
-  const hubuHolder = state.centralOffices.hubu.holderId ? state.officials[state.centralOffices.hubu.holderId] : null;
-  const gongbuHolder = state.centralOffices.gongbu.holderId ? state.officials[state.centralOffices.gongbu.holderId] : null;
-  const sinongHolder = state.centralOffices.dasinong_qing?.holderId ? state.officials[state.centralOffices.dasinong_qing.holderId] : null;
   const sinongTier = sinongQingLabel(state);
   const policyBrief = nationalPolicyBriefLine(state);
   const hubuClerk = state.centralOffices.hubu?.holderId ? state.officials[state.centralOffices.hubu.holderId] : undefined;
@@ -91,30 +90,37 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
             常平仓储 · 钱粮承办 · 按道穿透百县实收 · 清丈编审、水利拨付、赈济与流民招抚
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => onInspectOffice('dasinong_qing')}
-            className="office-chip border-[var(--color-cinnabar)]"
-          >
-            司农寺卿（承办）：<strong>{sinongHolder ? `${sinongHolder.name}·${FACTION_META[sinongHolder.faction].name}·${sinongTier}` : `空缺·${sinongTier}`}</strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => onInspectOffice('hubu')}
-            className="office-chip"
-          >
-            户部尚书：<strong>{hubuHolder ? `${hubuHolder.name}·${FACTION_META[hubuHolder.faction].name}` : '空缺'}</strong>
-          </button>
-          <button
-            type="button"
-            onClick={() => onInspectOffice('gongbu')}
-            className="office-chip"
-          >
-            工部尚书：<strong>{gongbuHolder ? `${gongbuHolder.name}·${FACTION_META[gongbuHolder.faction].name}` : '空缺'}</strong>
-          </button>
-        </div>
       </div>
+
+      <HallSection
+        zone="display"
+        title="本寺主官与协同堂官"
+        subtitle="司农寺卿承办常平仓储与清丈，户部掌财赋调度，工部司水利城防"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <PresidingOfficeCard
+            state={state}
+            officeId="dasinong_qing"
+            layout="card"
+            primary
+            roleLabel="司农寺卿 · 承办"
+            status={<span className="text-[var(--color-cinnabar)] font-medium">{sinongTier}</span>}
+            onInspectOffice={onInspectOffice}
+          />
+          <PresidingOfficeCard
+            state={state}
+            officeId="hubu"
+            layout="card"
+            onInspectOffice={onInspectOffice}
+          />
+          <PresidingOfficeCard
+            state={state}
+            officeId="gongbu"
+            layout="card"
+            onInspectOffice={onInspectOffice}
+          />
+        </div>
+      </HallSection>
 
       {/* 一、指标区：天下度支与民情概览 */}
       <HallSection
@@ -361,7 +367,10 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
               <button
                 key={d.id}
                 type="button"
-                onClick={() => setSelectedDaoId(d.id)}
+                onClick={() => {
+                  if (selectedDaoId !== d.id) playSound('wood');
+                  setSelectedDaoId(d.id);
+                }}
                 className={`tab-item ${selectedDaoId === d.id ? 'tab-item-active' : ''}`}
               >
                 {d.name}

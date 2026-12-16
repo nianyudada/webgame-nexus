@@ -86,12 +86,14 @@ export const EmperorDrawer: React.FC<EmperorDrawerProps> = ({ state, onClose, on
   ].filter((t) => t.value > 0);
 
   return (
-    <div className="drawer-backdrop z-[75]" onClick={onClose}>
+    <div className="modal-backdrop z-[75]" onClick={onClose}>
       <div
-        className="drawer-shell max-w-2xl"
+        className="modal-shell max-w-4xl"
+        role="dialog"
+        aria-modal="true"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="drawer-header">
+        <div className="modal-header items-start shrink-0">
           <div className="min-w-0">
             <h2 className="font-serif text-lg font-bold text-[var(--color-ink)] flex items-center gap-2">
               <ScrollText className="w-5 h-5 text-[var(--color-cinnabar)]" />
@@ -120,34 +122,48 @@ export const EmperorDrawer: React.FC<EmperorDrawerProps> = ({ state, onClose, on
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
-          {/* 一、御容与基本信息 */}
-          <section className="grid grid-cols-1 sm:grid-cols-[132px_1fr] gap-5">
-            <div className="p-3 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.14)] text-center h-fit">
+        <div className="dossier-split">
+          {/* 左区：独立御容大立绘区 */}
+          <aside className="dossier-portrait-pane">
+            <div className="dossier-portrait-frame">
               <Portrait
                 src={getEmperorPortrait(emperor.age)}
                 alt="陛下御容"
-                size="lg"
-                className="mx-auto"
+                size="hero"
               />
-              <div className="text-[11px] text-[var(--color-ink-muted)] mt-2 font-serif">陛下御容</div>
             </div>
-            <div className="bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] p-4 space-y-2 text-xs text-[var(--color-ink-soft)]">
-              <h3 className="font-serif font-semibold text-sm text-[var(--color-ink)] border-b border-[rgba(31,28,24,0.1)] pb-2">
-                帝纪小传
-              </h3>
-              <div>帝号：<strong className="text-[var(--color-ink)]">{emperor.surname}{emperor.emperorName}</strong> · {emperor.dynastyName}皇帝</div>
-              <div>纪元：<strong className="text-[var(--color-ink)]">{formatEraYear(emperor.eraName, state.year)}</strong>{state.season}</div>
-              <div>圣寿：<strong className="text-[var(--color-ink)]">{emperor.age} 岁</strong> · 龙体 {healthLabel}</div>
-              <div>在位：<strong className="text-[var(--color-ink)]">第 {state.turn} 季</strong></div>
-              {emperor.predecessorPosthumous && (
-                <div>先帝谥号：<strong className="text-[var(--color-ink)]">{emperor.predecessorTemple} {emperor.predecessorPosthumous}</strong></div>
-              )}
-              <div className="pt-1 text-[var(--color-ink-muted)] leading-relaxed">
-                {emperor.pulseNote || '太医院未上脉案。'}
+            <div className="w-full text-center space-y-1">
+              <div className="font-serif text-base font-bold text-[var(--color-ink)]">
+                {emperor.surname}{emperor.emperorName}
+              </div>
+              <div className="text-xs text-[var(--color-ink-soft)]">
+                {emperor.dynastyName}皇帝 · 陛下御容
+              </div>
+              <div className="text-[11px] text-[var(--color-ink-muted)] pt-0.5 border-t border-[rgba(31,28,24,0.1)]">
+                {formatEraYear(emperor.eraName, state.year)}{state.season} · 圣寿 {emperor.age} 岁 · {healthLabel}
               </div>
             </div>
-          </section>
+          </aside>
+
+          {/* 右区：帝纪小传、里程碑与编年 */}
+          <div className="dossier-content-pane">
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+              {/* 一、帝纪小传 */}
+              <section className="bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] p-4 space-y-2 text-xs text-[var(--color-ink-soft)]">
+                <h3 className="font-serif font-semibold text-sm text-[var(--color-ink)] border-b border-[rgba(31,28,24,0.1)] pb-2">
+                  帝纪小传
+                </h3>
+                <div>帝号：<strong className="text-[var(--color-ink)]">{emperor.surname}{emperor.emperorName}</strong> · {emperor.dynastyName}皇帝</div>
+                <div>纪元：<strong className="text-[var(--color-ink)]">{formatEraYear(emperor.eraName, state.year)}</strong>{state.season}</div>
+                <div>圣寿：<strong className="text-[var(--color-ink)]">{emperor.age} 岁</strong> · 龙体 {healthLabel}</div>
+                <div>在位：<strong className="text-[var(--color-ink)]">第 {state.turn} 季</strong></div>
+                {emperor.predecessorPosthumous && (
+                  <div>先帝谥号：<strong className="text-[var(--color-ink)]">{emperor.predecessorTemple} {emperor.predecessorPosthumous}</strong></div>
+                )}
+                <div className="pt-1 text-[var(--color-ink-muted)] leading-relaxed">
+                  {emperor.pulseNote || '太医院未上脉案。'}
+                </div>
+              </section>
 
           {/* 二、统治里程碑 */}
           <section className="space-y-3">
@@ -359,6 +375,8 @@ export const EmperorDrawer: React.FC<EmperorDrawerProps> = ({ state, onClose, on
               </div>
             </div>
           </section>
+            </div>
+          </div>
         </div>
       </div>
     </div>

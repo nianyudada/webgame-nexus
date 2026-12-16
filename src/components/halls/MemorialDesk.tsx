@@ -1,7 +1,22 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollText } from 'lucide-react';
 import { PersonNameLink } from '../PersonNameLink';
-import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
+import { PersonCard } from '../PersonCard';
+import {
+  CONSORT_PORTRAITS,
+  ROYAL_PORTRAITS,
+  fallbackPortrait,
+  getLocalOfficePortrait,
+  getOfficePortrait,
+  getOfficialDossierPortrait,
+  resolvePersonagePortrait,
+} from '../../core/data/portraits';
+import {
+  ArchiveInspectors,
+  canOpenPersonArchive,
+  openPersonArchive,
+  resolvePersonRef,
+} from '../../core/engine/personArchiveRef';
 import { FACTION_META, getQualitativeLooks } from '../../core/data/staticData';
 import { getNominatableOfficials } from '../../core/engine/marriageSystem';
 import { compareMemorialPriority, getMemorialKindLabel } from '../../core/data/memorialRouting';
@@ -15,6 +30,7 @@ import { getDossierCorroborationLabel } from '../../core/engine/evidenceIntegrit
 import { memorialIntelLine } from '../../core/engine/imperialIntelligence';
 import { displayOfficialLabel, displayOfficeText, isRedundantSenderName } from '../../core/engine/officeLabel';
 import ResidenceCountyPicker from '../ResidenceCountyPicker';
+import { playSound } from '../../core/utils/sound';
 
 /** 全员轮转：整组方案的类型与迁动口径（纯展示，不泄露内部槽位 ID） */
 const ROTATION_PLAN_TYPE_LABELS: Record<'swap' | 'chain' | 'vacancy', string> = {
@@ -48,7 +64,10 @@ const SignatureNote: React.FC<{
         </div>
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            playSound('wood');
+            setOpen((v) => !v);
+          }}
           className="shrink-0 text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] underline whitespace-nowrap"
         >
           {open ? '收起名录' : `阅名录（${summary.agreeCount + summary.neutralCount + summary.disagreeCount}）`}
@@ -109,24 +128,26 @@ const NomineeCard: React.FC<{
   const [open, setOpen] = useState(false);
   const off = state.officials[n.candidateId];
   return (
-    <div className="p-3 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] space-y-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-medium text-[var(--color-ink)]">
-          {idx + 1}. <PersonNameLink state={state} name={n.candidateName} preferredId={n.candidateId} inspectors={inspectors} />（{FACTION_META[n.candidateFaction].name}）
-        </span>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] text-[var(--color-ink-muted)]">主荐：<PersonNameLink state={state} name={n.nominatorName} kind="official" inspectors={inspectors} /> · {n.nominatorOffice}</span>
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            className="text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] underline whitespace-nowrap"
-          >
-            {open ? '收起' : '阅详'}
-          </button>
-        </div>
-      </div>
-      {open && (
+    <PersonCard
+      layout="row"
+      compact
+      tone="default"
+      portraitSrc={off ? getOfficialDossierPortrait(off) : undefined}
+      portraitPlaceholder={!off ? '候' : undefined}
+      portraitAlt={n.candidateName}
+      name={(
         <>
+          {idx + 1}. <PersonNameLink state={state} name={n.candidateName} preferredId={n.candidateId} inspectors={inspectors} />
+        </>
+      )}
+      role={FACTION_META[n.candidateFaction].name}
+      meta={(
+        <>
+          主荐：<PersonNameLink state={state} name={n.nominatorName} kind="official" inspectors={inspectors} /> · {n.nominatorOffice}
+        </>
+      )}
+      body={open ? (
+        <div className="space-y-1.5 text-xs">
           {off && (
             <div className="text-[var(--color-ink-soft)]">
               {off.entryPath}出身 · 现{displayOfficialLabel(state, off)} · 高级任职履历 {off.careerHistory?.filter((r) => ['libu_personnel','hubu','libu_rites','bingbu','xingbu','gongbu','yushi_zhongcheng','hanlin_xueshi'].includes(r.officeId) || /^dao:[^:]+:(civil|defense|expedition)$/.test(r.officeId)).reduce((a, r) => a + r.seasons, 0) ?? 0} 季
@@ -134,9 +155,227 @@ const NomineeCard: React.FC<{
           )}
           <div className="text-[var(--color-ink-soft)] leading-relaxed">{n.note}</div>
           <SignatureNote summary={buildSignatureSummary(n, [], state.tutorial?.eunuchName ?? '王谨')} state={state} inspectors={inspectors} />
-        </>
+        </div>
+      ) : undefined}
+      actions={(
+        <button
+          type="button"
+          onClick={() => {
+            playSound('wood');
+            setOpen((v) => !v);
+          }}
+          className="btn-base btn-secondary btn-sm"
+        >
+          {open ? '收起' : '阅详'}
+        </button>
       )}
-    </div>
+    />
+  );
+};
+
+/** 按官署名称推断对应的中央官职 ID（仅在未关联到具体个人时用于取立绘与官职卷宗入口） */
+function inferCentralOfficeFromText(officeText: string): string | null {
+  if (!officeText || /联名|群体|前线/.test(officeText)) return null;
+  if (officeText.includes('吏部')) return 'libu_personnel';
+  if (officeText.includes('户部')) return 'hubu';
+  if (officeText.includes('礼部')) return 'libu_rites';
+  if (officeText.includes('兵部')) return 'bingbu';
+  if (officeText.includes('刑部')) return 'xingbu';
+  if (officeText.includes('工部')) return 'gongbu';
+  if (officeText.includes('宗正')) return 'zongzheng_qing';
+  if (officeText.includes('司农')) return 'dasinong_qing';
+  if (officeText.includes('御史')) return 'yushi_zhongcheng';
+  if (officeText.includes('翰林')) return 'hanlin_xueshi';
+  if (officeText.includes('佥书枢密') || officeText.includes('签书枢密')) return 'shumi_qianshu';
+  if (officeText.includes('同知枢密') || officeText.includes('枢密副使')) return 'shumi_fushi';
+  if (officeText.includes('枢密')) return 'shumishi';
+  if (officeText.includes('殿前司')) return 'dianqiansi';
+  if (officeText.includes('皇城司')) return 'chenghuangsi';
+  if (officeText.includes('巡察中使')) return 'xuncha_zhongshi';
+  if (officeText.includes('监军')) return 'jianjun_dugong';
+  if (officeText.includes('宿卫')) return 'suwei_taijian';
+  if (officeText.includes('内侍') || officeText.includes('秉笔')) return 'bingbi_taijian';
+  if (officeText.includes('尚书令')) return 'shangshuling';
+  if (officeText.includes('中书')) return 'zhongshuling';
+  if (officeText.includes('门下') || officeText.includes('侍中')) return 'shizhong';
+  if (officeText.includes('观风')) return 'guanfeng_1';
+  return null;
+}
+
+/** 奏章上奏人人物卡：兼容在册官员、后妃/宗室、县级官、具奏官署与联名群体 */
+const MemorialSenderCard: React.FC<{
+  state: GameState;
+  memorial: Memorial;
+  inspectors: ArchiveInspectors;
+  onInspectOffice: (officeId: string) => void;
+}> = ({ state, memorial, inspectors, onInspectOffice }) => {
+  const officeText = displayOfficeText(state, memorial.senderOffice).trim();
+  const redundantName = isRedundantSenderName(state, memorial.senderName, memorial.senderOffice, memorial.senderId);
+
+  const directOfficial = memorial.senderId ? state.officials[memorial.senderId] : undefined;
+  const resolvedRef = directOfficial
+    ? ({ kind: 'official', id: directOfficial.id } as const)
+    : !memorial.groupAttitude && !redundantName
+    ? resolvePersonRef(state, memorial.senderName, memorial.senderId, 'auto')
+    : undefined;
+
+  if (resolvedRef?.kind === 'official') {
+    const off = state.officials[resolvedRef.id];
+    if (off) {
+      const roleText = officeText || displayOfficialLabel(state, off);
+      const metaParts = [
+        FACTION_META[off.faction].name,
+        `${off.age}岁`,
+        off.status === 'active' ? `任 ${off.tenureSeasons} 季` : displayOfficialLabel(state, off),
+        memorial.groupAttitude ? '附五派朝议表态' : '',
+      ].filter(Boolean);
+      const canInspectOfficial = typeof inspectors.onInspectOfficial === 'function';
+      const fallbackOfficeId = off.officeId || inferCentralOfficeFromText(officeText);
+      return (
+        <PersonCard
+          layout="row"
+          compact
+          tone="paper"
+          portraitSrc={getOfficialDossierPortrait(off)}
+          portraitAlt={off.name}
+          name={<PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} />}
+          role={roleText}
+          status={<span className="text-[var(--color-ink-muted)]">上奏人</span>}
+          meta={metaParts.join(' · ')}
+          actions={
+            canInspectOfficial ? (
+              <button
+                type="button"
+                onClick={() => inspectors.onInspectOfficial!(off.id)}
+                className="btn-base btn-secondary btn-sm"
+              >
+                查看卷宗
+              </button>
+            ) : fallbackOfficeId ? (
+              <button
+                type="button"
+                onClick={() => onInspectOffice(fallbackOfficeId)}
+                className="btn-base btn-secondary btn-sm"
+              >
+                查看官职
+              </button>
+            ) : undefined
+          }
+        />
+      );
+    }
+  }
+
+  if (resolvedRef?.kind === 'personage') {
+    const consort = (state.consorts ?? []).find((c) => c.id === resolvedRef.id);
+    const royal = (state.royals ?? []).find((r) => r.id === resolvedRef.id)
+      ?? (state.externalRelatives ?? []).find((r) => r.id === resolvedRef.id);
+    let portraitSrc: string | undefined;
+    if (consort) {
+      portraitSrc = resolvePersonagePortrait('女', consort.age, consort.portrait, CONSORT_PORTRAITS[consort.rank] ?? CONSORT_PORTRAITS['贵妃'], consort.id);
+    } else if (royal) {
+      const poolKey = royal.isCrownPrince ? '太子' : royal.relation;
+      portraitSrc = resolvePersonagePortrait(
+        royal.gender,
+        royal.age,
+        royal.portrait,
+        ROYAL_PORTRAITS[poolKey] ?? ROYAL_PORTRAITS[royal.gender === '男' ? '皇子' : '皇女'],
+        royal.id,
+      );
+    }
+    return (
+      <PersonCard
+        layout="row"
+        compact
+        tone="paper"
+        portraitSrc={portraitSrc}
+        portraitPlaceholder={!portraitSrc ? (consort ? '宫' : '宗') : undefined}
+        portraitAlt={memorial.senderName}
+        name={<PersonNameLink state={state} name={memorial.senderName} preferredId={resolvedRef.id} kind="personage" inspectors={inspectors} />}
+        role={officeText || undefined}
+        status={<span className="text-[var(--color-ink-muted)]">上奏人</span>}
+        meta={memorial.groupAttitude ? '朝臣群体 · 附五派朝议表态' : FACTION_META[memorial.senderFaction].name}
+        actions={
+          canOpenPersonArchive(resolvedRef, inspectors) ? (
+            <button
+              type="button"
+              onClick={() => openPersonArchive(resolvedRef, inspectors)}
+              className="btn-base btn-secondary btn-sm"
+            >
+              查看卷宗
+            </button>
+          ) : undefined
+        }
+      />
+    );
+  }
+
+  if (resolvedRef?.kind === 'county') {
+    const county = state.counties[resolvedRef.id];
+    return (
+      <PersonCard
+        layout="row"
+        compact
+        tone="paper"
+        portraitSrc={getLocalOfficePortrait(officeText, county?.type)}
+        portraitAlt={memorial.senderName}
+        name={<PersonNameLink state={state} name={memorial.senderName} kind="auto" inspectors={inspectors} />}
+        role={officeText || undefined}
+        status={<span className="text-[var(--color-ink-muted)]">上奏人</span>}
+        meta={FACTION_META[memorial.senderFaction].name}
+        actions={
+          canOpenPersonArchive(resolvedRef, inspectors) ? (
+            <button
+              type="button"
+              onClick={() => openPersonArchive(resolvedRef, inspectors)}
+              className="btn-base btn-secondary btn-sm"
+            >
+              查看县务
+            </button>
+          ) : undefined
+        }
+      />
+    );
+  }
+
+  const inferredOfficeId = memorial.groupAttitude ? null : inferCentralOfficeFromText(officeText);
+  const isLocalTitle = /(观察使|安抚使|经略使|防御使|转运使|监察御史|知府|知州|知军|知县|县尉|寨主|堡监押|钤辖|都监)/.test(officeText);
+  const portraitSrc = inferredOfficeId
+    ? getOfficePortrait(inferredOfficeId)
+    : isLocalTitle
+    ? getLocalOfficePortrait(officeText)
+    : undefined;
+  const portraitPlaceholder = !portraitSrc
+    ? (memorial.groupAttitude || /联名/.test(officeText) ? '朝' : /前线|军/.test(officeText) ? '军' : '署')
+    : undefined;
+  const trimmedName = (memorial.senderName ?? '').trim();
+  const displayName = !redundantName && trimmedName ? trimmedName : (officeText || '具奏官署');
+  const displayRole = !redundantName && trimmedName && officeText && officeText !== trimmedName ? officeText : undefined;
+
+  return (
+    <PersonCard
+      layout="row"
+      compact
+      tone="paper"
+      portraitSrc={portraitSrc}
+      portraitPlaceholder={portraitPlaceholder}
+      portraitAlt={displayName}
+      name={displayName}
+      role={displayRole}
+      status={<span className="text-[var(--color-ink-muted)]">{memorial.groupAttitude ? '朝臣联奏' : '上奏官署'}</span>}
+      meta={memorial.groupAttitude ? '朝臣群体 · 附五派朝议表态' : `派系：${FACTION_META[memorial.senderFaction].name}`}
+      actions={
+        inferredOfficeId ? (
+          <button
+            type="button"
+            onClick={() => onInspectOffice(inferredOfficeId)}
+            className="btn-base btn-secondary btn-sm"
+          >
+            查看官职
+          </button>
+        ) : undefined
+      }
+    />
   );
 };
 
@@ -190,6 +429,16 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
   const [expandedRotationTypes, setExpandedRotationTypes] = useState<Record<string, boolean>>({});
   const selectedMemorial: Memorial | undefined =
     pendingMemorials.find((m) => m.id === selectedId) ?? pendingMemorials[0];
+  const readingScrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (readingScrollRef.current) {
+      readingScrollRef.current.scrollTop = 0;
+    }
+  }, [selectedMemorial?.id]);
+  const urgentCount = useMemo(
+    () => pendingMemorials.filter((m) => m.urgent).length,
+    [pendingMemorials],
+  );
   const grantProposed = selectedMemorial?.proposedSilver ?? 0;
   const grantAmount = grantAmounts[selectedMemorial?.id ?? ''] ?? grantProposed;
   const grantMax = Math.min(state.imperialPurser?.balance ?? 0, Math.round(grantProposed * 1.5));
@@ -200,64 +449,92 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
     : [];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Memorial Queue List */}
-          <div className="lg:col-span-5 space-y-2.5">
-            {pendingMemorials.length === 0 ? (
-              <div className="p-8 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] text-center">
-                <ScrollText className="w-6 h-6 mx-auto text-[var(--color-ink-muted)] mb-2" />
-                <div className="font-serif text-base font-semibold text-[var(--color-ink)]">御案已清</div>
-                <p className="text-xs text-[var(--color-ink-muted)] mt-1">
-                  {emptyHint}
-                </p>
-              </div>
-            ) : (
-              pendingMemorials.map((m) => {
-                const isSelected = selectedMemorial?.id === m.id;
-                const kindLabel = getMemorialKindLabel(m.kind);
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setSelectedId(m.id)}
-                    className={`w-full text-left p-4 border transition-colors ${
-                      isSelected
-                        ? 'bg-[var(--color-paper-bright)] border-[var(--color-cinnabar)]'
-                        : 'bg-[var(--color-paper-bright)]/70 border-[rgba(31,28,24,0.12)] hover:border-[rgba(31,28,24,0.3)]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-xs text-[var(--color-ink-muted)] mb-1">
-                      <span className={m.urgent ? 'text-[var(--color-cinnabar)] font-semibold' : ''}>
-                        {m.urgent ? '急递 · ' : ''}{kindLabel}
-                      </span>
-                      <span className="font-mono tabular-nums">第 {m.turn} 季</span>
-                    </div>
-                    <div className="font-serif font-semibold text-sm text-[var(--color-ink)] mb-1">
-                      {m.title}
-                    </div>
-                    <div className="text-xs text-[var(--color-ink-soft)]">
-                      {displayOfficeText(state, m.senderOffice)}{!isRedundantSenderName(state, m.senderName, m.senderOffice, m.senderId) && <> <PersonNameLink state={state} name={m.senderName} preferredId={m.senderId} kind="official" inspectors={inspectors} /></>} · {m.groupAttitude ? '朝臣群体' : FACTION_META[m.senderFaction].name}
-                    </div>
-                  </button>
-                );
-              })
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-[calc(100dvh-224px)] lg:min-h-[520px] lg:items-stretch">
+      {/* 左侧：待批奏折独立滚动队列 */}
+      <div className="lg:col-span-5 bg-[var(--color-paper)]/70 border border-[rgba(31,28,24,0.14)] flex flex-col lg:h-full lg:min-h-0">
+        <div className="shrink-0 px-4 py-2.5 bg-[var(--color-paper-muted)]/60 border-b border-[rgba(31,28,24,0.1)] flex items-center justify-between gap-2">
+          <span className="font-serif text-sm font-bold text-[var(--color-ink)]">待批奏折</span>
+          <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)] flex items-center gap-2.5">
+            {urgentCount > 0 && (
+              <span className="text-[var(--color-cinnabar)] font-semibold">急递 {urgentCount}</span>
             )}
-          </div>
-
-          {/* Active Memorial Reading & Imperial Rescript Desk */}
-          <div className="lg:col-span-7">
-            {selectedMemorial ? (
-              <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.16)] p-6 md:p-8 space-y-6">
-                <div className="pb-4 border-b border-[rgba(31,28,24,0.12)]">
-                  <div className="text-xs text-[var(--color-ink-muted)] mb-1.5">
-                    上奏人：{displayOfficeText(state, selectedMemorial.senderOffice)}{!isRedundantSenderName(state, selectedMemorial.senderName, selectedMemorial.senderOffice, selectedMemorial.senderId) && <> <PersonNameLink state={state} name={selectedMemorial.senderName} preferredId={selectedMemorial.senderId} kind="official" inspectors={inspectors} /></>} · {selectedMemorial.groupAttitude ? '朝臣群体 · 附五派朝议表态' : `派系：${FACTION_META[selectedMemorial.senderFaction].name}`}
+            <span>共 {pendingMemorials.length} 件</span>
+          </span>
+        </div>
+        <div className="p-2.5 space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
+          {pendingMemorials.length === 0 ? (
+            <div className="p-8 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] text-center">
+              <ScrollText className="w-6 h-6 mx-auto text-[var(--color-ink-muted)] mb-2" />
+              <div className="font-serif text-base font-semibold text-[var(--color-ink)]">御案已清</div>
+              <p className="text-xs text-[var(--color-ink-muted)] mt-1">
+                {emptyHint}
+              </p>
+            </div>
+          ) : (
+            pendingMemorials.map((m) => {
+              const isSelected = selectedMemorial?.id === m.id;
+              const kindLabel = getMemorialKindLabel(m.kind);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    if (selectedMemorial?.id !== m.id) playSound('page');
+                    setSelectedId(m.id);
+                  }}
+                  className={`w-full text-left p-3.5 border transition-colors ${
+                    isSelected
+                      ? 'bg-[var(--color-paper-bright)] border-[var(--color-cinnabar)]'
+                      : 'bg-[var(--color-paper-bright)]/75 border-[rgba(31,28,24,0.12)] hover:border-[rgba(31,28,24,0.3)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between text-xs text-[var(--color-ink-muted)] mb-1">
+                    <span className={m.urgent ? 'text-[var(--color-cinnabar)] font-semibold' : ''}>
+                      {m.urgent ? '急递 · ' : ''}{kindLabel}
+                    </span>
+                    <span className="font-mono tabular-nums">第 {m.turn} 季</span>
                   </div>
-                  <h3 className="font-serif text-xl font-bold text-[var(--color-ink)]">
-                    {selectedMemorial.title}
-                  </h3>
-                </div>
+                  <div className="font-serif font-semibold text-sm text-[var(--color-ink)] mb-1">
+                    {m.title}
+                  </div>
+                  <div className="text-xs text-[var(--color-ink-soft)]">
+                    {displayOfficeText(state, m.senderOffice)}{!isRedundantSenderName(state, m.senderName, m.senderOffice, m.senderId) && <> <PersonNameLink state={state} name={m.senderName} preferredId={m.senderId} kind="official" inspectors={inspectors} /></>} · {m.groupAttitude ? '朝臣群体' : FACTION_META[m.senderFaction].name}
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
 
-                <FoldableBody text={selectedMemorial.body} />
+      {/* 右侧：奏章御览与朱批独立滚动案台 */}
+      <div className="lg:col-span-7 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.16)] flex flex-col lg:h-full lg:min-h-0">
+        {selectedMemorial ? (
+          <div
+            ref={readingScrollRef}
+            className="p-6 md:p-7 space-y-5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto overscroll-contain"
+          >
+            <div className="pb-4 border-b border-[rgba(31,28,24,0.12)] space-y-3">
+              <div>
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)] mb-1">
+                  <span className={selectedMemorial.urgent ? 'text-[var(--color-cinnabar)] font-semibold' : ''}>
+                    {selectedMemorial.urgent ? '急递 · ' : ''}{getMemorialKindLabel(selectedMemorial.kind)}
+                  </span>
+                  <span className="font-mono tabular-nums">第 {selectedMemorial.turn} 季</span>
+                </div>
+                <h3 className="font-serif text-xl font-bold text-[var(--color-ink)]">
+                  {selectedMemorial.title}
+                </h3>
+              </div>
+              <MemorialSenderCard
+                state={state}
+                memorial={selectedMemorial}
+                inspectors={inspectors}
+                onInspectOffice={onInspectOffice}
+              />
+            </div>
+
+            <FoldableBody text={selectedMemorial.body} />
 
                 {/* 枢密院录案：战后裁定折附议，裁定权仍在宣政殿 */}
                 {selectedMemorial.shumiDossierNote && (
@@ -426,23 +703,32 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                         : selectedMemorial.kind === 'courtier_appraisal' ? '近臣考课名单 · 殿前司/皇城司/宗正/内侍'
                         : '优叙名单 · 有阙可迁者'}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
-                      {selectedMemorial.appraisalEntries.map((e) => (
-                        <div key={e.officialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)]">
-                          <div className="flex items-center justify-between gap-2">
-                            <strong className="text-[var(--color-ink)]">
-                              <PersonNameLink state={state} name={e.name} preferredId={e.officialId} kind="official" inspectors={inspectors} />
-                            </strong>
-                            <span className={e.grade === '下下' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}>{e.grade} · {e.score}分</span>
-                          </div>
-                          <div className="text-[11px] text-[var(--color-ink-muted)]">
-                            {e.officeLabel}
-                            {e.vacancyOfficeId ? ` → 拟补 ${displayOfficeText(state, e.vacancyOfficeId)}` : ''}
-                            {e.warExempt ? ' · 战地暂缓议处' : ''}
-                            {e.guardExempt ? ' · 宗室世掌禁军免议' : ''}
-                          </div>
-                        </div>
-                      ))}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {selectedMemorial.appraisalEntries.map((e) => {
+                        const off = state.officials[e.officialId];
+                        return (
+                          <PersonCard
+                            key={e.officialId}
+                            layout="row"
+                            compact
+                            tone="default"
+                            portraitSrc={getOfficialDossierPortrait(off ?? { officeLabel: e.officeLabel })}
+                            portraitAlt={e.name}
+                            name={<PersonNameLink state={state} name={e.name} preferredId={e.officialId} kind="official" inspectors={inspectors} />}
+                            role={e.officeLabel}
+                            status={
+                              <span className={`font-medium ${e.grade === '下下' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
+                                {e.grade} · {e.score}分
+                              </span>
+                            }
+                            meta={[
+                              e.vacancyOfficeId ? `拟补 ${displayOfficeText(state, e.vacancyOfficeId)}` : '',
+                              e.warExempt ? '战地暂缓议处' : '',
+                              e.guardExempt ? '宗室世掌禁军免议' : '',
+                            ].filter(Boolean).join(' · ') || undefined}
+                          />
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -501,7 +787,10 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                                     </div>
                                     <button
                                       type="button"
-                                      onClick={() => setExpandedRotationPlans((prev) => ({ ...prev, [expandKey]: !prev[expandKey] }))}
+                                      onClick={() => {
+                                        playSound('wood');
+                                        setExpandedRotationPlans((prev) => ({ ...prev, [expandKey]: !prev[expandKey] }));
+                                      }}
                                       className="shrink-0 text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] underline whitespace-nowrap"
                                     >
                                       {open ? '收起详情' : `阅详情（${g.moves.length}）`}
@@ -637,17 +926,22 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                           <div className="text-[var(--color-ink-muted)]">（三省暂无合例人选，可于卷宗自择）</div>
                         ) : list.map((n) => {
                           const already = !selectedMemorial.choices.some((c) => c.id === `${prefix}${n.candidateId}`);
+                          const off = state.officials[n.candidateId];
                           return (
-                            <div key={n.candidateId} className={`p-2.5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] space-y-1 ${already ? 'opacity-50' : ''}`}>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-medium text-[var(--color-ink)]">
-                                  <PersonNameLink state={state} name={n.candidateName} preferredId={n.candidateId} kind="official" inspectors={inspectors} />
-                                  （{FACTION_META[n.candidateFaction].name}）
-                                </span>
-                                <span className="text-[var(--color-ink-muted)]">{already ? '已授' : `荐自${n.nominatorName}`}</span>
-                              </div>
-                              <div className="text-[var(--color-ink-soft)] leading-relaxed">{n.note}</div>
-                            </div>
+                            <PersonCard
+                              key={n.candidateId}
+                              layout="row"
+                              compact
+                              tone={already ? 'muted' : 'default'}
+                              portraitSrc={getOfficialDossierPortrait(off ?? {})}
+                              portraitAlt={n.candidateName}
+                              portraitMuted={already}
+                              name={<PersonNameLink state={state} name={n.candidateName} preferredId={n.candidateId} kind="official" inspectors={inspectors} />}
+                              role={FACTION_META[n.candidateFaction].name}
+                              status={<span className="text-[var(--color-ink-muted)]">{already ? '已授' : `荐自${n.nominatorName}`}</span>}
+                              details={n.note}
+                              className={already ? 'opacity-65' : ''}
+                            />
                           );
                         })}
                       </div>
@@ -669,19 +963,20 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                       <div className="text-[var(--color-ink-muted)] leading-relaxed">
                         宗正寺卿遍择世家良女，各派系具名以闻。钦点其一或令再选，于宗正寺卿并诸候选皆无罚；唯纳妃既成，其家族派系好感乃涨，来年或有子嗣入玉牒。
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         {selectedMemorial.marriageLadyCandidates.map((c, i) => (
-                          <div key={c.id} className="p-2.5 border border-[rgba(31,28,24,0.12)] bg-[var(--color-paper-bright)] flex flex-wrap items-baseline justify-between gap-2">
-                            <div className="text-[var(--color-ink)]">
-                              <span className="font-mono text-[var(--color-ink-muted)] mr-1.5">{i + 1}.</span>
-                              <strong>{c.name}</strong>
-                              <span className="mx-1.5 text-[var(--color-ink-muted)]">·</span>
-                              <span>{FACTION_META[c.faction].name}</span>
-                              <span className="mx-1.5 text-[var(--color-ink-muted)]">·</span>
-                              <span>{c.age}岁</span>
-                            </div>
-                            <div className="text-[11px] text-[var(--color-ink-soft)]">{c.familyNote}</div>
-                          </div>
+                          <PersonCard
+                            key={c.id}
+                            layout="row"
+                            compact
+                            tone="default"
+                            portraitSrc={fallbackPortrait(CONSORT_PORTRAITS['贵妃'], c.id)}
+                            portraitAlt={c.name}
+                            name={`${i + 1}. ${c.name}`}
+                            role={FACTION_META[c.faction].name}
+                            meta={`${c.age}岁`}
+                            details={c.familyNote}
+                          />
                         ))}
                       </div>
                     </div>
@@ -694,21 +989,24 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                       <div className="text-[var(--color-ink-muted)] leading-relaxed">
                         宗正寺卿遍择天下适龄良士，各派系具名以闻。钦点其一、令再选或另行指定，于宗正寺卿并诸候选皆无罚；唯赐婚既成，其家族忠诚与派系好感乃涨。
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         {selectedMemorial.marriageCandidates.map((c, i) => (
-                          <div key={c.officialId} className="p-2.5 border border-[rgba(31,28,24,0.12)] bg-[var(--color-paper-bright)] flex flex-wrap items-baseline justify-between gap-2">
-                            <div className="text-[var(--color-ink)]">
-                              <span className="font-mono text-[var(--color-ink-muted)] mr-1.5">{i + 1}.</span>
-                              <strong><PersonNameLink state={state} name={c.name} preferredId={c.officialId} kind="official" inspectors={inspectors} /></strong>
-                              <span className="mx-1.5 text-[var(--color-ink-muted)]">·</span>
-                              <span>{FACTION_META[c.faction].name}</span>
-                              <span className="mx-1.5 text-[var(--color-ink-muted)]">·</span>
-                              <span>{c.age}岁</span>
-                              <span className="mx-1.5 text-[var(--color-ink-muted)]">·</span>
-                              <span>{c.officeLabel}</span>
-                            </div>
-                            <div className="text-[11px] text-[var(--color-ink-soft)]">{c.familyNote}</div>
-                          </div>
+                          <PersonCard
+                            key={c.officialId}
+                            layout="row"
+                            compact
+                            tone="default"
+                            portraitSrc={getOfficialDossierPortrait(state.officials[c.officialId] ?? { officeLabel: c.officeLabel })}
+                            portraitAlt={c.name}
+                            name={(
+                              <>
+                                {i + 1}. <PersonNameLink state={state} name={c.name} preferredId={c.officialId} kind="official" inspectors={inspectors} />
+                              </>
+                            )}
+                            role={c.officeLabel}
+                            meta={`${FACTION_META[c.faction].name} · ${c.age}岁`}
+                            details={c.familyNote}
+                          />
                         ))}
                       </div>
                       {/* 指定通道：独立于名单，从全部适龄未婚官员中钦点 */}
@@ -804,7 +1102,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                         {groups.map((g, gi) => (
                           <div key={`${selectedMemorial.id}-${g.rank}`} className="border border-[rgba(31,28,24,0.15)] p-2.5 bg-[var(--color-paper)]">
                             <div className="text-xs font-serif font-bold text-[var(--color-ink)] mb-2">{g.title} · 择一</div>
-                            <div className="space-y-1.5">
+                            <div className="space-y-2">
                               {g.candidates.map((c, ci) => {
                                 const active = picks[gi] === ci;
                                 const sameFactionAsEmpress = g.rank !== '皇后' && (() => {
@@ -812,24 +1110,36 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                                   const empPick = picks[groups.indexOf(empGroup!)];
                                   return empGroup?.candidates[empPick]?.familyFaction === c.familyFaction;
                                 })();
+                                const pickCandidate = () => setConsortPicks({
+                                  ...consortPicks,
+                                  [selectedMemorial.id]: groups.map((_, i) => i === gi ? ci : (picks[i] ?? 0)),
+                                });
                                 return (
-                                  <button
+                                  <PersonCard
                                     key={c.id}
-                                    type="button"
-                                    onClick={() => setConsortPicks({
-                                      ...consortPicks,
-                                      [selectedMemorial.id]: groups.map((_, i) => i === gi ? ci : (picks[i] ?? 0)),
-                                    })}
-                                    className={`w-full text-left p-2.5 border transition-colors ${active
-                                      ? 'border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)]'
-                                      : 'border-[rgba(31,28,24,0.15)] hover:border-[var(--color-cinnabar)]'}`}
-                                  >
-                                    <div className="text-sm font-medium text-[var(--color-ink)]">
-                                      {c.name} · {FACTION_META[c.familyFaction].name}
-                                      {sameFactionAsEmpress && <span className="ml-2 text-[11px] text-[var(--color-cinnabar)]">与皇后同族，后族势力更集中</span>}
-                                    </div>
-                                    <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">{c.familyNote} · {c.trait} · {getQualitativeLooks(c.talent)} · 年 {c.age} 岁</div>
-                                  </button>
+                                    layout="row"
+                                    compact
+                                    tone="default"
+                                    selected={active}
+                                    onClick={pickCandidate}
+                                    portraitSrc={fallbackPortrait(CONSORT_PORTRAITS[g.rank] ?? CONSORT_PORTRAITS['贵妃'], c.id)}
+                                    portraitAlt={c.name}
+                                    name={c.name}
+                                    role={FACTION_META[c.familyFaction].name}
+                                    status={sameFactionAsEmpress ? (
+                                      <span className="text-[var(--color-cinnabar)]">与皇后同族，后族势力更集中</span>
+                                    ) : undefined}
+                                    meta={`${c.familyNote} · ${c.trait} · ${getQualitativeLooks(c.talent)} · 年 ${c.age} 岁`}
+                                    actions={(
+                                      <button
+                                        type="button"
+                                        onClick={pickCandidate}
+                                        className={`btn-base btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                                      >
+                                        {active ? '已择' : '选定'}
+                                      </button>
+                                    )}
+                                  />
                                 );
                               })}
                             </div>
@@ -882,7 +1192,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="p-10 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] text-center text-sm text-[var(--color-ink-muted)]">
+              <div className="p-10 flex-1 flex items-center justify-center text-center text-sm text-[var(--color-ink-muted)]">
                 请于左侧择一奏章御览。
               </div>
             )}

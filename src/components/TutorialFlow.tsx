@@ -28,6 +28,7 @@ import {
 } from '../core/data/tutorialText';
 import { GameState, HallId } from '../core/types/game';
 import { HALL_META } from '../core/data/staticData';
+import { playSound } from '../core/utils/sound';
 
 interface TutorialFlowProps {
   state: GameState;
@@ -241,6 +242,7 @@ export const LegacyLetterModal: React.FC<{
   const allRead = LETTER_SECTIONS.every((s) => readIds.includes(s.id));
 
   const selectSection = (id: string) => {
+    if (activeId !== id) playSound('page');
     setActiveId(id);
     if (!readIds.includes(id)) onReadSection(id);
   };
@@ -251,13 +253,15 @@ export const LegacyLetterModal: React.FC<{
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
+      transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
       role="dialog"
       aria-modal="true"
       aria-label="先帝遗命"
     >
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{ opacity: 0, y: 16, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-4xl max-h-[88vh] flex flex-col bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.25)] shadow-2xl"
       >
         <div className="px-7 pt-6 pb-4 border-b border-[rgba(31,28,24,0.12)] flex items-start justify-between gap-4">
@@ -279,14 +283,22 @@ export const LegacyLetterModal: React.FC<{
             <div className="px-3 pb-2 flex flex-col gap-1 border-b border-[rgba(31,28,24,0.12)] mb-2">
               <button
                 type="button"
-                onClick={() => { setSource('letter'); setActiveId(LETTER_SECTIONS[0].id); }}
+                onClick={() => {
+                  if (source !== 'letter') playSound('page');
+                  setSource('letter');
+                  setActiveId(LETTER_SECTIONS[0].id);
+                }}
                 className={`text-left px-2 py-1.5 text-xs font-serif transition-colors ${source === 'letter' ? 'text-[var(--color-cinnabar)] font-bold' : 'text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]'}`}
               >
                 先帝遗笔 · 治国八条
               </button>
               <button
                 type="button"
-                onClick={() => { setSource('archive'); setActiveId(GOVERNANCE_ARCHIVE_SECTIONS[0].id); }}
+                onClick={() => {
+                  if (source !== 'archive') playSound('page');
+                  setSource('archive');
+                  setActiveId(GOVERNANCE_ARCHIVE_SECTIONS[0].id);
+                }}
                 className={`text-left px-2 py-1.5 text-xs font-serif transition-colors ${source === 'archive' ? 'text-[var(--color-cinnabar)] font-bold' : 'text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]'}`}
               >
                 御案旧档 · 治国要略
@@ -299,8 +311,12 @@ export const LegacyLetterModal: React.FC<{
                   key={s.id}
                   type="button"
                   onClick={() => {
-                    if (source === 'archive') setActiveId(s.id);
-                    else selectSection(s.id);
+                    if (source === 'archive') {
+                      if (activeId !== s.id) playSound('page');
+                      setActiveId(s.id);
+                    } else {
+                      selectSection(s.id);
+                    }
                   }}
                   className={`w-full text-left px-4 py-2.5 text-xs font-serif transition-colors ${
                     activeId === s.id

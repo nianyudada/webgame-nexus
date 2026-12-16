@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, RotateCcw } from 'lucide-react';
 import { LEGACY_SCORE_META } from '../core/engine/emperorChronicle';
 import { GameState } from '../core/types/game';
+import { playSound } from '../core/utils/sound';
 
 interface EndgameModalProps {
   state: GameState;
@@ -15,12 +16,22 @@ export const EndgameModal: React.FC<EndgameModalProps> = ({ state, onRestart, on
   const res = state.endgame;
   if (!res) return null;
 
+  const goStep = (nextStep: 1 | 2 | 3) => {
+    if (nextStep === step) return;
+    if (nextStep === 2) playSound('drum');
+    else if (nextStep === 3) playSound('chime');
+    else playSound('page');
+    setStep(nextStep);
+  };
+
   const handleRestart = () => {
+    playSound('page');
     onRecordAnnals?.(recordAnnals);
     onRestart();
   };
 
   const exportChronicleText = () => {
+    playSound('brush');
     const lines = [
       `《${state.emperor.dynastyName}国史 · ${res.fullTitle}本纪》`,
       `==========================================`,
@@ -83,7 +94,7 @@ export const EndgameModal: React.FC<EndgameModalProps> = ({ state, onRestart, on
             <button
               key={s}
               type="button"
-              onClick={() => setStep(s)}
+              onClick={() => goStep(s)}
               className={`px-3.5 py-1.5 font-medium transition-colors ${
                 step === s
                   ? 'bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)]'
@@ -109,7 +120,7 @@ export const EndgameModal: React.FC<EndgameModalProps> = ({ state, onRestart, on
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setStep(2)}
+                onClick={() => goStep(2)}
                 className="px-5 py-2 bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)] text-xs font-medium"
               >
                 启封七维终局核分
@@ -193,7 +204,7 @@ export const EndgameModal: React.FC<EndgameModalProps> = ({ state, onRestart, on
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setStep(3)}
+                onClick={() => goStep(3)}
                 className="px-5 py-2 bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)] text-xs font-medium"
               >
                 恭览《国史本纪》定论

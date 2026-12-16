@@ -1,9 +1,14 @@
 import React from 'react';
-import { GameState } from '../../../core/types/game';
+import { CentralOfficeId, GameState, Official } from '../../../core/types/game';
+import { FACTION_META } from '../../../core/data/staticData';
+import { getOfficePortrait, getOfficialDossierPortrait } from '../../../core/data/portraits';
 import { getDossierStatus } from '../../../core/engine/dossierView';
 import { getDossierCorroborationLabelFor } from '../../../core/engine/evidenceIntegrity';
 import { memorialIntelLine } from '../../../core/engine/imperialIntelligence';
+import { displayOfficialLabel } from '../../../core/engine/officeLabel';
+import { resolvePersonRef } from '../../../core/engine/personArchiveRef';
 import { PersonNameLink } from '../../PersonNameLink';
+import { PersonCard, PresidingOfficeCard } from '../../PersonCard';
 import { HallSection } from '../../HallSection';
 
 const IMPEACH_STANCE_LABEL: Record<string, string> = {
@@ -15,56 +20,184 @@ const IMPEACH_STANCE_LABEL: Record<string, string> = {
 interface ImpeachmentDocketProps {
   state: GameState;
   onResolveVerdict: (caseId: string, choiceId: string) => void;
+  onInspectOffice: (officeId: string) => void;
   onInspectOfficial: (officialId: string) => void;
+}
+
+/** 根据署名或官职尽量反查在册官员实体，用于展示立绘、派系与卷宗入口 */
+function resolveCaseOfficial(
+  state: GameState,
+  name?: string,
+  preferredId?: string,
+  fallbackOfficeId?: CentralOfficeId,
+): Official | undefined {
+  if (preferredId && state.officials[preferredId]) {
+    return state.officials[preferredId];
+  }
+  const cleanName = (name ?? '').trim();
+  if (cleanName) {
+    const ref = resolvePersonRef(state, cleanName, preferredId, 'official');
+    if (ref?.kind === 'official' && state.officials[ref.id]) {
+      return state.officials[ref.id];
+    }
+  }
+  if (fallbackOfficeId) {
+    const holderId = state.centralOffices[fallbackOfficeId]?.holderId;
+    if (holderId && state.officials[holderId]) {
+      const holder = state.officials[holderId];
+      if (!cleanName || cleanName.includes(holder.name)) {
+        return holder;
+      }
+    }
+  }
+  return undefined;
+}
+
+function buildOfficialMeta(state: GameState, off?: Official): string | undefined {
+  if (!off) return undefined;
+  const parts = [
+    FACTION_META[off.faction].name,
+    `${off.age}岁`,
+    off.status === 'active'
+      ? `任 ${off.tenureSeasons} 季`
+      : off.status === 'dead'
+      ? '已故'
+      : displayOfficialLabel(state, off),
+  ];
+  return parts.filter(Boolean).join(' · ');
 }
 
 export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
   state,
   onResolveVerdict,
+  onInspectOffice,
   onInspectOfficial,
 }) => {
   const cases = (state.impeachments ?? []).slice().reverse();
   const inProgress = cases.filter((c) => c.status === 'in_progress');
   const reported = cases.filter((c) => c.status === 'reported');
   const closed = cases.filter((c) => c.status === 'closed');
+  const inspectors = { onInspectOfficial };
 
   const stanceText = (stance: string) => (
-    <span className={`text-[11px] font-medium ${
+    <span className={`text-xs font-medium ${
       stance === 'severe' ? 'text-[var(--color-cinnabar)]'
         : stance === 'lenient' ? 'text-[var(--color-jade)]'
         : 'text-[var(--color-ink-muted)]'
-    }`}>· {IMPEACH_STANCE_LABEL[stance] ?? '平议'}</span>
+    }`}>{IMPEACH_STANCE_LABEL[stance] ?? '据律平议'}</span>
   );
 
   const renderCase = (c: (typeof cases)[number]) => {
-    const target = state.officials[c.targetOfficialId];
+    const target = resolveCaseOfficial(state, c.targetName, c.targetOfficialId);
+    const accuser = resolveCaseOfficial(state, c.accuserName, c.accuserId);
+    const xingbuOff = resolveCaseOfficial(state, c.xingbuName, undefined, 'xingbu');
+    const yushiOff = resolveCaseOfficial(state, c.yushiName, undefined, 'yushi_zhongcheng');
+    const censorOff = c.jurisdiction === 'local' && c.censorName
+      ? resolveCaseOfficial(state, c.censorName, c.censorId)
+      : undefined;
+    const daliOff = c.daliName ? resolveCaseOfficial(state, c.daliName) : undefined;
+
     const resultLabel = c.result === 'substantiated' ? '查实' : c.result === 'false_charge' ? '诬告' : c.result === 'insufficient' ? '证据不足' : '在审';
     const resultTone = c.result === 'substantiated'
       ? 'text-[var(--color-cinnabar)] font-semibold'
       : c.result === 'false_charge'
       ? 'text-[var(--color-jade)] font-semibold'
       : 'text-[var(--color-ink-muted)]';
+
+    const targetMeta = [
+      buildOfficialMeta(state, target),
+      `劾以${c.crime}${c.severity ? `（罪${c.severity}）` : ''}`,
+      `第 ${c.startTurn} 季立案`,
+    ].filter(Boolean).join(' · ');
+
     return (
-      <div key={c.id} className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.14)] space-y-2.5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <button
-              type="button"
-              onClick={() => target && onInspectOfficial(target.id)}
-              className="font-serif text-sm font-bold text-[var(--color-ink)] hover:text-[var(--color-cinnabar)] underline underline-offset-2"
-            >
-              {c.targetLabel}{c.targetName}
-            </button>
-            <span className="ml-2 text-xs text-[var(--color-ink-muted)]">劾以{c.crime}{c.severity ? `（罪${c.severity}）` : ''}</span>
-          </div>
-          <span className={`text-xs ${resultTone}`}>按验结论：{resultLabel}</span>
+      <div key={c.id} className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.14)] space-y-3">
+        {/* 被劾官与弹劾人人物卡 */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
+          <PersonCard
+            layout="row"
+            tone={c.result === 'substantiated' ? 'danger' : 'paper'}
+            className="xl:col-span-7"
+            portraitSrc={getOfficialDossierPortrait(target ?? { officeLabel: c.targetLabel })}
+            portraitAlt={c.targetName}
+            portraitGrayscale={target?.status === 'dead'}
+            name={target ? (
+              <PersonNameLink
+                state={state}
+                name={c.targetName}
+                preferredId={target.id}
+                kind="official"
+                inspectors={inspectors}
+              />
+            ) : (
+              c.targetName
+            )}
+            role={`被劾官 · ${c.targetLabel}`}
+            status={<span className={resultTone}>按验结论：{resultLabel}</span>}
+            meta={targetMeta}
+            details={
+              <span>
+                <span className="text-[var(--color-ink-muted)]">外朝证据：</span>
+                {c.evidence}
+              </span>
+            }
+            actions={target ? (
+              <button
+                type="button"
+                onClick={() => onInspectOfficial(target.id)}
+                className="btn-base btn-secondary btn-sm"
+              >
+                查看卷宗
+              </button>
+            ) : undefined}
+          />
+
+          <PersonCard
+            layout="row"
+            compact
+            tone="default"
+            className="xl:col-span-5"
+            portraitSrc={accuser ? getOfficialDossierPortrait(accuser) : getOfficePortrait('yushi_zhongcheng')}
+            portraitAlt={c.accuserName}
+            portraitGrayscale={accuser?.status === 'dead'}
+            name={accuser ? (
+              <PersonNameLink
+                state={state}
+                name={c.accuserName}
+                preferredId={accuser.id}
+                kind="official"
+                inspectors={inspectors}
+              />
+            ) : (
+              c.accuserName
+            )}
+            role={accuser?.officeLabel ? `弹劾人 · ${accuser.officeLabel}` : '弹劾人'}
+            status={
+              <span className="text-[var(--color-ink-muted)]">
+                {c.source === 'manual' ? '御旨纠劾' : c.source === 'intel_transfer' ? '密档移文' : '风闻纠劾'}
+              </span>
+            }
+            meta={buildOfficialMeta(state, accuser) ?? '台谏纠劾'}
+            actions={accuser ? (
+              <button
+                type="button"
+                onClick={() => onInspectOfficial(accuser.id)}
+                className="btn-base btn-secondary btn-sm"
+              >
+                查看卷宗
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onInspectOffice('yushi_zhongcheng')}
+                className="btn-base btn-secondary btn-sm"
+              >
+                御史台
+              </button>
+            )}
+          />
         </div>
-        <div className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
-          <span className="text-[var(--color-ink-muted)]">弹劾人：</span>
-          <PersonNameLink state={state} name={c.accuserName} preferredId={c.accuserId} kind="official" inspectors={{ onInspectOfficial }} />
-          <span className="mx-2 text-[var(--color-paper-deep)]">|</span>
-          <span className="text-[var(--color-ink-muted)]">外朝证据：</span>{c.evidence}
-        </div>
+
         {(c.transferredDossiers?.length ?? 0) > 0 && (
           <div className="p-3 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] space-y-1.5 text-xs">
             <div className="font-serif text-[11px] font-semibold text-[var(--color-ink)]">
@@ -99,30 +232,127 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             </div>
           </div>
         )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <div className="p-2.5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] space-y-1">
-            <div className="flex items-center gap-1.5">
-              <span className="font-medium text-[var(--color-ink)]">刑部尚书 {c.xingbuName}</span>{stanceText(c.xingbuStance)}
-            </div>
-            <div className="text-[var(--color-ink-soft)] leading-relaxed">{c.xingbuNote}</div>
-          </div>
-          <div className="p-2.5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] space-y-1">
-            <div className="flex items-center gap-1.5">
-              <span className="font-medium text-[var(--color-ink)]">
-                御史中丞 {c.yushiName}{c.jurisdiction === 'local' && c.censorName ? `、${c.censorName}（本道监察）` : ''}
-              </span>{stanceText(c.yushiStance)}
-            </div>
-            <div className="text-[var(--color-ink-soft)] leading-relaxed">{c.yushiNote}</div>
-          </div>
+
+        {/* 三法司会审官员人物卡 */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+          <PersonCard
+            layout="card"
+            compact
+            tone="default"
+            portraitSrc={getOfficialDossierPortrait(xingbuOff ?? { officeId: 'xingbu', officeLabel: '刑部尚书' })}
+            portraitAlt={c.xingbuName}
+            portraitGrayscale={xingbuOff?.status === 'dead'}
+            name={xingbuOff ? (
+              <PersonNameLink
+                state={state}
+                name={c.xingbuName}
+                preferredId={xingbuOff.id}
+                kind="official"
+                inspectors={inspectors}
+              />
+            ) : (
+              c.xingbuName
+            )}
+            role="刑部尚书 · 主审"
+            status={stanceText(c.xingbuStance)}
+            meta={buildOfficialMeta(state, xingbuOff)}
+            details={c.xingbuNote}
+            actions={
+              <button
+                type="button"
+                onClick={() => (xingbuOff ? onInspectOfficial(xingbuOff.id) : onInspectOffice('xingbu'))}
+                className="btn-base btn-secondary btn-sm"
+              >
+                {xingbuOff ? '查看卷宗' : '刑部官职'}
+              </button>
+            }
+          />
+
+          <PersonCard
+            layout="card"
+            compact
+            tone="default"
+            portraitSrc={getOfficialDossierPortrait(yushiOff ?? { officeId: 'yushi_zhongcheng', officeLabel: '御史中丞' })}
+            portraitAlt={c.yushiName}
+            portraitGrayscale={yushiOff?.status === 'dead'}
+            name={yushiOff ? (
+              <PersonNameLink
+                state={state}
+                name={c.yushiName}
+                preferredId={yushiOff.id}
+                kind="official"
+                inspectors={inspectors}
+              />
+            ) : (
+              c.yushiName
+            )}
+            role={
+              c.jurisdiction === 'local' && c.censorName
+                ? `御史中丞 · 会同本道监察 ${c.censorName}`
+                : '御史中丞 · 纠劾'
+            }
+            status={stanceText(c.yushiStance)}
+            meta={buildOfficialMeta(state, yushiOff)}
+            details={c.yushiNote}
+            actions={
+              <>
+                <button
+                  type="button"
+                  onClick={() => (yushiOff ? onInspectOfficial(yushiOff.id) : onInspectOffice('yushi_zhongcheng'))}
+                  className="btn-base btn-secondary btn-sm"
+                >
+                  {yushiOff ? '查看卷宗' : '御史台官职'}
+                </button>
+                {censorOff && (
+                  <button
+                    type="button"
+                    onClick={() => onInspectOfficial(censorOff.id)}
+                    className="btn-base btn-secondary btn-sm"
+                  >
+                    本道监察：{censorOff.name}
+                  </button>
+                )}
+              </>
+            }
+          />
+
           {c.daliName && (
-            <div className="p-2.5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] space-y-1 sm:col-span-2">
-              <div className="flex items-center gap-1.5">
-                <span className="font-medium text-[var(--color-ink)]">大理寺复核 {c.daliName}</span>{c.daliStance && stanceText(c.daliStance)}
-              </div>
-              <div className="text-[var(--color-ink-soft)] leading-relaxed">{c.daliNote}</div>
-            </div>
+            <PersonCard
+              layout="row"
+              compact
+              tone="default"
+              className="lg:col-span-2"
+              portraitSrc={getOfficialDossierPortrait(daliOff ?? { officeLabel: '大理寺卿' })}
+              portraitAlt={c.daliName}
+              portraitGrayscale={daliOff?.status === 'dead'}
+              name={daliOff ? (
+                <PersonNameLink
+                  state={state}
+                  name={c.daliName}
+                  preferredId={daliOff.id}
+                  kind="official"
+                  inspectors={inspectors}
+                />
+              ) : (
+                c.daliName
+              )}
+              role="大理寺复核"
+              status={c.daliStance ? stanceText(c.daliStance) : undefined}
+              meta={buildOfficialMeta(state, daliOff)}
+              details={c.daliNote}
+              actions={daliOff ? (
+                <button
+                  type="button"
+                  onClick={() => onInspectOfficial(daliOff.id)}
+                  className="btn-base btn-secondary btn-sm"
+                >
+                  查看卷宗
+                </button>
+              ) : undefined}
+            />
           )}
         </div>
+
         {c.status === 'in_progress' && (
           <div className="text-xs text-[var(--color-ink-muted)]">
             三法司按验中，预计第 {c.dueTurn} 季回报。若弹章仍在宣政殿待批，请先于「面议军国」裁决付法司或留中。
@@ -186,6 +416,31 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* 三法司在任堂官人物卡 */}
+      <HallSection
+        zone="display"
+        title="三法司堂官"
+        subtitle="刑部主审、御史台纠劾，会同大理寺复核案卷；堂官操守与派系立场皆会影响按验裁断。"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <PresidingOfficeCard
+            state={state}
+            officeId="xingbu"
+            roleLabel="刑部尚书 · 主持会审"
+            primary
+            onInspectOffice={onInspectOffice}
+            inspectors={inspectors}
+          />
+          <PresidingOfficeCard
+            state={state}
+            officeId="yushi_zhongcheng"
+            roleLabel="御史中丞 · 纠劾百官"
+            onInspectOffice={onInspectOffice}
+            inspectors={inspectors}
+          />
+        </div>
+      </HallSection>
+
       {reported.length > 0 && (
         <HallSection
           zone="alert"
@@ -218,16 +473,54 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
         <HallSection
           zone="display"
           title="已结案卷宗"
-          flush
           right={<span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">共 {closed.length} 案</span>}
         >
-          <div className="divide-y divide-[rgba(31,28,24,0.08)] text-xs">
-            {closed.slice(0, 20).map((c) => (
-              <div key={c.id} className="px-4 py-2.5 flex flex-wrap justify-between gap-2 text-[var(--color-ink-soft)]">
-                <span>{c.targetName} · {c.crime} · {c.disposition ?? '—'}</span>
-                <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">第 {c.closedTurn ?? c.startTurn} 季结</span>
-              </div>
-            ))}
+          <div className="space-y-2.5">
+            {closed.slice(0, 20).map((c) => {
+              const target = resolveCaseOfficial(state, c.targetName, c.targetOfficialId);
+              return (
+                <PersonCard
+                  key={c.id}
+                  layout="row"
+                  compact
+                  tone="paper"
+                  portraitSrc={getOfficialDossierPortrait(target ?? { officeLabel: c.targetLabel })}
+                  portraitAlt={c.targetName}
+                  portraitGrayscale={target?.status === 'dead'}
+                  name={target ? (
+                    <PersonNameLink
+                      state={state}
+                      name={c.targetName}
+                      preferredId={target.id}
+                      kind="official"
+                      inspectors={inspectors}
+                    />
+                  ) : (
+                    c.targetName
+                  )}
+                  role={c.targetLabel}
+                  status={
+                    <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">
+                      第 {c.closedTurn ?? c.startTurn} 季结案
+                    </span>
+                  }
+                  meta={[
+                    `罪名：${c.crime}${c.severity ? `（罪${c.severity}）` : ''}`,
+                    `弹劾人：${c.accuserName}`,
+                    `处置：${c.disposition ?? '—'}`,
+                  ].join(' · ')}
+                  actions={target ? (
+                    <button
+                      type="button"
+                      onClick={() => onInspectOfficial(target.id)}
+                      className="btn-base btn-secondary btn-sm"
+                    >
+                      查看卷宗
+                    </button>
+                  ) : undefined}
+                />
+              );
+            })}
           </div>
         </HallSection>
       )}
