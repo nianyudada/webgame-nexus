@@ -8,6 +8,7 @@ import { GameState, MinisterShiyiEntry } from '../../core/types/game';
 import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
 import { turnActionUsed } from '../../core/engine/turnScope';
 import { DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices } from '../../core/engine/daizhiSystem';
+import { sinecureAvailability } from '../../core/engine/sinecureSystem';
 import { ECONOMY_SCALE } from '../../core/engine/economyScale';
 import { PersonNameLink } from '../PersonNameLink';
 import { HallSection } from '../HallSection';
@@ -144,10 +145,12 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
       </HallSection>
 
       {subView === 'rites' && (() => {
-        const p = state.kejuPolicy ?? { quota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
+        const p = state.kejuPolicy ?? { quota: 8 as const, enQuota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
         const records = [...(state.kejuRecords ?? [])].reverse();
-        const waiting = (state.talentPool ?? []).filter((t) => t.inHanlinWaiting);
+        const waiting = (state.talentPool ?? []).filter((t) => t.inHanlinWaiting)
+          .sort((a, b) => (a.kejuRank ?? 999) - (b.kejuRank ?? 999));
         const yinLedger = (state.yinLedger ?? []).filter((r) => r.lifetimeUsed < r.lifetimeCap);
+        const sinecure = sinecureAvailability(state);
 
         return (
           <div className="space-y-5">
@@ -193,15 +196,27 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                       <div className="text-xs font-semibold text-[var(--color-ink)]">取士国策（下一科生效）</div>
                       <div className="grid grid-cols-2 gap-2 text-[11px]">
                         <label className="flex items-center gap-1.5 text-[var(--color-ink-soft)]">
-                          名额
+                          正科
                           <select
                             value={p.quota}
-                            onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { quota: Number(e.target.value) as 3 | 4 | 6 })}
+                            onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { quota: Number(e.target.value) as 6 | 8 | 10 })}
                             className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)] px-1.5 py-0.5 text-[var(--color-ink)]"
                           >
-                            <option value={3}>3 · 从严</option>
-                            <option value={4}>4 · 旧制</option>
-                            <option value={6}>6 · 扩招</option>
+                            <option value={6}>6 · 从严</option>
+                            <option value={8}>8 · 旧制</option>
+                            <option value={10}>10 · 扩招</option>
+                          </select>
+                        </label>
+                        <label className="flex items-center gap-1.5 text-[var(--color-ink-soft)]">
+                          恩科
+                          <select
+                            value={p.enQuota ?? 4}
+                            onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { enQuota: Number(e.target.value) as 3 | 4 | 6 })}
+                            className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)] px-1.5 py-0.5 text-[var(--color-ink)]"
+                          >
+                            <option value={3}>3 · 精简</option>
+                            <option value={4}>4 · 常额</option>
+                            <option value={6}>6 · 广取</option>
                           </select>
                         </label>
                         <label className="flex items-center gap-1.5 text-[var(--color-ink-soft)]">
@@ -253,7 +268,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                               portraitAlt={t.name}
                               name={t.name}
                               role="翰林待诏"
-                              meta={`${t.source} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
+                              meta={`${t.kejuTier ? `${t.kejuTier}·第${t.kejuRank}名 · ` : ''}${t.source} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
                               actions={
                                 <>
                                   {(state.officials[t.id]?.hanlinTeachCount ?? 0) < 2 && (
@@ -281,6 +296,32 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                         </div>
                       </div>
                     )}
+
+                    <div className="pt-3 border-t border-[rgba(31,28,24,0.12)]">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="text-xs font-medium text-[var(--color-ink)]">
+                          冗员外放 · 久候无缺者赴县佐候缺
+                        </div>
+                        <div className="text-[10px] text-[var(--color-ink-muted)]">
+                          可放 {sinecure.eligible} 人 · 余额 {sinecure.capacity} 县
+                        </div>
+                      </div>
+                      <div className="text-[10px] text-[var(--color-ink-muted)] mb-2">
+                        候补逾五年无缺者（鼎甲八年）可外放；每县仅一员，系统随机分派，不支俸、不占缺。鼎甲日后可特旨起复，一生一次。
+                      </div>
+                      <button
+                        type="button"
+                        disabled={sinecure.eligible <= 0 || sinecure.capacity <= 0}
+                        onClick={() => onCultureAction('settle_sinecure')}
+                        className="btn-base btn-secondary btn-sm w-full"
+                      >
+                        {sinecure.capacity <= 0
+                          ? '各县佐贰额已满'
+                          : sinecure.eligible <= 0
+                          ? '暂无久候无缺的候补'
+                          : '办理冗员外放（每次至多四人）'}
+                      </button>
+                    </div>
                   </div>
                 </HallSection>
 
@@ -301,7 +342,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                                   {r.year}年{r.kind} · 录{r.quota}人 · {r.commonerRatio >= 0.6 ? '寒门居多' : r.commonerRatio <= 0.2 ? '世胄为主' : '寒门与世胄相参'}
                                 </div>
                                 <div>{r.factionSummary} · {r.moodNote}</div>
-                                <div className="text-[10px] text-[var(--color-ink-muted)]">登第：{r.admitted.map((a) => a.name).join('、')}</div>
+                                <div className="text-[10px] text-[var(--color-ink-muted)]">登第：{r.admitted.map((a) => a.rank && a.tier ? `${a.tier}·${a.name}` : a.name).join('、')}</div>
                               </div>
                             ))}
                           </div>
@@ -671,7 +712,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                       </span>
                     }
                     meta={`${FACTION_META[off.faction]?.name ?? '该派'} · 原任 ${formerLabel} · 第${off.displacedTurn}季入录`}
-                    details={`吏治 ${getQualitativeStat(off.admin, off.intelLevel)} · 兵略 ${getQualitativeStat(off.military, off.intelLevel)} · 声望 ${getQualitativeStat(off.prestige, off.intelLevel)} · 忠诚 ${getQualitativeLoyalty(off.loyalty, off.intelLevel)}`}
+                    details={`治才 ${getQualitativeStat(off.admin, off.intelLevel)} · 兵略 ${getQualitativeStat(off.military, off.intelLevel)} · 声望 ${getQualitativeStat(off.prestige, off.intelLevel)} · 忠诚 ${getQualitativeLoyalty(off.loyalty, off.intelLevel)}`}
                     actionsClassName="sm:max-w-[380px]"
                     actions={
                       <>

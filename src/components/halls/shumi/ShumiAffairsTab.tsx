@@ -7,6 +7,7 @@ import { getRebellionHotspot, getRebellionTier, hasPendingRebellionCrisis, REBEL
 import { ECONOMY_SCALE, formatSilver } from '../../../core/engine/economyScale';
 import { localGrainBurden } from '../../../core/engine/supplyTransfer';
 import { tuntianDeployVetoAssessment } from '../../../core/engine/powerSystem';
+import { rankMeritCandidates } from '../../../core/engine/meritRanking';
 import { turnActionUsed } from '../../../core/engine/turnScope';
 import { supervisorProfile } from '../../../core/engine/supervisorEffect';
 import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
@@ -51,6 +52,19 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
 
   const guardTroops = state.imperialGuard?.troops ?? GUARD_INITIAL_TROOPS;
   const guardMorale = state.imperialGuard?.morale ?? 74;
+
+  // v2.5：三军战功候补滚动功绩榜——只列在册未授实职者，档位按当前候补动态重排
+  const meritCandidates = (state.talentPool ?? []).filter(
+    (t) => (t.source === '三军战功' || t.militaryReserve) && state.officials[t.id]?.status === 'reserve'
+  ).map((t) => ({
+    id: t.id,
+    name: t.name,
+    military: state.officials[t.id]?.military ?? 50,
+    meritScore: t.meritScore,
+    origin: t.militaryReserve ? '荫补' : '战功',
+  }));
+  const meritOriginById = new Map(meritCandidates.map((c) => [c.id, c.origin]));
+  const meritRanked = rankMeritCandidates(meritCandidates);
 
   const rebellionTier = getRebellionTier(state);
   const rebellionSpot = getRebellionHotspot(state);
@@ -485,6 +499,30 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
               <div key={i} className="flex gap-2.5 text-xs py-2">
                 <span className="text-[var(--color-ink-muted)] font-mono tabular-nums shrink-0">{e.season}</span>
                 <span className="text-[var(--color-ink-soft)] leading-relaxed">{e.summary}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </HallSection>
+
+      {/* 七、展示区：积功候补录（三军战功滚动功绩榜） */}
+      <HallSection
+        zone="display"
+        title="积功候补录 · 行伍登名"
+        subtitle="行伍积功擢为候补武官者，按功绩滚动分等；档位仅供简授参考，不预名次"
+        right={<span className="text-xs text-[var(--color-ink-soft)]">在册候补 {meritRanked.length} 人</span>}
+      >
+        {meritRanked.length === 0 ? (
+          <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
+            尚无积功候补武官。边镇士卒积有战功者，将逐季擢入此录，听候简授。
+          </p>
+        ) : (
+          <div className="divide-y divide-[rgba(31,28,24,0.08)] max-h-40 overflow-y-auto pr-1">
+            {meritRanked.map((m) => (
+              <div key={m.id} className="flex gap-2.5 text-xs py-2 items-baseline">
+                <span className="shrink-0 font-medium text-[var(--color-cinnabar)]">{m.tier}</span>
+                <PersonNameLink state={state} name={m.name} preferredId={m.id} kind="official" inspectors={inspectors} />
+                <span className="text-[var(--color-ink-muted)]">{meritOriginById.get(m.id) === '荫补' ? '荫补武备候补' : '候补武官'}</span>
               </div>
             ))}
           </div>

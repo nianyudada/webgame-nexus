@@ -117,7 +117,7 @@ export function buildMinisterDossier(
   const notableDeeds: string[] = off.presetDeeds ? [...off.presetDeeds] : [];
   if (!off.presetDeeds) {
   if (off.tenureSeasons >= 20) notableDeeds.push(`任职${Math.floor(off.tenureSeasons / 4)}载，久历事任`);
-  if (off.admin >= 75) notableDeeds.push('吏治精明，考课屡列上等');
+  if (off.admin >= 75) notableDeeds.push('治才精明，考课屡列上等');
   if (off.military >= 75) notableDeeds.push('熟谙兵略，边备修明');
   if (off.prestige >= 75) notableDeeds.push('声望卓著，朝野推重');
   if (off.loyalty >= 80) notableDeeds.push('忠忱事主，始终不渝');

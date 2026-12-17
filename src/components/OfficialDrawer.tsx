@@ -568,7 +568,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
 
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="p-3.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                  <div className="text-xs text-[var(--color-ink-muted)]">吏治</div>
+                  <div className="text-xs text-[var(--color-ink-muted)]">治才</div>
                   <div className="font-mono tabular-nums font-semibold text-[var(--color-ink)] mt-1">
                     {getQualitativeStat(targetOfficial.admin, targetOfficial.intelLevel)}
                   </div>
@@ -690,7 +690,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                             </span>
                           </div>
                           <div className="text-xs text-[var(--color-ink-soft)] mt-1 font-mono tabular-nums">
-                            吏治 {getQualitativeStat(cand.admin, cand.intelLevel)} · 兵略 {getQualitativeStat(cand.military, cand.intelLevel)} · 声望 {getQualitativeStat(cand.prestige, cand.intelLevel)}
+                            治才 {getQualitativeStat(cand.admin, cand.intelLevel)} · 兵略 {getQualitativeStat(cand.military, cand.intelLevel)} · 声望 {getQualitativeStat(cand.prestige, cand.intelLevel)}
                           </div>
                           {yinCeiling ? (
                             <div className="text-xs text-[var(--color-ochre)] mt-1">

@@ -183,6 +183,7 @@ import {
   applyPostWarSettlement,
   resolveVictorySpoils,
 } from './warfare';
+import { rankKejuAdmitted } from './kejuRanking';
 import { commanderDeathRisk, deathCauseNote } from './commanderDeath';
 import {
   advanceHarem,
@@ -273,7 +274,7 @@ import {
 import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi } from './ministerShiyi';
 import { isSanshiEligible, eligibleSanshiTitle, vacantSanshiTitle, vacantSanshiTitles, buildSanshiMemorial, promoteToSanshi, restoreSanshi, sanshiRestoreOptions, returnElderToSanshi, settleSanshiSalaries, isNationalCrisis, SANSHI_QUARTERLY_SALARY } from './sanshiSystem';
 import { evaluateRetirement, buildRetirementMemorial, isStationInWar } from './retirementRules';
-import { calculateOfficialSalaries, calculateRetirementPensions, freezeRetirementHalfSalary } from './salarySystem';
+import { calculateOfficialSalaries, calculateRetirementPensions, calculateReserveStipends, freezeRetirementHalfSalary } from './salarySystem';
 import { buildRotationMemorial, resolveRotation, type RotationDueEntry, type RotationAppointProbe } from './rotationSystem';
 import {
   isDaizhi, daizhiList, getOfficeWeight, markDaizhi, clearDaizhi,
@@ -294,6 +295,8 @@ import {
   yinNeedsActing,
   recruitMeritSoldier,
 } from './yinSystem';
+import { generateYinMilitaryFallback, createFallbackMilitaryOfficial } from './militaryReserveFallback';
+import { settleSinecureAssignees, generateSinecureRecallMemorial, sinecureAvailability } from './sinecureSystem';
 import {
   buildWarCouncil,
   buildImperialGuardCouncil,
@@ -1630,6 +1633,13 @@ export function punishOfficial(
       clearSlot();
       off.status = 'dead';
       off.officeLabel = '赐死';
+      if (off.sinecureCountyId) {
+        const sinecureCounty = state.counties[off.sinecureCountyId];
+        if (sinecureCounty?.sinecureAssignees) {
+          sinecureCounty.sinecureAssignees = sinecureCounty.sinecureAssignees.filter((a) => a.id !== off.id);
+        }
+        delete off.sinecureCountyId;
+      }
       // 三公被赐死：销册腾衔
       if (wasSanshi && state.sanshi?.length) {
         state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
@@ -1660,6 +1670,13 @@ export function punishOfficial(
       clearSlot();
       off.status = 'dead';
       off.officeLabel = '株连伏诛';
+      if (off.sinecureCountyId) {
+        const sinecureCounty = state.counties[off.sinecureCountyId];
+        if (sinecureCounty?.sinecureAssignees) {
+          sinecureCounty.sinecureAssignees = sinecureCounty.sinecureAssignees.filter((a) => a.id !== off.id);
+        }
+        delete off.sinecureCountyId;
+      }
       // 三公伏诛：销册腾衔
       if (wasSanshi && state.sanshi?.length) {
         state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
@@ -2230,7 +2247,7 @@ export function summonOfficial(prevState: GameState, officialId: string, questio
   // 对答全文玩家已在召见面谈中读过，风闻只记摘要，避免同一段文字重复堆叠。
   addRumor(state, '宦官密报', `紫宸殿召见${off.name}（${off.officeLabel}）：问以${dialogue.map((d) => d.questionLabel).join('、')}，对答详见紫宸殿召见实录。`, off.faction);
   addChronicle(state, '密奏', `于紫宸殿召见${off.name}，问以${dialogue.map((d) => d.questionLabel).join('、')}，加意安抚。`);
-  const rangeLine = `（已召${count}次 · 吏治${getStatRange(off.admin, count)} 兵略${getStatRange(off.military, count)} 声望${getStatRange(off.prestige, count)} 野心${getStatRange(off.ambition, count)} · ${getFactionHint(off, count, stanceHistory)}）`;
+  const rangeLine = `（已召${count}次 · 治才${getStatRange(off.admin, count)} 兵略${getStatRange(off.military, count)} 声望${getStatRange(off.prestige, count)} 野心${getStatRange(off.ambition, count)} · ${getFactionHint(off, count, stanceHistory)}）`;
   state.toastMessage = `召见${off.name}完成。${rangeLine}\n对话已记入密折——可在紫宸殿「单独召见朝臣」页左侧查阅召回实录。`;
   return state;
 }
@@ -4437,8 +4454,89 @@ function resolveMemorialCore(
       mem.resolved = true;
       mem.resolutionNote = '朱批"知道了"，抗旨疏留中。';
     }
+  } else if (mem.kind === 'sinecure_recall') {
+    // v2.5 鼎甲外放特旨起复：回候选池而非直接授官，一生一次；驳回即终老县佐
+    const candidates = mem.sinecureRecallCandidates ?? [];
+    if (choiceId.startsWith('recall:')) {
+      const targetId = choiceId.slice('recall:'.length);
+      const off = state.officials[targetId];
+      if (!off || off.status !== 'sinecure' || off.kejuTier !== '一甲' || off.sinecureRecallUsed) {
+        mem.resolved = true;
+        mem.resolutionNote = '此员已不在外放名册，起复之议作罢。';
+        state.toastMessage = mem.resolutionNote;
+      } else if (!paySilver(state, 400 * ECONOMY_SCALE, '特旨起复鼎甲')) {
+        return state;
+      } else {
+        off.status = 'reserve';
+        off.sinecureRecallUsed = true;
+        off.officeLabel = '候选待缺';
+        off.hanlinWaiting = false;
+        delete off.sinecureCountyId;
+        Object.values(state.counties).forEach((c) => {
+          if (c.sinecureAssignees) c.sinecureAssignees = c.sinecureAssignees.filter((a) => a.id !== targetId);
+        });
+        if (!state.talentPool) state.talentPool = [];
+        state.talentPool.push({
+          id: off.id, name: off.name, faction: off.faction, source: '科举进士',
+          inHanlinWaiting: false, kejuTier: off.kejuTier, entryYear: state.year,
+          personality: off.personality, familyNote: off.familyNote,
+        });
+        state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 3, 0, 100);
+        mem.resolved = true;
+        mem.resolutionNote = `朱批"准"：特旨起复${off.name}，发回候选池听铨，一生只此一次。`;
+        addChronicle(state, '人事', `帝念鼎甲久沉，特旨起复${off.name}还朝候铨，清流称善。`);
+        state.toastMessage = `已起复${off.name}回候选池，须另简实职。`;
+      }
+    } else if (choiceId === 'no') {
+      candidates.forEach((p) => {
+        const off = state.officials[p.id];
+        if (off?.status === 'sinecure') off.sinecureRecallUsed = true;
+      });
+      mem.resolved = true;
+      mem.resolutionNote = '朱批"仍留外县"：所议诸员终老县佐，此后不复起复。';
+      addChronicle(state, '人事', `鼎甲起复之议作罢，外放诸员仍留县佐。`);
+      state.toastMessage = mem.resolutionNote;
+    }
+  } else if (mem.kind === 'yin_military_fallback' && mem.yinCandidate && mem.yinPatronId) {
+    // v2.5 武备缺员恩荫兜底：准奏按台账扣名额，造武官入候补池；派生 RNG 零主漂移
+    const patron = state.officials[mem.yinPatronId];
+    const cand = mem.yinCandidate;
+    if (choiceId === 'approve') {
+      const ledger = state.yinLedger?.find((r) => r.officialId === mem.yinPatronId);
+      if (ledger) { ledger.usedThisYear += 1; ledger.lifetimeUsed += 1; }
+      const { rng: fallbackRng, meritScore } = createFallbackMilitaryOfficial(state, cand);
+      const id = cand.id;
+      const yinOff = createOfficial(fallbackRng, id, cand.faction, collectUsedNames(state), state.emperor.surname, {
+        overrideName: cand.name,
+        entryPath: '荫补',
+        age: cand.age,
+        minAdmin: cand.admin,
+        minMilitary: cand.military,
+      });
+      attachToPatronFamily(state, yinOff, mem.yinPatronId, mem.yinFamilyNote);
+      yinOff.officeLabel = '恩荫入伍·候补武官';
+      state.officials[id] = yinOff;
+      if (!state.talentPool) state.talentPool = [];
+      state.talentPool.push({
+        id, name: cand.name, faction: cand.faction, source: '恩荫子弟', inHanlinWaiting: false,
+        patronOfficialId: mem.yinPatronId, familyNote: mem.yinFamilyNote,
+        personality: yinOff.personality, entryYear: state.year,
+        militaryReserve: true, meritScore,
+      });
+      state.factions[patron?.faction ?? cand.faction].favor = clamp(state.factions[patron?.faction ?? cand.faction].favor + 3, 0, 100);
+      mem.resolved = true;
+      mem.resolutionNote = `朱批"准"：${cand.name}以恩荫入籍军伍，候枢密院简授。${mem.yinQuotaNote ?? ''}`;
+      addChronicle(state, '人事', `武备缺员，恩荫${patron?.name ?? '某臣'}子弟${cand.name}入武备候补，边患未起而官常在。`);
+      state.toastMessage = `已准恩荫补武：${cand.name}入候补武官，待枢密院简授。`;
+    } else if (choiceId === 'reject') {
+      state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 2, 0, 100);
+      state.factions[patron?.faction ?? cand.faction].favor = clamp(state.factions[patron?.faction ?? cand.faction].favor - 4, 0, 100);
+      mem.resolved = true;
+      mem.resolutionNote = `朱批"驳"：所请不准，武备候补仍待积功与铨选。`;
+      addChronicle(state, '人事', `帝驳${patron?.name ?? '某臣'}荫补武职之请，清流称善，请荫之家微怨。`);
+      state.toastMessage = mem.resolutionNote;
+    }
   } else if (mem.kind === 'yin_petition' && mem.yinCandidate && mem.yinPatronId) {
-    // 2026-11-21 恩荫奏请：玩家只能准/驳，或遣使查家风后再定
     const patron = state.officials[mem.yinPatronId];
     const cand = mem.yinCandidate;
     if (choiceId === 'approve') {
@@ -5312,7 +5410,7 @@ export function launchCampaign(
 function recordKejuRecord(
   state: GameState,
   kind: '正科' | '恩科',
-  admitted: { name: string; faction: FactionId; isCommoner: boolean }[]
+  admitted: { name: string; faction: FactionId; isCommoner: boolean; rank?: number; tier?: string }[]
 ): void {
   const counts: Partial<Record<FactionId, number>> = {};
   admitted.forEach((a) => { counts[a.faction] = (counts[a.faction] ?? 0) + 1; });
@@ -5332,7 +5430,7 @@ function recordKejuRecord(
     : '寒门与世胄各得其所，士林议论平平。'}（士林风向：${scholarMoodLabel(state)}）`;
   const policy = state.kejuPolicy;
   const policyNote = policy
-    ? `取士之制：名额${policy.quota}、${policy.examFocus}为主、${policy.restrictYin ? '限荫补' : '荫补如旧'}、${policy.regionalQuota ? '分道定额' : '不分道额'}。`
+    ? `取士之制：正科名额${policy.quota}、恩科名额${policy.enQuota ?? 4}、${policy.examFocus}为主、${policy.restrictYin ? '限荫补' : '荫补如旧'}、${policy.regionalQuota ? '分道定额' : '不分道额'}。`
     : '取士之制仍循旧例。';
   const record = {
     id: `keju_${state.turn}_${kind}`,
@@ -5358,7 +5456,7 @@ function recordKejuRecord(
     body:
       `谨进登科录：是科取士${admitted.length}名，${factionSummary}；寒门子弟${commonerCount}人。` +
       `${moodNote}${policyNote}` +
-      `\n\n登第诸名：${admitted.map((a) => `${a.name}（${FACTION_META[a.faction].name}）`).join('、')}。` +
+      `\n\n登第诸名：${admitted.map((a) => `${a.rank && a.tier ? `${a.tier}·` : ''}${a.name}（${FACTION_META[a.faction].name}）`).join('、')}。` +
       `诸人先入翰林院待诏，候陛下拔擢补官。`,
     resolved: false,
     choices: [
@@ -6409,10 +6507,13 @@ export function requestTuntianDeployAction(
 export type CultureActionId =
   | 'predecessor_shiyi' | 'expand_keju' | 'promote_hanlin' | 'keju_policy' | 'teach_hanlin'
   | 'publish_classics' | 'found_school' | 'compile_history' | 'ritual_policy'
+  | 'settle_sinecure'    // v2.5 玩家主动把久候无缺的候补外放县佐（系统随机分县、每县一员）
   | 'chronicle_censure';   // 起居注笔削：直书/讳书（chosenChar 传 '直书'/'讳书'，promoteOfficialId 传 turn 字符串）
 
 export interface CulturePolicyPatch {
-  quota?: 3 | 4 | 6;
+  /** v2.5 正科名额 6/8/10；恩科另用 enQuota 3/4/6，互不联动 */
+  quota?: 6 | 8 | 10;
+  enQuota?: 3 | 4 | 6;
   restrictYin?: boolean;
   regionalQuota?: boolean;
   examFocus?: '经义' | '策论' | '实务';
@@ -6429,6 +6530,21 @@ export function performCultureAction(
   policyPatch?: CulturePolicyPatch
 ): GameState {
   const state = cloneState(prevState);
+
+  // v2.5 候补冗员外放：玩家主动办理，系统随机分县、每县限一员，满额即止。
+  if (action === 'settle_sinecure') {
+    const exiledNames = settleSinecureAssignees(state);
+    if (exiledNames.length > 0) {
+      addChronicle(state, '人事', `铨政久壅，${exiledNames.join('、')}改外放各县佐贰挂名，不支俸、不占缺，仍听候出身叙用。`);
+      state.toastMessage = `已外放 ${exiledNames.join('、')} 赴各县佐贰候缺。`;
+    } else {
+      const avail = sinecureAvailability(state);
+      state.toastMessage = avail.capacity <= 0
+        ? '各县佐贰额已满，须待起复或出缺方能再放。'
+        : '暂无久候无缺的候补，或本季佐贰无余额。';
+    }
+    return state;
+  }
 
   // 2026-12-03 起居注笔削：直书抬士林与史评、降当事派系好感；讳书反之。每条目只可定一次。
   if (action === 'chronicle_censure') {
@@ -6482,13 +6598,18 @@ export function performCultureAction(
     const rng = new SeededRng(state.rngSeed);
     const used = collectUsedNames(state);
     if (!state.talentPool) state.talentPool = [];
-    // 2026-12-03：恩科名额随取士国策 quota 而定（从严3/常额4/广取6），与正科同口径
-    const enQuota = state.kejuPolicy?.quota ?? 4;
+    // v2.5：恩科名额独立成 3/4/6 三档；旧档无 enQuota 按 4，行为与旧版一致
+    const enQuota = state.kejuPolicy?.enQuota ?? 4;
+    // v2.5：第5人起走派生 RNG，主 RNG 恒定只消耗前4人份，调额不漂移后续事件
+    const enExtraRng = new SeededRng(state.rngSeed + state.turn * 104729 + 31);
+    // v2.5：当榜排名候选（纯按吏治，零 rng）；rng 生成流程与数量完全不变
+    const enRankCandidates: { id: string; name: string; faction: FactionId; isCommoner: boolean; admin: number }[] = [];
     for (let i = 0; i < enQuota; i++) {
+      const r = i < 4 ? rng : enExtraRng;
       const id = `off_keju_en_${state.turn}_${i}`;
-      const jinshi = createOfficial(rng, id, 'qingliu', used, state.emperor.surname, {
+      const jinshi = createOfficial(r, id, 'qingliu', used, state.emperor.surname, {
         entryPath: '科举',
-        age: rng.int(22, 32),
+        age: r.int(22, 32),
         minAdmin: 68,
       });
       jinshi.hanlinWaiting = true; // 恩科进士同样先入翰林待诏
@@ -6497,14 +6618,22 @@ export function performCultureAction(
         id, name: jinshi.name, faction: 'qingliu', source: '科举进士', inHanlinWaiting: true,
         personality: jinshi.personality, entryYear: state.year,
       });
+      enRankCandidates.push({ id, name: jinshi.name, faction: 'qingliu', isCommoner: true, admin: jinshi.admin });
     }
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 6, 0, 100);
     state.factions.shijia.favor = clamp(state.factions.shijia.favor - 5, 0, 100);
     state.rngSeed = rng.seed;
     const enNames = `${enQuota}名`;
+    // v2.5：恩科当榜内按吏治排名分等，回写待诏条目、登科录按名次记录
+    const enRanked = rankKejuAdmitted(enRankCandidates);
+    enRanked.forEach((r) => {
+      const entry = state.talentPool?.find((t) => t.id === r.id);
+      if (entry) { entry.kejuRank = r.rank; entry.kejuTier = r.tier; }
+      if (state.officials[r.id]) state.officials[r.id].kejuTier = r.tier;
+    });
     addChronicle(state, '政事', `崇文殿特开恩科广取寒门进士${enNames}入翰林待诏，清流欢欣而世家微词。`);
-    recordKejuRecord(state, '恩科', (state.talentPool ?? []).slice(-enQuota).map((t) => ({
-      name: t.name, faction: t.faction, isCommoner: t.faction !== 'shijia' && t.faction !== 'xungui',
+    recordKejuRecord(state, '恩科', enRanked.map((r) => ({
+      name: r.name, faction: r.faction as FactionId, isCommoner: r.isCommoner, rank: r.rank, tier: r.tier,
     })));
     state.toastMessage = `已于崇文殿增录寒门进士${enNames}入翰林院待诏，登科录已呈。`;
   } else if (action === 'promote_hanlin' && promoteOfficialId) {
@@ -6529,7 +6658,7 @@ export function performCultureAction(
     state.toastMessage = `已拔擢${off.name}出翰林院，转入候补池，可于卷宗中任命。`;
   } else if (action === 'keju_policy' && policyPatch) {
     // 取士国策：调整名额/限荫/分道定额/科目，有派系与国库代价，影响下一科
-    const prev = state.kejuPolicy ?? { quota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
+    const prev = state.kejuPolicy ?? { quota: 8 as const, enQuota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
     const next = { ...prev, ...policyPatch, changedTurn: state.turn };
     const changed = (Object.keys(policyPatch) as (keyof typeof policyPatch)[])
       .filter((k) => policyPatch[k] !== prev[k as keyof typeof prev]);
@@ -6540,12 +6669,14 @@ export function performCultureAction(
     const cost = changed.length * 800 * ECONOMY_SCALE;
     if (!paySilver(state, cost, '厘定取士国策')) return state;
     state.kejuPolicy = next;
-    const quotaUp = next.quota > prev.quota;
-    state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + (quotaUp ? 3 : next.quota < prev.quota ? -2 : 1), 0, 100);
-    state.factions.shijia.favor = clamp(state.factions.shijia.favor + (quotaUp ? -3 : 1), 0, 100);
+    // v2.5：恩科每季开科本身已有 +6/−5 好感，独立调额只改人数不再叠加派系好感
+    const affectsFavor = changed.some((k) => k !== 'enQuota');
+    const quotaUp = affectsFavor && next.quota > prev.quota;
+    state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + (affectsFavor ? (quotaUp ? 3 : next.quota < prev.quota ? -2 : 1) : 0), 0, 100);
+    state.factions.shijia.favor = clamp(state.factions.shijia.favor + (affectsFavor ? (quotaUp ? -3 : 1) : 0), 0, 100);
     if (next.restrictYin && !prev.restrictYin) state.factions.haoqiang.favor = clamp(state.factions.haoqiang.favor - 4, 0, 100);
     if (next.examFocus === '实务') state.factions.xungui.favor = clamp(state.factions.xungui.favor + 1, 0, 100);
-    addChronicle(state, '政事', `崇文殿更定取士国策：名额${next.quota}、以${next.examFocus}取士、${next.restrictYin ? '限荫补' : '荫补如旧'}、${next.regionalQuota ? '分道定额' : '不分道额'}，下一科依此举行。`);
+    addChronicle(state, '政事', `崇文殿更定取士国策：正科名额${next.quota}、恩科名额${next.enQuota ?? 4}、以${next.examFocus}取士、${next.restrictYin ? '限荫补' : '荫补如旧'}、${next.regionalQuota ? '分道定额' : '不分道额'}，下一科依此举行。`);
     state.toastMessage = `取士国策已更新，下一科依新制取士（耗银${cost}两）。`;
   } else if (action === 'teach_hanlin' && promoteOfficialId) {
     // 翰林教习：每名待诏最多 2 次，10,000两，提 admin/忠诚
@@ -6767,7 +6898,7 @@ function emitCountyRecommendation(
     hometownNote: `${meritOff.entryPath}出身，候补在籍`,
     reputationNote: `${FACTION_META[meritOff.faction].name}同列，${
       recOff?.faction === meritOff.faction ? '与举主同派系，' : ''
-    }吏治${meritOff.admin >= 78 ? '优' : meritOff.admin >= 60 ? '稳' : '平'}，候补在籍堪任`,
+    }治才${meritOff.admin >= 78 ? '优' : meritOff.admin >= 60 ? '稳' : '平'}，候补在籍堪任`,
     sourceOfficialId: meritOff.id,
     sourceGrade: meritOff.appraisalPending ?? meritOff.lastAppraisal,
     rngFaction: phantom.faction,
@@ -7442,6 +7573,16 @@ export function advanceSeason(prevState: GameState): GameState {
     state.officialSalaryArrears = (state.officialSalaryArrears ?? 0) + salaryDeferred;
   }
   salarySilverExpense = salaryBatch.silverTotal - salaryDeferred;
+  // v2.5 候缺廪给：候补按县级六品三成（45 两/季）发放；亏空季与在任官同缓发三成记欠俸台账。
+  const reserveStipend = calculateReserveStipends(state);
+  let reserveStipendDeferred = 0;
+  if (isTreasuryDeficit(state) && reserveStipend.silverTotal > 0) {
+    reserveStipendDeferred = Math.round(reserveStipend.silverTotal * 0.3);
+    state.officialSalaryArrears = (state.officialSalaryArrears ?? 0) + reserveStipendDeferred;
+  }
+  const stipendSilverExpense = reserveStipend.silverTotal - reserveStipendDeferred;
+  state.lastSeasonReserveStipend = stipendSilverExpense;
+  state.lastSeasonReserveStipendCount = reserveStipend.count;
   // 本色禄米自仓廪支给（以现粮为限）——粮即折银之实，不重复走国库银。
   const salaryGrainPaid = Math.max(0, Math.min(state.grain, salaryBatch.grainTotal));
   state.grain -= salaryGrainPaid;
@@ -7449,7 +7590,7 @@ export function advanceSeason(prevState: GameState): GameState {
   state.lastSeasonOfficialSalarySilver = salarySilverExpense;
   state.lastSeasonDockedCount = salaryBatch.dockedCount;
 
-  let seasonExpense = ADMIN_MISC_QUARTER + salarySilverExpense + retirementPension.silverTotal;
+  let seasonExpense = ADMIN_MISC_QUARTER + salarySilverExpense + retirementPension.silverTotal + stipendSilverExpense;
   Object.values(state.daos).forEach((dao) => {
     if (dao.stallSeasons > 0) dao.stallSeasons -= 1;
     // v2.3：府州钤辖/都监/知军的军纪按分防兵额加权，季末只修正本道士气一次（±1），不改主将战力
@@ -7667,6 +7808,7 @@ export function advanceSeason(prevState: GameState): GameState {
       bonus: bonusExpense,
       campaign: campaignExpense,
       retirementPension: retirementPension.silverTotal,
+      reserveStipend: stipendSilverExpense,
     },
   });
 
@@ -8009,6 +8151,14 @@ export function advanceSeason(prevState: GameState): GameState {
       off.officeId = null;
       off.status = 'dead';
       off.officeLabel = '已故';
+      // v2.5：外放县佐者身故即销去县里挂名，避免县况台账留下故人
+      if (off.sinecureCountyId) {
+        const sinecureCounty = state.counties[off.sinecureCountyId];
+        if (sinecureCounty?.sinecureAssignees) {
+          sinecureCounty.sinecureAssignees = sinecureCounty.sinecureAssignees.filter((a) => a.id !== off.id);
+        }
+        delete off.sinecureCountyId;
+      }
       // 三公薨逝即销册，太尉/司徒/司空衔位腾出，可再授他人
       if (state.sanshi?.length) {
         state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
@@ -8262,11 +8412,15 @@ export function advanceSeason(prevState: GameState): GameState {
   if (state.turn - state.lastKejuTurn >= 12) {
     state.lastKejuTurn = state.turn;
     const libuOff = state.centralOffices.libu_rites.holderId ? state.officials[state.centralOffices.libu_rites.holderId] : undefined;
-    const policy = state.kejuPolicy ?? { quota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
+    const policy = state.kejuPolicy ?? { quota: 8 as const, enQuota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
     const newCount = policy.quota;
     if (!state.talentPool) state.talentPool = [];
-    const admitted: { name: string; faction: FactionId; isCommoner: boolean }[] = [];
+    // v2.5：第5人起走派生 RNG，主 RNG 恒定只消耗前4人份，扩额不漂移后续事件
+    const kejuExtraRng = new SeededRng(state.rngSeed + state.turn * 7919 + 104729);
+    // v2.5：当榜排名候选（纯按吏治，零 rng）；rng 生成流程与数量完全不变
+    const rankCandidates: { id: string; name: string; faction: FactionId; isCommoner: boolean; admin: number }[] = [];
     for (let i = 0; i < newCount; i++) {
+      const r = i < 4 ? rng : kejuExtraRng;
       // 2026-11-21：世家、勋贵、豪强也可科举，但中第比例低于清流（清流正途占多数）
       // 2026-11-24：国策影响构成——限荫则寒门清流比例上升，实务/策论偏清流，分道定额则杂派增多
       // 2026-12-03：士林风向真实参与科场——风向归心则寒门多取，怨望则世家把持
@@ -8274,15 +8428,15 @@ export function advanceSeason(prevState: GameState): GameState {
       const shijiaPush = libuOff?.faction === 'shijia' && i < 2 && !policy.restrictYin;
       const fid: FactionId = shijiaPush
         ? 'shijia'
-        : rng.chance(0.82 + commonerBias)
+        : r.chance(0.82 + commonerBias)
         ? 'qingliu'
-        : rng.pick<FactionId>(policy.regionalQuota
+        : r.pick<FactionId>(policy.regionalQuota
           ? ['shijia', 'xungui', 'haoqiang', 'qingliu']
           : ['shijia', 'xungui', 'haoqiang']);
       const id = `off_kj_${state.turn}_${i}`;
-      const jinshi = createOfficial(rng, id, fid, usedNames, state.emperor.surname, {
+      const jinshi = createOfficial(r, id, fid, usedNames, state.emperor.surname, {
         entryPath: '科举',
-        age: rng.int(22, 34),
+        age: r.int(22, 34),
         minAdmin: policy.examFocus === '实务' ? 66 : 64,
       });
       // 中进士者入翰林院待诏层，须经拔擢方入候选池（不凭空上任）
@@ -8292,8 +8446,21 @@ export function advanceSeason(prevState: GameState): GameState {
         id, name: jinshi.name, faction: fid, source: '科举进士', inHanlinWaiting: true,
         personality: jinshi.personality, entryYear: state.year,
       });
-      admitted.push({ name: jinshi.name, faction: fid, isCommoner: fid !== 'shijia' && fid !== 'xungui' });
+      rankCandidates.push({
+        id, name: jinshi.name, faction: fid, isCommoner: fid !== 'shijia' && fid !== 'xungui', admin: jinshi.admin,
+      });
     }
+    // v2.5：当榜内按吏治排名分一二三甲，回写待诏条目供卡片显示，登科录按名次记录
+    const ranked = rankKejuAdmitted(rankCandidates);
+    ranked.forEach((r) => {
+      const entry = state.talentPool?.find((t) => t.id === r.id);
+      if (entry) { entry.kejuRank = r.rank; entry.kejuTier = r.tier; }
+      // v2.5：一甲身份随人留存，外放县佐后仍凭此获特旨起复资格
+      if (state.officials[r.id]) state.officials[r.id].kejuTier = r.tier;
+    });
+    const admitted = ranked.map((r) => ({
+      name: r.name, faction: r.faction as FactionId, isCommoner: r.isCommoner, rank: r.rank, tier: r.tier,
+    }));
     addChronicle(state, '政事', `崇文殿三年大比开科取士，录进士${newCount}名入翰林院待诏，听候拔擢补官。`);
     recordKejuRecord(state, '正科', admitted);
     // 科场舞弊：按礼部尚书派系/贪腐掷定风闻折，复用 courtEvents 的严查/复试/掩盖处置链
@@ -8472,11 +8639,15 @@ export function advanceSeason(prevState: GameState): GameState {
     refreshYinLedger(state);
     resetYinAnnualQuota(state);
     // 每年至多一份恩荫奏请折（避免压垮节奏）
-    const pendingYin = state.memorials.some((m) => !m.resolved && (m.kind === 'yin_petition' || m.kind === 'yin_investigation'));
+    const pendingYin = state.memorials.some((m) => !m.resolved && (m.kind === 'yin_petition' || m.kind === 'yin_investigation' || m.kind === 'yin_military_fallback'));
     if (!pendingYin) {
-      const yinMem = generateYinPetition(state, rng);
+      // v2.5：武备缺员且长期和平时，恩荫兜底折优先；否则仍走常例恩荫奏请
+      const yinMem = generateYinMilitaryFallback(state) ?? generateYinPetition(state, rng);
       if (yinMem) state.memorials.unshift(yinMem);
     }
+    // v2.5：外放改玩家在崇文殿主动办理（不再年初自动）；年初若有鼎甲沉沦仍上特旨起复折
+    const recallMem = generateSinecureRecallMemorial(state);
+    if (recallMem) state.memorials.unshift(recallMem);
   }
 
   // === STEP F: 跨季战事推进与异族动态 ===

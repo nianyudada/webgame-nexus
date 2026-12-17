@@ -318,14 +318,16 @@ export function resolveActiveDebate(
 
   // 5) 科举改制廷议回写崇文殿取士国策，避免两套系统打架
   if (ev.id === 'act_15') {
-    state.kejuPolicy = state.kejuPolicy ?? { quota: 4, restrictYin: false, regionalQuota: false, examFocus: '经义' };
+    state.kejuPolicy = state.kejuPolicy ?? { quota: 8, enQuota: 4, restrictYin: false, regionalQuota: false, examFocus: '经义' };
     state.kejuPolicy.changedTurn = state.turn;
     if (choiceId === 'a') {
-      state.kejuPolicy.quota = 6;
+      // v2.5：旧「扩招6」按位序改新「10」，恩科名额不动
+      state.kejuPolicy.quota = 10;
       state.kejuPolicy.restrictYin = true;
       state.kejuPolicy.examFocus = '实务';
     } else if (choiceId === 'c') {
-      state.kejuPolicy.quota = 3;
+      // v2.5：旧「从严3」按位序改新「6」
+      state.kejuPolicy.quota = 6;
       state.kejuPolicy.examFocus = '经义';
     } else {
       state.kejuPolicy.examFocus = '策论';

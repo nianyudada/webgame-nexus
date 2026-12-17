@@ -20,6 +20,7 @@ import {
   YinQuotaRecord,
 } from '../types/game';
 import { SeededRng } from './rng';
+import { deriveMeritScore } from './meritRanking';
 
 /** 官位层级 → 恩荫名额（年度 / 终身）。按游戏实际官位数量配平，非写死文档示例。 */
 interface YinQuotaRule {
@@ -258,6 +259,8 @@ export function recruitMeritSoldier(
   state.talentPool.push({
     id, name: soldier.name, faction: 'xungui', source: '三军战功', inHanlinWaiting: false,
     familyNote: '行伍出身，积战功擢为候补武官', personality: soldier.personality, entryYear: state.year,
+    // v2.5：功绩分由武略与边患派生（纯计算、零 rng）；档位在展示时按在册候补滚动重排
+    meritScore: deriveMeritScore(soldier.military, frontierPressure),
   });
   return id;
 }

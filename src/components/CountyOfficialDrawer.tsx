@@ -131,6 +131,21 @@ export const CountyOfficialDrawer: React.FC<CountyOfficialDrawerProps> = ({ stat
             )}
           </div>
 
+          {/* v2.5 冗员外放：只作去处挂名，无官缺、不支俸、不可点击任免 */}
+          {county.sinecureAssignees && county.sinecureAssignees.length > 0 && (
+            <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2">
+              <div className="text-[11px] text-[var(--color-ink-muted)]">外放县佐（候缺挂名，不预县政）</div>
+              <div className="text-xs text-[var(--color-ink-soft)] space-y-1">
+                {county.sinecureAssignees.map((a) => (
+                  <div key={a.id}>
+                    {a.name} · {a.year}年来挂县佐
+                    {state.officials[a.id]?.kejuTier === '一甲' ? ' · 鼎甲出身，候特旨起复' : ''}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* 县况：每季 county 数据，县维度，不区分知县 / 县尉 */}
           <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2">
             <div className="text-[11px] text-[var(--color-ink-muted)]">本县县况（每季数据）</div>

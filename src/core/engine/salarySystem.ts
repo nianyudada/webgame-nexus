@@ -109,6 +109,22 @@ export function quarterlySalaryOf(state: GameState, officialId: string): SalaryL
 }
 
 /**
+ * v2.5 候缺廪给：候补（status='reserve'）无实缺者按县级六品名义季俸的三成发廪给。
+ * - 锁死县级档：150 × 0.3 = 45 两/季，不吃任地权重、不按个人品级（无实缺者品级为占位值）；
+ * - 文候补、武候补、在册待制一体同给；外放县佐（sinecure）已停发、致仕者走半俸，均不在此列；
+ * - 纯计算，不消费 RNG；旧档直接按状态派生，无新增字段。
+ */
+export const RESERVE_STIPEND_PER_QUARTER = Math.round((OFFICIAL_SALARY_BY_GRADE[6] ?? 150) * 0.3); // 45 两
+
+export function calculateReserveStipends(state: GameState): { silverTotal: number; count: number } {
+  let count = 0;
+  for (const off of Object.values(state.officials ?? {})) {
+    if (off.status === 'reserve') count += 1;
+  }
+  return { silverTotal: count * RESERVE_STIPEND_PER_QUARTER, count };
+}
+
+/**
  * v2.5 致仕半俸：以「致仕前原职名义季俸 × 0.5」冻结该员每季养老银。
  * 必须在致仕裁决清 officeId 之前调用（需要原职品级与任地权重）。纯计算，不消费 RNG。
  * 旧档没有冻结值则不补发。玩家侧只呈现定性「赐半俸终老」，不露数值。

@@ -170,6 +170,11 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                       上季官俸现银 {formatSilver(state.lastSeasonOfficialSalarySilver!)} · 禄米 {formatGrain(state.lastSeasonOfficialSalaryGrain ?? 0)}
                     </div>
                   )}
+                  {(state.lastSeasonReserveStipend ?? 0) > 0 && (
+                    <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
+                      上季候缺廪给 {formatSilver(state.lastSeasonReserveStipend!)}（候补 {state.lastSeasonReserveStipendCount ?? 0} 员 · 县级薄俸三成）
+                    </div>
+                  )}
                   {(state.lastSeasonDockedCount ?? 0) > 0 && (
                     <div className="font-mono tabular-nums text-[var(--color-cinnabar)]">
                       上季夺俸停发 {state.lastSeasonDockedCount} 员（夺俸期间本俸全停、加俸亦止）

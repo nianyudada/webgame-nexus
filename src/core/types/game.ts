@@ -102,6 +102,7 @@ export type OfficialStatus =
   | 'imprisoned'  // 下狱
   | 'exiled'      // 流放
   | 'dismissed'   // 削职为民
+  | 'sinecure'    // v2.5 候补冗员外放县佐：不支俸、不参与铨选考课、不占官缺，仍计入生命周期
   | 'dead';       // 身故
 
 export type IntelLevel = 0 | 1 | 2; // 0=未知底细, 1=御史粗查/日常略知, 2=中使详查/深知底细
@@ -358,6 +359,12 @@ export interface Official {
   presetDeeds?: string[];
   /** 2026-12-09 县尉实体化：标识县级官实体身份（知县/县尉），供死亡回写平铺字段与关系判定；旧档缺省按 officeId 反查 */
   countyRole?: 'magistrate' | 'marshal';
+  /** v2.5 科举当榜出身：人物固有标记，外放县佐后仍随人留存；非科举者缺省 */
+  kejuTier?: '一甲' | '二甲' | '三甲';
+  /** v2.5 冗员外放：所挂名县份ID，起复时据此销去县佐名录；旧档缺省 */
+  sinecureCountyId?: string;
+  /** v2.5 一甲外放特旨起复已用标记（一生一次，驳回即作废）；旧档缺省 false */
+  sinecureRecallUsed?: boolean;
 }
 
 export interface StanceSignal {
@@ -541,6 +548,8 @@ export interface CountyData {
   magistratePersonality?: PersonalityType;
   /** 知县卷宗档案ID（纳入 officials 池以便述职/召见时发言，平铺字段仍保留兼容） */
   magistrateOfficialId?: string;
+  /** v2.5 冗员外放挂名县佐：无实体、不支俸、不占官缺，仅作候补去处与一甲特旨起复来源；旧档缺省 */
+  sinecureAssignees?: { id: string; name: string; source: string; year: number }[];
   /** 县尉：县级武官，主一县捕盗、治安与弓手，与知县同理（寨/堡为武职，不另设） */
   marshalId?: string | null;
   /** 县尉实体档案ID（纳入 officials 池以便卷宗可查，平铺字段保留兼容） */
@@ -954,6 +963,8 @@ export type MemorialKind =
   | 'imperial_disobedience'      // 封还诏书疏：有封驳权岗位+忠诚偏低的高官抗旨（军议「恕不奉诏」走枢密中旨叙事）
   | 'yin_petition'               // 恩荫奏请：臣下上表请荫子弟，玩家只能准/驳或遣使查家风
   | 'yin_investigation'          // 恩荫家风核查回报（御史/中使查明后再定准驳）
+  | 'yin_military_fallback'      // v2.5 武备缺员恩荫兜底：长期和平且武将候补不足时请荫一人补武职
+  | 'sinecure_recall'            // v2.5 特旨起复：鼎甲久沉县佐，请准起复还朝
   | 'lazy_governance'            // 御史弹劾陛下怠政（廷议积压两季不决）
   | 'official_impeachment'       // 御史纠劾在任高官折（付三法司会审 → 回报定罪）
   | 'huangchengsi_transfer'      // 皇城司主动移文：密档罪证积累，请付三法司按验（玩家朱批）
@@ -1301,6 +1312,8 @@ export interface Memorial {
   yinQuotaNote?: string;      // 名额与剩余说明
   yinStanceFaction?: FactionId; // 被荫子弟继承派系
   yinInvestigated?: boolean;
+  /** v2.5 特旨起复候选：鼎甲外放县佐者，选项 id 为 recall:<officialId>；旧档缺省 */
+  sinecureRecallCandidates?: { id: string; name: string; countyName: string }[];
   // ==== 2026-11-21：宗正寺赐婚海选名单 ====
   /** 本次赐婚对象（皇女/皇妹）的宗室ID */
   marriagePrincessId?: string;
@@ -1464,7 +1477,8 @@ export interface KejuRecord {
   year: number;
   kind: '正科' | '恩科';
   quota: number;
-  admitted: { name: string; faction: FactionId; isCommoner: boolean }[];
+  /** v2.5：当榜名次与等第（旧档缺省不显示）；rank 从 1 起，tier 为一/二/三甲 */
+  admitted: { name: string; faction: FactionId; isCommoner: boolean; rank?: number; tier?: string }[];
   commonerRatio: number;
   factionSummary: string;
   moodNote: string; // 士林风向
@@ -1473,10 +1487,13 @@ export interface KejuRecord {
 
 /** 崇文殿取士国策：影响下一科的录取人数、分布与进士属性 */
 export interface KejuPolicy {
-  quota: 3 | 4 | 6;
+  /** v2.5 正科名额：6/8/10；旧档 3/4/6 由 kejuPolicyMigration 按序迁移为 6/8/10 */
+  quota: 6 | 8 | 10;
   restrictYin: boolean;      // 限荫补
   regionalQuota: boolean;    // 分道定额
   examFocus: '经义' | '策论' | '实务';
+  /** v2.5 恩科独立名额 3/4/6；旧档缺省 4，行为与旧版一致 */
+  enQuota?: 3 | 4 | 6;
   changedTurn?: number;
 }
 
@@ -2262,6 +2279,10 @@ export interface GameState {
   lastSeasonOfficialSalarySilver?: number;
   /** v2.1 本季实发本色禄米（石），供结算框单列 */
   lastSeasonOfficialSalaryGrain?: number;
+  /** v2.5 本季实发候缺廪给（两，候补三成薄俸已扣缓发），供结算框单列；旧档缺省按 0 */
+  lastSeasonReserveStipend?: number;
+  /** v2.5 本季领候缺廪给的候补人数，供结算框呈现；旧档缺省按 0 */
+  lastSeasonReserveStipendCount?: number;
   /** v2.2.2 本季夺俸停发的官员数，供司农寺呈现"夺俸做实"；旧档缺省按 0 */
   lastSeasonDockedCount?: number;
   grain: number;           // 国家仓廪（石）
@@ -2759,6 +2780,13 @@ export interface TalentPoolEntry {
   familyNote?: string;
   personality?: PersonalityType;
   entryYear: number;
+  /** v2.5 科举当榜名次与等第（仅 source='科举进士'；旧档缺省不显示） */
+  kejuRank?: number;
+  kejuTier?: '一甲' | '二甲' | '三甲';
+  /** v2.5 三军战功候补功绩分（纯计算派生、不向玩家展示；档位在展示时按在册候补滚动重排；旧档缺省按武略临时排序） */
+  meritScore?: number;
+  /** v2.5 恩荫兜底补入的武职候补注记：来源仍记「恩荫子弟」，以此标区别于战功与文职恩荫；旧档缺省 */
+  militaryReserve?: boolean;
 }
 
 /** 恩荫名额台账条目：按在任高官逐人记录 */

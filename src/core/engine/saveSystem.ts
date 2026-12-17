@@ -13,6 +13,7 @@ import { migrateConsortSelection } from './consortSelectionMigration';
 import { migratePlaceholderNames } from './placeholderNameMigration';
 import { migrateGentryPattern } from './gentryPatternMigration';
 import { migrateNationalPolicy } from './nationalPolicyMigration';
+import { migrateKejuPolicy } from './kejuPolicyMigration';
 import { migrateFactionStanceTrend } from './factionStanceTrendMigration';
 import { migratePrincelyHouse } from './princelyHouseMigration';
 import { migrateCountyAttachment, migrateLocalCaseBacklog } from './countyLocalMigration';
@@ -113,6 +114,7 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
   migratePlaceholderNames(migrated);
   migrateGentryPattern(migrated);
   migrateNationalPolicy(migrated);
+  migrateKejuPolicy(migrated);
   migrateFactionStanceTrend(migrated);
   migratePrincelyHouse(migrated);
   migrateCountyAttachment(migrated);

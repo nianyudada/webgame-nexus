@@ -34,6 +34,7 @@ export interface LedgerExpenseParts {
   bonus: number;             // 绩优加俸
   campaign: number;          // 远征追加补给
   retirementPension?: number; // v2.5 致仕半俸养老支出（旧档缺省）
+  reserveStipend?: number;    // v2.5 候缺廪给（候补三成薄俸，旧档缺省）
 }
 
 export function accumulateAnnualLedger(
@@ -71,6 +72,7 @@ export function accumulateAnnualLedger(
     addPart(led.expense, '绩优加俸', e.bonus);
     addPart(led.expense, '远征补给', e.campaign);
     addPart(led.expense, '致仕半俸', e.retirementPension ?? 0);
+    addPart(led.expense, '候缺廪给', e.reserveStipend ?? 0);
   } else {
     addPart(led.expense, '军饷与行政', parts.seasonExpense);
   }

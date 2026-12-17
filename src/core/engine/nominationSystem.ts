@@ -489,7 +489,7 @@ function nomineeNote(o: Official, route: string): string {
   const traits = [
     `${o.entryPath}出身`,
     `历任${o.officeLabel ?? '候补'}`,
-    `吏治${o.admin >= 78 ? '优' : o.admin >= 60 ? '稳' : '平'}`,
+    `治才${o.admin >= 78 ? '优' : o.admin >= 60 ? '稳' : '平'}`,
     o.military >= 75 ? '娴于军务' : '长于案牍',
     o.prestige >= 72 ? '声望素著' : '资历尚浅',
     o.lastAppraisal === '上上' ? '本年考课上上' : o.lastAppraisal === '上中' ? '本年考课上中'

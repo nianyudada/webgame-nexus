@@ -614,7 +614,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                         </div>
                       ))}
                       <div className="text-[11px] font-mono text-[var(--color-indigo-ink)] pt-1">
-                        掌握度：吏治 {getStatRange(selectedOff.admin, selectedRecord.count)} · 兵略 {getStatRange(selectedOff.military, selectedRecord.count)}
+                        掌握度：治才 {getStatRange(selectedOff.admin, selectedRecord.count)} · 兵略 {getStatRange(selectedOff.military, selectedRecord.count)}
                         {' · '}声望 {getStatRange(selectedOff.prestige, selectedRecord.count)} · 野心 {getStatRange(selectedOff.ambition, selectedRecord.count)}
                         {' · '}{getFactionHint(selectedOff, selectedRecord.count, selectedRecord.stanceHistory)}
                       </div>

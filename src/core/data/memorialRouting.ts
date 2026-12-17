@@ -112,7 +112,9 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   elder_return: 9.5,
   minister_shiyi: 10,
   yin_investigation: 11,
+  yin_military_fallback: 11.8, // v2.5 武备缺员恩荫兜底：紧随常例恩荫折
   yin_petition: 12,
+  sinecure_recall: 12.1, // v2.5 鼎甲特旨起复：人事折，先于县级荐举
   county_recommendation: 13,
   county_impeachment: 12.5,
   recommendation_neglect: 12.2, // 道府怠于荐才风闻折：紫宸殿优先于县级弹劾
@@ -180,6 +182,8 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   imperial_disobedience: '恕不奉诏',
   yin_petition: '恩荫奏请',
   yin_investigation: '恩荫家风核查',
+  yin_military_fallback: '恩荫补武奏请',
+  sinecure_recall: '鼎甲起复奏请',
   marriage_shortlist: '宗正赐婚名册',
   wedding_request: '奏请选妃',
   tuntian_report: '屯田比例奏请',
