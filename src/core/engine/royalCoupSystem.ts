@@ -48,6 +48,22 @@ export const GUARD_SHIELD_TEXT: Readonly<Record<GuardShieldTier, string>> = {
   eunuch: '禁军暂由内侍署理，宫禁屏障薄弱',
 };
 
+/**
+ * v2.5 宫门稽核（宿卫太监）：只作正向护驾加成，绝不新增风险点。
+ * 清廉忠诚则宫门出入有度、护驾更稳；缺员/贪鄙/忠诚低一律中性，仅失去加成。
+ * 纯函数、零 RNG、不暴露数值与内部 ID。
+ */
+export function palaceGateShield(state: GameState): { factor: number; text: string } {
+  const key = 'suwei_taijian' as keyof GameState['centralOffices'];
+  const hid = state.centralOffices?.[key]?.holderId;
+  const off = hid ? state.officials?.[hid] : undefined;
+  if (!off || off.status !== 'active') return { factor: 1, text: '' };
+  if (off.corruption < 40 && off.loyalty >= 60) {
+    return { factor: 0.94, text: '；宫门稽核严整，内廷出入有度' };
+  }
+  return { factor: 1, text: '' };
+}
+
 function isBloodRelation(r: RoyalMember | undefined): boolean {
   return Boolean(r && r.alive && !r.isExternal && (r.relation === '皇弟' || r.relation === '皇子'));
 }
@@ -117,7 +133,7 @@ export function effectiveCoupChance(state: GameState): number {
     royalResidenceIntrigueSource(state),
   );
   const shield = guardShieldTier(state);
-  return clamp(afterCourt * GUARD_SHIELD_MULTIPLIER[shield], 0.01, 0.9);
+  return clamp(afterCourt * GUARD_SHIELD_MULTIPLIER[shield] * palaceGateShield(state).factor, 0.01, 0.9);
 }
 
 /**
@@ -139,7 +155,7 @@ export function buildCoupWarningMemorial(state: GameState): { memorial: Memorial
   if (!royal) return null;
   const senderId = state.centralOffices.zongzheng_qing?.holderId;
   const sender = senderId ? state.officials[senderId]?.name : undefined;
-  const shieldText = GUARD_SHIELD_TEXT[shield];
+  const shieldText = GUARD_SHIELD_TEXT[shield] + palaceGateShield(state).text;
   const title = `${royal.title || '宗室'}${royal.name}异动预警`;
   const choices: MemorialChoice[] = [
     { id: 'coup_appease', label: '优礼慰抚，赐第留京，释其怨望', style: 'primary', hint: '厚恩释怨，暂解干戈；然宗室尾大之患未根除' },

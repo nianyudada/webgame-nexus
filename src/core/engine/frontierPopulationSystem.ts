@@ -81,7 +81,9 @@ export function applyPopulationLoss(
   zone: FrontierZone,
   kind: 'raid' | 'crush' | 'occupy' | 'disaster',
   /** v2.3 可选额外折损比例（监军核实军功，惩创加成）；缺省 0，旧调用零漂移 */
-  extraRate = 0
+  extraRate = 0,
+  /** v2.5 军报歼敌下限：战后丁口折损不得少于军报斩获，旧调用 0 零漂移 */
+  minLoss = 0
 ): number {
   const lossRate: Record<typeof kind, number> = {
     raid: 0.03,
@@ -90,7 +92,7 @@ export function applyPopulationLoss(
     disaster: 0.08,
   };
   const before = populationOf(zone);
-  let rate = lossRate[kind] + extraRate;
+  const rate = lossRate[kind] + extraRate;
   if (kind === 'occupy' && (zone.tierLabel === '王庭' || zone.tierLabel === '盟城')) {
     // 斩首效应：王庭/盟城陷落，全族丁口额外折损 15%
     const peerZones = Object.values(state.frontierZones).filter(
@@ -100,7 +102,10 @@ export function applyPopulationLoss(
       peer.population = Math.round(populationOf(peer) * 0.85);
     });
   }
-  zone.population = Math.max(1000, Math.round(before * (1 - rate)));
+  // v2.5：歼敌数来自军报，丁口折损取「档位比例」与「军报歼敌」较大者；
+  // 保留千丁底数，避免一次战役把据点从人口层面抹平。
+  const targetLoss = Math.min(before - 1000, Math.max(Math.round(before * rate), Math.max(0, Math.round(minLoss))));
+  zone.population = Math.max(1000, Math.round(before - Math.max(0, targetLoss)));
   return before - populationOf(zone);
 }
 

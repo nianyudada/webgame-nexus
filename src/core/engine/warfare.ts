@@ -8,6 +8,7 @@ import { ensureImperialGuard, GUARD_MAX_TROOPS, GUARD_MIN_TROOPS } from './imper
 import { clampedBarrackCombat } from './barrackMood';
 import { armyTerrainFactor, getArmyTrait } from './armyTypeSystem';
 import { enemyBattleFactor, enemyTerrainFactor, enemyTroopFactor } from './frontierBattleSystem';
+import { populationOf } from './frontierPopulationSystem';
 import { ECONOMY_SCALE, isTreasuryDeficit, treasuryDeficitAmount } from './economyScale';
 import { isNanmanPacified } from './nanmanResponse';
 import { getMinistryEfficiency } from './ministrySystem';
@@ -244,6 +245,49 @@ export function resolveSeasonBattle(
   return { tier, delta, note };
 }
 
+/**
+ * v2.5 战后军功与辎配平真相源。
+ * - 歼敌数取「据点丁口按胜档折损」为基准，再受我方战死数 1.1~5 倍钳位，杜绝我寡敌惨的荒诞比。
+ * - 缴获按本役实耗银粮封顶（银 25%、粮 30%，大胜满额、小胜六成），只补军资，不成盈利。
+ * - 返回 populationLossFloor：战后裁定削丁口不得低于军报歼敌数，保证「歼敌不虚报」。
+ */
+export interface VictorySpoils {
+  enemyKills: number;
+  lootSilver: number;
+  lootGrain: number;
+  populationLossFloor: number;
+}
+
+const VICTORY_KILL_RATE: Record<BattleTier, number> = {
+  大胜: 0.1, 小胜: 0.06, 僵持: 0.04, 小败: 0.025, 大败: 0.015,
+};
+const VICTORY_LOOT_FACTOR: Record<BattleTier, number> = {
+  大胜: 1, 小胜: 0.6, 僵持: 0.4, 小败: 0.25, 大败: 0.15,
+};
+
+export function resolveVictorySpoils(
+  cmp: ActiveCampaign,
+  zone: GameState['frontierZones'][string] | undefined,
+  tier: BattleTier
+): VictorySpoils {
+  const led = cmp.warLedger;
+  const deaths = Math.max(0, Math.round(led?.deaths ?? 0));
+  const population = zone ? populationOf(zone) : 0;
+  // 以丁口为锚：大胜约取一成丁口，小胜约取半成；缺据点时按我方战死的小倍数兜底。
+  let enemyKills = Math.round(population * VICTORY_KILL_RATE[tier]);
+  if (deaths > 0) {
+    enemyKills = Math.max(Math.round(deaths * 1.1), Math.min(Math.round(deaths * 5), enemyKills));
+  }
+  // 歼敌不得掏空据点（至少留千丁），也不得低于「我死一人敌损数人」的合理下限。
+  enemyKills = clamp(enemyKills, 0, Math.max(0, population - 1000));
+  const spentSilver = Math.max(0, Math.round(led?.silverSpent ?? 0));
+  const spentGrain = Math.max(0, Math.round(led?.grainSpent ?? 0));
+  const factor = VICTORY_LOOT_FACTOR[tier];
+  const lootSilver = Math.round(spentSilver * 0.25 * factor);
+  const lootGrain = Math.round(spentGrain * 0.3 * factor);
+  return { enemyKills, lootSilver, lootGrain, populationLossFloor: enemyKills };
+}
+
 /** 战后三选一：羁縻 / 占领 / 劫掠撤兵（在现有裁定选项基础上细化后果） */
 export function applyPostWarSettlement(
   state: GameState,
@@ -266,10 +310,9 @@ export function applyPostWarSettlement(
       }
       return '占领：纳入版图、设官置守、改土归流，前三年年年有叛，成功则为长久之利。';
     case 'raid':
+      // v2.5：辎重缴获已在战役胜利时一次性入账；此处只结怨，不再重复发固定横财。
       d.grudge = clamp(d.grudge + 35, 0, 100);
-      state.grain += 120000;
-      state.treasury += 50000;
-      return '劫掠撤兵：短期得粮得马，然仇恨拉满，报复必至。';
+      return '劫掠撤兵：缴获已录军报，然仇恨拉满，报复必至。';
   }
 }
 

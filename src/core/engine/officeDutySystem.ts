@@ -316,6 +316,51 @@ export function eunuchIntelBonus(state: GameState, kind: 'frontier' | 'investiga
   return clamp(bonus, -1, 2);
 }
 
+/**
+ * v2.5 巡察中使外派密查的履职画像（用户确认口径）：
+ * - 缺员/非在任则不可差遣，引擎层给中文定性提示，不扣内帑、不掷 RNG。
+ * - 清廉则密折更详、豪强好感多压；贪鄙则密折降为风闻、宦官势力增幅减半；
+ *   忠诚低则借案邀功、势力额外 +1；吏治高则按验详明。
+ * 纯函数、零 RNG、不暴露概率/公式/内部 ID，玩家侧只见中文定性。
+ */
+export interface ZhongshiFieldworkProfile {
+  available: boolean;
+  dossierTail: string;
+  favorDelta: number;
+  powerFactor: number;
+  extraPower: number;
+  toastTail: string;
+  notice: string;
+}
+
+export function zhongshiFieldworkProfile(state: GameState): ZhongshiFieldworkProfile {
+  const off = holder(state, 'xuncha_zhongshi');
+  if (!off || off.status !== 'active') {
+    return {
+      available: false, dossierTail: '', favorDelta: 0, powerFactor: 1,
+      extraPower: 0, toastTail: '', notice: '巡察中使缺员，密查无从差遣，可于紫宸殿补授。',
+    };
+  }
+  const s = effectiveStats(off);
+  const greedy = s.corruption >= 60;
+  const clean = s.corruption < 45;
+  const disloyal = off.loyalty < 55;
+  const able = s.admin >= 65;
+  return {
+    available: true,
+    dossierTail: greedy
+      ? '中使操守有亏，所奏语焉不详，未可尽信。'
+      : able
+        ? '中使按验详明，文契印证无遗。'
+        : '',
+    favorDelta: clean ? -2 : 0,
+    powerFactor: greedy ? 0.5 : 1,
+    extraPower: disloyal ? 1 : 0,
+    toastTail: greedy ? '所奏语焉不详' : able ? '按验详明' : clean ? '操守清正' : disloyal ? '借案邀功' : '',
+    notice: '',
+  };
+}
+
 /** 宗正寺卿对宗室禄米的核减与宗室怨望：核减得力则省银而招怨，缺员/贪腐则虚耗而见好。 */
 export function royalStipendEffect(state: GameState): { factor: number; favorDelta: number; note: string } {
   const off = holder(state, 'zongzheng_qing');
@@ -430,7 +475,12 @@ export function neishiEdictDistortionFactor(state: GameState): { factor: number;
   if (!off || off.status !== 'active') return { factor: 1, note: '' };
   const s = effectiveStats(off);
   const factor = clamp(1 + (s.admin - 50) * 0.002 - Math.max(0, s.corruption - 45) * 0.003, 0.9, 1);
-  return { factor, note: '' };
+  const note = s.corruption >= 60
+    ? '内廷采办虚耗，中旨传递走样'
+    : s.admin >= 65 && s.corruption < 40
+      ? '内廷传旨明晰，中旨如圣断'
+      : '传旨循常，略有损益';
+  return { factor, note };
 }
 
 /**

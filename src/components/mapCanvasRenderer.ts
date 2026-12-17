@@ -25,6 +25,7 @@ import {
 } from '../core/types/game';
 import { GREAT_WALL_SEGMENT_ORDER, getGreatWallState } from '../core/engine/greatWallSystem';
 import { TacticalArrow } from '../core/data/mapTacticalAdjacency';
+import { enemyTroopsEstimate } from '../core/engine/frontierIntelView';
 
 export const MAP_WORLD_W = 1080;
 export const MAP_WORLD_H = 680;
@@ -3079,9 +3080,9 @@ export function renderStrategicMapCanvas(
         anchorTop: pt.labelSide === 'below',
       });
 
-      // 战守视图：在敌方据点旁补充敌兵规模
+      // 战守视图：在敌方据点旁补充守敌规模定性档（异族不在版籍，不给精确兵数）
       if (viewMode === 'war' && !isOwned && (z.enemyTroops ?? 0) > 0) {
-        const troopTag = `敌${formatCompactTroops(z.enemyTroops ?? 0)}`;
+        const troopTag = `守敌${enemyTroopsEstimate(z.enemyTroops)}`;
         ctx.font = `600 ${ls(6.4).toFixed(2)}px ${MONO_FONT}`;
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';

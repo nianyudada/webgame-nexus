@@ -181,6 +181,7 @@ import {
   recoverTroops,
   resurgentRemnants,
   applyPostWarSettlement,
+  resolveVictorySpoils,
 } from './warfare';
 import { commanderDeathRisk, deathCauseNote } from './commanderDeath';
 import {
@@ -482,6 +483,7 @@ import {
   guanfengSurveyTargets, guanfengSurveyScope, guanfengHiddenLandDelta, royalStipendEffect,
   observerIntelFactor, prefectureCivilEffect, prefectureMilitaryDaoFactor,
   shumiFushiAuditFactor, sanshiCounselEffect,
+  zhongshiFieldworkProfile, neishiEdictDistortionFactor,
 } from './officeDutySystem';
 import {
   supervisorProfile, fieldSupervisorBenefits, chastenedSupplyRelief,
@@ -612,6 +614,15 @@ function pushWarReportMemorial(
   const perTroopGrain = led.committedTroops > 0
     ? (led.grainSpent / led.committedTroops).toFixed(1)
     : '—';
+  // v2.5：战后打扫战场、核验军功可知明细；旧档无这些字段则不显示，避免凭空杜撰。
+  const lootSilver = Math.max(0, Math.round(led.lootSilver ?? 0));
+  const lootGrain = Math.max(0, Math.round(led.lootGrain ?? 0));
+  const hasSpoils = led.enemyKills != null || led.lootSilver != null || led.lootGrain != null;
+  const spoilsLine = hasSpoils
+    ? `斩获：约${(led.enemyKills ?? 0).toLocaleString()}人（打扫战场、核验军功）；\n` +
+      `缴获：折银${lootSilver.toLocaleString()}两、粮${lootGrain.toLocaleString()}石（仅补军资之一部，不充赢利）；\n` +
+      `净耗：银${Math.max(0, Math.round(led.silverSpent) - lootSilver).toLocaleString()}两、粮${Math.max(0, Math.round(led.grainSpent) - lootGrain).toLocaleString()}石；\n`
+    : '';
   const body =
     `臣谨奏：征讨${cmp.zoneName}之役已毕，谨将兵籍钱粮出入如实奏闻：\n` +
     `出兵：${led.committedTroops.toLocaleString()}人（${cmp.commanderName}统率，${cmp.armyType}）；\n` +
@@ -619,6 +630,7 @@ function pushWarReportMemorial(
     `耗银：${Math.round(led.silverSpent).toLocaleString()}两（开拔、逐季补给等，${warSeasons}季累计）；\n` +
     `耗粮：${Math.round(led.grainSpent).toLocaleString()}石（行军粮饷并逐季军粮，${warSeasons}季累计，折合每兵约${perTroopGrain}石）；\n` +
     `战死：约${led.deaths.toLocaleString()}人；\n` +
+    spoilsLine +
     `战果：${outcome}——${resultLine}。\n` +
     `历季战况：\n${seasonLines || '（无逐季记录）'}\n` +
     `以上为整场战役累计，非单季之数。伏乞陛下御览存档。`;
@@ -2237,6 +2249,12 @@ export function dispatchCountyInvestigation(
     state.toastMessage = `${county.name}已有御史/中使在办核查，须待回报后再议。`;
     return state;
   }
+  // v2.5：中使查县吃在任者履职画像——缺员则不可差遣，零扣款、零 RNG。
+  const fieldProfile = method === 'zhongshi' ? zhongshiFieldworkProfile(state) : null;
+  if (method === 'zhongshi' && fieldProfile && !fieldProfile.available) {
+    state.toastMessage = fieldProfile.notice;
+    return state;
+  }
   const silverCost = method === 'zhongshi' ? 1200 * ECONOMY_SCALE : 0;
   // v2.0：中使探查动用内帑（皇帝私财），不再扣国库；内帑不足只提示、不阻断。
   if (silverCost > 0) {
@@ -2260,7 +2278,7 @@ export function dispatchCountyInvestigation(
       ? 'nepotism'
       : 'clean';
 
-  const reportText = buildCountyIncumbentReport(county, method, resultType);
+  const reportText = buildCountyIncumbentReport(county, method, resultType, fieldProfile?.dossierTail ?? '');
 
   const inv: InvestigationCase = {
     id: `inv_${state.turn}_${rng.int(1000, 9999)}`,
@@ -2281,15 +2299,15 @@ export function dispatchCountyInvestigation(
   if (method === 'zhongshi') {
     state.daos[county.daoId as DaoId].stallSeasons = Math.max(state.daos[county.daoId as DaoId].stallSeasons, 1);
     // 派遣本身小幅抬升，查实劣迹才追加；同季多次递减，避免刷中使令宦官一夜越线
-    chargeZhongshiEunuchPower(state, resultType === 'corrupt' || resultType === 'nepotism');
+    chargeZhongshiEunuchPower(state, resultType === 'corrupt' || resultType === 'nepotism', fieldProfile ?? undefined);
     // 密查所得回灌皇城司卷宗，供后续奏折"相关密档"与弹劾强证引用真实在案条目
     noteZhongshiDossier(state, {
       target: county.name,
       text: reportText,
       refKeys: [`county:${county.id}`, county.magistrateId ? `official:${county.magistrateId}` : ''].filter(Boolean),
     });
-    state.factions.haoqiang.favor = clamp(state.factions.haoqiang.favor - 4, 0, 100);
-    state.toastMessage = `巡察中使已当季密折回报${county.name}实情，请至紫宸殿审阅处置。`;
+    state.factions.haoqiang.favor = clamp(state.factions.haoqiang.favor - 4 + (fieldProfile?.favorDelta ?? 0), 0, 100);
+    state.toastMessage = `巡察中使已当季密折回报${county.name}实情${fieldProfile?.toastTail ? `（${fieldProfile.toastTail}）` : ''}，请至紫宸殿审阅处置。`;
   } else {
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 2, 0, 100);
     state.toastMessage = `已遣巡按御史赴${county.name}明察，预计下季呈报紫宸殿。`;
@@ -2303,17 +2321,18 @@ export function dispatchCountyInvestigation(
 function buildCountyIncumbentReport(
   county: CountyData,
   method: 'yushi' | 'zhongshi',
-  resultType: InvestigationResultType
+  resultType: InvestigationResultType,
+  tail = ''
 ): string {
   const mag = county.magistrateName ?? '署理县丞';
   if (method === 'zhongshi') {
     if (resultType === 'corrupt') {
-      return `【中使密折】查实${county.name}现任${mag}与当地豪强勾结，暗匿田亩、私吞夏秋羡余，账册造假证据确凿！`;
+      return `【中使密折】查实${county.name}现任${mag}与当地豪强勾结，暗匿田亩、私吞夏秋羡余，账册造假证据确凿！${tail}`;
     }
     if (resultType === 'nepotism') {
-      return `【中使密折】${county.name}${mag}本身尚无巨额贪墨，然其与本府长官系姻亲故旧，实为${county.magistrateFaction ? FACTION_META[county.magistrateFaction].name : '地方'}渗透基层之棋子。`;
+      return `【中使密折】${county.name}${mag}本身尚无巨额贪墨，然其与本府长官系姻亲故旧，实为${county.magistrateFaction ? FACTION_META[county.magistrateFaction].name : '地方'}渗透基层之棋子。${tail}`;
     }
-    return `【中使密折】详核${county.name}田亩文契与书信往来，${mag}操守尚可，田赋账目大体清楚，暂未见贪墨实据。`;
+    return `【中使密折】详核${county.name}田亩文契与书信往来，${mag}操守尚可，田赋账目大体清楚，暂未见贪墨实据。${tail}`;
   } else {
     if (resultType === 'obstructed') {
       return `【御史巡按奏报】臣巡至${county.name}，地方官绅口径一致、所呈皆套话，实情难以深究。`;
@@ -3831,7 +3850,7 @@ function resolveMemorialCore(
   } else if (mem.kind === 'campaign_settlement' && mem.zoneId) {
     const zone = state.frontierZones[mem.zoneId];
     if (zone) {
-      applyCampaignOutcome(state, zone, choiceId, rng, mem.newTerritoryStrategy);
+      applyCampaignOutcome(state, zone, choiceId, rng, mem.newTerritoryStrategy, mem.populationLossFloor ?? 0);
     }
     mem.resolved = true;
     mem.resolutionNote = `已裁定${zone?.name ?? '边疆'}战后区划处置。`;
@@ -4849,18 +4868,20 @@ function applyCampaignOutcome(
   zone: GameState['frontierZones'][string],
   choiceId: string,
   rng: SeededRng,
-  strategy?: '强攻' | '长围'
+  strategy?: '强攻' | '长围',
+  populationLossFloor = 0
 ): void {
   const frontier = state.frontiers[zone.factionId];
   const dao = state.daos[resolveAnnexDaoId(zone)];
   const used = collectUsedNames(state);
 
-  // 人口损耗：击溃削丁口、劫掠轻损；占领该部人口大减，王庭/盟城陷落另有全族斩首效应
+  // 人口损耗：击溃削丁口、劫掠轻损；占领该部人口大减，王庭/盟城陷落另有全族斩首效应。
+  // v2.5：军报斩获作为下限传入，保证「歼敌若干、丁口必减不少于此数」，杜绝虚报军功。
   let populationLoss = 0;
-  if (choiceId === 'raid_only') populationLoss = applyPopulationLoss(state, zone, 'raid');
-  else if (choiceId === 'jimi') populationLoss = applyPopulationLoss(state, zone, 'crush');
+  if (choiceId === 'raid_only') populationLoss = applyPopulationLoss(state, zone, 'raid', 0, populationLossFloor);
+  else if (choiceId === 'jimi' || choiceId === 'pacify') populationLoss = applyPopulationLoss(state, zone, 'crush', 0, populationLossFloor);
   else if (choiceId === 'annex_frontier' || choiceId === 'gaituguiliu') {
-    populationLoss = applyPopulationLoss(state, zone, 'occupy');
+    populationLoss = applyPopulationLoss(state, zone, 'occupy', 0, populationLossFloor);
   }
   if (populationLoss > 0) {
     addChronicle(state, '军务', `${zone.name}一战斩获颇众，塞外生齿渐耗。`);
@@ -4886,7 +4907,7 @@ function applyCampaignOutcome(
     } else {
       zone.status = 'pacified';
       frontier.threatLevel = Math.max(1, frontier.threatLevel - 1) as 1 | 2 | 3 | 4 | 5;
-      state.treasury += 80000;
+      // v2.5：辎重折银已随胜利军报一次性入账，招抚不再另发固定银两。
       addChronicle(state, '军务', `大破${zone.name}，招抚下属中峒，令其纳贡归顺。`);
     }
     return;
@@ -4898,9 +4919,8 @@ function applyCampaignOutcome(
     const drop = zone.tierLabel === '王庭' || zone.tierLabel === '盟城' ? 2 : 1;
     frontier.threatLevel = Math.max(1, frontier.threatLevel - drop) as 1 | 2 | 3 | 4 | 5;
     frontier.pressure = 10;
-    state.treasury += 130000;
-    state.grain += 160000;
-    addChronicle(state, '军务', `大破${frontier.name}${zone.name}，缴获战马牛羊折银6500两、粮8000石，威震塞外而不留兵占地。`, true);
+    // v2.5：缴获已按本役实耗比例封顶、随军报入账，不再固定 +13 万银 / +16 万粮。
+    addChronicle(state, '军务', `大破${frontier.name}${zone.name}，辎重已录军报，威震塞外而不留兵占地。`, true);
   } else if (choiceId === 'jimi') {
     zone.status = 'jimi';
     const drop = zone.tierLabel === '王庭' || zone.tierLabel === '盟城' ? 2 : 1;
@@ -8644,6 +8664,20 @@ export function advanceSeason(prevState: GameState): GameState {
           cmp.logs.push(`王师克复${state.prefectures[cmp.prefectureId].name}，州府复归版图。`);
         }
         state.legacy.battlesWon += 1;
+        // v2.5：胜利即刻结算军功与辎重——歼敌入军报、缴获按实耗封顶后入账，
+        // 所有胜利路径（击溃/羁縻/占领/改流/招抚/收复）共用此源，旧档无台账则跳过。
+        const spoils = resolveVictorySpoils(cmp, zone, cmp.victoryTier ?? '小胜');
+        if (cmp.warLedger) {
+          cmp.warLedger.enemyKills = spoils.enemyKills;
+          cmp.warLedger.lootSilver = spoils.lootSilver;
+          cmp.warLedger.lootGrain = spoils.lootGrain;
+        }
+        state.treasury += spoils.lootSilver;
+        state.grain += spoils.lootGrain;
+        cmp.logs.push(
+          `${state.emperor.eraName}${formatYear(state.year)}${state.season}：【军功录案】斩获约${spoils.enemyKills.toLocaleString()}人，` +
+          `缴获折银${spoils.lootSilver.toLocaleString()}两、粮${spoils.lootGrain.toLocaleString()}石，仅抵军资之一部。`
+        );
         // 2026-12-08：枢密院战事实绩——克捷记功
         noteShumiDuty(state, {
           turn: state.turn,
@@ -8665,7 +8699,7 @@ export function advanceSeason(prevState: GameState): GameState {
                   { id: 'pacify', label: '招抚归顺，岁纳土贡', costEnergy: 1, hint: '惩创之后抚其酋众，不夺其地', style: 'secondary' as const },
                 ]
               : [
-                  { id: 'raid_only', label: '击溃不占，缴获战马牛羊班师', costEnergy: 1, hint: '惩创之战：降敌威胁、缴获财粮，不占地', style: 'secondary' as const },
+                  { id: 'raid_only', label: '击溃不占，缴获战马牛羊班师', costEnergy: 1, hint: '惩创之战：降敌威胁、缴获略补军资，不占地', style: 'secondary' as const },
                 ])
           : (zone.factionId === 'nanman'
             ? [
@@ -8673,7 +8707,7 @@ export function advanceSeason(prevState: GameState): GameState {
                 { id: 'pacify', label: '招抚归顺，岁纳土贡', costEnergy: 1, hint: '得银钞且省驻兵之费', style: 'secondary' as const },
               ]
             : [
-                { id: 'raid_only', label: '击溃不占，缴获战马牛羊班师', costEnergy: 1, hint: '降敌威胁并获财粮，不增长期驻兵负担', style: 'secondary' as const },
+                { id: 'raid_only', label: '击溃不占，缴获战马牛羊班师', costEnergy: 1, hint: '降敌威胁、缴获略补军资，不增长期驻兵负担', style: 'secondary' as const },
                 { id: 'jimi', label: '册封其酋设羁縻州，岁纳贡赋', costEnergy: 1, hint: '低成本稳住边境，不派流官不入正税', style: 'primary' as const },
                 { id: 'annex_frontier', label: '犁庭扫穴纳入版图，改设新府新县', costEnergy: 1, costSilver: 100000, hint: '纳入版图后须先休养生息：数年内田赋不入，国库仍供军饷俸禄口粮', style: 'danger' as const },
               ]);
@@ -8687,6 +8721,8 @@ export function advanceSeason(prevState: GameState): GameState {
           senderFaction: 'xungui',
           zoneId: zone.id,
           newTerritoryStrategy: cmp.siegeStrategy,
+          // v2.5：军报斩获即丁口折损下限，裁定削丁口时据此保底，杜绝虚报军功。
+          populationLossFloor: spoils.populationLossFloor,
           urgent: true,
           body: `仰赖陛下天威，我军历经${cmp.totalSeasons}季苦战，终破${cmp.zoneName}！今前线待命，请陛下裁定战后区划处置之策。`,
           // 枢密院录案：由主事者署名附处置建议，裁定权仍归宣政殿（2026-12-01）
@@ -10419,7 +10455,8 @@ export function decideWarCouncilAction(
       cmp.logs.push(`未宣战不得攻城占地，所择${siegeStrategy}已改为野战惩创。`);
     }
     if (viaEdict && factor < 1) {
-      cmp.logs.push(`【中旨趣战】帝越枢密使径命出征，前线将领观望，实到${actualTroops.toLocaleString()}人（约${Math.round(factor * 100)}%）。`);
+      const neishiNote = neishiEdictDistortionFactor(state).note;
+      cmp.logs.push(`【中旨趣战】帝越枢密使径命出征，前线将领观望，实到${actualTroops.toLocaleString()}人${neishiNote ? `；${neishiNote}` : ''}。`);
     }
     if (auditRoll < 1) {
       cmp.logs.push(`【军籍核销】同知枢密院事稽核不力，兵籍虚冒，实到${actualTroops.toLocaleString()}人。`);

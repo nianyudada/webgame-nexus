@@ -408,15 +408,23 @@ function rotateGouDangOfficers(state: GameState, rng: SeededRng): void {
  * 中使差遣的宦官势力增幅：派遣本身 +2，查实（贪墨/结党）再 +3。
  * 同季第 n 次递减，避免缺额高时反复遣使令宦官一夜越线：
  *   第1次 2+3=5（查实）/ 2（未实） → 第2次 1+2=3 / 1 → 第3次 1+1=2 / 1 → 第4次起 0+1=1 / 0
+ *
+ * v2.5：可选 profile 来自 officeDutySystem.zhongshiFieldworkProfile——贪鄙者增幅减半、
+ * 忠诚低者借案邀功额外 +1。不传 profile 的旧调用（荐举/恩荫/弹劾折）行为完全不变。
  */
-export function chargeZhongshiEunuchPower(state: GameState, substantiated: boolean): number {
+export function chargeZhongshiEunuchPower(
+  state: GameState,
+  substantiated: boolean,
+  profile?: { powerFactor?: number; extraPower?: number }
+): number {
   ensurePurser(state);
   const intel = state.intelligence!;
   const n = (intel.zhongshiDispatchesThisTurn ?? 0) + 1;
   intel.zhongshiDispatchesThisTurn = n;
   const dispatch = n === 1 ? 2 : n <= 3 ? 1 : 0;
   const proof = substantiated ? (n === 1 ? 3 : n === 2 ? 2 : 1) : 0;
-  const total = dispatch + proof;
+  const raw = dispatch + proof;
+  const total = Math.max(0, Math.round(raw * (profile?.powerFactor ?? 1)) + (profile?.extraPower ?? 0));
   state.factions.eunuch.eventModifier = (state.factions.eunuch.eventModifier ?? 0) + total;
   return total;
 }
@@ -481,16 +489,25 @@ export function noteRecommendationIntel(
   if (!state.intelligence || state.intelligence.level === 0 || !opts.present) return;
   const level = state.intelligence.level;
   let text: string;
+  // v2.5 折中口径（弱相关+噪声）：常态按操守分档，掺约四分之一跨档噪声行迹，
+  // 玩家不得单凭一条见闻断定操守。噪声用独立派生种子判定，不碰主 RNG。
+  const noisy = new SeededRng(state.rngSeed ^ (state.turn * 97 + opts.candId.length * 13)).chance(0.25);
   if (level === 1) {
     text = `风闻：${opts.candName}乡里稍有议论，未详其故。`;
-  } else if (opts.corruption >= 60) {
+  } else if (opts.corruption >= 60 && !noisy) {
     text = level >= 3
-      ? `密档：${opts.candName}近闻广置田产、与本地富户往来频密，账目不无可疑（出${opts.entryPath}）。`
-      : `密档：${opts.candName}近闻置产颇多，与富户往来，账目未明。`;
+      ? `密档：有人见${opts.candName}广置田产、数与本地富户往来，账房出入频仍（出${opts.entryPath}）。`
+      : `密档：近闻${opts.candName}置产颇多，与富户往来。`;
+  } else if (opts.corruption >= 60 && noisy) {
+    // 跨档噪声：贪者亦有勤谨之时，密探只撞见片段
+    text = `密档：有人见${opts.candName}连日坐堂理事、亲批案牍，未见异客（出${opts.entryPath}）。`;
   } else if (opts.isNepotism) {
     text = level >= 3
-      ? `密档：${opts.candName}与${opts.recommendsName}似有宗姻乡党之谊，荐举或有私情。`
-      : `密档：${opts.candName}与举荐之家似有牵连，未确。`;
+      ? `密档：有人见${opts.candName}与${opts.recommendsName}数度同席，两家往还见于乡里。`
+      : `密档：近闻${opts.candName}与举荐之家往还，未详其故。`;
+  } else if (noisy) {
+    // 跨档噪声：廉者亦有宴饮往来，密探只撞见片段
+    text = `密档：有人见${opts.candName}数与本地富户宴饮往来，宾主未详（出${opts.entryPath}）。`;
   } else {
     text = `密档：${opts.candName}（${opts.entryPath}出身，${opts.factionName}）平日履历如常，未见异闻。`;
   }
@@ -602,14 +619,22 @@ function resolveIntelCommandContent(
         const burned = maybeBurnEvidence(state, off.id);
         reliabilityMod = counterIntelReliabilityModifier(off) + (burned ? -12 : 0);
         claimKey = fabricated ? `fabricated:${off.id}` : `spy_officials:${off.id}`;
-        const corruptionDesc = off.corruption >= 70 ? '颇有贪墨之嫌' : off.corruption >= 45 ? '行事不无商榷' : '操守尚可';
+        // v2.5：密探只报可观察行迹，不下贪/廉的臆断结论，由玩家自行研判。
+        // 折中口径（弱相关+噪声）：每档 4 项恒长，主档 3 项 + 跨档噪声 1 项——
+        // 贪者可能撞见其勤谨一面、廉者也可能被见与富户往来，玩家不得单凭一条见闻断定操守。
+        // 噪声靠「替换数组内某项」实现，数组长度与 rng.pick 次数均不变，零主 RNG 漂移。
+        const observedEvents = off.corruption >= 70
+          ? ['数与辖内盐商宴饮，赠遗往来不绝', '遣人赴举主宅第，往还频仍', '私置田产，账目不令外人过目', '近日有人见其亲批案牍']
+          : off.corruption >= 45
+          ? ['与本地富户数度往来', '赴举主宅第议事', '近置田宅一处', '近日有人见其坐堂理事']
+          : ['亲赴乡间踏勘田契', '案牍多亲自批阅', '连日坐堂理事', '数与本地富户宴饮'];
         const detail = probeLevel >= 2
-          ? `密档记其${off.hiddenTrait ?? '性情未详'}，近日${rng.pick(['与同乡数度私会', '广置田产', '宴饮无度', '勤谨如常'])}。`
+          ? `密档记其${off.hiddenTrait ?? '性情未详'}，近日有人见其${rng.pick(observedEvents)}。`
           : probeLevel >= 1 ? '风闻其近日颇有往来，细情未明。' : '仅得风闻，难辨虚实。';
         // 2026-12-05：构陷密档外观与普通密档一致，只在内部标记并略降可靠度。
         text = fabricated
           ? `皇城司密报${off.name}（${off.officeLabel}）：${fabricatedIntelDetail(off.id)}`
-          : `皇城司密报${off.name}（${off.officeLabel}）：${corruptionDesc}。${detail}`;
+          : `皇城司密报${off.name}（${off.officeLabel}）：${detail}`;
         if (burned) text += '（其人近日遣人焚帐，形迹可疑。）';
         // 2026-12-02：刺百官不再只是文本——提升掌握度并写入可引用的密档备注
         if (probeLevel >= 1) {
@@ -654,8 +679,10 @@ function resolveIntelCommandContent(
       const frontier = state.frontiers[fk]?.name ?? '沿边';
       target = frontier;
       const level = rng.int(1, 4);
+      // v2.5：边情报可观察迹象，不写「对面举烽燧/大军调动」这类我方无从直见的断言；
+      // 以巡逻骑马、斥候往来、边市商旅等探报可见的变化列状，结论只作谨慎推断。rng 次数不变。
       text = frontierLevel >= 2
-        ? `${frontier}沿边密报：其部${level >= 3 ? '增兵募马，烽燧频举' : '互市如常，哨探如旧'}，边将已有所备。`
+        ? `${frontier}沿边密报：${level >= 3 ? '沿边巡逻骑马较常时增多、斥候往来频仍、边市商旅骤减，恐有异动' : '边市开闭如常、斥候巡边如旧'}，边将已有所备。`
         : `${frontier}边情平稳中略有异闻，细节未明。`;
       // 2026-12-02：监边境回写对应外族最近密查回合，供边报保底与口径统一消费
       if (state.frontiers[fk]) state.frontiers[fk].lastIntelTurn = state.turn;
@@ -871,6 +898,23 @@ function drawIntel(
   return drawn;
 }
 
+/**
+ * v2.5 折中口径（弱相关+噪声）：常态密报行迹按操守分档，贪者多行迹可疑、廉者多行迹清白，
+ * 但每档掺 1 项跨档噪声行迹，玩家不得单凭一条见闻断定操守。
+ * 实现：按 corruption 确定性选数组（不掷 RNG），各档恒 4 项 → 调用处 rng.pick 次数与索引计算不变，零漂移。
+ */
+function observedCapitalEvents(corruption: number): string[] {
+  if (corruption >= 60) return ['数度赴某第私会', '于值房与人低语移时', '遣人于近郊看验田宅', '连日入直，未见他客'];
+  if (corruption >= 40) return ['于值房与人低语移时', '遣人于近郊看验田宅', '连日入直，未见他客', '赴某第议事，宾主未详'];
+  return ['连日入直，未见他客', '案牍多亲自批阅', '循例巡察直房', '于值房与人低语移时'];
+}
+
+function observedLocalEvents(corruption: number): string[] {
+  if (corruption >= 60) return ['数与本地豪右宴饮', '连日遣人催征积欠', '有人见其遣人赴富户宅第', '有人见其赴乡间踏勘田契'];
+  if (corruption >= 40) return ['数与本地豪右宴饮', '连日遣人催征积欠', '有人见其赴乡间踏勘田契', '常见其亲坐堂前理事'];
+  return ['有人见其赴乡间踏勘田契', '常见其亲坐堂前理事', '案牍多亲自批阅', '数与本地豪右宴饮'];
+}
+
 /** 按类别收集本季全部候选情报（无所不查：官/民/灾/边/派） */
 function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidate[] {
   const out: IntelCandidate[] = [];
@@ -883,7 +927,8 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
     (o) => o.status === 'active' && (capitalOfficeIds.has(o.id) || o.hanlinWaiting)
   );
   for (const o of capitalOffs.slice(0, 12)) {
-    const behavior = rng.pick(['与某派往来频密', '私下评议朝政', '购置田宅', '并无异状']);
+    // v2.5 折中：行迹按操守弱相关分档并掺跨档噪声；各档恒 4 项，rng.pick 次数与索引不变。
+    const behavior = rng.pick(observedCapitalEvents(o.corruption));
     out.push({
       key: `capital:${o.id}`,
       target: o.name,
@@ -901,7 +946,8 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
     (o) => o.status === 'active' && !capitalOfficeIds.has(o.id) && o.officeId
   );
   for (const o of localOffs.slice(0, 20)) {
-    const behavior = rng.pick(['乡评称其勤谨', '与本地豪右来往', '催科颇急', '并无异状']);
+    // v2.5 折中：行迹按操守弱相关分档并掺跨档噪声；各档恒 4 项，rng.pick 次数与索引不变。
+    const behavior = rng.pick(observedLocalEvents(o.corruption));
     out.push({
       key: `local:${o.id}`,
       target: o.name,
@@ -927,10 +973,11 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
       refKeys: [`dao:${d.id}`],
       priority: borderUrgent ? 5 : 2,
       urgent: borderUrgent,
+      // v2.5：改列探报可见迹象，不写「对面举烽燧/大军调动」这类我方无从直见之语。
       text: borderUrgent
-        ? `皇城司急报：${d.name}${atWarNow ? '对面烽燧连举、大军调动' : '烽燧增举'}，边情吃紧。`
+        ? `皇城司急报：${d.name}${atWarNow ? '沿边巡逻骑马骤增、斥候往来频仍、边市商旅稀绝，恐有大股异动' : '斥候见沿边巡骑较常时增多，边情吃紧'}，边将已增哨探。`
         : level >= 2
-        ? `皇城司边报：${d.name}${capDetail ? `烽燧如常、城防${rng.pick(['修整', '仍旧'])}。` : '边情尚在监察。'}`
+        ? `皇城司边报：${d.name}${capDetail ? `斥候巡边如常、城防${rng.pick(['修整', '仍旧'])}。` : '边情尚在监察。'}`
         : `边报：${d.name}略有风闻。`,
     });
   }
@@ -946,10 +993,11 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
       refKeys: [`frontier:${fk}`],
       priority: urgent ? 5 : 2,
       urgent,
+      // v2.5：异族边情改列可观察迹象 + 谨慎推断，去「烽燧增举、部众集结」式直见断言。
       text: urgent
-        ? `皇城司急报：${name}近塞蠢动，烽燧增举、部众集结，边情吃紧。`
+        ? `皇城司急报：${name}近塞斥候往来频仍、沿边巡骑增多、边市交易骤减，恐有异动，边情吃紧。`
         : level >= 2
-        ? `皇城司边报：${name}与边市往来如常，哨探如旧。`
+        ? `皇城司边报：${name}与边市往来如常，斥候巡边如旧，未见增兵迹象。`
         : `边报：${name}暂无异动。`,
     });
   }
@@ -1052,10 +1100,10 @@ export function processIntelligenceSeason(prev: GameState, rng: SeededRng): Game
   // === 差遣密报结算：上季下令的专项差遣，于本季季末统一呈报（不再即时出结果） ===
   settlePendingCommands(state, rng);
 
-  // === 主动耳目奏报（按等级定量 L1/L2/L3 = 2/3/4 条，无所不查，不出精确数字） ===
-  // 经费拖欠不再停发：按 UI 承诺只减一条（最低1条），避免"欠一次即全停"的断崖。
+  // === 主动耳目奏报（按等级定量 L1/L2/L3 = 2/3/3 条，无所不查，不出精确数字） ===
+  // v2.5 减负：洞察级由 4 条降为 3 条，避免密档页阅读量过大；经费拖欠只减一条（最低1条）。
   if (intel.level > 0) {
-    let quota = intel.level === 1 ? 2 : intel.level === 2 ? 3 : 4; // 每季硬上限
+    let quota = intel.level === 1 ? 2 : intel.level === 2 ? 3 : 3; // 每季硬上限
     if ((intel.upkeepSeasons ?? 0) > 0) quota = Math.max(1, quota - 1);
     const candidates = collectIntelCandidates(state, rng);
     const chosen: IntelCandidate[] = [];

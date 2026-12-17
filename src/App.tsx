@@ -95,6 +95,7 @@ import { TopBar } from './components/TopBar';
 import { BottomDock } from './components/BottomDock';
 import { HallSubNav } from './components/HallSubNav';
 import { HALL_VIEWS, HallViewFocus } from './components/hallViews';
+import { MapJumpFocus } from './components/StrategicMap';
 import { StrategicMapOverlay } from './components/StrategicMapOverlay';
 import { TodoPanel } from './components/TodoPanel';
 import { NamingPopup } from './components/NamingPopup';
@@ -188,6 +189,8 @@ export default function App() {
   });
   /** 左侧二级悬浮菜单点击视图：以 focus token 驱动对应殿切换子视图（纯 UI，不改 GameState/存档） */
   const [hallViewFocus, setHallViewFocus] = useState<HallViewFocus | null>(null);
+  /** 大地图「前往枢密院统筹战守」携带的选中目标：落地后由枢密院舆图同步选中（纯 UI，不改存档） */
+  const [shumiMapFocus, setShumiMapFocus] = useState<MapJumpFocus | null>(null);
   /** 当前各殿激活的二级视图 ID（纯 UI，供左侧悬浮 HallSubNav 高亮同步） */
   const [activeHallSubViews, setActiveHallSubViews] = useState<Partial<Record<HallId, string>>>({});
   /** 换季结算确认框：保存"已算出但未提交"的下一状态，取消则直接丢弃 */
@@ -689,8 +692,9 @@ export default function App() {
   const longVacancies = longVacancyCount(state);
   const activeDisasterCount = Object.values(state.daos).filter((d) => d.disaster && !d.disasterRelieved).length;
 
-  /** 底部一级 Dock 导航切换处理（保留巡殿引导与演练拦截） */
-  const handleSelectHall = (hid: HallId) => {
+  /** 底部一级 Dock 导航切换处理（保留巡殿引导与演练拦截）
+   *  focusView：可选的子视图跳转载荷（如大地图跳转枢密院作战页），传入时不被清空 */
+  const handleSelectHall = (hid: HallId, focusView?: string) => {
     if (state.tutorial?.stage === 'tour') {
       setState((prev) =>
         prev
@@ -706,12 +710,17 @@ export default function App() {
     if (!scenarioHallGuard(hid)) return;
     playSound('page', state.settings.muted);
     setShowMapOverlay(false);
-    setHallViewFocus(null); // 换殿时清空子视图跳转载荷，避免残留到别的殿
-    setXuanzhengFocus({ view: null, token: 0 });
-    const defaultSub = HALL_VIEWS[hid]?.[0]?.id;
-    if (defaultSub) {
-      setActiveHallSubViews((prev) => ({ ...prev, [hid]: defaultSub }));
+    if (focusView) {
+      setHallViewFocus({ hall: hid, view: focusView, token: Date.now() });
+      setActiveHallSubViews((prev) => ({ ...prev, [hid]: focusView }));
+    } else {
+      setHallViewFocus(null); // 换殿时清空子视图跳转载荷，避免残留到别的殿
+      const defaultSub = HALL_VIEWS[hid]?.[0]?.id;
+      if (defaultSub) {
+        setActiveHallSubViews((prev) => ({ ...prev, [hid]: defaultSub }));
+      }
     }
+    setXuanzhengFocus({ view: null, token: 0 });
     navigateToHall(hid);
   };
 
@@ -1273,6 +1282,7 @@ export default function App() {
             onGoHall={navigateToHall}
             focusView={focusFor('shumi')?.view ?? null}
             focusToken={focusFor('shumi')?.token ?? 0}
+            mapFocus={shumiMapFocus}
             onSubViewChange={(v) => setActiveHallSubViews((prev) => ({ ...prev, shumi: v }))}
           />
         )}
@@ -1674,9 +1684,10 @@ export default function App() {
         <StrategicMapOverlay
           state={state}
           onClose={() => setShowMapOverlay(false)}
-          onGoShumi={() => {
+          onGoShumi={(focus) => {
             setShowMapOverlay(false);
-            handleSelectHall('shumi');
+            setShumiMapFocus(focus ?? null);
+            handleSelectHall('shumi', 'war');
           }}
           onGoDasinong={() => {
             setShowMapOverlay(false);

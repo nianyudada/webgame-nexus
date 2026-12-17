@@ -754,6 +754,11 @@ export interface WarLedger {
   silverSpent: number;       // 耗银（开拔费 + 每季补给 + 长围费）
   grainSpent: number;        // 耗粮（开拔粮饷 + 每季军粮）
   deaths: number;            // 累计战死（按兵籍前后差精确埋点）
+  /** v2.5：打扫战场、核验军功后可知的歼敌数；旧档缺省不显示 */
+  enemyKills?: number;
+  /** v2.5：缴获折银与粮，按本役实耗封顶，只补军资不成盈利 */
+  lootSilver?: number;
+  lootGrain?: number;
   seasons: Array<{ turn: number; tier?: string; deaths: number; note: string }>;
 }
 
@@ -1259,6 +1264,8 @@ export interface Memorial {
   resigningChiefLabel?: string;
   /** 战后裁定折：枢密院录案建议（只读附议，裁定权仍在宣政殿） */
   shumiDossierNote?: string;
+  /** v2.5 凯旋裁定折：军报所载歼敌数，战后削丁口不得低于此数，杜绝虚报战功 */
+  populationLossFloor?: number;
   /** 荐举折：在任六部尚书/三师/在任二级官员的联名附署意见（二级三省长官出缺用） */
   coSignatures?: { name: string; office: string; faction: FactionId; note: string }[];
   /** 荐举折：是否世家自荐折（侍中出缺，世家主动推举本派） */
@@ -2931,7 +2938,6 @@ export interface WarScaleOption {
   troops: number;                      // 出兵人数（个位数统计）
   silverCost: number;                  // 开拔费
   grainCost: number;                   // 粮饷
-  winChanceLabel: string;              // 胜率区间：胜负难料/略占上风/十拿九稳
   durationLabel: string;               // 预计历时
   isCustom?: boolean;
 }

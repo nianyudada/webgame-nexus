@@ -516,10 +516,12 @@ export function buildWarCouncil(state: GameState, zoneId: string, sourceDaoId: D
   }
 
   const baseTroops = armySource === 'guard' ? ensureImperialGuard(state).troops : dao.troops;
-  const scaleDefs: { id: string; label: string; ratio: number; costPerTroop: number; grainPerTroop: number; win: string }[] = [
-    { id: 'conservative', label: '保守·偏师试探', ratio: 0.35, costPerTroop: 0.22, grainPerTroop: 0.3, win: '胜负难料' },
-    { id: 'normal', label: '常规·克期进讨', ratio: 0.6, costPerTroop: 0.26, grainPerTroop: 0.38, win: '略占上风' },
-    { id: 'allout', label: '倾巢·一举荡平', ratio: 0.9, costPerTroop: 0.32, grainPerTroop: 0.45, win: '十拿九稳' },
+  // v2.5：出兵档只表投入规模与决心（label 已含偏师试探/克期进讨/倾巢一举），
+  // 不再附会"胜算"定性，避免暗示系统算过敌我强弱、给玩家假信号。胜负另由提示定性说明。
+  const scaleDefs: { id: string; label: string; ratio: number; costPerTroop: number; grainPerTroop: number }[] = [
+    { id: 'conservative', label: '保守·偏师试探', ratio: 0.35, costPerTroop: 0.22, grainPerTroop: 0.3 },
+    { id: 'normal', label: '常规·克期进讨', ratio: 0.6, costPerTroop: 0.26, grainPerTroop: 0.38 },
+    { id: 'allout', label: '倾巢·一举荡平', ratio: 0.9, costPerTroop: 0.32, grainPerTroop: 0.45 },
   ];
   const scales: WarScaleOption[] = scaleDefs.map((d) => {
     const troops = Math.round((baseTroops * d.ratio) / 100) * 100;
@@ -529,7 +531,6 @@ export function buildWarCouncil(state: GameState, zoneId: string, sourceDaoId: D
       troops,
       silverCost: Math.round(troops * d.costPerTroop * ECONOMY_SCALE),
       grainCost: Math.round(troops * d.grainPerTroop * ECONOMY_SCALE),
-      winChanceLabel: d.win,
       durationLabel: `约${zone.minSeasons}–${zone.maxSeasons}季`,
     };
   });
@@ -540,7 +541,6 @@ export function buildWarCouncil(state: GameState, zoneId: string, sourceDaoId: D
     troops: scales[1].troops,
     silverCost: Math.round(scales[1].troops * 0.26 * ECONOMY_SCALE),
     grainCost: Math.round(scales[1].troops * 0.38 * ECONOMY_SCALE),
-    winChanceLabel: '视多寡而定',
     durationLabel: `约${zone.minSeasons}–${zone.maxSeasons}季`,
     isCustom: true,
   });

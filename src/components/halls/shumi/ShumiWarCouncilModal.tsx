@@ -160,9 +160,8 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
                           : 'border-[rgba(31,28,24,0.15)] hover:border-[var(--color-ochre)]'
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1">
+                      <div className="mb-1">
                         <span className="font-serif font-bold text-[var(--color-ink)]">{s.label}</span>
-                        <span className="text-[10px] px-1.5 border border-[var(--color-paper-deep)] text-[var(--color-ink-muted)]">{s.winChanceLabel}</span>
                       </div>
                       <div className="text-[11px] text-[var(--color-ink-soft)] space-y-0.5">
                         <div>出兵 {s.troops.toLocaleString()} 人 · {s.durationLabel}</div>
@@ -188,6 +187,9 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
                   </label>
                 )}
                 <p className="mt-2 text-[10px] text-[var(--color-ink-muted)]">
+                  胜负系于将略、粮饷与天时，非兵多可必；寡则旷日，众则耗国，惟陛下裁之。
+                </p>
+                <p className="mt-1 text-[10px] text-[var(--color-ink-muted)]">
                   {councilIsPalace
                     ? '御前旧制：禁军为天子亲军，殿前司都指挥使主兵，在京武将各陈所见，陛下亲裁，不经枢密院签判。'
                     : '枢密院旧制：枢密使主议、同知佐议、佥书核军实佐议，殿前司与在京武将各陈所见，陛下参酌裁决。若封驳后收回成命，本季不得再议同一目标。'}

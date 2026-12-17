@@ -9,7 +9,7 @@ import { armyTraitLine, getArmyTrait } from '../../core/engine/armyTypeSystem';
 import { enemyIntelLine } from '../../core/engine/frontierBattleSystem';
 import { populationOf } from '../../core/engine/frontierPopulationSystem';
 import { isZoneReachable, zoneReachabilityNote } from '../../core/data/zoneAdjacency';
-import { StrategicMap } from '../StrategicMap';
+import { MapJumpFocus, StrategicMap } from '../StrategicMap';
 import { ECONOMY_SCALE, formatSilver } from '../../core/engine/economyScale';
 import { PersonNameLink } from '../PersonNameLink';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
@@ -60,6 +60,8 @@ interface ShumiHallProps {
   /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
   focusView?: string | null;
   focusToken?: number;
+  /** 大地图「前往枢密院统筹战守」携带的选中目标：token 变化时同步舆图选中，不改 GameState */
+  mapFocus?: MapJumpFocus | null;
   onSubViewChange?: (view: string) => void;
 }
 
@@ -90,6 +92,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   onOpenMemo,
   focusView,
   focusToken,
+  mapFocus,
   onSubViewChange,
 }) => {
   const inspectors = { onInspectOfficial };
@@ -106,6 +109,34 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   useEffect(() => {
     if (focusView) setActiveTabState(focusView as ShumiTab);
   }, [focusView, focusToken]);
+
+  // 大地图跳转落地后同步舆图选中目标（纯 UI，不改存档）：仅认合法且存在的目标
+  useEffect(() => {
+    if (!mapFocus) return;
+    if (mapFocus.selectionKind === 'zone' && mapFocus.zoneId) {
+      const zone = state.frontierZones[mapFocus.zoneId];
+      if (zone || mapFocus.zoneId === 'bd_wall_pass') {
+        setSelectedZoneId(mapFocus.zoneId);
+        setSelectedPrefectureId(null);
+        if (zone?.linkedDaoId) {
+          setSelectedDaoId(zone.linkedDaoId);
+          setExpeditionSourceKey(zone.linkedDaoId);
+        }
+      }
+    } else if (mapFocus.selectionKind === 'prefecture' && mapFocus.prefectureId) {
+      const pf = state.prefectures[mapFocus.prefectureId];
+      if (pf) {
+        setSelectedPrefectureId(pf.id);
+        setSelectedDaoId(pf.daoId as DaoId);
+        setSelectedZoneId(null);
+      }
+    } else if (mapFocus.selectionKind === 'dao' && mapFocus.daoId) {
+      if (state.daos[mapFocus.daoId]) {
+        setSelectedDaoId(mapFocus.daoId);
+        setSelectedZoneId(null);
+      }
+    }
+  }, [mapFocus?.token]);
 
   const selectedDao = state.daos[selectedDaoId];
   const wallPassZone = state.frontierZones.bd_wall_pass;
@@ -264,6 +295,9 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
       <div className={activeTab === 'war' ? 'space-y-6' : 'hidden'}>
         <StrategicMap
           state={state}
+          viewMode="war"
+          showViewTabs={false}
+          title="战守指挥图 · 七道边备"
           selectedDaoId={selectedDaoId}
           selectedPrefectureId={selectedPrefectureId}
           selectedZoneId={selectedZoneId}

@@ -13,7 +13,7 @@ import { HallSection, MetricCard } from '../HallSection';
 import { formatYear } from '../../core/utils/chrono';
 import {
   BRIBE_OFFICIAL_COST, INTEL_UPGRADE_COST, intelCommandCost, intelReliability,
-  reliabilityLabel, informantDepthLabel, bribeLoyaltyGain,
+  reliabilityLabel, informantDepthLabel, bribeLoyaltyGain, briefIntelCore,
   IntelCommand, INTEL_TARGET_KIND, intelTargetKey,
 } from '../../core/engine/imperialIntelligence';
 import {
@@ -58,6 +58,8 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
   const [cmdTargets, setCmdTargets] = useState<Partial<Record<IntelCommand, string>>>({});
   /** 密档分层：历史区默认折叠，避免常态条目淹没急递 */
   const [historyLogOpen, setHistoryLogOpen] = useState(false);
+  /** v2.5 密档减负：单条默认只显示核心一句，全文与差异标签按需展开 */
+  const [expandedLogs, setExpandedLogs] = useState<Record<string, boolean>>({});
   const intel = state.intelligence;
   const guardTroops = state.imperialGuard?.troops ?? GUARD_INITIAL_TROOPS;
   const guardMorale = state.imperialGuard?.morale ?? 74;
@@ -85,13 +87,38 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
     const corroboration = getDossierCorroborationLabel(state, l);
     const reportKindLabel = frontierReportKindLabel(l.reportKind);
     const borderContradicted = frontierReportContradicted(state, l);
-    const statusTone = status === '核验不符作废'
-      ? 'text-[var(--color-ink-muted)]'
-      : status === '已移交法司'
-      ? 'text-[var(--color-jade)]'
-      : status === '密档待移'
-      ? 'text-[var(--color-ochre)]'
-      : 'text-[var(--color-cinnabar)]';
+    const stale = isIntelStale(state, l);
+    const reporter = l.reporterName ? state.intelligence?.gouDangOfficers?.find((o) => o.name === l.reporterName) : undefined;
+    const reporterRel = reporter?.reliability ?? 'normal';
+    const lowReliability = (l.reliability ?? 0) < 62;
+    // v2.5 减负：差异标签只在确有差异时出现，常态不堆叠整行标签
+    const diffTags: { text: string; tone: string }[] = [];
+    if (hasOfficialRef) {
+      const statusTone = status === '核验不符作废'
+        ? 'text-[var(--color-ink-muted)]'
+        : status === '已移交法司'
+        ? 'text-[var(--color-jade)]'
+        : status === '密档待移'
+        ? 'text-[var(--color-ochre)]'
+        : 'text-[var(--color-cinnabar)]';
+      diffTags.push({ text: status, tone: statusTone });
+    }
+    if (reportKindLabel && l.reportKind !== 'merit') diffTags.push({ text: reportKindLabel, tone: 'text-[var(--color-ink-soft)]' });
+    if (borderContradicted) diffTags.push({ text: '互见抵牾', tone: 'text-[var(--color-cinnabar)]' });
+    if (corroboration) {
+      diffTags.push({
+        text: corroboration,
+        tone: corroboration === '互见抵牾' ? 'text-[var(--color-cinnabar)]'
+          : corroboration === '互证相合' ? 'text-[var(--color-jade)]' : 'text-[var(--color-ink-muted)]',
+      });
+    }
+    if (stale) diffTags.push({ text: '旧闻·不可定罪', tone: 'text-[var(--color-ink-muted)]' });
+    if (reporterRel !== 'normal') {
+      diffTags.push({ text: reporterRel === 'unreliable' ? '署者素多风闻' : '署者素称审慎', tone: reporterRel === 'unreliable' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]' });
+    }
+    const open = Boolean(expandedLogs[key]);
+    const core = briefIntelCore(l.text);
+    const canInquire = urgent && l.category === 'disaster' && l.refKeys?.some((k) => k.startsWith('dao:')) && onDisasterInquiry;
     return (
       <div
         key={key}
@@ -104,50 +131,42 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
         <div className={`mb-1 ${urgent ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-muted)]'}`}>
           {urgent && <strong className="mr-1">［急递］</strong>}
           {l.year && l.season ? `${formatYear(l.year)}${l.season}` : `第 ${l.turn} 季`} · {l.category ? CAT_LABEL[l.category] ?? '密档' : '密档'} · {l.target}
-          {l.reporterName ? ` · 勾当皇城司公事${l.reporterName}` : ''}
-          {l.reporterName && (() => {
-            const reporter = state.intelligence?.gouDangOfficers?.find((o) => o.name === l.reporterName);
-            const rel = reporter?.reliability ?? 'normal';
-            if (rel === 'normal') return null;
-            return (
-              <span className={`ml-1 ${rel === 'unreliable' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
-                （署者{rel === 'unreliable' ? '素多风闻' : '素称审慎'}）
-              </span>
-            );
-          })()}
-          {hasOfficialRef && <span className={`ml-2 ${statusTone}`}>［{status}］</span>}
-          {reportKindLabel && l.reportKind !== 'merit' && (
-            <span className="ml-2 text-[var(--color-ink-soft)]">［{reportKindLabel}］</span>
-          )}
-          {borderContradicted && <span className="ml-2 text-[var(--color-cinnabar)]">［互见抵牾］</span>}
-          {corroboration && (
-            <span
-              className={`ml-2 ${
-                corroboration === '互见抵牾'
-                  ? 'text-[var(--color-cinnabar)]'
-                  : corroboration === '互证相合'
-                  ? 'text-[var(--color-jade)]'
-                  : 'text-[var(--color-ink-muted)]'
-              }`}
-            >
-              ［{corroboration}］
-            </span>
-          )}
-          {isIntelStale(state, l) && <span className="ml-2 text-[var(--color-ink-muted)]">［旧闻·不可定罪］</span>}
+          {l.reliability !== undefined && <span className="ml-1">· 可靠度{reliabilityLabel(l.reliability)}</span>}
+          {lowReliability && <span className="ml-1 text-[var(--color-cinnabar)]">· 未确</span>}
         </div>
         <p className="text-[var(--color-ink)]">
-          {l.reportKind === 'merit' ? '系边将邀功之报，' : ''}{l.text}
+          {l.reportKind === 'merit' ? '系边将邀功之报，' : ''}{open ? l.text : core}
         </p>
-        {(l.reliability !== undefined || l.informantDepth !== undefined) && (
-          <div className="text-[11px] text-[var(--color-ink-muted)] mt-1">
-            可靠度：{reliabilityLabel(l.reliability)}{l.informantDepth !== undefined ? ` · 线人：${informantDepthLabel(l.informantDepth)}` : ''}
-            {(l.reliability ?? 0) < 62 && <span className="text-[var(--color-cinnabar)]"> · 未可据以定罪，宜再差遣核实</span>}
-          </div>
-        )}
-        {urgent && l.category === 'disaster' && l.refKeys?.some((k) => k.startsWith('dao:')) && onDisasterInquiry && (
+        {(open || diffTags.length > 0 || canInquire || l.informantDepth !== undefined) && (
           <button
             type="button"
-            onClick={() => onDisasterInquiry(l.refKeys!.find((k) => k.startsWith('dao:'))!.slice(4) as DaoId, 'yushi')}
+            onClick={() => setExpandedLogs((prev) => ({ ...prev, [key]: !prev[key] }))}
+            className="btn-base btn-ghost btn-sm -ml-2 mt-1.5"
+          >
+            <span>{open ? '收起' : '展开全文'}</span>
+          </button>
+        )}
+        {open && (
+          <>
+            {diffTags.length > 0 && (
+              <div className="mt-1 text-[11px] space-x-2">
+                {diffTags.map((t, i) => <span key={i} className={t.tone}>［{t.text}］</span>)}
+              </div>
+            )}
+            {l.informantDepth !== undefined && (
+              <div className="text-[11px] text-[var(--color-ink-muted)] mt-1">
+                线人：{informantDepthLabel(l.informantDepth)}{lowReliability && ' · 未可据以定罪，宜再差遣核实'}
+              </div>
+            )}
+            {l.reporterName && (
+              <div className="text-[11px] text-[var(--color-ink-muted)] mt-1">勾当皇城司公事{l.reporterName}署名</div>
+            )}
+          </>
+        )}
+        {open && canInquire && (
+          <button
+            type="button"
+            onClick={() => onDisasterInquiry!(l.refKeys!.find((k) => k.startsWith('dao:'))!.slice(4) as DaoId, 'yushi')}
             className="btn-base btn-accent btn-sm mt-2"
           >
             遣使勘灾 →

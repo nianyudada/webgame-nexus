@@ -3,13 +3,13 @@ import { BookOpen, Compass, Swords, X } from 'lucide-react';
 import { DaoId, FrontierZone, GameState, GreatWallSegmentId } from '../core/types/game';
 import { MemoTarget } from '../core/engine/memoNotes';
 import { useEscapeClose } from '../hooks/useEscapeClose';
-import { MAP_VIEW_MODES, MapSelectionKind, MapViewMode, StrategicMap } from './StrategicMap';
+import { MAP_VIEW_MODES, MapJumpFocus, MapSelectionKind, MapViewMode, StrategicMap } from './StrategicMap';
 import { playSound } from '../core/utils/sound';
 
 interface StrategicMapOverlayProps {
   state: GameState;
   onClose: () => void;
-  onGoShumi: () => void;
+  onGoShumi: (focus?: MapJumpFocus) => void;
   onGoDasinong?: () => void;
   onInspectOffice?: (officeId: string) => void;
   onOpenMemo?: (target: MemoTarget) => void;
@@ -163,6 +163,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
         <StrategicMap
           state={state}
           overlayMode
+          readOnly
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           selectionKind={selectionKind}

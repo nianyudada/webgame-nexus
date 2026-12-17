@@ -32,6 +32,7 @@ import { localGrainBurden } from '../core/engine/supplyTransfer';
 import { tuntianDeployVetoAssessment } from '../core/engine/powerSystem';
 import { isDaoRemitted } from '../core/engine/taxSystem';
 import { turnActionUsed } from '../core/engine/turnScope';
+import { enemyTroopsEstimate, enemyPopulationEstimate, difficultyLabelOf } from '../core/engine/frontierIntelView';
 import { computeTacticalSelection, TacticalNodeRef } from '../core/data/mapTacticalAdjacency';
 import { MemoBadge } from './MemoBadge';
 import {
@@ -65,6 +66,15 @@ import {
 export type { MapViewMode };
 export type MapSelectionKind = 'prefecture' | 'dao' | 'zone' | null;
 
+/** 大地图跳转枢密院时携带的选中目标（纯 UI 载荷，不入存档、不消费 RNG） */
+export interface MapJumpFocus {
+  selectionKind: MapSelectionKind;
+  daoId: DaoId | null;
+  prefectureId: string | null;
+  zoneId: string | null;
+  token: number;
+}
+
 interface StrategicMapProps {
   state: GameState;
   selectedDaoId: DaoId | null;
@@ -80,9 +90,17 @@ interface StrategicMapProps {
   overlayMode?: boolean;
   viewMode?: MapViewMode;
   onViewModeChange?: (mode: MapViewMode) => void;
+  /** 是否显示三视图切换 tab（枢密院嵌入式舆图固定战守视图时传 false）
+   *  v2.5：大地图负责阅览（三视图只读），枢密院小地图负责指挥（锁定战守视图） */
+  showViewTabs?: boolean;
+  /** 只读态势图：隐藏募兵/移屯/驰援/进讨/收复/长城工程/禁军调拨等实操入口，仅保留阅览与跳转 */
+  readOnly?: boolean;
+  /** 嵌入式舆图自定义抬头（枢密院战守指挥图） */
+  title?: string;
   selectionKind?: MapSelectionKind;
   onClearSelection?: () => void;
-  onGoShumi?: () => void;
+  /** 跳转枢密院时回传当前选中目标，供落地后同步选中（可选，不传则用枢密院默认选中） */
+  onGoShumi?: (focus?: MapJumpFocus) => void;
   onGoDasinong?: () => void;
   /** 战守视图实操军务回调（全部直连既有核心引擎动作） */
   onRecruit?: (daoId: DaoId, source: 'stream' | 'cross_stream' | 'civilian', count?: number) => void;
@@ -1636,6 +1654,9 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   overlayMode = false,
   viewMode: controlledViewMode,
   onViewModeChange,
+  showViewTabs = true,
+  readOnly = false,
+  title,
   selectionKind = null,
   onClearSelection,
   onGoShumi,
@@ -2441,6 +2462,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
             const busy = Boolean(ongoing && ongoing !== id);
             const orderLocked = seg.status === 'unbuilt' && Boolean(unmetPrior);
             const canOrder =
+              !readOnly &&
               Boolean(onOrderGreatWallSegment) &&
               (seg.status === 'unbuilt' || seg.status === 'damaged') &&
               !gateLocked &&
@@ -2632,7 +2654,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                         <span className="truncate text-[var(--color-cinnabar)]">{arrow.toName}</span>
                       </span>
                       <span className="text-[10px] font-mono tabular-nums text-[var(--color-ink-soft)] shrink-0">
-                        {arrow.targetTroops ? `守敌约 ${arrow.targetTroops.toLocaleString()}` : arrow.tag}
+                        {arrow.targetTroops ? `守敌约${enemyTroopsEstimate(arrow.targetTroops)}` : arrow.tag}
                       </span>
                     </button>
                   ))}
@@ -2676,7 +2698,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     我军接壤出发地：{counterOrigins.map((o) => o.name).join('、')}
                   </div>
                 )}
-                {counterActionKind === 'campaign' && selectedZoneObj && onOpenWarCouncil && (
+                {!readOnly && counterActionKind === 'campaign' && selectedZoneObj && onOpenWarCouncil && (
                   <button
                     type="button"
                     onClick={() => {
@@ -2688,7 +2710,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     自接壤防线议兵进讨{selectedZoneObj.name}
                   </button>
                 )}
-                {counterActionKind === 'recover' && inspectedPf && onOpenRecoverCouncil && (
+                {!readOnly && counterActionKind === 'recover' && inspectedPf && onOpenRecoverCouncil && (
                   <button
                     type="button"
                     onClick={() => onOpenRecoverCouncil(inspectedPf.id, counterSourceDaoId)}
@@ -3401,7 +3423,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
 
                     {/* 战守视图：接壤攻防态势（动态箭头联动）+ 实时兵备调度 */}
                     {viewMode === 'war' && renderTacticalAdjacencySection()}
-                    {viewMode === 'war' && !inspectedMetrics.occupiedBy && renderWarCommandSection(inspectedMetrics.daoId, inspectedPf.id)}
+                    {viewMode === 'war' && !readOnly && !inspectedMetrics.occupiedBy && renderWarCommandSection(inspectedMetrics.daoId, inspectedPf.id)}
                   </>
                 )}
 
@@ -3477,7 +3499,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     </section>
 
                     {viewMode === 'war' && renderTacticalAdjacencySection()}
-                    {viewMode === 'war' && renderWarCommandSection(selectedDaoObj.id, null)}
+                    {viewMode === 'war' && !readOnly && renderWarCommandSection(selectedDaoObj.id, null)}
 
                     <section className="px-3.5 py-2.5 space-y-1.5">
                       <div className="flex items-center justify-between text-xs text-[var(--color-ink-soft)]">
@@ -3528,24 +3550,24 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             }`}
                           >
                             {state.frontiers[selectedZoneObj.factionId]
-                              ? `${state.frontiers[selectedZoneObj.factionId].threatLabels[state.frontiers[selectedZoneObj.factionId].threatLevel - 1]}（${state.frontiers[selectedZoneObj.factionId].threatLevel}阶）`
+                              ? state.frontiers[selectedZoneObj.factionId].threatLabels[state.frontiers[selectedZoneObj.factionId].threatLevel - 1]
                               : '—'}
                           </strong>
                         </div>
                         <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">攻略难度</div>
-                          <strong className="text-xs text-[var(--color-ink)]">{selectedZoneObj.difficulty}/10</strong>
+                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">攻取难易</div>
+                          <strong className="text-xs text-[var(--color-ink)]">{difficultyLabelOf(selectedZoneObj.difficulty)}</strong>
                         </div>
                         <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">守敌兵力</div>
+                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">守敌规模</div>
                           <strong className="text-xs text-[var(--color-ink)]">
-                            {(selectedZoneObj.enemyTroops ?? 0).toLocaleString()}
+                            约{enemyTroopsEstimate(selectedZoneObj.enemyTroops)}
                           </strong>
                         </div>
                         <div className="col-span-2 px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] flex items-center justify-between">
-                          <span className="text-[10px] font-sans text-[var(--color-ink-muted)]">丁口</span>
+                          <span className="text-[10px] font-sans text-[var(--color-ink-muted)]">部众</span>
                           <strong className="text-xs text-[var(--color-ink)]">
-                            {(selectedZoneObj.population ?? 0).toLocaleString()}
+                            约{enemyPopulationEstimate(selectedZoneObj.population)}
                           </strong>
                         </div>
                       </div>
@@ -3664,7 +3686,15 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     onGoShumi && (
                       <button
                         type="button"
-                        onClick={onGoShumi}
+                        onClick={() =>
+                          onGoShumi?.({
+                            selectionKind,
+                            daoId: selectedDaoId,
+                            prefectureId: selectedPrefectureId ?? null,
+                            zoneId: selectedZoneId,
+                            token: Date.now(),
+                          })
+                        }
                         className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-serif font-semibold bg-[var(--color-paper-bright)] hover:bg-[var(--color-cinnabar-dark)] text-[var(--color-ink)] hover:text-white border border-[rgba(31,28,24,0.22)] hover:border-[var(--color-cinnabar-dark)] rounded-none transition-colors"
                       >
                         <Swords className="w-3.5 h-3.5 shrink-0" />
@@ -3685,7 +3715,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.14)] p-4 space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h3 className="font-serif text-base font-bold text-[var(--color-ink)]">九州七道二十五府州军舆图</h3>
+          <h3 className="font-serif text-base font-bold text-[var(--color-ink)]">{title ?? '九州七道二十五府州军舆图'}</h3>
           <p className="text-xs text-[var(--color-ink-muted)]">
             {MAP_VIEW_MODES.find((m) => m.id === viewMode)?.hint}　·　点选政区/据点可下钻详察，凡例可随时收起
           </p>
@@ -3694,40 +3724,42 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
           <span aria-hidden="true">·</span>
           <span>
             北狄：<strong className={state.frontiers.beidi.threatLevel >= 4 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}>
-              {state.frontiers.beidi.threatLabels[state.frontiers.beidi.threatLevel - 1]}（{state.frontiers.beidi.threatLevel}阶）
+              {state.frontiers.beidi.threatLabels[state.frontiers.beidi.threatLevel - 1]}
             </strong>
           </span>
           <span aria-hidden="true">·</span>
           <span>
             西戎：<strong className={state.frontiers.xirong.threatLevel >= 4 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}>
-              {state.frontiers.xirong.threatLabels[state.frontiers.xirong.threatLevel - 1]}（{state.frontiers.xirong.threatLevel}阶）
+              {state.frontiers.xirong.threatLabels[state.frontiers.xirong.threatLevel - 1]}
             </strong>
           </span>
           <span aria-hidden="true">·</span>
           <span>
             南蛮：<strong className={state.frontiers.nanman.threatLevel >= 4 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}>
-              {state.frontiers.nanman.threatLabels[state.frontiers.nanman.threatLevel - 1]}（{state.frontiers.nanman.threatLevel}阶）
+              {state.frontiers.nanman.threatLabels[state.frontiers.nanman.threatLevel - 1]}
             </strong>
           </span>
         </div>
       </div>
 
-      {/* v2.3 视图切换行（tab-bar 紧跟抬头之下）与下钻返回、道牌开关 */}
+      {/* v2.3 视图切换行（tab-bar 紧跟抬头之下）与下钻返回、道牌开关；枢密院嵌入式舆图 showViewTabs=false 隐藏三视图切换 */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[rgba(31,28,24,0.12)] py-1.5">
-        <div className="tab-bar" role="tablist" aria-label="舆图视图模式">
-          {MAP_VIEW_MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={viewMode === m.id}
-              className={`tab-item ${viewMode === m.id ? 'tab-item-active' : ''}`}
-              onClick={() => handleViewMode(m.id)}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        {showViewTabs && (
+          <div className="tab-bar" role="tablist" aria-label="舆图视图模式">
+            {MAP_VIEW_MODES.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={viewMode === m.id}
+                className={`tab-item ${viewMode === m.id ? 'tab-item-active' : ''}`}
+                onClick={() => handleViewMode(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {(focus.kind !== 'all' || isZoomed) && (
             <button type="button" className="btn-base btn-sm btn-secondary" onClick={handleResetView}>
@@ -3893,9 +3925,9 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
           <strong className="font-serif text-[var(--color-ink)]">{drilledZone.name} · {drilledZone.tierLabel}</strong>
           <span>部族：{state.frontiers[drilledZone.factionId]?.name ?? '该族'}</span>
           <span>态势：{zoneStatusLabel[drilledZone.status] ?? '态势未详'}</span>
-          <span>难度：{drilledZone.difficulty}/10</span>
-          <span>敌兵：{(drilledZone.enemyTroops ?? 0).toLocaleString()}</span>
-          <span>丁口：{(drilledZone.population ?? 0).toLocaleString()}</span>
+          <span>攻取：{difficultyLabelOf(drilledZone.difficulty)}</span>
+          <span>守敌：约{enemyTroopsEstimate(drilledZone.enemyTroops)}</span>
+          <span>部众：约{enemyPopulationEstimate(drilledZone.population)}</span>
           <span>地望：{drilledZone.locationNote}</span>
         </div>
       )}
