@@ -2783,12 +2783,12 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
           <section className="px-3.5 py-2 bg-[var(--color-paper)]/70 text-[11px] space-y-1 text-[var(--color-ink-soft)]">
             {sent.length > 0 && (
               <div className="text-[var(--color-cinnabar)]">
-                移屯外戍：{sent.map((x) => `${state.daos[x.toDaoId]?.name ?? x.toDaoId} ${x.troops.toLocaleString()}人（余${Math.max(0, x.endTurn - state.turn)}季）`).join('、')}
+                移屯外戍：{sent.map((x) => `${state.daos[x.toDaoId]?.name ?? '该道'} ${x.troops.toLocaleString()}人（余${Math.max(0, x.endTurn - state.turn)}季）`).join('、')}
               </div>
             )}
             {received.length > 0 && (
               <div>
-                受屯实边：{received.map((x) => `${state.daos[x.fromDaoId]?.name ?? x.fromDaoId} ${x.troops.toLocaleString()}人（余${Math.max(0, x.endTurn - state.turn)}季）`).join('、')}
+                受屯实边：{received.map((x) => `${state.daos[x.fromDaoId]?.name ?? '该道'} ${x.troops.toLocaleString()}人（余${Math.max(0, x.endTurn - state.turn)}季）`).join('、')}
               </div>
             )}
           </section>
@@ -3080,7 +3080,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                       : selectionKind === 'dao' && selectedDaoObj
                       ? `${selectedDaoObj.armyType}驻防 · 辖 ${selectedDaoPrefectures.length} 府州军 · ${visibleDisasterInfo(selectedDaoObj)?.badge ?? '境内无灾情'}`
                       : selectionKind === 'zone' && selectedZoneObj
-                      ? `${selectedZoneObj.tierLabel} · ${zoneStatusLabel[selectedZoneObj.status] ?? selectedZoneObj.status}`
+                      ? `${selectedZoneObj.tierLabel} · ${zoneStatusLabel[selectedZoneObj.status] ?? '态势未详'}`
                       : activeModeMeta?.hint}
                   </p>
                 </div>
@@ -3515,7 +3515,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                         <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
                           <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">部族</div>
                           <strong className="font-sans text-xs text-[var(--color-ink)]">
-                            {state.frontiers[selectedZoneObj.factionId]?.name ?? selectedZoneObj.factionId}
+                            {state.frontiers[selectedZoneObj.factionId]?.name ?? '该族'}
                           </strong>
                         </div>
                         <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
@@ -3891,8 +3891,8 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       {viewMode === 'war' && drilledZone && (
         <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] px-4 py-2.5 text-xs text-[var(--color-ink-soft)] flex flex-wrap items-center gap-x-5 gap-y-1">
           <strong className="font-serif text-[var(--color-ink)]">{drilledZone.name} · {drilledZone.tierLabel}</strong>
-          <span>部族：{state.frontiers[drilledZone.factionId]?.name ?? drilledZone.factionId}</span>
-          <span>态势：{zoneStatusLabel[drilledZone.status] ?? drilledZone.status}</span>
+          <span>部族：{state.frontiers[drilledZone.factionId]?.name ?? '该族'}</span>
+          <span>态势：{zoneStatusLabel[drilledZone.status] ?? '态势未详'}</span>
           <span>难度：{drilledZone.difficulty}/10</span>
           <span>敌兵：{(drilledZone.enemyTroops ?? 0).toLocaleString()}</span>
           <span>丁口：{(drilledZone.population ?? 0).toLocaleString()}</span>

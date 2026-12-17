@@ -450,12 +450,12 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                 <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">军饷：{share}</div>
                 {sentTroops > 0 && (
                   <div className="mt-1 text-[11px] text-[var(--color-cinnabar)]">
-                    移屯外戍 {sentTroops.toLocaleString()} 人（{sent.map((x) => `${state.daos[x.toDaoId]?.name ?? x.toDaoId}·余${remainTurns(x)}季`).join('、')}），不预本道战事
+                    移屯外戍 {sentTroops.toLocaleString()} 人（{sent.map((x) => `${state.daos[x.toDaoId]?.name ?? '该道'}·余${remainTurns(x)}季`).join('、')}），不预本道战事
                   </div>
                 )}
                 {recvGrain > 0 && (
                   <div className="mt-1 text-[11px] text-[var(--color-ink-soft)]">
-                    受屯田兵岁入 · 每季净增粮约 {recvGrain.toLocaleString()} 石（{received.map((x) => `${state.daos[x.fromDaoId]?.name ?? x.fromDaoId}·余${remainTurns(x)}季`).join('、')}）
+                    受屯田兵岁入 · 每季净增粮约 {recvGrain.toLocaleString()} 石（{received.map((x) => `${state.daos[x.fromDaoId]?.name ?? '该道'}·余${remainTurns(x)}季`).join('、')}）
                   </div>
                 )}
               </div>

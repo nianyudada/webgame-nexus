@@ -106,7 +106,7 @@ export function recordDisasterOccurrence(
     year: state.year,
     turn: state.turn,
     daoId,
-    daoName: state.daos[daoId]?.name ?? String(daoId),
+    daoName: state.daos[daoId]?.name ?? '该道',
     type,
     severity,
     concealed,
@@ -461,7 +461,7 @@ export function relieveDisaster(
   noteDutyDeed(state, 'hubu', {
     turn: state.turn,
     kind: 'relief',
-    detail: `赈济${state.daos[daoId]?.name ?? daoId}到账（银${silver.toLocaleString()}两、粮${grain.toLocaleString()}石）`,
+    detail: `赈济${state.daos[daoId]?.name ?? '该道'}到账（银${silver.toLocaleString()}两、粮${grain.toLocaleString()}石）`,
     weight: 4,
   });
   Object.values(state.counties).forEach((c) => {

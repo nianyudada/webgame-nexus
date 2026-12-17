@@ -96,13 +96,13 @@ export interface MemoListItem {
 export function listMemoEntries(state: GameState): MemoListItem[] {
   return Object.entries(state.memo ?? {})
     .map(([key, entry]) => {
-      const { category, id } = parseMemoKey(key);
+      const { category } = parseMemoKey(key);
       return {
         key,
         entry,
         category,
         group: memoGroupOf(category),
-        label: resolveMemoLabel(state, key) || entry.label || id,
+        label: resolveMemoLabel(state, key) || entry.label || '备忘',
       };
     })
     .sort((a, b) => b.entry.updatedAt - a.entry.updatedAt);

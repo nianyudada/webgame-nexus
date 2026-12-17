@@ -855,7 +855,7 @@ function beginSiege(state: GameState, fid: FrontierFactionId, target: { id: stri
     id: `sg_${fid}_${target.id}_${state.turn}`,
     factionId: fid,
     prefId: target.id,
-    prefName: pf?.name ?? target.id,
+    prefName: pf?.name ?? '该州府',
     daoId: target.daoId as DaoId,
     startTurn: state.turn,
     elapsedSeasons: 0,
@@ -1381,12 +1381,12 @@ export function advanceOccupation(state: GameState, rng: SeededRng): OccupationS
         report.fell.push(target.id);
         report.notes.push(`${front.name}攻陷京兆府！`);
       } else if (isDaoInFallCooldown(state, target.daoId)) {
-        report.notes.push(`${front.name}再攻${state.prefectures[target.id]?.name ?? target.id}，${state.daos[target.daoId as DaoId]?.name ?? '本道'}新遭兵燹、援师甫至，未克。`);
+        report.notes.push(`${front.name}再攻${state.prefectures[target.id]?.name ?? '该州府'}，${state.daos[target.daoId as DaoId]?.name ?? '本道'}新遭兵燹、援师甫至，未克。`);
       } else {
         beginSiege(state, fid, target);
         report.sieges = report.sieges ?? [];
-        report.sieges.push(`${state.prefectures[target.id]?.name ?? target.id}：敌始围城`);
-        report.notes.push(`${front.name}进围${state.prefectures[target.id]?.name ?? target.id}，筑垒久攻；守将飞章告急。`);
+        report.sieges.push(`${state.prefectures[target.id]?.name ?? '该州府'}：敌始围城`);
+        report.notes.push(`${front.name}进围${state.prefectures[target.id]?.name ?? '该州府'}，筑垒久攻；守将飞章告急。`);
       }
     }
   });

@@ -116,7 +116,7 @@ export const ShumiDiplomacyTab: React.FC<ShumiDiplomacyTabProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           {FRONTIER_FACTIONS.map((fid) => {
             const atWar = isFactionAtWar(state, fid);
-            const name = state.frontiers[fid]?.name ?? fid;
+            const name = state.frontiers[fid]?.name ?? '该族';
             const authorized = (state.warDebateAuthorization ?? []).includes(fid);
             return (
               <div key={fid} className="action-card gap-3">

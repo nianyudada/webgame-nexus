@@ -10,6 +10,7 @@
 import type { DaoId, GameState, HistoricalRecord, Memorial, MemorialChoice, Official, PrefectureData } from '../types/game';
 import { formatYear } from '../utils/chrono';
 import { SeededRng } from './rng';
+import { deriveNewTerritoryProfile } from './newTerritorySystem';
 
 const clamp = (v: number, min: number, max: number): number => Math.max(min, Math.min(max, v));
 
@@ -48,6 +49,21 @@ export function markNanmanPacifiedIfReady(state: GameState): boolean {
 }
 
 /**
+ * v2.5：南蛮峒寨按据点规模推导编户增益。
+ * 用户口径：峒民多居山地，改流后田亩只小幅增加，主要增加在册人丁。
+ * 复用北狄/西戎的 deriveNewTerritoryProfile，再按南疆山地口径压低田赋、保留人丁增益；零 RNG。
+ */
+export function deriveGaituguiliuProfile(
+  zone: GameState['frontierZones'][string],
+): { taxBase: number; registeredPop: number } {
+  const base = deriveNewTerritoryProfile(zone);
+  return {
+    taxBase: clamp(Math.round(base.taxBase * 0.28), 60, 170),
+    registeredPop: clamp(Math.round(base.registeredPop * 0.6), 2500, 36000),
+  };
+}
+
+/**
  * 2026-12-09 单峒改土归流（凯旋裁定 / 镇抚折编户共用）：
  * 峒民编入现有县户籍、不新设州县；威胁 −1、压力 −35；记一次改流成功并检查南疆悉平。
  * 抽出共享函数避免两处逻辑漂移（此前凯旋路径在 simulation.ts、镇抚折路径需复用）。
@@ -67,7 +83,9 @@ export function gaituguiliuZone(
     ? state.counties[zone.linkedCountyId]
     : Object.values(state.counties).find((c) => c.daoId === zone.linkedDaoId && !c.isFrontierFort);
   if (targetCounty) {
-    targetCounty.taxBase += 70;
+    const gain = deriveGaituguiliuProfile(zone);
+    targetCounty.taxBase += gain.taxBase;
+    targetCounty.registeredPop = Math.max(0, targetCounty.registeredPop ?? 0) + gain.registeredPop;
     targetCounty.manUnrest = Math.min(100, (targetCounty.manUnrest ?? 0) + 30);
     targetCounty.morale = Math.max(0, targetCounty.morale - 5);
     targetCounty.security = Math.max(0, targetCounty.security - 4);
@@ -80,7 +98,7 @@ export function gaituguiliuZone(
   );
   pushChronicle(
     state, '军务',
-    `平定${zone.name}并推行改土归流，废峒酋、编户入${countyName}，由本县知县安辑。峒民初附，怨恨未消，赋额略增而治安稍降。`,
+    `平定${zone.name}并推行改土归流，废峒酋、编户入${countyName}，由本县知县安辑。峒民初附，怨恨未消，入籍人丁增益较著、田赋略增而治安稍降。`,
     true,
   );
   const pacifiedNow = markNanmanPacifiedIfReady(state);

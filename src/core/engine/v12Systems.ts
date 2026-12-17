@@ -36,7 +36,7 @@ export function recordStanceSignal(
   if (recent.length >= 3 && recent.every((s) => s.direction === direction)) {
     off.dossierUnlocked = true;
     off.dossierNotes = off.dossierNotes ?? [];
-    off.dossierNotes.push(`经三次言行印证，立场渐明（${direction === 'neutral' ? '无派系' : (FACTION_META[direction]?.name ?? direction)}）。`);
+    off.dossierNotes.push(`经三次言行印证，立场渐明（${direction === 'neutral' ? '无派系' : (FACTION_META[direction]?.name ?? '该派')}）。`);
   }
 }
 
@@ -109,7 +109,7 @@ export function getFactionLabel(off: Official): string {
   if (off.isLoneOfficial && off.dossierUnlocked) return '无派系（孤臣）';
   if (!off.dossierUnlocked) return '底细不明';
   // 2026-12-09：解锁后返回中文派系名（旧版返回英文 id，泄漏内部枚举）
-  return FACTION_META[off.faction]?.name ?? off.faction;
+  return FACTION_META[off.faction]?.name ?? '该派';
 }
 
 /** 每季推进：探查标记淡化（已在 applyProbeBacklash 内按调用处理，这里兜底清理超期标记） */

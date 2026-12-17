@@ -21,6 +21,7 @@ import { effectiveStats } from './officialCapacity';
 import { isTreasuryDeficit } from './economyScale';
 import { effectiveAppraisalStrictness } from './governanceAppraisal';
 import { SeededRng } from './rng';
+import { vetoChanceAuthorityAdj } from './imperialForceSystem';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const round2 = (v: number) => Math.round(v * 100) / 100;
@@ -405,7 +406,14 @@ export function resolveStrongPushVeto(state: GameState, debate: CourtDebate): Ve
   const lead = protesters[0];
   const level = entrenchLevel(state, lead.faction);
   const rng = derivedRng(state, debate, `veto:${lead.officialId}`);
-  const chance = clamp(0.22 + level * 0.18 + (seatWeight(lead) >= 2 ? 0.12 : 0) + (protesters.length > 1 ? 0.08 : 0), 0.08, 0.85);
+  // v2.5 皇权闭环修正：皇权低落时门下更易封还、稳固时稍敛，幅度走 imperialForceSystem 单一真相源；
+  // 仍走同一派生 RNG，主 RNG 零漂移。
+  const authorityAdj = vetoChanceAuthorityAdj(state);
+  const chance = clamp(
+    0.22 + level * 0.18 + (seatWeight(lead) >= 2 ? 0.12 : 0) + (protesters.length > 1 ? 0.08 : 0) + authorityAdj,
+    0.08,
+    0.85,
+  );
   if (!rng.chance(chance)) return { fired: false, note: '', authorityCost: 0 };
   const authorityCost = 3 + 3 * level;
   noteStanceTrend(state, lead.faction, STANCE_TREND_STEP.debateHigh * (level === 2 ? 2 : 1));
@@ -416,6 +424,37 @@ export function resolveStrongPushVeto(state: GameState, debate: CourtDebate): Ve
     fired: true,
     authorityCost,
     note: `${lead.name}（${lead.officeLabel}）力斥此议，封还诏书；帝强行之，皇权受损${level >= 1 ? '，其派益躁进' : ''}。`,
+  };
+}
+
+/**
+ * v2.5 人事任命廷推的仪式性门下异议：
+ * 逆势强推时按折 ID 派生 RNG 决定是否留下封还记录，只扣皇权与领衔派系好感，任命仍照常生效。
+ * 不走真封驳、不消费主 RNG、不阻断任命链。
+ */
+export function resolveNominationCeremonialVeto(
+  state: GameState,
+  debate: CourtDebate,
+  band: 'with' | 'even' | 'against',
+): VetoResult {
+  if (band !== 'against') return { fired: false, note: '', authorityCost: 0 };
+  const protesters = (debate.debate ?? []).filter((op) => {
+    const level = op.stanceLevel ?? levelFromStance(op.stance);
+    return LEVEL_VALUE[level] < 0 && op.faction !== 'imperial';
+  });
+  if (protesters.length === 0) return { fired: false, note: '', authorityCost: 0 };
+  protesters.sort((a, b) => Math.abs(LEVEL_VALUE[b.stanceLevel ?? levelFromStance(b.stance)]) - Math.abs(LEVEL_VALUE[a.stanceLevel ?? levelFromStance(a.stance)]) || seatWeight(b) - seatWeight(a));
+  const lead = protesters[0];
+  const rng = derivedRng(state, debate, `menxia:${lead.officialId}`);
+  if (!rng.chance(0.5)) return { fired: false, note: '', authorityCost: 0 };
+  state.imperialAuthority = clamp((state.imperialAuthority ?? 50) - 2, 0, 100);
+  if (state.factions[lead.faction]) {
+    state.factions[lead.faction].favor = clamp(state.factions[lead.faction].favor - 1, 0, 100);
+  }
+  return {
+    fired: true,
+    authorityCost: 2,
+    note: `${lead.name}（${lead.officeLabel}）封还诏书，门下执奏；帝命仍下，威柄稍损。`,
   };
 }
 

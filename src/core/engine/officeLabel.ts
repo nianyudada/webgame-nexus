@@ -28,7 +28,7 @@ export function tuituiOfficeLabel(state: GameState, officeId: string): string {
   if (parts[0] === 'dao') {
     const daoId = parts[1] as keyof typeof state.daos;
     const dao = state.daos[daoId];
-    const name = dao?.name ?? daoId;
+    const name = dao?.name ?? '该道';
     if (parts[2] === 'defense') return `${name}防御使`;
     if (parts[2] === 'expedition') return `${name}经略使`;
     return `${name}${dao?.isFrontier ? '安抚使' : '观察使'}`;
@@ -36,18 +36,18 @@ export function tuituiOfficeLabel(state: GameState, officeId: string): string {
   if (parts[0] === 'pf') {
     const pfId = parts[1];
     const pf = state.prefectures[pfId];
-    const name = pf?.name ?? pfId;
+    const name = pf?.name ?? '该州府';
     if (parts[2] === 'gov') return `${name}${pf?.type === '府' ? '知府' : pf?.type === '军' ? '知军' : '知州'}`;
     return `${name}${pf?.type === '军' ? '知军' : pf?.type === '府' ? '兵马钤辖' : '兵马都监'}`;
   }
-  return state.officials[officeId]?.officeLabel ?? officeId;
+  return state.officials[officeId]?.officeLabel ?? '某职';
 }
 
 /**
  * 渲染兜底：给定官员，返回玩家可见的中文官名。
  * - officeLabel 正常 → 原样返回（不干扰「致仕荣休」「削职为民」等状态标签）。
  * - officeLabel 是槽位 ID → 用 officeId 译回中文；officeId 也脏则用 label 自身再译。
- * - 两者都没有 → 空串。
+ * - 两者都没有或槽位无法译出 → 中文泛指「某职」，绝不回吐内部 ID。
  */
 export function displayOfficialLabel(state: GameState, off: Pick<Official, 'officeLabel' | 'officeId'> | null | undefined): string {
   if (!off) return '';

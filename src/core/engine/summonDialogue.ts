@@ -783,7 +783,7 @@ export function getFactionHint(off: Official, summonCount: number, stanceHistory
     return signals.length >= 2 ? '立场渐明，尚须覆验' : '立场未明';
   }
   const dir = [...dirs][0];
-  const label = dir === 'neutral' ? '无派系' : (FACTION_META[dir]?.name ?? dir);
+  const label = dir === 'neutral' ? '无派系' : (FACTION_META[dir]?.name ?? '该派');
   const lastContext = last3[last3.length - 1]?.context;
   return `${label}倾向（三度一致）${lastContext ? `，近于「${lastContext}」` : ''}`;
 }

@@ -20,7 +20,7 @@ const ResidenceCountyPicker: React.FC<{
       if (!c) continue;
       const dao = state.daos[c.daoId as DaoId];
       const pf = state.prefectures[c.prefectureId];
-      const group = map.get(c.daoId) ?? { label: dao?.name ?? c.daoId, items: [] };
+      const group = map.get(c.daoId) ?? { label: dao?.name ?? '该道', items: [] };
       group.items.push({
         id,
         label: `${c.name} · ${pf?.name ?? '所属未详'}`,
@@ -58,7 +58,7 @@ const ResidenceCountyPicker: React.FC<{
       </select>
       {chosen && (
         <div className="text-[11px] text-[var(--color-ink-soft)]">
-          钦点：{chosen.name} · 隶{chosenPf?.name ?? '所属未详'} · {state.daos[chosen.daoId as DaoId]?.name ?? chosen.daoId}
+          钦点：{chosen.name} · 隶{chosenPf?.name ?? '所属未详'} · {state.daos[chosen.daoId as DaoId]?.name ?? '该道'}
           {chosen.fiefOwnerRoyalId ? ' · 现为该王食邑（本折可承袭）' : ''}
         </div>
       )}

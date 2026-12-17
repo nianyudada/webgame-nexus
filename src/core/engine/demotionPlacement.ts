@@ -8,10 +8,11 @@
  * - 只有「削职为民」才写 `wasCommoner=true`、起复须自县职始；普通贬官不起用该限制。
  * - 排除县/三师/皇城司/内廷等专门通路与禁军祖制限制；不消费 RNG、不改传入 state。
  */
-import { GameState, Official } from '../types/game';
+import { CentralOfficeId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
 import { gradeOfOffice } from './promotionRules';
 import { guardCommanderRestrictions } from './royalPeerageSystem';
+import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
 
 /** 贬官降补不碰的空阙 prefix（县级/三师/皇城司/内廷等专门通路） */
 const DEMOTION_EXCLUDED_PREFIXES = ['county:', 'ct:', 'sanshi:', 'chenghuangsi', 'palace:', 'eunuch:'];
@@ -27,12 +28,18 @@ export function findDemotionVacancy(
 ): string | null {
   for (const v of state.pendingVacancies ?? []) {
     if (DEMOTION_EXCLUDED_PREFIXES.some((p) => v.officeId.startsWith(p))) continue;
+    // v2.5 修「二品官贬成太监/观风参议」：内廷近臣、观风参议、殿前司、宗正寺卿等皇帝直授职
+    // 只由卷宗钦点/祖制安置，不进常规铨选；贬官同样不得降补入此列，否则二品长官降 1~2 级
+    // 正好命中三品直授职，出现「贬为宦官/豪强代表」的荒诞结果。与考课择阙共用单一真相源。
+    if (DIRECT_APPOINT_OFFICE_IDS.has(v.officeId)) continue;
     if ((state.appointedOfficesThisTurn ?? []).includes(v.officeId)) continue;
     const g = gradeOfOffice(v.officeId, state);
     if (g <= originGrade || g > originGrade + 2) continue;
     const isCentral = v.officeId in CENTRAL_OFFICES;
     const isLocal = Boolean(state.localOffices?.[v.officeId]);
     if (!isCentral && !isLocal) continue;
+    // 派系锁职位（内侍锁宦官、观风锁豪强、边武锁勋贵等）即便未在直授表，也不作贬官择阙。
+    if (isCentral && CENTRAL_OFFICES[v.officeId as CentralOfficeId]?.lockedFaction) continue;
     if (guardCommanderRestrictions(state, v.officeId, off)) continue;
     return v.officeId;
   }

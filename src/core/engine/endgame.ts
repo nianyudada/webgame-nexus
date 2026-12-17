@@ -13,6 +13,8 @@ import { scholarMoodScoreDelta } from './cultureSystem';
 import { collectEventTagReview } from './eventTag';
 import { isJuannaCapped } from './juannaEarmark';
 import { isNanmanPacified } from './nanmanResponse';
+import { imperialAuthorityLegacyDelta } from './powerSystem';
+import { consortClanPressure } from './clanSystem';
 
 const TRIGGER_LABELS: Record<EndingTrigger, string> = {
   foreign_conquest: '异族攻破京师，社稷倾覆（亡国结局）',
@@ -81,6 +83,7 @@ function computeLegacyScoreContext(state: GameState, trigger: EndingTrigger): Le
         Math.min(6, emperor.bypassedShizhongCount * 0.9) -
         Math.min(4, Math.floor(emperor.appraisalInterveneStreak / 2)) -
         Math.min(4, (state.austerityValue ?? 0) * 0.5 + juannaStain * 0.8) +
+        imperialAuthorityLegacyDelta(state) +
         scholarMoodScoreDelta(state) +
         groupDelta(state, 'lizhi')
     ),
@@ -109,6 +112,7 @@ function computeLegacyScoreContext(state: GameState, trigger: EndingTrigger): Le
         Math.min(2, peeragePower.princes + peeragePower.fiefs) -
         (legacy.royalStrifeOccurred ? 6 : 0) -
         (trigger === 'royal_coup' ? 8 : 0) -
+        consortClanPressure(state) -
         Math.min(5, emperor.unjustExecutions * 1.5) +
         groupDelta(state, 'zongshi')
     ),

@@ -260,7 +260,7 @@ export function stripFactionPowerSeats(state: GameState, fid: FactionId, count: 
     fac.eventModifier -= removed.length > 1 ? 18 : 12;
   }
   calculateAllFactionPowers(state);
-  const name = FACTION_META[fid]?.name ?? fid;
+  const name = FACTION_META[fid]?.name ?? '该派';
   return {
     removed,
     note: removed.length
@@ -364,7 +364,7 @@ export function entrenchmentCrisisContent(
 /** 质变三选一结算：全为即时确定性后果，无自动亡国、无 RNG。 */
 export function applyEntrenchmentCulmination(state: GameState, fid: FactionId, choiceId: string): string {
   const fac = state.factions[fid];
-  const name = FACTION_META[fid]?.name ?? fid;
+  const name = FACTION_META[fid]?.name ?? '该派';
   let note = '';
   if (!fac) return '派系台账缺失，质变折无从落实。';
 

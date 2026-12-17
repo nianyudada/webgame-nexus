@@ -17,12 +17,14 @@ interface GrandCourtAssemblyProps {
   policyLine?: string;
   /** v2.2：现行殿最政策档位与三年生效期（朝班公问区展示） */
   appraisalPolicyLine?: string;
+  /** v2.5：皇权四档定性标签（朝班概览展示，不露数值） */
+  authorityLine?: string;
   /** P2-③：国是大议裁决；不传则不渲染按钮（旧档/开关关闭） */
   onNationalPolicyChoice?: (choice: NationalPolicyId | null) => void;
 }
 
 export function GrandCourtAssembly({
-  court, onDecision, onAsk, policyLine, appraisalPolicyLine, onNationalPolicyChoice,
+  court, onDecision, onAsk, policyLine, appraisalPolicyLine, authorityLine, onNationalPolicyChoice,
 }: GrandCourtAssemblyProps) {
   const [expanded, setExpanded] = React.useState<string | null>(null);
   const [selectedQuestion, setSelectedQuestion] = React.useState<CourtQuestionId>('decision');
@@ -46,6 +48,14 @@ export function GrandCourtAssembly({
           <div className="text-xs text-[var(--color-ink-soft)] bg-[var(--color-paper)] border border-[var(--color-paper-deep)] p-3">
             <span className="font-semibold text-[var(--color-ink)]">国是方针</span>
             <span className="ml-2">{policyLine}</span>
+          </div>
+        )}
+
+        {/* v2.5：皇权只示定性档位，与国是方针并列出览 */}
+        {authorityLine && (
+          <div className="text-xs text-[var(--color-ink-soft)] bg-[var(--color-paper)] border border-[var(--color-paper-deep)] p-3">
+            <span className="font-semibold text-[var(--color-ink)]">朝廷威柄</span>
+            <span className="ml-2">{authorityLine}</span>
           </div>
         )}
 

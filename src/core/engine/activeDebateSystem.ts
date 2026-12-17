@@ -154,8 +154,8 @@ export function conveneActiveDebate(
       }));
     } else if (ev.id === 'act_04' && plan.kind === 'remission' && plan.daoId) {
       const dao = state.daos[plan.daoId];
-      debate.proposal = `蠲免${dao?.name ?? plan.daoId}田赋${plan.seasons ?? 1}季，以昭天子体恤。`;
-      debate.proposalFull = `${ev.briefFull}\n\n本议所系：${dao?.name ?? plan.daoId}，${plan.seasons ?? 1}季。`;
+      debate.proposal = `蠲免${dao?.name ?? '该道'}田赋${plan.seasons ?? 1}季，以昭天子体恤。`;
+      debate.proposalFull = `${ev.briefFull}\n\n本议所系：${dao?.name ?? '该道'}，${plan.seasons ?? 1}季。`;
       debate.choices = debate.choices.map((c) => ({
         ...c,
         hint: c.id === 'a' || c.id === 'b'
@@ -243,8 +243,17 @@ function applySpeechStanceFavor(state: GameState, ev: ActiveDebateDef, choiceId:
   });
 }
 
-/** 裁决主动廷议：通用 effect + 席位表态 + 六标签好感 + 税务动作，返回 note */
-export function resolveActiveDebate(state: GameState, debate: CourtDebate, choiceId: string, gainScale = 1): string {
+/**
+ * 裁决主动廷议：通用 effect + 席位表态 + 六标签好感 + 税务动作，返回 note。
+ * v2.5：grantFlatAuthority=false 时不给顺议保底 +1，交由调用方按结果闭环结算（逆势强推路径）。
+ */
+export function resolveActiveDebate(
+  state: GameState,
+  debate: CourtDebate,
+  choiceId: string,
+  gainScale = 1,
+  grantFlatAuthority = true,
+): string {
   const ev = debate.activeEventId ? getActiveDebateEvent(debate.activeEventId) : undefined;
   if (!ev) return '';
   const choice: ActiveChoice | undefined = ev.choices.find((c) => c.id === choiceId);
@@ -327,6 +336,8 @@ export function resolveActiveDebate(state: GameState, debate: CourtDebate, choic
   debate.activeIdeologyTags = fx.ideologyTags ?? [];
   debate.resolved = true;
   debate.resolutionNote = note;
-  state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 1, 0, 100);
+  if (grantFlatAuthority) {
+    state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 1, 0, 100);
+  }
   return note;
 }

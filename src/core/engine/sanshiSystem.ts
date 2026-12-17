@@ -64,7 +64,7 @@ export function isNationalCrisis(state: GameState): boolean {
 /** 生成三师荣养奏章（吏部奏请升任不听话的重臣） */
 export function buildSanshiMemorial(state: GameState, off: Official, title: SanshiTitle): Memorial {
   const vacated = off.officeLabel;
-  const factionName = FACTION_META[off.faction]?.name ?? off.faction;
+  const factionName = FACTION_META[off.faction]?.name ?? '该派';
   return {
     id: `sanshi_${off.id}_${state.turn}`,
     kind: 'sanshi_promotion',

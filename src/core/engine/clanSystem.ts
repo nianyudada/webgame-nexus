@@ -226,6 +226,26 @@ export function isConsortClanMember(state: GameState, official: Official | null 
 }
 
 /**
+ * 后族坐大压力（终局宗室维度专用，2026-12-17）：
+ * 只计在世后妃且有 fatherOfficialId 锚点的后族，按后族势力折算 0~3 的隐性扣分。
+ * 不改继承玩法、不消费 RNG、不给玩家展示数值；旧档无父亲锚点一律视为 0。
+ */
+export function consortClanPressure(state: GameState): number {
+  const clans = Object.values(state.consortClans ?? {});
+  if (clans.length === 0) return 0;
+  const liveConsortIds = new Set(state.consorts.filter((c) => c.alive).map((c) => c.id));
+  let pressure = 0;
+  for (const clan of clans) {
+    if (!liveConsortIds.has(clan.consortId)) continue;
+    if (!clan.fatherOfficialId || !state.officials[clan.fatherOfficialId]) continue;
+    const power = Math.max(0, Math.min(100, clan.power ?? 0));
+    if (power <= 55) continue;
+    pressure += Math.floor((power - 55) / 15) + 1;
+  }
+  return Math.max(0, Math.min(3, pressure));
+}
+
+/**
  * 为一位新册后妃确定父亲：从在册官员中取与该后妃同姓者，按确定性规则挑选（不消费 RNG）。
  * 优先同族派系且年长者；取其家族 clanId 供 isConsortClanMember 精确识别。
  * 返回 fatherOfficialId；无同姓在册官员时返回 undefined（该后族暂无父亲锚点，不触发禁任）。

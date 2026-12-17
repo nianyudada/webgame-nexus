@@ -604,7 +604,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                       <span className="text-[var(--color-ink-muted)]">空缺</span>
                     )
                   }
-                  meta={rec ? `${FACTION_META[rec.faction]?.name ?? rec.faction} · 原${rec.formerOfficeLabel}` : undefined}
+                  meta={rec ? `${FACTION_META[rec.faction]?.name ?? '该派'} · 原${rec.formerOfficeLabel}` : undefined}
                   details={
                     rec ? (
                       <div>忠诚：{holder ? getQualitativeLoyalty(holder.loyalty, holder.intelLevel) : '—'}</div>
@@ -670,7 +670,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                         候缺 {waited} 季{waited >= DAIZHI_WAIT_SEASONS - 2 ? ' · 将满改授之期' : ''}
                       </span>
                     }
-                    meta={`${FACTION_META[off.faction]?.name ?? off.faction} · 原任 ${formerLabel} · 第${off.displacedTurn}季入录`}
+                    meta={`${FACTION_META[off.faction]?.name ?? '该派'} · 原任 ${formerLabel} · 第${off.displacedTurn}季入录`}
                     details={`吏治 ${getQualitativeStat(off.admin, off.intelLevel)} · 兵略 ${getQualitativeStat(off.military, off.intelLevel)} · 声望 ${getQualitativeStat(off.prestige, off.intelLevel)} · 忠诚 ${getQualitativeLoyalty(off.loyalty, off.intelLevel)}`}
                     actionsClassName="sm:max-w-[380px]"
                     actions={

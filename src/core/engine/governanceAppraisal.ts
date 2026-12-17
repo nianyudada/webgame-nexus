@@ -498,7 +498,7 @@ export function meritAppraisalBody(state: GameState, result: AnnualAppraisal, si
   const ups = result.merit.filter((e) => e.grade === '上上');
   const mids = result.merit.filter((e) => e.grade === '上中');
   // 2026-12-15：拟补/拟调之阙的槽位内部 ID 须经统一显示名口径译中文，避免拼音 ID 泄露。
-  const vacancyName = (id: string) => displayOfficeText(state, id, id);
+  const vacancyName = (id: string) => displayOfficeText(state, id, '该职');
   if (ups.length) {
     lines.push('', '【上上·应擢】');
     for (const e of ups) lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}${e.vacancyOfficeId ? `，拟补${vacancyName(e.vacancyOfficeId)}之阙` : ''}。`);

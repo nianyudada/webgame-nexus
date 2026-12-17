@@ -16,6 +16,7 @@ import { mentorDebateNote } from './mentorNetwork';
 import { noteHostageFromDebate } from './diplomaticRumor';
 import { displayOfficialLabel, tuituiOfficeLabel } from './officeLabel';
 import { choiceBehaviorTags, debateFavorDelta, initializeDebateMeta } from './debateStanceResolver';
+import { applyTuntianDelta } from './powerSystem';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -172,7 +173,7 @@ export function resolveSeat(state: GameState, seat: DebateSeat): SeatedOfficial 
     const holderId = state.centralOffices[id as keyof typeof state.centralOffices]?.holderId;
     const off = holderId ? state.officials[holderId] : undefined;
     if (!off || off.status !== 'active') return undefined;
-    return { officialId: off.id, name: off.name, officeLabel: displayOfficialLabel(state, off) || id, officeId: off.officeId ?? undefined, faction: off.faction };
+    return { officialId: off.id, name: off.name, officeLabel: displayOfficialLabel(state, off) || '该职', officeId: off.officeId ?? undefined, faction: off.faction };
   };
   if (seat === 'sanshi') {
     const r = (state.sanshi ?? []).find((x) => !x.restoredTurn);
@@ -323,7 +324,7 @@ export function applyDebateEventEffect(
       if (d.troops) dao.troops = Math.max(0, dao.troops + gain(d.troops));
       if (d.armyMorale) dao.armyMorale = clamp(dao.armyMorale + gain(d.armyMorale), 0, 100);
       if (d.fortification) dao.fortification = clamp(dao.fortification + gain(d.fortification), 0, 100);
-      if (d.tuntianRatio) dao.tuntianRatio = clamp((dao.tuntianRatio ?? 0) + gain(d.tuntianRatio), 0, 0.6);
+      if (d.tuntianRatio) applyTuntianDelta(state, dao, clamp((dao.tuntianRatio ?? 0) + gain(d.tuntianRatio), 0, 0.6));
       if (d.relieveDisaster && dao.disaster) { dao.disaster = null; dao.disasterRelieved = true; }
     });
   }

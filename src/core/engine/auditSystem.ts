@@ -234,10 +234,10 @@ export function generateQuarterlyAudits(state: GameState, rng: SeededRng): Audit
       officialName: cand.name,
       officeLabel: cand.officeLabel || `${dao?.name ?? ''}${level}长官`,
       daoId,
-      daoName: dao?.name ?? daoId,
+      daoName: dao?.name ?? '该道',
       isFrontier,
       borderNote: isFrontier
-        ? `${dao?.name}乃${factionOfDao(daoId)}前沿，陛下可于澄闻殿召见${cand.name}，问询边境兵事与备战情形。`
+        ? `${dao?.name ?? '该道'}乃${factionOfDao(daoId)}前沿，陛下可于澄闻殿召见${cand.name}，问询边境兵事与备战情形。`
         : undefined,
       questioned: false,
       countyType: cand.countyType,

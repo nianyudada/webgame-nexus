@@ -78,19 +78,19 @@ export function buildDisplacementMemorial(
       meritOfficialId: merit.id,
       meritName: merit.name,
       meritOfficeId: merit.officeId,
-      meritOfficeLabel: displayOfficialLabel(state, merit) || merit.officeId,
+      meritOfficeLabel: displayOfficialLabel(state, merit) || '该职',
       targetOfficialId: target.id,
       targetName: target.name,
       targetOfficeId: target.officeId,
-      targetOfficeLabel: displayOfficialLabel(state, target) || target.officeId,
+      targetOfficeLabel: displayOfficialLabel(state, target) || '该职',
       targetAge: target.age,
       targetTenure: target.tenureSeasons ?? 0,
       ...(target.lastAppraisal ? { targetGrade: target.lastAppraisal } : {}),
       canRetireEarly,
     });
     lines.push(
-      `  · ${merit.name}（${displayOfficialLabel(state, merit) || merit.officeId}，连两考上上）`
-      + ` → 拟腾${target.name}（${displayOfficialLabel(state, target) || target.officeId}，`
+      `  · ${merit.name}（${displayOfficialLabel(state, merit) || '该职'}，连两考上上）`
+      + ` → 拟腾${target.name}（${displayOfficialLabel(state, target) || '该职'}，`
       + `本任${target.tenureSeasons ?? 0}季，考${target.lastAppraisal ?? '未考'}，年${target.age}`
       + `${canRetireEarly ? '，可请致仕' : ''}）。`,
     );

@@ -728,7 +728,7 @@ export function intelligenceCommand(prev: GameState, command: IntelCommand, targ
   const targetName = targetId
     ? (kind === 'official' ? state.officials[targetId]?.name
       : kind === 'faction' ? ({ qingliu: '清流', xungui: '勋贵', shijia: '世家', haoqiang: '豪强', eunuch: '宦官' } as Record<string, string>)[targetId]
-      : state.frontiers[targetId as 'beidi' | 'xirong' | 'nanman']?.name) ?? targetId
+      : state.frontiers[targetId as 'beidi' | 'xirong' | 'nanman']?.name) ?? '该处'
     : '';
   state.toastMessage = `已差遣「${label[command]}${targetName ? `·${targetName}` : ''}」，按内帑抽${Math.round(COMMAND_COST_POLICY[command].percent * 100)}%耗银 ${cost} 两；密报将于下季季末呈报。`;
   return state;

@@ -540,7 +540,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
         <div className="space-y-3">
           {pendingTransports.length > 0 && (
             <div className="px-3 py-2 text-[11px] text-[var(--color-ochre)] border border-[rgba(158,110,42,0.3)] bg-[var(--color-paper)]">
-              待批转运折 {pendingTransports.length} 道：{pendingTransports.slice(0, 3).map((m) => (m.daoId ? state.daos[m.daoId as keyof typeof state.daos]?.name ?? m.id : m.id)).join('、')}
+              待批转运折 {pendingTransports.length} 道：{pendingTransports.slice(0, 3).map((m) => (m.daoId ? state.daos[m.daoId as keyof typeof state.daos]?.name ?? '转运折' : '转运折')).join('、')}
               {pendingTransports.length > 3 ? ' 等' : ''}。脚价不足时可以常平仓粮折付，无须空等。
             </div>
           )}

@@ -672,7 +672,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                 <div className="p-3.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] font-medium text-[var(--color-ink-muted)] mr-1 shrink-0">道</span>
-                    {(Object.keys(state.daos) as DaoId[]).map((did) => chip(audDao === did, state.daos[did]?.name ?? did, () => {
+                    {(Object.keys(state.daos) as DaoId[]).map((did) => chip(audDao === did, state.daos[did]?.name ?? '该道', () => {
                       setAudDao(did); setAudPf(''); setAudCounty('');
                     }, `dao_${did}`))}
                   </div>

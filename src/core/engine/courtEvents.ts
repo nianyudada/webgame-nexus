@@ -2007,18 +2007,22 @@ export const GROUP_CHAIN_TEMPLATES: CourtEventTemplate[] = [
     },
     resolve: (state, rng, choiceId) => {
       const idx = ({ disperse: 0, watch: 1, ignore: 2 } as Record<string, number>)[choiceId] ?? 0;
+      // v2.5：消费原事件埋下的 lecturePermitted flag——曾许讲学者，结社连锁的分量略重。
+      const lecturePermitted = state.legacy.groupFlags?.lecturePermitted === true;
+      const extra = lecturePermitted ? 0.5 : 0;
       const effects = [
-        { metrics: { court: 1 } },
-        { metrics: { court: 0.5 }, treasury: -800 },
-        { metrics: { court: -1 } },
+        { metrics: { court: 1 + extra } },
+        { metrics: { court: 0.5 + extra }, treasury: -800 },
+        { metrics: { court: -1 - extra } },
       ];
       const notes = [
         '申禁结社、黜其倡首：朋党之势稍戢，朝局小升，文官群体多怀隔阂。',
         '存讲学而密察之：差人探访耗银，朝局略稳而隐患未除。',
         '置之不问：结社者益相标榜，朝局暗受其累。',
       ];
+      const flagNote = lecturePermitted ? '前许讲学结社之议，今果见朋党之渐。' : '';
       const applied = applyGroupEffect(state, effects[idx], rng);
-      return { tier: 'mixed' as OutcomeTier, note: notes[idx] + (applied.length ? `（${applied.join('；')}）` : '') };
+      return { tier: 'mixed' as OutcomeTier, note: flagNote + notes[idx] + (applied.length ? `（${applied.join('；')}）` : '') };
     },
   },
   {
@@ -2044,18 +2048,22 @@ export const GROUP_CHAIN_TEMPLATES: CourtEventTemplate[] = [
     },
     resolve: (state, rng, choiceId) => {
       const idx = ({ investigate: 0, fine: 1, revoke: 2 } as Record<string, number>)[choiceId] ?? 0;
+      // v2.5：消费原事件埋下的 saltContracted flag——曾准豪强承包者，盐课连锁的分量略重。
+      const saltContracted = state.legacy.groupFlags?.saltContracted === true;
+      const extra = saltContracted ? 0.5 : 0;
       const effects = [
-        { metrics: { lizhi: 1, caizheng: 0.5 }, treasury: 900 },
-        { metrics: { caizheng: 0.5, lizhi: -1 }, treasury: 1200 },
-        { metrics: { lizhi: 1, caizheng: -1 }, treasury: -500 },
+        { metrics: { lizhi: 1 + extra, caizheng: 0.5 }, treasury: 900 },
+        { metrics: { caizheng: 0.5 + extra, lizhi: -1 }, treasury: 1200 },
+        { metrics: { lizhi: 1 + extra, caizheng: -1 }, treasury: -500 },
       ];
       const notes = [
         '彻查追税：隐漏盐课追回入库，官吏玩法者伏罪，吏治稍肃。',
         '罚银了事：国库得银，然私售同党未究，吏治为之稍弛。',
         '收回官营：私盐乱象杜绝、吏治稍清，国库短少一笔。',
       ];
+      const flagNote = saltContracted ? '前准豪强承包官盐之议，今果见私售偷税之弊。' : '';
       const applied = applyGroupEffect(state, effects[idx], rng);
-      return { tier: 'mixed' as OutcomeTier, note: notes[idx] + (applied.length ? `（${applied.join('；')}）` : '') };
+      return { tier: 'mixed' as OutcomeTier, note: flagNote + notes[idx] + (applied.length ? `（${applied.join('；')}）` : '') };
     },
   },
 ];

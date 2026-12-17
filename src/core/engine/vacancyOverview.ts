@@ -68,7 +68,7 @@ function officeDisplayName(state: GameState, officeId: string): { name: string; 
     const title = pfMatch[2] === 'gov'
       ? (pf?.type === '府' ? '知府' : '知州')
       : (pf?.type === '军' ? '知军' : pf?.type === '府' ? '兵马钤辖' : '兵马都监');
-    return { name: `${pf?.name ?? pfMatch[1]}${title}`, place: pf?.name ?? pfMatch[1] };
+    return { name: `${pf?.name ?? '该州府'}${title}`, place: pf?.name ?? '该州府' };
   }
   const daoMatch = officeId.match(/^dao:([^:]+):(civil|defense|expedition|transport)$/);
   if (daoMatch) {
@@ -76,13 +76,13 @@ function officeDisplayName(state: GameState, officeId: string): { name: string; 
     const role = daoMatch[2] === 'civil' ? '观察使'
       : daoMatch[2] === 'defense' ? '防御使'
       : daoMatch[2] === 'expedition' ? '经略使' : '转运使';
-    return { name: `${dao?.name ?? daoMatch[1]}${role}`, place: dao?.name ?? daoMatch[1] };
+    return { name: `${dao?.name ?? '该道'}${role}`, place: dao?.name ?? '该道' };
   }
   // 兜底：从原任履历取官名
   const label = Object.values(state.officials).find((o) =>
     (o.careerHistory ?? []).some((r) => r.officeId === officeId)
   )?.careerHistory?.find((r) => r.officeId === officeId)?.officeLabel;
-  return { name: label ?? officeId, place: '' };
+  return { name: label ?? '该职', place: '' };
 }
 
 /** 县级可补人选：与卷宗遴选、候补池完全同一口径（文武分轨、寨堡勋贵限定） */

@@ -17,6 +17,7 @@ import { getOfficialDossierPortrait } from '../../core/data/portraits';
 import { MemoTarget } from '../../core/engine/memoNotes';
 import { isFactionAtWar } from '../../core/engine/simulation';
 import { shumiFactionCollusion } from '../../core/engine/shumiFactionCollusion';
+import { imperialAuthorityLabel } from '../../core/engine/powerSystem';
 import { GreatWallEngineeringPanel } from './shumi/GreatWallEngineeringPanel';
 import { ShumiDiplomacyTab } from './shumi/ShumiDiplomacyTab';
 import { ShumiAffairsTab } from './shumi/ShumiAffairsTab';
@@ -211,6 +212,9 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
           />
         </div>
         <div className="pt-2.5 border-t border-[rgba(31,28,24,0.1)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+          <span className="text-[var(--color-ink-soft)]" title="皇权仅示档位，不公开内部数值">
+            朝廷威柄：{imperialAuthorityLabel(state)}
+          </span>
           <span className={
             shumishiHolder
               ? 'text-[var(--color-ink-soft)]'
@@ -686,7 +690,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
         {(() => {
           const lost = occupiedPrefectures(state);
           if (lost.length === 0) return null;
-          const ownerName = (fid?: string | null) => fid ? (state.frontiers[fid as FrontierFactionId]?.name ?? fid) : '敌';
+          const ownerName = (fid?: string | null) => fid ? (state.frontiers[fid as FrontierFactionId]?.name ?? '该族') : '敌';
           const capitalHeld = !state.prefectures.pf_jingzhao?.occupiedBy;
           return (
             <HallSection

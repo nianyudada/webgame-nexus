@@ -202,8 +202,8 @@ function isCentral(officeId: string): boolean {
 function officeName(officeId: string, state: GameState): string {
   if (isCentral(officeId)) return CENTRAL_OFFICES[officeId as CentralOfficeId].name;
   const slot = state.localOffices[officeId];
-  if (!slot) return officeId;
-  if (slot.holderId) return state.officials[slot.holderId]?.officeLabel ?? officeId;
+  if (!slot) return '该职';
+  if (slot.holderId) return state.officials[slot.holderId]?.officeLabel ?? '该职';
   // 空缺时从原任履历取官名，或从职位ID推断
   const label = Object.values(state.officials).find((o) =>
     (o.careerHistory ?? []).some((r) => r.officeId === officeId)
@@ -215,7 +215,7 @@ function officeName(officeId: string, state: GameState): string {
     const title = pfMatch[2] === 'gov'
       ? (pf?.type === '府' ? '知府' : '知州')
       : (pf?.type === '军' ? '知军' : pf?.type === '府' ? '兵马钤辖' : '兵马都监');
-    return `${pf?.name ?? pfMatch[1]}${title}`;
+    return `${pf?.name ?? '该州府'}${title}`;
   }
   return officeId.split(':').pop() === 'civil' ? '道主官' : '道武官';
 }
@@ -1094,8 +1094,8 @@ export function generatePairedVacancyEmergency(state: GameState): Memorial | nul
   if (!found) return null;
   const [key, pair] = found;
   const placeName = key.startsWith('pf:')
-    ? (state.prefectures[key.slice(3)]?.name ?? key.slice(3))
-    : (state.daos[key.slice(4) as keyof typeof state.daos]?.name ?? key.slice(4));
+    ? (state.prefectures[key.slice(3)]?.name ?? '该州府')
+    : (state.daos[key.slice(4) as keyof typeof state.daos]?.name ?? '该道');
   const offices = [pair.civil!, pair.military!];
   const choices: MemorialChoice[] = [];
   const choiceMap: NonNullable<Memorial['pairedVacancyChoices']> = {};

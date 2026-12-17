@@ -22,6 +22,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'new_territory_officials',      // 新附州县首任铨官
   'new_territory_grace',          // 新附善后：钦定休养生息年限
   'crisis_event',                 // 派系越线 / 皇弟交权
+  'royal_coup_warning',           // v2.5 宗藩异动：宫变前预警，军国大事面议
   'imperial_disobedience',        // 封还诏书疏（政事抗旨；军议另有恕不奉诏叙事）
   'supervisor_dispute',           // 监军争端
   'mutual_impeachment',           // 边境文武互劾
@@ -83,6 +84,7 @@ export function getMemorialVenue(m: Memorial): '宣政殿' | '紫宸殿' {
  */
 export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   imperial_disobedience: 0,
+  royal_coup_warning: 0.5, // v2.5 宗藩异动急折：紧随抗旨之后，宫变前的处置窗口
   crisis_event: 1,
   campaign_settlement: 2,
   war_report: 2.1, // 战后军报：紧随凯旋裁定之后
@@ -150,6 +152,7 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   county_impeachment: '弹劾知县',
   mutual_impeachment: '文武互劾',
   crisis_event: '朝堂急变',
+  royal_coup_warning: '宗藩异动',
   campaign_settlement: '边战凯旋',
   war_report: '战后军报',
   royal_peerage: '宗室封爵',

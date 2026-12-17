@@ -4,6 +4,7 @@ import { CENTRAL_OFFICES, FACTION_META, getQualitativeLoyalty } from '../../core
 import { isXuanzhengMemorial } from '../../core/data/memorialRouting';
 import { AdditionalTaxId, CentralOfficeId, CourtDebate, CourtQuestionId, DaoId, GameState, MinistryId, NationalPolicyId, TuituiTarget } from '../../core/types/game';
 import { nationalPolicyLine } from '../../core/engine/nationalPolicy';
+import { imperialAuthorityLabel } from '../../core/engine/powerSystem';
 import { effectiveAppraisalStrictness } from '../../core/engine/governanceAppraisal';
 import { formatYear } from '../../core/utils/chrono';
 import { activeDebateUsedThisSeason } from '../../core/engine/activeDebateSystem';
@@ -233,6 +234,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
               onDecision={onResolveGrandCourt}
               policyLine={policyLine}
               appraisalPolicyLine={appraisalLine}
+              authorityLine={imperialAuthorityLabel(state)}
               onNationalPolicyChoice={onResolveNationalPolicy}
             />
             {(state.annualArchive?.length ?? 0) > 0 && (

@@ -27,6 +27,7 @@ import { classifyForRetirement } from './officialRelations';
 import { isStationInWar } from './retirementRules';
 import { gradeOfOffice, postWeight } from './promotionRules';
 import { isSlotIdLabel, tuituiOfficeLabel } from './officeLabel';
+import { appraisalRank } from './governanceAppraisal';
 
 export const ROTATION_BASE_SEASONS = 12;
 export const ROTATION_EXEMPT_SEASONS = 3;
@@ -125,7 +126,7 @@ export function rotationOfficeLabel(state: GameState, officeId: string): string 
       return `${pf.name}${pf.type === '府' ? '兵马钤辖' : pf.type === '军' ? '知军' : '兵马都监'}`;
     }
   }
-  return translated || officeId;
+  return translated || '该职';
 }
 
 /**
@@ -147,21 +148,6 @@ export function isRotationWarExempt(state: GameState, off: Official): boolean {
     if (fid && (state.frontiers[fid]?.threatLevel ?? 0) >= 3) return true;
   }
   return false;
-}
-
-function appraisalRankOf(off: Official): number {
-  const of = (g?: AppraisalGrade) => {
-    switch (g) {
-      case '上上': return 4;
-      case '上中': return 3;
-      case '中下': return 1;
-      case '下下': return 0;
-      default: return 2;
-    }
-  };
-  return off.appraisalPending
-    ? Math.max(of(off.lastAppraisal), of(off.appraisalPending))
-    : of(off.lastAppraisal);
 }
 
 /** 生成「秩满当迁」折的名单条目 */
@@ -450,7 +436,7 @@ export function buildRotationPlans(
       grade: gradeOfOffice(entry.officeId, state),
       weight: postWeight(entry.officeId, state),
       daoId: rotationDaoIdOfOffice(entry.officeId, state),
-      rank: appraisalRankOf(off),
+      rank: appraisalRank(off),
       mustCrossDao: (off.rotationDaoLateralStreak ?? 0) >= 1,
       stayedRounds: off.rotationStayedRounds ?? 0,
     });
@@ -672,6 +658,17 @@ export function resolveRotation(
   const res: RotationResolution = { moved: 0, retained: 0, exempt: 0, failed: 0, notes: [] };
   let cur = cloneGame(state);
 
+  // v2.5：造折后若有人已离原任（荐举/廷推补缺、弹劾、去世等），整组提前撤出规划。
+  // 旧版在裁决时才发现并记「整组未成」，玩家会看到必然失败的组；现在只作本届免调，不记失败。
+  const activePlans = plans.filter((plan) => {
+    const stale = plan.moves.some((m) => {
+      const off = cur.officials[m.officialId];
+      return !off || off.status !== 'active' || off.officeId !== m.fromOfficeId;
+    });
+    if (stale) res.notes.push(`「${plan.label}」中原任已变，本组本届免调。`);
+    return !stale;
+  });
+
   // 战事暂缓：旧豁免期照写，最多三季；不计入本届动迁。
   for (const e of entries.filter((x) => x.warExempt)) {
     const off = cur.officials[e.officialId];
@@ -682,15 +679,15 @@ export function resolveRotation(
   }
 
   if (choiceId !== 'hold_all') {
-    const selected = choiceId === 'rotate_heavier_only' ? plans.filter((p) => p.hasHeavier) : plans;
+    const selected = choiceId === 'rotate_heavier_only' ? activePlans.filter((p) => p.hasHeavier) : activePlans;
     for (const plan of selected) {
       const stale = plan.moves.find((m) => {
         const off = cur.officials[m.officialId];
         return !off || off.status !== 'active' || off.officeId !== m.fromOfficeId;
       });
       if (stale) {
-        res.failed += plan.moves.length;
-        res.notes.push(`「${plan.label}」原任已变，整组未成。`);
+        // 兜底：理论上已在 activePlans 过滤，真遇到也只免调，不产生失败组。
+        res.notes.push(`「${plan.label}」原任已变，本组本届免调。`);
         continue;
       }
 

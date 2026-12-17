@@ -13,6 +13,7 @@ import { formatYear } from '../core/utils/chrono';
 import { GameState, HallId } from '../core/types/game';
 import { formatGrain, formatSilver, isTreasuryDeficit, treasuryDeficitAmount } from '../core/engine/economyScale';
 import { getRebellionTier, REBELLION_TIER_LABEL } from '../core/engine/rebellionResponse';
+import { imperialAuthorityLabel } from '../core/engine/powerSystem';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { HallDock } from './HallSidebar';
 import { playSound } from '../core/utils/sound';
@@ -414,7 +415,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-x-4 gap-y-3 p-5 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 p-5 text-xs">
                   <div className="space-y-1">
                     <div className="text-xs text-[var(--color-ink-muted)]">国库现银</div>
                     <div className={`font-mono tabular-nums text-base font-semibold ${deficit ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}`}>
@@ -443,6 +444,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                     <div className="text-xs text-[var(--color-ink-muted)]">天下民情</div>
                     <div className={`font-serif text-base font-semibold ${rebellionTone}`} title="民情仅示档位，不公开叛乱压力数值">
                       {REBELLION_TIER_LABEL[rebellionTier]}
+                    </div>
+                    <div className="text-xs text-[var(--color-ink-muted)]">仅示档位</div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="text-xs text-[var(--color-ink-muted)]">朝廷威柄</div>
+                    <div className="font-serif text-base font-semibold text-[var(--color-ink)]" title="皇权仅示档位，不公开内部数值">
+                      {imperialAuthorityLabel(state)}
                     </div>
                     <div className="text-xs text-[var(--color-ink-muted)]">仅示档位</div>
                   </div>

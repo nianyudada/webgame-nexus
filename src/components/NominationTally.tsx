@@ -29,7 +29,7 @@ export function NominationTally({ nomination }: Props) {
               <div className="text-xs text-[var(--color-ink)]">
                 <span className="font-semibold">{i + 1}. {n.candidateName}</span>
                 <span className="text-[var(--color-ink-muted)]">
-                  {' · '}{FACTION_META[n.candidateFaction]?.name ?? n.candidateFaction}
+                  {' · '}{FACTION_META[n.candidateFaction]?.name ?? '该派'}
                   {n.currentOfficeLabel ? ` · 现任${n.currentOfficeLabel}` : ' · 候补在籍'}
                 </span>
               </div>

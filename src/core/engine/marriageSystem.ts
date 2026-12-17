@@ -75,7 +75,7 @@ export function collectMarriageCandidates(state: GameState, rng: SeededRng): Mar
 
 /** 生成"名字→姓氏"显示用的派系标签（直接从 FACTION_META 取，避免类型占位） */
 export function factionLabel(fid: FactionId): string {
-  return FACTION_META[fid]?.name ?? fid;
+  return FACTION_META[fid]?.name ?? '该派';
 }
 
 /**

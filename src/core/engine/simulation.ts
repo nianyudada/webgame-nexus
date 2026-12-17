@@ -147,8 +147,13 @@ import { eligibleGuardPrinces, installGuardCommander } from './guardCommanderRul
 import {
   buildResidenceMemorial,
   applyResidenceDecision,
-  royalResidenceIntrigueSource,
 } from './royalResidence';
+import {
+  buildCoupWarningMemorial,
+  applyCoupWarningDecision,
+  coupReadiness,
+  effectiveCoupChance,
+} from './royalCoupSystem';
 import {
   buildResidencePlanMemorial,
   applyResidencePlanDecision,
@@ -205,8 +210,8 @@ import { AdditionalTaxId, CourtDebate, TuituiTarget } from '../types/game';
 import { conveneActiveDebate, resolveActiveDebate } from './activeDebateSystem';
 import { getActiveDebateEvent } from '../data/activeDebateEventsData';
 import {
-  bandOfDebate, choiceBehaviorTags, initializeDebateMeta, resolveStrongPushVeto,
-  topicBehaviorTags, tryReshapeSeat,
+  bandOfDebate, choiceBehaviorTags, debateFavorDelta, initializeDebateMeta, resolveNominationCeremonialVeto,
+  resolveStrongPushVeto, topicBehaviorTags, tryReshapeSeat,
 } from './debateStanceResolver';
 import { parseNominationChoice, tuituiOfficeLabel } from './courtNominationSystem';
 import { gradeOfOffice, isDeputyShumishiTransferForbidden, postWeight } from './promotionRules';
@@ -267,7 +272,7 @@ import {
 import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi } from './ministerShiyi';
 import { isSanshiEligible, eligibleSanshiTitle, vacantSanshiTitle, vacantSanshiTitles, buildSanshiMemorial, promoteToSanshi, restoreSanshi, sanshiRestoreOptions, returnElderToSanshi, settleSanshiSalaries, isNationalCrisis, SANSHI_QUARTERLY_SALARY } from './sanshiSystem';
 import { evaluateRetirement, buildRetirementMemorial, isStationInWar } from './retirementRules';
-import { calculateOfficialSalaries } from './salarySystem';
+import { calculateOfficialSalaries, calculateRetirementPensions, freezeRetirementHalfSalary } from './salarySystem';
 import { buildRotationMemorial, resolveRotation, type RotationDueEntry, type RotationAppointProbe } from './rotationSystem';
 import {
   isDaizhi, daizhiList, getOfficeWeight, markDaizhi, clearDaizhi,
@@ -295,12 +300,16 @@ import {
   shumishiWillVeto,
   buildShumishiVetoReason,
   tuntianDeployVetoAssessment,
+  applyTuntianDelta,
   issueWarEdict,
   settleWarEdictOutcome,
   buildCourtDebate,
   DebateTopic,
   warEdictExecutionFactor,
 } from './powerSystem';
+import {
+  snapshotAuthorityMetrics, judgeAuthorityOutcome, applyAuthorityOutcome, authorityOutcomeNote,
+} from './imperialForceSystem';
 import { shumiFactionCollusion } from './shumiFactionCollusion';
 import { adjustFavor } from './favorSystem';
 import { noteDutyDeed, noteShumiDuty } from './dutyDeeds';
@@ -370,8 +379,8 @@ export function declareWarOnFaction(prevState: GameState, factionId: FrontierFac
   rel.covenant = 0;
   rel.market = undefined;
   rel.marriageAlliance = undefined;
-  addChronicle(state, '军务', `朝廷下诏宣讨${state.frontiers[factionId]?.name ?? factionId}，互市断绝、盟约作废。`, true);
-  state.toastMessage = `已下诏宣讨${state.frontiers[factionId]?.name ?? factionId}；宣战期间方可羁縻、占领其地。`;
+  addChronicle(state, '军务', `朝廷下诏宣讨${state.frontiers[factionId]?.name ?? '该族'}，互市断绝、盟约作废。`, true);
+  state.toastMessage = `已下诏宣讨${state.frontiers[factionId]?.name ?? '该族'}；宣战期间方可羁縻、占领其地。`;
   return state;
 }
 
@@ -380,7 +389,7 @@ export function authorizeWarDebate(prevState: GameState, factionId: FrontierFact
   const state = cloneState(prevState);
   const list = state.warDebateAuthorization ?? [];
   if (!list.includes(factionId)) state.warDebateAuthorization = [...list, factionId];
-  addChronicle(state, '政事', `廷议和战之议既定，授权朝廷可主动启衅讨${state.frontiers[factionId]?.name ?? factionId}。`, true);
+  addChronicle(state, '政事', `廷议和战之议既定，授权朝廷可主动启衅讨${state.frontiers[factionId]?.name ?? '该族'}。`, true);
   return state;
 }
 
@@ -391,8 +400,8 @@ export function makePeaceWithFaction(prevState: GameState, factionId: FrontierFa
   // 旧档 warState 缺省视作"已在战争"，故 undefined 与 'war' 均可议和
   if (!rel || (rel.warState !== 'war' && rel.warState !== undefined)) { state.toastMessage = '当前并未与此族交战。'; return state; }
   rel.warState = 'peace';
-  addChronicle(state, '军务', `朝廷下诏与${state.frontiers[factionId]?.name ?? factionId}议和，边地战事告一段落。`, true);
-  state.toastMessage = `已与${state.frontiers[factionId]?.name ?? factionId}议和；此后出兵只能惩创，不得占地。`;
+  addChronicle(state, '军务', `朝廷下诏与${state.frontiers[factionId]?.name ?? '该族'}议和，边地战事告一段落。`, true);
+  state.toastMessage = `已与${state.frontiers[factionId]?.name ?? '该族'}议和；此后出兵只能惩创，不得占地。`;
   return state;
 }
 
@@ -423,7 +432,7 @@ import {
   factionStanceTrendSentence,
 } from './factionStanceTrend';
 import {
-  notePrincelyHouse, settlePrincelyHouse, applyPrincelyHouseToCoupChance,
+  notePrincelyHouse, settlePrincelyHouse,
 } from './princelyHouse';
 import type { NationalPolicyId } from '../types/game';
 import {
@@ -822,7 +831,7 @@ export function getOfficeMeta(officeId: string, state: GameState): {
     const daoId = parts[1] as DaoId;
     const role = parts[2];
     const dao = state.daos[daoId];
-    const daoName = dao?.name ?? daoId;
+    const daoName = dao?.name ?? '该道';
     if (role === 'civil') {
       return {
         label: `${daoName}${dao?.isFrontier ? '安抚使' : '观察使'}`,
@@ -872,7 +881,7 @@ export function getOfficeMeta(officeId: string, state: GameState): {
   const dao = pf ? state.daos[pf.daoId as DaoId] : undefined;
   if (role === 'gov') {
     return {
-      label: `${pf?.name ?? pfId}${pf?.type === '府' ? '知府' : '知州'}`,
+      label: `${pf?.name ?? '该州府'}${pf?.type === '府' ? '知府' : '知州'}`,
       preferredFactions: ['qingliu', 'shijia'],
       isFrontierMilitary: false,
       isCentral: false,
@@ -881,7 +890,7 @@ export function getOfficeMeta(officeId: string, state: GameState): {
   const isFrontMil = Boolean(dao?.isFrontier);
   const title = pf?.type === '军' ? '知军' : pf?.type === '府' ? '兵马钤辖' : '兵马都监';
   return {
-    label: `${pf?.name ?? pfId}${title}`,
+    label: `${pf?.name ?? '该州府'}${title}`,
     preferredFactions: isFrontMil ? ['xungui'] : ['imperial', 'xungui'],
     lockedFaction: lockedFactionOfOffice(officeId, state),
     isFrontierMilitary: isFrontMil,
@@ -2968,6 +2977,25 @@ function resolveMemorialCore(
     return state;
   }
 
+  // ==== v2.5 宗藩异动折：一季处置窗口，有效处置化解、姑置保留隐患 ====
+  if (mem.kind === 'royal_coup_warning') {
+    const note = applyCoupWarningDecision(state, mem, choiceId, () => {
+      // 整饬禁军优先择「非当事怨望宗室」的留京血亲，避免把掌军交给正被预警之人。
+      const eligible = eligibleGuardPrinces(state).filter((r) => r.id !== mem.targetRoyalId);
+      return installGuardCommander(state, rng, eligible[0]?.id);
+    });
+    mem.resolved = true;
+    mem.resolutionNote = note;
+    state.toastMessage = note;
+    // 有效处置（优礼/削藩/整饬禁军）清预警，重新计时；姑置之保留预警，来季仍可触发。
+    if (choiceId === 'coup_appease' || choiceId === 'coup_reduce' || choiceId === 'coup_guard') {
+      delete state.royalCoupAlert;
+    }
+    state.rngSeed = rng.seed;
+    calculateAllFactionPowers(state);
+    return state;
+  }
+
   // ==== 2026-12-05：二十岁定就藩/留京/暂缓折 ====
   if (mem.kind === 'residence_plan') {
     const { note, residenceMem } = applyResidencePlanDecision(state, mem, choiceId);
@@ -3485,6 +3513,8 @@ function resolveMemorialCore(
     const off = state.officials[mem.targetOfficialId];
     if (off) {
       if (choiceId === 'allow_retire') {
+        // v2.5：冻结致仕前原职名义季俸的一半，status='retired' 期间每季发放，死亡即停。
+        freezeRetirementHalfSalary(state, off);
         if (off.officeId && off.officeId in state.centralOffices) {
           state.centralOffices[off.officeId as CentralOfficeId].holderId = null;
           registerVacancy(state, off.officeId, 'retirement');
@@ -3614,6 +3644,8 @@ function resolveMemorialCore(
       }
       if (choiceId === 'early_retire' && e.canRetireEarly && target.officeId) {
         const oid = target.officeId;
+        // v2.5：优等腾阙折提前告老同属致仕，冻结半俸；死亡即停。
+        freezeRetirementHalfSalary(cur, target);
         if (oid in cur.centralOffices) cur.centralOffices[oid as CentralOfficeId].holderId = null;
         else if (cur.localOffices[oid]) cur.localOffices[oid].holderId = null;
         vacateCountySeat(cur, target, 'retirement');
@@ -3633,6 +3665,8 @@ function resolveMemorialCore(
         placed.appraisalPending = undefined;
         placed.consecutiveTopAppraisals = 0;
         filled += 1;
+        // v2.5：优等腾阙补入同属举荐褒扬，举主信用 +1；无举主则自然跳过。
+        adjustRecommendationCredit(cur, findRecommender(cur, placed)?.id, 1, '所荐优等腾阙补入');
         notes.push(`${placed.name}自${e.meritOfficeLabel}补入${e.targetOfficeLabel}`);
       } else {
         notes.push(`${e.meritName}补${e.targetOfficeLabel}未成，原阙仍候铨选。`);
@@ -3816,7 +3850,7 @@ function resolveMemorialCore(
     const zone = state.frontierZones[mem.zoneId];
     const idMatch = /^name_(\d+)$/.exec(choiceId);
     const idx = idMatch ? Number(idMatch[1]) : (mem.namingCandidates ?? []).indexOf(choiceId);
-    const chosenName = (mem.namingCandidates ?? [])[idx] ?? choiceId;
+    const chosenName = (mem.namingCandidates ?? [])[idx] ?? '新附之地';
     const effects = mem.territoryNameEffects?.[idx];
     if (zone && idx >= 0) {
       const result = applyTerritoryNaming(state, zone, chosenName, rng, mem.newTerritoryStrategy);
@@ -3832,7 +3866,7 @@ function resolveMemorialCore(
           });
         }
       }
-      mem.resolutionNote = result?.note ?? `钦定"${choiceId}"，新附之地入版图。`;
+      mem.resolutionNote = result?.note ?? `钦定"${chosenName}"，新附之地入版图。`;
       const pfId = result?.pfId;
       if (pfId && zone.pendingNaming === false && !state.memorials.some((m) => m.kind === 'new_territory_officials' && m.zoneId === zone.id)) {
         const officialsMem = buildNewTerritoryOfficialMemorial(state, zone, pfId, chosenName, rng);
@@ -4135,34 +4169,8 @@ function resolveMemorialCore(
     else if (choiceId === 'raise') ratio = Math.min(0.6, proposed + 0.1);
     else if (choiceId === 'reject') ratio = 0;
     if (dao) {
-      const nextRatio = clamp(ratio, 0, 0.6);
-      // 旧档无锚点：以其当前 tuntianRatio 作已施加值，首次批复按净差自然过渡
-      const appliedRatio = clamp(dao.tuntianAppliedRatio ?? dao.tuntianRatio ?? 0, 0, 0.6);
-      const deltaRatio = nextRatio - appliedRatio;
-      const oldFactor = 1 + appliedRatio * 0.55;
-      const newFactor = 1 + nextRatio * 0.55;
-      if (deltaRatio !== 0) {
-        Object.values(state.counties).forEach((c) => {
-          if (c.daoId === dao.id) {
-            // v2.3：军寨有田可屯，纳入本道税基扩缩；商税与流民等民政链仍排除军寨。
-            // 先除旧屯田乘数、再乘新乘数：非屯田的税基变动原样保留
-            c.taxBase = Math.max(1, Math.round((c.taxBase / oldFactor) * newFactor));
-            c.hiddenLandRate = clamp(c.hiddenLandRate + appliedRatio * 0.08 - nextRatio * 0.08, 0.02, 0.55);
-          }
-        });
-        // 仓储粮净额：旧档已发粮缺省按锚点比例估算，避免首次回退时多扣
-        const appliedGrain = dao.tuntianGrainApplied ?? Math.round(appliedRatio * dao.troops * 0.35 * 1.5);
-        const nextGrain = Math.round(nextRatio * dao.troops * 0.35 * 1.5);
-        dao.grainStock = Math.max(0, dao.grainStock + nextGrain - appliedGrain);
-        dao.tuntianGrainApplied = nextGrain;
-        // 战力代价：屯田愈多可战之兵愈少；士气增减严格对称（按 |Δ| 取整后带符号，
-        // 避免 Math.round(-6.5)=-6 与 Math.round(6.5)=7 的半整数不对称）
-        const moraleDelta = Math.sign(deltaRatio) * Math.round(Math.abs(deltaRatio) * 26);
-        dao.armyMorale = clamp(dao.armyMorale - moraleDelta, 12, 100);
-      }
-      dao.tuntianRatio = nextRatio;
-      dao.tuntianAppliedRatio = nextRatio;
-      dao.tuntianProposed = undefined;
+      // v2.5：屯田折与廷议事件共用同一净额真相源；旧档无锚点时仍按当前比例过渡。
+      const { nextRatio, deltaRatio } = applyTuntianDelta(state, dao, ratio);
       mem.resolutionNote = choiceId === 'reject'
         ? `驳回${dao.name}屯田之请，已垦田亩与仓储按净额复归，本道仍以战备为先。`
         : deltaRatio < 0
@@ -4643,6 +4651,8 @@ function resolveMemorialCore(
       state.toastMessage = `优诏慰留${chief.name}，枢密院威望回补。`;
     } else if (choiceId === 'accept_resign') {
       const oid = chief.officeId;
+      // v2.5：枢密使乞休获准解印归第，按致仕冻结半俸；死亡即停。
+      freezeRetirementHalfSalary(state, chief);
       if (oid && oid in state.centralOffices && state.centralOffices[oid as CentralOfficeId].holderId === chief.id) {
         state.centralOffices[oid as CentralOfficeId].holderId = null;
         registerVacancy(state, oid, 'retirement');
@@ -7395,6 +7405,8 @@ export function advanceSeason(prevState: GameState): GameState {
   // v2.1：原固定 5 万两行政池拆为「行政杂费 + 逐人品级俸禄（折色银）」；
   // 本色禄米自国家仓廪支给，按抵支价 3 石=1 两在账本折银呈现（粮可直接折银）。
   const salaryBatch = calculateOfficialSalaries(state);
+  // v2.5：致仕半俸按季随俸禄批次发放，只计 status='retired' 且已冻结者，死亡转 dead 即停。
+  const retirementPension = calculateRetirementPensions(state);
   const ADMIN_MISC_QUARTER = 500 * ECONOMY_SCALE; // 10,000 两/季，中枢与地方常规行政杂费
   let militaryExpense = 0;
   let salarySilverExpense = 0;
@@ -7417,7 +7429,7 @@ export function advanceSeason(prevState: GameState): GameState {
   state.lastSeasonOfficialSalarySilver = salarySilverExpense;
   state.lastSeasonDockedCount = salaryBatch.dockedCount;
 
-  let seasonExpense = ADMIN_MISC_QUARTER + salarySilverExpense;
+  let seasonExpense = ADMIN_MISC_QUARTER + salarySilverExpense + retirementPension.silverTotal;
   Object.values(state.daos).forEach((dao) => {
     if (dao.stallSeasons > 0) dao.stallSeasons -= 1;
     // v2.3：府州钤辖/都监/知军的军纪按分防兵额加权，季末只修正本道士气一次（±1），不改主将战力
@@ -7634,6 +7646,7 @@ export function advanceSeason(prevState: GameState): GameState {
       royalStipend: royalExpense,
       bonus: bonusExpense,
       campaign: campaignExpense,
+      retirementPension: retirementPension.silverTotal,
     },
   });
 
@@ -8992,6 +9005,14 @@ export function advanceSeason(prevState: GameState): GameState {
     state.memorials.unshift(rebellionCrisis.memorial);
     state.seasonNotices = [...(state.seasonNotices ?? []), rebellionCrisis.notice].slice(-8);
   }
+  // v2.5 宫变方向二：皇权低落 + 怨望宗室时，先上「宗藩异动」折给玩家一季处置窗口。
+  // 不掷新 rng、不改结局判定顺序；一季未有效处置才会在 STEP J 触发提前结局。
+  const coupWarning = buildCoupWarningMemorial(state);
+  if (coupWarning) {
+    state.memorials.unshift(coupWarning.memorial);
+    state.seasonNotices = [...(state.seasonNotices ?? []), coupWarning.notice].slice(-8);
+    state.royalCoupAlert = { turn: state.turn, royalId: coupWarning.memorial.targetRoyalId ?? '' };
+  }
   // 2026-12-05 南蛮镇抚：势大（压力≥60或威胁≥3）且无在途折时，确定性生成镇抚急折。
   // 不掷新 rng、3 季冷却；平时本道镇军自行截击小股山寇，不惊动圣听。
   const nanmanCrisis = maybeGenerateNanmanCrisis(state);
@@ -9362,16 +9383,13 @@ export function advanceSeason(prevState: GameState): GameState {
   // 京兆失守则锁定在缓冲档位以上（供三师危难起复），围城未解时不再在此清零。
   const foreignDoom = capitalHasFallen(state);
   if (foreignDoom) state.doomTurns = Math.max(state.doomTurns ?? 0, CAPITAL_SIEGE_TURNS_REQUIRED);
-  // 储君名分已定且资质足以镇服朝局时，皇弟宫变得手概率折半（不外示数值）。
-  const coupBaseChance = clamp(0.25 + (70 - (state.palaceSecurity ?? 60)) / 100, 0.10, 0.45);
-  const crownPrince = state.royals.find((r) => r.alive && r.isCrownPrince);
-  const crownPrinceWorthy = Boolean(crownPrince && (crownPrince.talent ?? 0) >= 70);
-  // P2-⑤：只在原有“基准概率 + 太子贤能折半”算完后做加性微调，不改判定条件与阈值常量
-  const effectiveCoupChance = applyPrincelyHouseToCoupChance(
-    state,
-    crownPrinceWorthy ? coupBaseChance / 2 : coupBaseChance,
-    royalResidenceIntrigueSource(state),
-  );
+  // v2.5 宫变方向二（宗室夺位、禁军护驾）：概率与护驾系数统一收口到 royalCoupSystem，
+  // 基准/储君折半/潜邸与藩王居地微调均沿用原口径，禁军护驾档位作乘数，一次 rng.chance 骨架不变。
+  const coupChance = effectiveCoupChance(state);
+  const coupReady = coupReadiness(state);
+  // 一季处置窗口：宗藩异动折在换季生成（turn == 本季），须到下一季仍未化解才可宫变。
+  // 有效处置会删掉 royalCoupAlert；「姑置之」或留中不决则保留，故仅凭预警回合即可判窗口。
+  const coupWindowExpired = Boolean(state.royalCoupAlert && state.royalCoupAlert.turn < state.turn);
   let endingTrigger: EndingTrigger | null = null;
   let rebellionDoomDeferred = false;
   if (foreignDoom) {
@@ -9385,10 +9403,9 @@ export function advanceSeason(prevState: GameState): GameState {
       rebellionDoomDeferred = true;
     }
   } else if (
-    state.royals.some((r) => r.id === 'royal_brother' && r.alive && r.commandsGuards) &&
-    (state.officials.off_royal_brother?.ambition ?? 0) >= 85 &&
-    // 宫城安全越低概率越高（0.10~0.45）；储君英明则折半，宿卫三职与禁军士气终于有了实际含义
-    rng.chance(effectiveCoupChance)
+    // v2.5：皇权低落 + 怨望宗室 + 已过一季处置窗口；禁军护驾系数并入 coupChance。
+    // 「姑置之」未化解则 royalCoupAlert 保留，来季仍可触发；有效处置已清预警则不入此支。
+    coupReady.ready && coupWindowExpired && rng.chance(coupChance)
   ) {
     endingTrigger = 'royal_coup';
   } else if (state.emperor.health <= 12 || (state.emperor.health <= 24 && rng.chance(0.22))) {
@@ -10582,17 +10599,47 @@ function resolveNominationDebate(state: GameState, debate: CourtDebate, choiceId
   return `廷推${nom.officeLabel}：帝不从众推，特简${candidate.name}，皇权伸张，朝臣侧目。${previousOfficeId ? '其原职另下荐举。' : ''}`;
 }
 
-/** 逆势强推的收尾：强推成功补皇权 +2，封驳另扣皇权；返并点名文本 */
+/**
+ * 逆势强推的收尾（v2.5 皇权闭环）：
+ * - 取消原无条件 +2，改为按执行前后国家实绩分档回补皇权（有成 +5 / 小成 +2 / 平妥 0 / 失当 −3）。
+ * - 封驳仍照扣 authorityCost（强推代价），两者叠加后即为净额。
+ * - 三项调用点都传裁决前快照 before；旧档/无快照兜底为中性。
+ */
 function applyStrongPushAftermath(
   state: GameState,
   note: string,
   veto: { fired: boolean; note: string; authorityCost: number },
   band: 'with' | 'even' | 'against',
+  before?: ReturnType<typeof snapshotAuthorityMetrics>,
 ): string {
+  if (band === 'against' && before) {
+    if (veto.authorityCost > 0) {
+      state.imperialAuthority = clamp((state.imperialAuthority ?? 50) - veto.authorityCost, 0, 100);
+    }
+    const outcome = judgeAuthorityOutcome(before, snapshotAuthorityMetrics(state));
+    applyAuthorityOutcome(state, outcome);
+    return `${veto.note ? `${note} ${veto.note}` : note} ${authorityOutcomeNote(outcome)}`;
+  }
   if (band === 'against') {
-    state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 2 - veto.authorityCost, 0, 100);
+    // 无快照兜底：保留原封驳扣减，不再无条件 +2
+    if (veto.authorityCost > 0) {
+      state.imperialAuthority = clamp((state.imperialAuthority ?? 50) - veto.authorityCost, 0, 100);
+    }
   }
   return veto.note ? `${note} ${veto.note}` : note;
+}
+
+/** v2.5：通用廷议好感改走席位立场单一真相源，折半向零取整；暂缓则反转立场方向。 */
+function applyGenericDebateFavor(state: GameState, debate: CourtDebate, isDefer: boolean): void {
+  for (const op of debate.debate ?? []) {
+    const delta = debateFavorDelta(debate, op.officialId, isDefer);
+    if (!delta) continue;
+    const faction = state.factions[delta.faction];
+    if (!faction) continue;
+    const half = Math.trunc(delta.delta / 2);
+    if (half === 0) continue;
+    faction.favor = clamp(faction.favor + half, 0, 100);
+  }
 }
 
 /** 廷议拍板：照原议 / 折中减半 / 暂缓不行 */
@@ -10600,6 +10647,8 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
   const state = inline ? prevState : cloneState(prevState);
   const debate = state.courtDebate;
   if (!debate || debate.resolved) return state;
+  // v2.5 皇权闭环：裁决前记录国家实绩快照，供逆势强推按结果回补皇权（不纳入皇权自身，避免循环判定）
+  const authorityBefore = snapshotAuthorityMetrics(state);
 
   // 廷议甲：势头取生成时锁定值（旧档按势均）；廷推与大朝会直断题不打折、不触发封驳
   const idx = Math.max(0, debate.choices.findIndex((c) => c.id === choiceId));
@@ -10618,8 +10667,11 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
 
   // 廷推补缺 / 驳罢举荐：动态选项走真实任命链，不进通用效果表
   if (debate.nomination) {
-    const note = resolveNominationDebate(state, debate, choiceId);
+    let note = resolveNominationDebate(state, debate, choiceId);
     if (note) {
+      // v2.5：人事任命逆势强推保留仪式性门下异议记录，但绝不阻却已经生效的任命。
+      const ceremonial = resolveNominationCeremonialVeto(state, debate, band);
+      if (ceremonial.fired) note = `${note} ${ceremonial.note}`;
       const current = state.courtDebate;
       if (current) {
         current.resolved = true;
@@ -10636,7 +10688,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
 
   // 主动廷议分支：18 篇独立结算（通用效果 + 席位表态 + 六标签 + 税务动作）
   if (debate.activeEventId) {
-    const note = applyStrongPushAftermath(state, resolveActiveDebate(state, debate, choiceId, gainScale), getVeto(), band);
+    const note = applyStrongPushAftermath(state, resolveActiveDebate(state, debate, choiceId, gainScale, band !== 'against'), getVeto(), band, authorityBefore);
     if (note) {
       debate.resolutionNote = note;
       addChronicle(state, '政事', `廷议「${debate.topicTitle ?? debate.topic}」：${note}`, true);
@@ -10671,7 +10723,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
       state.toastMessage = note;
     }
     debate.resolved = true;
-    debate.resolutionNote = debate.resolutionNote ?? `廷议之议已定：${choiceId}。`;
+    debate.resolutionNote = debate.resolutionNote ?? '廷议之议已定，着所司施行。';
     advanceQueue();
     return state;
   }
@@ -10681,11 +10733,12 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
     const event = getDebateEvent(debate.eventId);
     if (event) {
       const targetDaos = resolveEventTargetDaos(state, event);
-      const note = applyStrongPushAftermath(state, applyDebateEventEffect(state, event, choiceId, targetDaos, gainScale).note, getVeto(), band);
+      const note = applyStrongPushAftermath(state, applyDebateEventEffect(state, event, choiceId, targetDaos, gainScale).note, getVeto(), band, authorityBefore);
       applyStanceFavor(state, event, choiceId, debate);
       debate.resolved = true;
       debate.resolutionNote = note;
-      state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 1, 0, 100);
+      // v2.5：顺议保底 +1 仅顺议给；逆势强推改由 applyStrongPushAftermath 按结果回补，避免双拿
+      if (band !== 'against') state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 1, 0, 100);
       state.rngSeed = rng.seed;
       recordDebateChronicle(state, `廷议「${debate.topicTitle ?? debate.topic}」：${note}`);
       state.toastMessage = note;
@@ -10706,7 +10759,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
       return state;
     }
     debate.resolutionNote = `帝从众议，照${debate.proposerName}原议施行${debate.topic}。`;
-    state.factions.xungui.favor = clamp(state.factions.xungui.favor - 1, 0, 100);
+    applyGenericDebateFavor(state, debate, false);
   } else if (choiceId === 'approve_reduced') {
     const half = Math.round(requested / 2);
     if (half > 0 && !paySilver(state, half, `廷议「${debate.topic}」折中`)) {
@@ -10714,13 +10767,15 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
       return state;
     }
     debate.resolutionNote = `帝采折中之议，减半拨付、责成所司立限奏效。`;
+    applyGenericDebateFavor(state, debate, false);
   } else {
     debate.resolutionNote = `帝从异议，暂缓${debate.topic}，留待后议。`;
-    state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 2, 0, 100);
+    applyGenericDebateFavor(state, debate, true);
   }
   debate.resolved = true;
-  debate.resolutionNote = applyStrongPushAftermath(state, debate.resolutionNote, getVeto(), band);
-  state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 2, 0, 100);
+  debate.resolutionNote = applyStrongPushAftermath(state, debate.resolutionNote, getVeto(), band, authorityBefore);
+  // v2.5：顺议保底 +2 仅顺议给；逆势强推改由 applyStrongPushAftermath 按结果回补，避免双拿
+  if (band !== 'against') state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 2, 0, 100);
   addChronicle(state, '政事', debate.resolutionNote, true);
   state.rngSeed = rng.seed;
   state.toastMessage = debate.resolutionNote;

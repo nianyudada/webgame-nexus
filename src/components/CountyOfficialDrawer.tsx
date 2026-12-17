@@ -40,7 +40,7 @@ export const CountyOfficialDrawer: React.FC<CountyOfficialDrawerProps> = ({ stat
   const hasMarshal = county.type === '县' && !!county.marshalName;
   const viewMarshal = tab === 'marshal' && hasMarshal;
   const faction = viewMarshal ? county.marshalFaction : county.magistrateFaction;
-  const factionName = faction ? FACTION_META[faction]?.name ?? faction : '未详';
+  const factionName = faction ? FACTION_META[faction]?.name ?? '该派' : '未详';
   const personName = viewMarshal ? county.marshalName : county.magistrateName;
   const seatId = viewMarshal ? (county.marshalOfficialId ?? county.marshalId) : (county.magistrateOfficialId ?? county.magistrateId);
   // 教学缺额县：前任真名可作追溯，但不冒充现任（缺额判定只看 magistrateId/Name）

@@ -210,7 +210,7 @@ export const TourHallDialogue: React.FC<{
   const isLast = idx >= TOUR_HALL_ORDER.length - 1;
   return (
     <TutorialDialogueModal
-      title={`巡殿 · ${HALL_META[hallId]?.name ?? hallId}`}
+      title={`巡殿 · ${HALL_META[hallId]?.name ?? '该殿'}`}
       subtitle={`入内内侍省都知躬身禀报 · 第 ${idx + 1}/${TOUR_HALL_ORDER.length} 殿`}
       lines={lines}
       eunuchName={state.tutorial?.eunuchName ?? '王谨'}

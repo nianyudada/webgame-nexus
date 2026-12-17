@@ -39,10 +39,36 @@ import { flavorDebateLine, personalitySpeech, recordConduct, willSpeakUp } from 
 import { ensureImperialGuard } from './imperialGuardSystem';
 import { neishiEdictDistortionFactor } from './officeDutySystem';
 import { initializeDebateMeta, topicBehaviorTags } from './debateStanceResolver';
+import {
+  vetoChanceAuthorityAdj, shumiLowAuthorityBias, EDICT_FORCE_AUTHORITY_COST,
+} from './imperialForceSystem';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
+
+/**
+ * 皇权四档定性标签：只给玩家读档位，不暴露内部数值。
+ * 枢密院、大朝会与底部政况共用，避免三处各写一套措辞。
+ */
+export function imperialAuthorityLabel(state: GameState): string {
+  const authority = state.imperialAuthority ?? 50;
+  if (authority < 30) return '威柄旁落';
+  if (authority < 50) return '主威稍替';
+  if (authority < 70) return '朝纲在握';
+  return '圣断无疑';
+}
+
+/** 终局吏治评分的皇权钳位：低微扣分、强固微加，范围固定 −2~+2。 */
+export function imperialAuthorityLegacyDelta(state: GameState): number {
+  const authority = clamp(state.imperialAuthority ?? 50, 0, 100);
+  if (authority < 35) return -2;
+  if (authority < 50) return -1;
+  if (authority > 85) return 2;
+  if (authority > 70) return 1;
+  return 0;
+}
+
 function cloneState(state: GameState): GameState {
   return typeof structuredClone === 'function' ? structuredClone(state) : JSON.parse(JSON.stringify(state));
 }
@@ -135,7 +161,9 @@ export function shumishiWillVeto(state: GameState, rng: SeededRng, scale: 'conse
     shijiaVetoChanceSource(state),
     stance === 'cautious' ? stanceTrendModifierSource(state, 'vetoChance') : undefined,
   );
-  const chance = clamp((stance === 'neutral' ? raw * 0.5 : raw) + vetoMod * 100, 3, 92);
+  // v2.5 皇权闭环：皇权越低枢密使越敢封驳（通用 ±15 百分点修正 + 低落 <30 再加 8）。
+  const authorityAdjPct = vetoChanceAuthorityAdj(state) * 100 + shumiLowAuthorityBias(state);
+  const chance = clamp((stance === 'neutral' ? raw * 0.5 : raw) + vetoMod * 100 + authorityAdjPct, 3, 92);
   return rng.chance(chance / 100);
 }
 
@@ -179,9 +207,10 @@ function shumiChiefIsSteadfast(state: GameState): boolean {
  */
 export function issueWarEdict(prevState: GameState): GameState {
   const state = cloneState(prevState);
-  // 2026-12-03：发令本身不记违制黑账；只有战败结算（settleWarEdictOutcome）才累加，
-  // 胜局不再无端吃吏治扣分与「炀」谥风险，中旨成为真正的高风险高回报选项。
-  state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 1, 0, 100);
+  // v2.5 皇权闭环：强推须付代价，发中旨即时扣 4 点皇权（此前 +1 等于免费强推）。
+  // 胜负奖惩仍在 settleWarEdictOutcome 另计：胜净 +2、败净 −9。
+  // 2026-12-03：发令本身不记违制黑账；只有战败结算才累加违制黑账。
+  state.imperialAuthority = clamp((state.imperialAuthority ?? 50) - EDICT_FORCE_AUTHORITY_COST, 0, 100);
   state.factions.eunuch.eventModifier = (state.factions.eunuch.eventModifier ?? 0) + 4;
   state.factions.eunuch.favor = clamp(state.factions.eunuch.favor + 3, 0, 100);
   // 2026-12-05：军议「恕不奉诏」强叙事——枢密使所属派系持重时措辞更尖锐；只改文案，不改封驳判定
@@ -306,6 +335,40 @@ function warStanceOf(off: Official | undefined, difficulty: number, fallback: 'h
   if (p === 'weak') return { stance: difficulty >= 7 ? 'cautious' : 'neutral', why: '性随众' };
   // adaptable 机变：看局势难易
   return { stance: difficulty >= 7 ? 'cautious' : 'neutral', why: '机变观望' };
+}
+
+/**
+ * v2.5：屯田净额换算单一真相源（屯田折与廷议事件共用）。
+ * 以已施加比例为锚点，先除旧乘数再乘新乘数，保留清丈/水利/自然垦辟等非屯田增益；
+ * 隐田、仓储、士气均按 applied→target 净差对称回退，零 RNG。
+ */
+export function applyTuntianDelta(
+  state: GameState,
+  dao: GameState['daos'][DaoId],
+  targetRatio: number,
+): { appliedRatio: number; nextRatio: number; deltaRatio: number } {
+  const nextRatio = clamp(targetRatio, 0, 0.6);
+  const appliedRatio = clamp(dao.tuntianAppliedRatio ?? dao.tuntianRatio ?? 0, 0, 0.6);
+  const deltaRatio = nextRatio - appliedRatio;
+  if (deltaRatio !== 0) {
+    const oldFactor = 1 + appliedRatio * 0.55;
+    const newFactor = 1 + nextRatio * 0.55;
+    Object.values(state.counties).forEach((c) => {
+      if (c.daoId !== dao.id) return;
+      c.taxBase = Math.max(1, Math.round((c.taxBase / oldFactor) * newFactor));
+      c.hiddenLandRate = clamp(c.hiddenLandRate + appliedRatio * 0.08 - nextRatio * 0.08, 0.02, 0.55);
+    });
+    const appliedGrain = dao.tuntianGrainApplied ?? Math.round(appliedRatio * dao.troops * 0.35 * 1.5);
+    const nextGrain = Math.round(nextRatio * dao.troops * 0.35 * 1.5);
+    dao.grainStock = Math.max(0, dao.grainStock + nextGrain - appliedGrain);
+    dao.tuntianGrainApplied = nextGrain;
+    const moraleDelta = Math.sign(deltaRatio) * Math.round(Math.abs(deltaRatio) * 26);
+    dao.armyMorale = clamp(dao.armyMorale - moraleDelta, 12, 100);
+  }
+  dao.tuntianRatio = nextRatio;
+  dao.tuntianAppliedRatio = nextRatio;
+  dao.tuntianProposed = undefined;
+  return { appliedRatio, nextRatio, deltaRatio };
 }
 
 /**

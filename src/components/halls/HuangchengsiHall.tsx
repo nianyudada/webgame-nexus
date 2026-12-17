@@ -66,7 +66,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
   const activeOfficials = Object.values(state.officials).filter((o) => o.status === 'active');
   const frontierList = (Object.keys(state.frontiers) as ('beidi' | 'xirong' | 'nanman')[]).map((fk) => ({
     id: fk,
-    name: state.frontiers[fk]?.name ?? fk,
+    name: state.frontiers[fk]?.name ?? '该族',
   }));
   const bribePrior = bribeTarget ? (state.imperialPurser?.bribeCounts?.[bribeTarget] ?? 0) : 0;
 

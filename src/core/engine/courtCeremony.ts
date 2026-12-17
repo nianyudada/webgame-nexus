@@ -33,6 +33,7 @@ export interface LedgerExpenseParts {
   royalStipend: number;      // 宗室俸禄
   bonus: number;             // 绩优加俸
   campaign: number;          // 远征追加补给
+  retirementPension?: number; // v2.5 致仕半俸养老支出（旧档缺省）
 }
 
 export function accumulateAnnualLedger(
@@ -69,6 +70,7 @@ export function accumulateAnnualLedger(
     addPart(led.expense, '宗室俸禄', e.royalStipend);
     addPart(led.expense, '绩优加俸', e.bonus);
     addPart(led.expense, '远征补给', e.campaign);
+    addPart(led.expense, '致仕半俸', e.retirementPension ?? 0);
   } else {
     addPart(led.expense, '军饷与行政', parts.seasonExpense);
   }
@@ -189,7 +191,7 @@ export function archiveAnnualRecord(state: GameState): void {
     const before = prevFactions.get(id);
     return {
       id,
-      name: FACTION_META[id]?.name ?? String(id),
+      name: FACTION_META[id]?.name ?? '该派',
       power: f.power ?? 0,
       favor: f.favor ?? 0,
       powerDelta: before ? (f.power ?? 0) - before.power : 0,
@@ -237,7 +239,7 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     const id = slot?.holderId;
     return id ? state.officials[id] : undefined;
   };
-  const label = (oid: string) => CENTRAL_OFFICES[oid as keyof typeof CENTRAL_OFFICES]?.name ?? oid;
+  const label = (oid: string) => CENTRAL_OFFICES[oid as keyof typeof CENTRAL_OFFICES]?.name ?? '该官署';
   const incomeSum = led.income.reduce((s, x) => s + x.amount, 0);
   const expenseSum = cashExpenseSum(led);
   const balance = incomeSum - expenseSum;
@@ -446,7 +448,7 @@ function buildDecision(
           title: ev.title,
           detail: `[${ev.category}] ${ev.briefFull}`,
           proposerName: proposer?.name ?? '主管堂官',
-          proposerOffice: proposer?.officeLabel ?? ev.proposerSeat,
+          proposerOffice: proposer?.officeLabel ?? '该堂官',
           directChoices: ev.choices.map((c) => ({ id: c.id, label: c.label, hint: c.hint })),
           agendaSource: ev.id,
         },

@@ -277,6 +277,8 @@ export interface Official {
   sanshiRestoredOnce?: boolean;
   retainedPastRetirement?: number; // 挽留超龄年数（隐性降效）
   salaryDockSeasons?: number;    // 夺俸剩余季数
+  /** v2.5 致仕半俸：致仕时按原职名义季俸冻结的每季额（两），status='retired' 期间按季发放，转 dead 即停；旧档缺省 0 */
+  retiredHalfSalary?: number;
   /** v2.0 考课绩优而无阙：加俸 20%/次，至多 2 次；有阙时优先擢官 */
   salaryBonusTimes?: number;     // 0~2
   /** v2.0 曾削职为民：即便起复也只能从县级重新起；卷宗原官经历已取出，此标记保留 */
@@ -894,6 +896,7 @@ export type MemorialKind =
   | 'guanfeng_petition'     // 观风参议陈情
   | 'guanfeng_recommendation' // 观风参议出缺/三年届满荐举折（本道观察使/安抚使举荐，皇帝钦点）
   | 'crisis_event'          // 派系越线危机 / 边将乏人 / 违例监军 / 皇弟交权
+  | 'royal_coup_warning'    // v2.5 宗藩异动：皇权低落+怨望宗室时先给一季处置窗口，未处置才可能宫变
   | 'appraisal_report'      // v2.2 优叙折：上上/上中有阙可迁者（决策驱动）
   | 'appraisal_censure'     // v2.2 劾处折：下下等听候圣裁（申饬或削职）
   | 'courtier_appraisal'    // v2.2 近臣考课小折：殿前司/皇城司/宗正/内侍等直领官
@@ -2362,6 +2365,8 @@ export interface GameState {
   rebellionAlert?: { tier: RebellionTier; turn: number; daoId: DaoId; countyId?: string };
   /** 2026-12-05：最近一次戡抚急折生成回合（3 季冷却，旧档缺省） */
   rebellionCrisisLastTurn?: number;
+  /** v2.5 宫变预警：最近一次「宗藩异动」折的回合与目标宗室（一季处置窗口，旧档缺省） */
+  royalCoupAlert?: { turn: number; royalId: string };
   /** 2026-12-05 南蛮劫掠预警：最近一次山峒出劫的档位与方位（旧档缺省） */
   nanmanRaidAlert?: { daoId: DaoId; prefId?: string; turn: number; severe: boolean };
   /** 2026-12-05：最近一次南蛮镇抚急折生成回合（3 季冷却，旧档缺省） */

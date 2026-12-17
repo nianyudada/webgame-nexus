@@ -171,12 +171,12 @@ function getNodeCoord(
 
 function getNodeName(state: GameState, node: TacticalNodeRef): string {
   if (node.kind === 'prefecture') {
-    return state.prefectures[node.id]?.name ?? node.id;
+    return state.prefectures[node.id]?.name ?? '该州府';
   }
   const z = state.frontierZones[node.id];
   if (z) return z.name;
   if (node.id === 'bd_wall_pass') return '玄朔关';
-  return node.id;
+  return '邻境';
 }
 
 /**

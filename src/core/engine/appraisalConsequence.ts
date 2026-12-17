@@ -21,6 +21,7 @@ import { gradeOfOffice } from './promotionRules';
 import { getOfficialGrade } from './officialRelations';
 import { diagnoseVacancyRejection, findAppraisalVacancy, grantAppraisalSalaryBonus } from './appraisalPlacement';
 import { findDemotionVacancy } from './demotionPlacement';
+import { adjustRecommendationCredit, findRecommender } from './recommendationCredit';
 
 function clearCurrentSlot(state: GameState, off: Official): void {
   if (!off.officeId) return;
@@ -156,6 +157,8 @@ export function applyAppraisalConsequence(
       if (isCentral) state.centralOffices[target as CentralOfficeId].holderId = off.id;
       else if (state.localOffices[target]) state.localOffices[target].holderId = off.id;
       openCareer(off, target, label, state.turn, pick.acting);
+      // v2.5：所荐官员考课优等获擢，举主信用 +1（只写后台信用，定性文案不露数值）。
+      adjustRecommendationCredit(state, findRecommender(state, off)?.id, 1, '所荐考课优等获擢');
       state.pendingVacancies = (state.pendingVacancies ?? []).filter((v) => v.officeId !== target);
       if (!(state.appointedOfficesThisTurn ?? []).includes(target)) {
         state.appointedOfficesThisTurn = [...(state.appointedOfficesThisTurn ?? []), target];

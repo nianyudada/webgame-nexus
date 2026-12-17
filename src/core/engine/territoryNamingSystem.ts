@@ -237,7 +237,7 @@ export function applyTerritoryNaming(
   addChronicle(
     state,
     '政事',
-    `帝钦定新附之地名曰"${chosenName}"，于${dao?.name ?? daoId}下新置${chosenName}（${type}）及${countyName}。吏部奏请铨官，府中文武二职俱缺。${newTerritoryProfileNote(zone, strategy)}`,
+    `帝钦定新附之地名曰"${chosenName}"，于${dao?.name ?? '该道'}下新置${chosenName}（${type}）及${countyName}。吏部奏请铨官，府中文武二职俱缺。${newTerritoryProfileNote(zone, strategy)}`,
     true
   );
 
@@ -285,7 +285,7 @@ export function buildNewTerritoryOfficialMemorial(
     senderOffice: '吏部',
     senderFaction: 'qingliu',
     body:
-      `吏部奏：新置${chosenName}隶${state.daos[daoId]?.name ?? daoId}，` +
+      `吏部奏：新置${chosenName}隶${state.daos[daoId]?.name ?? '该道'}，` +
       `文官、兵官二缺俱未除授。新附之地民情未洽，须择晓畅边务、宽猛相济之臣前往镇抚。` +
       `谨拟三人，伏请陛下钦点其一，余者注册听用。`,
     resolved: false,

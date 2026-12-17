@@ -107,3 +107,34 @@ export function calculateOfficialSalaries(state: GameState): SalaryBatch {
 export function quarterlySalaryOf(state: GameState, officialId: string): SalaryLine | null {
   return calculateOfficialSalaries(state).lines.find((l) => l.officialId === officialId) ?? null;
 }
+
+/**
+ * v2.5 致仕半俸：以「致仕前原职名义季俸 × 0.5」冻结该员每季养老银。
+ * 必须在致仕裁决清 officeId 之前调用（需要原职品级与任地权重）。纯计算，不消费 RNG。
+ * 旧档没有冻结值则不补发。玩家侧只呈现定性「赐半俸终老」，不露数值。
+ */
+export function freezeRetirementHalfSalary(state: GameState, off: import('../types/game').Official): number {
+  if (!off || off.status !== 'active' || !off.officeId) return 0;
+  const grade = getOfficialGrade(off as any, state);
+  const nominal = Math.round((OFFICIAL_SALARY_BY_GRADE[grade] ?? 150) * salaryPostFactor(state, off.officeId));
+  const half = Math.max(0, Math.round(nominal * 0.5));
+  off.retiredHalfSalary = half;
+  return half;
+}
+
+/**
+ * 本季应发致仕半俸总额（按季随俸禄批次发放）。
+ * 只计入 status='retired' 且已冻结半俸者：死亡转 'dead' 即自动停发。
+ */
+export function calculateRetirementPensions(state: GameState): { silverTotal: number; count: number } {
+  let silverTotal = 0;
+  let count = 0;
+  for (const off of Object.values(state.officials ?? {})) {
+    if (off.status !== 'retired') continue;
+    const half = off.retiredHalfSalary ?? 0;
+    if (half <= 0) continue;
+    silverTotal += half;
+    count += 1;
+  }
+  return { silverTotal, count };
+}
