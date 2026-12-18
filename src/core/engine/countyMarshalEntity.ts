@@ -26,7 +26,7 @@ function hashId(id: string): number {
 }
 
 const PERSONALITIES: PersonalityType[] = ['strong', 'steady', 'weak', 'adaptable', 'upright', 'greedy'];
-const ENTRY_PATHS: Official['entryPath'][] = ['荫补', '举荐', '吏员迁转', '科举'];
+const ENTRY_PATHS: Official['entryPath'][] = ['荫补', '荫补', '吏员迁转', '科举']; // v2.6：举荐不再作为入仕来源
 
 /**
  * 由 county 现有县尉字段构造 Official；纯函数，不改 state、不掷骰。

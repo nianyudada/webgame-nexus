@@ -31,6 +31,7 @@ import { memorialIntelLine } from '../../core/engine/imperialIntelligence';
 import { displayOfficialLabel, displayOfficeText, isRedundantSenderName } from '../../core/engine/officeLabel';
 import ResidenceCountyPicker from '../ResidenceCountyPicker';
 import { playSound } from '../../core/utils/sound';
+import { originDetailLabel } from '../../core/engine/officialOrigin';
 
 /** 全员轮转：整组方案的类型与迁动口径（纯展示，不泄露内部槽位 ID） */
 const ROTATION_PLAN_TYPE_LABELS: Record<'swap' | 'chain' | 'vacancy', string> = {
@@ -150,7 +151,7 @@ const NomineeCard: React.FC<{
         <div className="space-y-1.5 text-xs">
           {off && (
             <div className="text-[var(--color-ink-soft)]">
-              {off.entryPath}出身 · 现{displayOfficialLabel(state, off)} · 高级任职履历 {off.careerHistory?.filter((r) => ['libu_personnel','hubu','libu_rites','bingbu','xingbu','gongbu','yushi_zhongcheng','hanlin_xueshi'].includes(r.officeId) || /^dao:[^:]+:(civil|defense|expedition)$/.test(r.officeId)).reduce((a, r) => a + r.seasons, 0) ?? 0} 季
+              {originDetailLabel(off)} · 现{displayOfficialLabel(state, off)} · 高级任职履历 {off.careerHistory?.filter((r) => ['libu_personnel','hubu','libu_rites','bingbu','xingbu','gongbu','yushi_zhongcheng','hanlin_xueshi'].includes(r.officeId) || /^dao:[^:]+:(civil|defense|expedition)$/.test(r.officeId)).reduce((a, r) => a + r.seasons, 0) ?? 0} 季
             </div>
           )}
           <div className="text-[var(--color-ink-soft)] leading-relaxed">{n.note}</div>

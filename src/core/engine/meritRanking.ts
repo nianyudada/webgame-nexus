@@ -55,3 +55,30 @@ export function rankMeritCandidates<
       return { id: c.id, name: c.name, rank, tier: meritTierForRank(rank, candidates.length) };
     });
 }
+
+/**
+ * v2.6 第13批：入池固化档位——新候选与在册候选合榜，取新候选在榜中的档位写回存档。
+ * 此后该员档位终身固定、不随候补进出重排；旧档无固化档位者才走滚动榜。
+ * 纯计算、零 rng。
+ */
+export function tierForNewEntrant<T extends { id: string; military: number; meritScore?: number }>(
+  entrant: T,
+  incumbents: T[]
+): MeritTier {
+  const all = [...incumbents, entrant].map((c) => ({ ...c, name: (c as { name?: string }).name ?? '' }));
+  const ranked = rankMeritCandidates(all);
+  return ranked.find((r) => r.id === entrant.id)?.tier ?? '积功';
+}
+
+/**
+ * 展示取档：优先读固化档位；旧档（无固化）按在册滚动榜派生。
+ */
+export function displayMeritTier<
+  T extends { id: string; name: string; military: number; meritScore?: number; meritTier?: MeritTier }
+>(candidates: T[]): RankedMerit[] {
+  const ranked = rankMeritCandidates(candidates.map((c) => ({ ...c, name: (c as { name?: string }).name ?? '' })));
+  return ranked.map((r) => {
+    const fixed = candidates.find((c) => c.id === r.id)?.meritTier;
+    return fixed ? { ...r, tier: fixed } : r;
+  });
+}

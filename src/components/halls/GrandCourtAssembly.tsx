@@ -107,9 +107,9 @@ export function GrandCourtAssembly({
           <p className="text-sm text-[var(--color-ink-soft)] leading-relaxed">{court.summary}</p>
         </div>
 
-        {/* 六部述职：点选展开 */}
+        {/* 诸司述职：点选展开 */}
         <div>
-          <div className="font-serif text-sm font-bold text-[var(--color-ink)] mb-2">六部尚书奏岁政</div>
+          <div className="font-serif text-sm font-bold text-[var(--color-ink)] mb-2">诸司堂官奏岁政</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {court.reports.map((r) => {
               const portrait = r.officeId ? getOfficePortrait(r.officeId) : undefined;

@@ -32,6 +32,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'sanshi_promotion',             // 三师荣养
   'sanshi_restore',               // 危难起复
   'acting_review',                // 权署暂代复奏
+  'yin_special_promotion',        // v2.6 荫补两考上上/立战功的特旨越限折
   'routine_ministry',             // 六部奏报与灾异请赈
   'lazy_governance',              // 怠政弹劾
   'purser_grant',                 // 户部请拨内帑济国用：国用大事，朝臣在侧面议
@@ -107,6 +108,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   guanfeng_recommendation: 7.8,
   shumi_emergency: 7,
   acting_review: 8,
+  yin_special_promotion: 8.2, // 荫补特旨：紧随权署复奏
   sanshi_promotion: 9,
   sanshi_restore: 9,
   elder_return: 9.5,
@@ -184,6 +186,7 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   yin_petition: '恩荫奏请',
   yin_investigation: '恩荫家风核查',
   yin_military_fallback: '恩荫补武奏请',
+  yin_special_promotion: '荫补特旨拔擢',
   sinecure_recall: '鼎甲起复奏请',
   dali_review: '大理寺覆核',
   marriage_shortlist: '宗正赐婚名册',

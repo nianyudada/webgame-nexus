@@ -54,7 +54,7 @@ function buildGuanfengCandidate(
   const id = `off_gf_${state.turn}_${index}_${rng.int(100, 999)}`;
   const off = createOfficial(rng, id, 'haoqiang', usedNames, state.emperor.surname, {
     age: rng.int(42, 62),
-    entryPath: '举荐',
+    entryPath: '荫补', // v2.6 第13批：举荐只作授官动作，乡绅入仕按荫补出身记
     forcedHometownDaoIds: hometownDaoIds,
   });
   off.officeLabel = '观风参议候选·地方乡绅';

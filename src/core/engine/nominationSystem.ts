@@ -40,6 +40,7 @@ import {
   isNextCareerStepOffice,
   nextCareerStepOrder,
 } from './promotionRules';
+import { magistrateModeFor, originAppointmentCheck } from './officialOrigin';
 
 /** 高级官员职位集合：六部尚书、御史中丞、翰林学士、各道文武主官 */
 const SENIOR_OFFICE_IDS = new Set<string>([
@@ -274,23 +275,44 @@ export function eligibleCandidatesForOffice(
     if (!county) return [];
     const isMarshal = countyMatch[2] === 'marshal';
     if (isMarshal && county.type !== '县') return [];
-    const needXungui = isMarshal || Boolean(county.isFrontierFort);
+    // 县席可能是知县（文）或寨主/堡监押（武），出身口径不能只看 :marshal 后缀。
+    const isMartialSeat = isMarshal || county.type !== '县';
+    const needXungui = isMartialSeat || Boolean(county.isFrontierFort);
     const currentHolder = isMarshal ? county.marshalOfficialId : county.magistrateOfficialId;
     const pool = Object.values(state.officials).filter((off) => {
       if (!isEligiblePoolStatus(off, includeActiveMerit, state)) return false;
       if (includeActiveMerit && off.id === currentHolder) return false;
       if (off.hanlinWaiting || off.neverReuse) return false;
-      // 内廷与宗室不任外县亲民职；其余派系按文/武轨过滤
       if (off.faction === 'eunuch' || off.faction === 'imperial') return false;
       const candidateIsMilitary = (off.military ?? 0) >= 55;
       if (needXungui && (off.faction !== 'xungui' || !candidateIsMilitary)) return false;
       if (!needXungui && candidateIsMilitary) return false;
-      // v2.0：削职为民者起复只能从县级起——县级岗恰好合例；贬官者须在降1~2级范围内
+      // v2.6 第13批：县席出身口径——文县只取翰林/散馆庶吉士/荫补正授，吏员权署；
+      // 待诏、教习未满、军功与内廷不补文县。县尉仍走武轨，由下方文武门槛另判。
+      if (!isMartialSeat) {
+        const mode = magistrateModeFor(off);
+        if (mode === 'forbidden' || mode === 'waiting' || mode === 'teaching') return false;
+      } else if (!originAppointmentCheck(off, officeId, state, { isCountySeat: true }).allowed) {
+        return false;
+      }
+      // v2.0：削职为民者起复只能从六级起——县级岗恰好合例；贬官者须在降1~2级范围内
       if (!relaxGrade && !hasGradeCredential(off, officeId, state)) return false;
       return true;
     });
-    // v2.3.3：县席候补按考课优先排序，声望作同档次序；与高层荐举折、廷推口径一致。
-    return appraisalFirstSort(pool, (a, b) => (b.prestige ?? 0) - (a.prestige ?? 0) || a.id.localeCompare(b.id));
+    // v2.6 第13批：文县外放次序——翰林（一甲）＞二甲庶吉士＞三甲庶吉士＞荫补特例＞吏员权署；
+    // 同档仍按考课优先、声望次之，与高层荐举折、廷推口径一致。县尉不受此出身次序影响。
+    const countyOriginPriority = (o: Official): number => {
+      if (isMartialSeat) return 0;
+      if (o.kejuTier === '一甲') return 4;
+      if (o.kejuTier === '二甲') return 3;
+      if (o.kejuTier === '三甲') return 2;
+      if (o.entryPath === '荫补' || o.entryPath === '宗室授爵') return 1;
+      return 0;
+    };
+    return appraisalFirstSort(pool, (a, b) =>
+      countyOriginPriority(b) - countyOriginPriority(a)
+      || (b.prestige ?? 0) - (a.prestige ?? 0)
+      || a.id.localeCompare(b.id));
   }
   const def = isCentral(officeId) ? CENTRAL_OFFICES[officeId as CentralOfficeId] : undefined;
   const targetIsMilitary = isMilitaryOfficeId(officeId);
@@ -326,6 +348,8 @@ export function eligibleCandidatesForOffice(
     // 2026-12-15：外戚典兵祖制统一真相源——后妃之父同族不入任何军职/兵权岗位候选
     // （核心三军职 + 边镇经略使/防御使等），从源头避免准奏被任命链打回。
     if (isConsortBarredFromOffice(state, officeId, isConsortClanMember(state, off))) return false;
+    // v2.6 第13批：出身铨选硬门槛（文荫补不得升中央官、武荫补不得越府州军、文武不得互串）。
+    if (!originAppointmentCheck(off, officeId, state).allowed) return false;
     // v2.0 起授资格：科举/荫补/军功无履历者只能从六级起授；削职者从县起；贬官限原职降1~2级。
     if (!relaxGrade && !hasGradeCredential(off, officeId, state)) return false;
     return true;
@@ -365,6 +389,8 @@ export function nextLowerGradeCandidates(state: GameState, officeId: string, mer
     if (!isNextCareerStepOffice(off.officeId, officeId, state)) return false;
     // 祖制源头过滤：同知枢密院事禁转武职，不能以"品级恰好"混入枢密使/边镇候选。
     if (isDeputyShumishiTransferForbidden(off, officeId, state)) return false;
+    // v2.6 第13批：出身天花板同样作用于下一迁链路，避免折上列出却任命被红线打回。
+    if (!originAppointmentCheck(off, officeId, state).allowed) return false;
     // 与合例候选池同一套硬门槛：文武分轨、派系锁、祖制红线
     const candMil = (off.military ?? 0) >= 55;
     if (targetMil !== candMil) return false;

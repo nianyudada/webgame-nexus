@@ -37,6 +37,9 @@ import { MemoBadge } from './MemoBadge';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { isRotationEligible, ROTATION_BASE_SEASONS } from '../core/engine/rotationSystem';
 import { isDeputyShumishiTransferForbidden } from '../core/engine/promotionRules';
+import {
+  originDetailLabel, originAppointmentCheck, magistrateModeFor, teachingRequiredFor,
+} from '../core/engine/officialOrigin';
 import { FORBIDDEN_EUNUCH_OFFICES } from '../core/engine/v12Systems';
 
 interface OfficialDrawerProps {
@@ -239,7 +242,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 : officeMeta
                 ? `${countySeat ? '县级职司' : officeMeta.isCentral ? '中央官署' : '地方官署'}${officeMeta.isFrontierMilitary ? ' · 边境武职' : ''} · 卷宗 / 遴选`
                 : targetOfficial
-                ? `${FACTION_META[targetOfficial.faction].name} · ${targetOfficial.entryPath} · ${targetOfficial.officeLabel}`
+                ? `${FACTION_META[targetOfficial.faction].name} · ${originDetailLabel(targetOfficial)} · ${targetOfficial.officeLabel}`
                 : ''}
             </p>
           </div>
@@ -393,7 +396,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   </span>
                   <span>·</span>
                   <span title={targetOfficial.faction === 'imperial' && !targetOfficial.name.startsWith(state.emperor.surname) ? '皇帝亲信，非宗室本支。' : undefined}>
-                    入仕：{targetOfficial.entryPath}
+                    入仕：{originDetailLabel(targetOfficial)}
                   </span>
                   <span>·</span>
                   <span>情报度：{targetOfficial.intelLevel === 2 ? '详明' : targetOfficial.intelLevel === 1 ? '略知' : '未知底细'}</span>
@@ -673,7 +676,12 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     const isSanSheng = ['shangshuling', 'zhongshuling', 'shizhong'].includes(officeId ?? '');
                     const yinCeiling = cand.entryPath === '荫补' && isSanSheng &&
                       yinNeedsActing(cand.entryPath, true, false, getSeniorExperienceSeasons(cand));
-                    const actingNeeded = needsSenior && !shijiaException && (!hasSeniorExperience(cand) || yinCeiling);
+                    const originCheck = officeId
+                      ? originAppointmentCheck(cand, officeId, state, { isCountySeat: Boolean(countySeat) })
+                      : undefined;
+                    const actingNeeded = originCheck?.acting
+                      || (needsSenior && !shijiaException && (!hasSeniorExperience(cand) || yinCeiling));
+                    const originBlocked = Boolean(originCheck && !originCheck.allowed);
                     return (
                       <div
                         key={cand.id}
@@ -683,7 +691,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                           <div className="flex items-center gap-2 text-sm">
                             <span className="font-serif font-bold text-[var(--color-ink)]">{cand.name}</span>
                             <span className="text-xs text-[var(--color-ink-muted)]">
-                              {FACTION_META[cand.faction].name} · {cand.entryPath} · {cand.age}岁
+                              {FACTION_META[cand.faction].name} · {originDetailLabel(cand)} · {cand.age}岁
                               {cand.status === 'retired' ? ' · 致仕起复'
                                 : cand.status === 'demoted' ? ' · 贬后复起'
                                 : cand.status === 'active' && cand.officeLabel ? ` · 在任${cand.officeLabel}` : ''}
@@ -698,14 +706,18 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                             </div>
                           ) : actingNeeded ? (
                             <div className="text-xs text-[var(--color-ochre)] mt-1">
-                              资历未足：须累计6季高级官员经历，此为破格权署，职务前加“权”字，俟合例者再奏。
+                              {originCheck?.reason ?? '资历未足：须累计6季高级官员经历，此为破格权署，职务前加“权”字，俟合例者再奏。'}
                             </div>
                           ) : shijiaException ? (
                             <div className="text-xs text-[var(--color-jade)] mt-1">
                               门下侍中，例简衣冠旧族，不必尽拘资序——此祖宗优礼世胄之意。
                             </div>
                           ) : null}
-                          {heirForbidden || consortForbidden ? (
+                          {originBlocked ? (
+                            <div className="text-xs text-[var(--color-cinnabar)] mt-1">
+                              铨选限制：{originCheck?.reason ?? '出身不合此职。'}
+                            </div>
+                          ) : heirForbidden || consortForbidden ? (
                             <div className="text-xs text-[var(--color-cinnabar)] mt-1">
                               祖制红线：{heirForbidden
                                 ? '在册皇太子不得任此类实兵权职，破格亦不可授'
@@ -723,8 +735,9 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                         </div>
                         <button
                           type="button"
-                          disabled={alreadyAppointedThisTurn || heirForbidden || consortForbidden}
-                          title={heirForbidden ? '祖制：储君不得任实兵权职'
+                          disabled={alreadyAppointedThisTurn || heirForbidden || consortForbidden || originBlocked}
+                          title={originBlocked ? originCheck?.reason
+                            : heirForbidden ? '祖制：储君不得任实兵权职'
                             : consortForbidden ? '祖制：后族不得掌此职'
                             : alreadyAppointedThisTurn ? '此官职本季已下敕命，须待来季方可再换人'
                             : undefined}
@@ -738,7 +751,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                               : 'bg-[var(--color-ink)] hover:bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)] transition-colors'
                           }`}
                         >
-                          {heirForbidden || consortForbidden ? '祖制禁任' : alreadyAppointedThisTurn ? '本季已授' : '授任'}
+                          {originBlocked ? '出身不合' : heirForbidden || consortForbidden ? '祖制禁任' : alreadyAppointedThisTurn ? '本季已授' : actingNeeded ? '权署' : '授任'}
                         </button>
                       </div>
                     );

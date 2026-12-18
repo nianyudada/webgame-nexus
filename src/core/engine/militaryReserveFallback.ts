@@ -21,11 +21,17 @@ function isMilitaryOfficeId(officeId: string): boolean {
   return /^dao:[^:]+:defense$/.test(officeId);
 }
 
-/** 在册武职候补数，与枢密院「积功候补录」同一口径（战功与恩荫兜底皆计）。 */
+/**
+ * 在册武职候补数，与枢密院「武英院候补名录」同一口径。
+ * v2.6 第14批：除战功与恩荫兜底外，武英院武吏候补（吏员迁转·武轨）亦计入，
+ * 避免武吏已在册仍误触发恩荫兜底折。
+ */
 export function countMeritReserve(state: GameState): number {
-  return (state.talentPool ?? []).filter(
-    (t) => (t.source === '三军战功' || t.militaryReserve === true) && state.officials[t.id]?.status === 'reserve'
-  ).length;
+  return (state.talentPool ?? []).filter((t) => {
+    if (state.officials[t.id]?.status !== 'reserve') return false;
+    if (t.source === '三军战功' || t.militaryReserve === true) return true;
+    return t.source === '吏员迁转' && t.clerkTrack === '武';
+  }).length;
 }
 
 /** 当季是否有武职因死亡/致仕/丁忧正常出缺。 */

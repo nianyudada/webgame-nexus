@@ -11,7 +11,7 @@ export type FactionId =
 // 孤臣：不属于任何派系的中低层官员，占约15%
 export const IS_LONE_OFFICIAL_RATE = 0.15;
 
-export type EntryPath = '科举' | '荫补' | '举荐' | '吏员迁转' | '内廷选入' | '宗室授爵';
+export type EntryPath = '科举' | '荫补' | '举荐' | '吏员迁转' | '内廷选入' | '宗室授爵' | '军功';
 
 // ==== 2026-11-21：官员六性格（外在行事风格，后台分类，终身固定，不设探查） ====
 export type PersonalityType =
@@ -466,6 +466,14 @@ export interface Official {
   sinecureCountyId?: string;
   /** v2.5 一甲外放特旨起复已用标记（一生一次，驳回即作废）；旧档缺省 false */
   sinecureRecallUsed?: boolean;
+  /** v2.6 第13批：武官入池时固化的功绩档位（入池定档、此后不随滚动榜重排）；旧档缺省按滚动榜派生 */
+  meritTier?: '首功' | '次功' | '积功';
+  /** v2.6 第13批：亲历克捷所录战功；武荫补据此可特旨升道级武职并入枢密院武职链；旧档缺省 false */
+  warMerit?: boolean;
+  /** v2.6 第14批：吏员迁转分轨（文=县署权署知县、武=武英院权署初级武职）；旧档按 military≥55 兜底推为武 */
+  clerkTrack?: '文' | '武';
+  /** v2.6 第14批：吏员权署考课合格后就地转正标记；转正后按常格铨选仍守出身天花板；旧档缺省 false */
+  convertedFromClerk?: boolean;
 }
 
 export interface StanceSignal {
@@ -1065,6 +1073,7 @@ export type MemorialKind =
   | 'yin_petition'               // 恩荫奏请：臣下上表请荫子弟，玩家只能准/驳或遣使查家风
   | 'yin_investigation'          // 恩荫家风核查回报（御史/中使查明后再定准驳）
   | 'yin_military_fallback'      // v2.5 武备缺员恩荫兜底：长期和平且武将候补不足时请荫一人补武职
+  | 'yin_special_promotion'      // v2.6 第13批：荫补出身两考上上/立有战功，吏部奏请特旨越出身天花板
   | 'sinecure_recall'            // v2.5 特旨起复：鼎甲久沉县佐，请准起复还朝
   | 'dali_review'                // v2.6 大理寺覆核：特旨极刑后，清廉大理寺卿请追雪冤狱或维持原判
   | 'lazy_governance'            // 御史弹劾陛下怠政（廷议积压两季不决）
@@ -2938,6 +2947,10 @@ export interface TalentPoolEntry {
   meritScore?: number;
   /** v2.5 恩荫兜底补入的武职候补注记：来源仍记「恩荫子弟」，以此标区别于战功与文职恩荫；旧档缺省 */
   militaryReserve?: boolean;
+  /** v2.6 第13批：入池固化的功绩档位；旧档缺省按滚动榜派生 */
+  meritTier?: '首功' | '次功' | '积功';
+  /** v2.6 第14批：吏员迁转分轨（文=县署、武=武英院）；旧档按 military≥55 兜底推为武 */
+  clerkTrack?: '文' | '武';
 }
 
 /** 恩荫名额台账条目：按在任高官逐人记录 */

@@ -121,12 +121,30 @@ export function quarterlySalaryOf(state: GameState, officialId: string): SalaryL
  */
 export const RESERVE_STIPEND_PER_QUARTER = Math.round((OFFICIAL_SALARY_BY_GRADE[6] ?? 150) * 0.3); // 45 两
 
+/**
+ * v2.6 第13批：候补廪给按出身分档（起点俸，任实缺即按品级发俸、不再适用本表）：
+ *  - 一甲翰林（翰林院翰林）150 两/季 = 县官全俸；
+ *  - 二三甲庶吉士 75 两/季 = 县官五成；
+ *  - 荫补 / 军功 / 吏员 / 内廷候补 45 两/季 = 县官三成（旧口径不变）。
+ * 纯派生自出身，不新增字段、不消费 RNG；旧档无甲第者按庶吉士档（75）从严，与候选池映射口径一致。
+ */
+export function reserveStipendFor(off: import('../types/game').Official): number {
+  const base = OFFICIAL_SALARY_BY_GRADE[6] ?? 150;
+  if (off.entryPath === '科举') {
+    return off.kejuTier === '一甲' ? base : Math.round(base * 0.5);
+  }
+  return RESERVE_STIPEND_PER_QUARTER;
+}
+
 export function calculateReserveStipends(state: GameState): { silverTotal: number; count: number } {
   let count = 0;
+  let silverTotal = 0;
   for (const off of Object.values(state.officials ?? {})) {
-    if (off.status === 'reserve') count += 1;
+    if (off.status !== 'reserve') continue;
+    count += 1;
+    silverTotal += reserveStipendFor(off);
   }
-  return { silverTotal: count * RESERVE_STIPEND_PER_QUARTER, count };
+  return { silverTotal, count };
 }
 
 /**

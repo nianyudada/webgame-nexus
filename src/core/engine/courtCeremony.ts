@@ -21,6 +21,7 @@ import { buildNationalDebate } from './nationalPolicy';
 import { P2_FLAGS } from './p2Modifiers';
 import { displayOfficialLabel } from './officeLabel';
 import { EXTERNAL_COURT_EXCLUDED_EUNUCH_IDS } from './directAppointmentOffices';
+import { countMeritReserve } from './militaryReserveFallback';
 import type { DebateEventDef } from './debateEvents';
 
 /** 确保年度账存在，并写入本季收入/支出（由 advanceSeason 结算后调用） */
@@ -134,6 +135,90 @@ export function annualDisasterStats(state: GameState, year: number) {
 }
 
 /**
+ * 年度刑狱统计：御史台（弹劾）与大理寺（覆核）述职共用口径，避免两份奏报数字打架（纯读取、零 RNG、零新增字段）。
+ * 弹劾按结案季归年、覆核折按落折季归年；turn↔year 换算与 archiveAnnualRecord 一致（(year-1)*4+1 ~ year*4）。
+ */
+export function annualJusticeStats(state: GameState, year: number) {
+  const startTurn = (year - 1) * 4 + 1;
+  const endTurn = year * 4;
+  const cases = (state.impeachments ?? []).filter((c) => {
+    const t = c.closedTurn ?? c.startTurn;
+    return t >= startTurn && t <= endTurn;
+  });
+  const reviewCount = (state.memorials ?? []).filter(
+    (m) => m.kind === 'dali_review' && m.turn >= startTurn && m.turn <= endTurn,
+  ).length;
+  const yrArchive = (state.annualArchive ?? []).find((r) => r.year === year);
+  const executions = yrArchive?.personnel?.executions?.length ?? 0;
+  return {
+    cases: cases.length,
+    substantiated: cases.filter((c) => c.result === 'substantiated').length,
+    withDali: cases.filter((c) => Boolean(c.daliName) && c.daliName !== '大理寺卿（缺员）').length,
+    reviewCount,
+    executions,
+  };
+}
+
+/**
+ * v2.6 年度补充统计：科举、岁务钦定课报、司农岁计、派系消长、天家年报、
+ * 钱粮细项与宣召次数。全部从现有按年归档纯读取，零主 RNG、零新增字段、旧档缺省兜底。
+ * 口径：只读 history 不读 current（跨年 current 已翻新）；金额嵌在 detail 文本中，只数条数不解析。
+ */
+export function annualExtraStats(state: GameState, year: number) {
+  const startTurn = (year - 1) * 4 + 1;
+  const endTurn = year * 4;
+  const yrArchive = (state.annualArchive ?? []).find((r) => r.year === year);
+
+  const keju = (state.kejuRecords ?? []).filter((r) => r.year === year);
+  const admitted = keju.flatMap((r) => r.admitted ?? []);
+  const agendaReports = (state.ministryAgenda?.history ?? []).filter((r) => r.year === year);
+  const sinongYear = (state.sinongOutline?.history ?? []).find((r) => r.year === year);
+  const deeds = (state.financeDeeds ?? []).filter((d) => d.year === year);
+  const personage = Object.values(state.personageArchives ?? {}).flat().filter((p) => p.year === year);
+
+  return {
+    keju: {
+      total: admitted.length,
+      regular: keju.filter((r) => r.kind === '正科').length,
+      special: keju.filter((r) => r.kind === '恩科').length,
+      first: admitted.filter((a) => a.tier === '一甲').length,
+      second: admitted.filter((a) => a.tier === '二甲').length,
+      third: admitted.filter((a) => a.tier === '三甲').length,
+      commoner: admitted.filter((a) => a.isCommoner).length,
+    },
+    agenda: {
+      total: agendaReports.length,
+      excellent: agendaReports.filter((r) => r.grade === '超额').length,
+      normal: agendaReports.filter((r) => r.grade === '如式').length,
+      failed: agendaReports.filter((r) => r.grade === '失举').length,
+      goodEnvoy: agendaReports.filter((r) => r.envoyQuality === '得力' || r.envoyQuality === '称职').length,
+      badEnvoy: agendaReports.filter((r) => r.envoyQuality === '勉强' || r.envoyQuality === '偾事').length,
+    },
+    sinong: {
+      record: sinongYear,
+      main: sinongYear?.main?.name,
+      support: sinongYear?.support?.name,
+      grades: sinongYear?.reports ?? [],
+    },
+    factions: yrArchive?.factionTrends ?? [],
+    royalsArchive: yrArchive?.royals,
+    personage: {
+      births: personage.filter((p) => p.kind === '诞育').length,
+      marriages: personage.filter((p) => p.kind === '婚配' || p.kind === '和亲').length,
+      deaths: personage.filter((p) => p.kind === '薨逝').length,
+      enfeoffments: personage.filter((p) => p.kind === '册封' || p.kind === '封爵' || p.kind === '进封' || p.kind === '立储').length,
+    },
+    finance: {
+      extraLevy: deeds.filter((d) => d.action === 'extra_levy').length,
+      greenSprout: deeds.filter((d) => d.action === 'green_sprout').length,
+      buyGrain: deeds.filter((d) => d.action === 'buy_grain').length,
+      sellGrain: deeds.filter((d) => d.action === 'sell_grain').length,
+    },
+    summons: (state.summonedAudiences ?? []).filter((s) => s.orderedTurn >= startTurn && s.orderedTurn <= endTurn).length,
+  };
+}
+
+/**
  * 跨年归档账本：冬季结算完成后调用。旧账原样留档供春季大朝会读完整四季，
  * 新账从下一年度起重新累积，税基起点取归档时的实际值。
  */
@@ -234,12 +319,33 @@ export function archiveAnnualRecord(state: GameState): void {
   state.annualArchive.sort((a, b) => a.year - b.year);
 }
 
+/**
+ * 大朝会缺员代署文案：仅用于述职/总奏/提案展示，不新增实体官、不参与铨选、不改存档。
+ * 六部统一称「侍郎」，寺卿统一称「少卿」；枢密三职另走使→同知→佥书的实体代署链路。
+ */
+const GRAND_COURT_ACTING: Record<string, { label: string; note: string }> = {
+  shangshuling: { label: '尚书左仆射（代署）', note: '（尚书令缺员，臣暂署省事。）' },
+  libu_personnel: { label: '吏部侍郎（代署）', note: '（吏部尚书缺员，臣暂署铨政。）' },
+  hubu: { label: '户部侍郎（代署）', note: '（户部尚书缺员，臣暂署部事。）' },
+  libu_rites: { label: '礼部侍郎（代署）', note: '（礼部尚书缺员，臣暂署礼部事。）' },
+  bingbu: { label: '兵部侍郎（代署）', note: '（兵部尚书缺员，臣暂署兵部事。）' },
+  xingbu: { label: '刑部侍郎（代署）', note: '（刑部尚书缺员，臣暂署刑部事。）' },
+  gongbu: { label: '工部侍郎（代署）', note: '（工部尚书缺员，臣暂署工部事。）' },
+  hanlin_xueshi: { label: '翰林直学士（代署）', note: '（翰林院学士缺员，臣暂署院事。）' },
+  dali_qing: { label: '大理寺少卿（代署）', note: '（大理寺卿缺员，臣暂署寺事。）' },
+  yushi_zhongcheng: { label: '侍御史（代署）', note: '（御史中丞缺员，臣暂署台事。）' },
+  dasinong_qing: { label: '司农寺少卿（代署）', note: '（司农寺卿缺员，臣暂署寺事。）' },
+  zongzheng_qing: { label: '宗正寺少卿（代署）', note: '（宗正寺卿缺员，臣暂署寺事。）' },
+};
+
 /** 六部/尚书令年度述职文案（按职权取真实账目，数据来自 annualLedger 与 state） */
 function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt['reports'] {
+  // 阙员口径：holderId 存在但人已非在任（致仕/贬谪/丁忧未清槽）同样按缺员处理，不以真名述职
   const offName = (oid: string) => {
     const slot = state.centralOffices[oid as keyof typeof state.centralOffices];
     const id = slot?.holderId;
-    return id ? state.officials[id] : undefined;
+    const off = id ? state.officials[id] : undefined;
+    return off && off.status === 'active' ? off : undefined;
   };
   const label = (oid: string) => CENTRAL_OFFICES[oid as keyof typeof CENTRAL_OFFICES]?.name ?? '该官署';
   const incomeSum = led.income.reduce((s, x) => s + x.amount, 0);
@@ -252,7 +358,13 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
 
   const report = (oid: string, text: string): GrandCourt['reports'][number] => {
     const off = offName(oid);
-    return { officeId: oid, name: off?.name ?? '（空缺）', officeLabel: label(oid), text: `${off?.name ?? '某官'}谨对：${text}` };
+    const acting = off ? undefined : GRAND_COURT_ACTING[oid];
+    return {
+      officeId: oid,
+      name: off?.name ?? (acting ? '某官' : '（空缺）'),
+      officeLabel: acting?.label ?? label(oid),
+      text: `${off?.name ?? '某官'}谨对：${text}${acting?.note ?? ''}`,
+    };
   };
 
   const reports: GrandCourt['reports'][number][] = [];
@@ -273,6 +385,12 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const yearCulture = (state.cultureDeeds ?? []).filter((d) => d.year === led.year);
   const cultureDone = (a: string) => yearCulture.filter((d) => d.action === a && d.phase === 'done');
   const hubu = offName('hubu');
+  // 刑狱年度统计：刑部、御史中丞、大理寺三份述职共用同一口径，避免数字打架
+  const justiceStats = annualJusticeStats(state, led.year);
+  // A 类年度补充统计：科举/岁务/司农纲目/派系/天家/钱粮细项/宣召，全部按年只读
+  const extra = annualExtraStats(state, led.year);
+  // 在册武职候补：与枢密院「积功候补录」同一口径（三军战功+恩荫兜底、status=reserve）
+  const militaryReserveCount = countMeritReserve(state);
   // 户部并报上年灾情：数据取灾情年度台账，含档位、奏报/瞒报、勘实与赈济
   const disasterStats = annualDisasterStats(state, led.year);
   const yearWord = led.year < state.year ? '去岁' : '今岁';
@@ -286,7 +404,8 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     (foldSilver > 0 ? `另本色禄米折银${formatSilver(foldSilver)}自仓廪支给，不入现银出纳。` : '') +
     `天下田亩税基${taxDelta >= 0 ? `增益${taxDelta.toLocaleString()}` : `减损${(-taxDelta).toLocaleString()}`}。` +
     disasterLine +
-    `${yearWord}榷课${instantDeeds('commercial_tax').length}季、据实查抄${instantDeeds('confiscate_corruption').length}案。` +
+    `${yearWord}榷课${instantDeeds('commercial_tax').length}季、据实查抄${instantDeeds('confiscate_corruption').length}案` +
+    (extra.finance.extraLevy ? `、加征杂税${extra.finance.extraLevy}次` : '') + '。' +
     (hubu ? `（户部由${FACTION_META[hubu.faction].name}掌，${hubu.faction === 'shijia' ? '清丈之议多为所格。' : '催科清丈，不敢稍懈。'}）` : '')
   ));
   const libuPersonnel = offName('libu_personnel');
@@ -299,6 +418,7 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     `去岁在任文武${activeOff}员，考课黜陟皆按成例。各处缺员${Object.values(state.localOffices).filter((s) => !s.holderId).length}处` +
     `（新附州县占${newTerritoryVacancies}处），已行文铨补。` +
     (newTerritories.length ? `新附之州县${newTerritories.length}处，铨官皆从新籍。　` : '') +
+    (extra.summons ? `今岁奉旨宣召地方官${extra.summons}员面圣，陆续到京。　` : '') +
     (libuPersonnel?.faction === 'shijia' ? '铨政当重门第德行，臣谨守之。' : '臣唯才是举，不敢以私恩挠铨法。')
   ));
   const bingbu = offName('bingbu');
@@ -315,10 +435,11 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     `军饷${formatSilver((led.expense.find((x) => x.label === '军饷粮饷') ?? led.expense.find((x) => x.label === '军饷与行政'))?.amount ?? 0)}按籍支给。` +
     (bingbu?.faction === 'xungui' ? '臣请益兵备、实边伍。' : '兵贵精不贵多，臣请以训练为先。')
   ));
-  // 枢密使报战事：读上一年度军务台账；枢密使缺员时由同知枢密院事代署
+  // 枢密使报战事：使阙→同知代署，同知亦阙→佥书代署；三级皆阙则按常例标空缺
   const shumishiOff = offName('shumishi');
   const fushiOff = offName('shumi_fushi');
-  const warReporter = shumishiOff ?? fushiOff;
+  const qianshuOff = offName('shumi_qianshu');
+  const warReporter = shumishiOff ?? fushiOff ?? qianshuOff;
   const warStats = annualWarStats(state, led.year);
   const { events: warEvents, campaigns, victories, defeats, settlement, threatUp, threatDown } = warStats;
   const newAttached = Object.values(state.prefectures).filter((p) => p.isNewTerritory).length;
@@ -328,18 +449,27 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const warLine = warEvents.length === 0
     ? `${yearWord}诸路无大战事，边备以守为主。${newAttached ? `新附之州县${newAttached}处，抚辑未遑。` : ''}${populationReport}`
     : `${yearWord}出征${campaigns}次，大捷${victories}、失利${defeats}；克地处置${settlement}处，新附州县${newAttached}处，边患升级${threatUp}起、弭平${threatDown}起。${populationReport}`;
-  const warReportLabel = shumishiOff ? 'shumishi' : 'shumi_fushi';
+  const warReportLabel = shumishiOff ? 'shumishi' : fushiOff ? 'shumi_fushi' : 'shumi_qianshu';
+  const reserveLine = militaryReserveCount === 0
+    ? '武职候补无人在册，边将出缺唯临时奏补。'
+    : `在册武职候补${militaryReserveCount}人，积功者候缺有序，足备缓急。`;
   reports.push({
     officeId: warReportLabel,
     name: warReporter?.name ?? '（空缺）',
-    officeLabel: shumishiOff ? label('shumishi') : `${label('shumi_fushi')}（代署）`,
-    text: `${warReporter?.name ?? '某官'}谨对：${warLine}${warReporter ? '' : '（枢密使缺员，臣暂署院事。）'}`,
+    officeLabel: shumishiOff ? label('shumishi') : warReporter ? `${label(warReportLabel)}（代署）` : label('shumishi'),
+    text: `${warReporter?.name ?? '某官'}谨对：${warLine}${reserveLine}${warReporter && !shumishiOff ? '（枢密使缺员，臣暂署院事。）' : ''}`,
   });
   const ritual = getRitualPolicy(state);
   const ritualDeeds = yearCulture.filter((d) => d.action === 'ritual_policy');
+  const kejuTierKnown = extra.keju.first + extra.keju.second + extra.keju.third > 0;
+  const kejuLine = extra.keju.total === 0
+    ? `${yearWord}未开科取士。`
+    : `${yearWord}取士${extra.keju.total}人（正科${extra.keju.regular}榜${extra.keju.special ? `、恩科${extra.keju.special}榜` : ''}）` +
+      (kejuTierKnown ? `：一甲${extra.keju.first}人、二甲${extra.keju.second}人、三甲${extra.keju.third}人` : '') +
+      `，寒门出身${extra.keju.commoner}人。`;
   reports.push(report('libu_rites',
     `${yearWord}祭祀规格${ritual.sacrifice}、朝会仪轨${ritual.courtRitual}、服色车舆${ritual.dressCode}，` +
-    `更定礼制${ritualDeeds.length}次；崇元庙岁时致祭、册封赐名如仪，宗室安宁。士林风向：${scholarMoodLabel(state)}。`
+    `更定礼制${ritualDeeds.length}次；崇元庙岁时致祭、册封赐名如仪，宗室安宁。${kejuLine}士林风向：${scholarMoodLabel(state)}。`
   ));
   const classicsDone = cultureDone('publish_classics');
   const schoolsDone = cultureDone('found_school');
@@ -350,9 +480,32 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     `修国史实录${historyDone.length}部。诸事据实录奏报，士林风向：${scholarMoodLabel(state)}。`
   ));
   const xingbu = offName('xingbu');
+  const justiceWord = justiceStats.cases === 0
+    ? `${yearWord}各道并无付三法司会审之重案，州县狱牍以速审结。`
+    : `${yearWord}付三法司会审${justiceStats.cases}案，其中查实${justiceStats.substantiated}案；岁中论决见编年者${justiceStats.executions}事。`;
   reports.push(report('xingbu',
-    `去岁刑狱以州县速审为主，重案会审${Math.round(Object.values(state.counties).length * 0.3)}宗。律令持平，民少冤滥。` +
+    `${justiceWord}律令持平，民少冤滥。` +
     (xingbu?.faction === 'qingliu' ? '臣愿陛下慎刑恤狱。' : '乱世用重典，臣请严惩奸宄。')
+  ));
+  // 大理寺卿：三法司复核之司，述职取会审署名与覆核折真实台账（v2.6 新增实缺）
+  const daliqing = offName('dali_qing');
+  const daliWord = justiceStats.withDali === 0 && justiceStats.reviewCount === 0
+    ? `${yearWord}会审诸狱臣署理无多，录囚清狱一循成例。`
+    : `${yearWord}三法司会审臣预覆核${justiceStats.withDali}案，特旨极刑之狱上覆核折${justiceStats.reviewCount}道；录囚清狱，平反冤滞。`;
+  reports.push(report('dali_qing',
+    `${daliWord}凡拟议情法未允者，臣得封还覆核，不敢阿从。` +
+    (daliqing?.faction === 'qingliu' ? '臣谨守律例，慎刑恤狱。' : '臣惟依法覆核，期于无冤。')
+  ));
+  // 御史中丞：监察弹劾之司，述职取三法司会审的真实查实案数（旧档以老口径兜底）
+  const yushi = offName('yushi_zhongcheng');
+  const yushiWord = justiceStats.cases === 0
+    ? `${yearWord}台谏清简，无付会审之纠劾。`
+    : `${yearWord}台臣纠劾付三法司会审${justiceStats.cases}案，查实${justiceStats.substantiated}案；巡按诸道，言事不避权贵。`;
+  reports.push(report('yushi_zhongcheng',
+    `${yushiWord}风闻奏事，皆得实据而后上。` +
+    (yushi?.faction === 'xungui' || yushi?.faction === 'haoqiang'
+      ? '臣持法弹劾，不问贵贱。'
+      : '臣愿廓清言路，以肃百僚。')
   ));
   const waterDone = doneDeeds('water_works');
   const fortDone = doneDeeds('fortify_border');
@@ -364,11 +517,20 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const surveyDone = doneDeeds('land_survey');
   // 2026-12-10：编审改跨季工程，只以竣工为准；兼容旧档中尚存的即时台账。
   const registrationDone = [...doneDeeds('register_population'), ...instantDeeds('register_population')];
+  const outline = extra.sinong;
+  const outlineLine = !outline.record
+    ? `${yearWord}未立岁计纲目。`
+    : `${yearWord}岁计以「${outline.main ?? '未立'}」为主${outline.support ? `、「${outline.support}」为协` : ''}，` +
+      (outline.grades.length
+        ? `冬终课报${outline.grades.map((g) => `${g.role === 'main' ? '主纲' : '协纲'}「${g.name}」${g.grade}`).join('、')}。`
+        : '冬终课报未载。');
+  const grainDeedLine = (extra.finance.greenSprout || extra.finance.buyGrain || extra.finance.sellGrain)
+    ? `青苗放贷${extra.finance.greenSprout}道、常平仓平籴${extra.finance.buyGrain}次平粜${extra.finance.sellGrain}次，` : '';
   reports.push(report('dasinong_qing',
     `${yearWord}清丈告成${surveyDone.length}道（${deedSummary(surveyDone)}），编审人丁告成${registrationDone.length}道（${deedSummary(registrationDone)}），` +
     `招抚流民${instantDeeds('settle_refugees').length}道、奉旨开仓赈济${instantDeeds('relieve_disaster').length}道。` +
-    `常平仓出入按册核发，臣不敢稍逾。` +
-    (sinong ? `（寺卿由${FACTION_META[sinong.faction].name}掌，${sinong.faction === 'shijia' || sinong.faction === 'haoqiang' ? '隐田隐丁多所回护，臣谨守成例。' : '稽核钱粮，不敢稍懈。'}）` : '（寺卿缺员，钱粮诸务暂由六部代署。）')
+    `${outlineLine}${grainDeedLine}常平仓出入按册核发，臣不敢稍逾。` +
+    (sinong ? `（寺卿由${FACTION_META[sinong.faction].name}掌，${sinong.faction === 'shijia' || sinong.faction === 'haoqiang' ? '隐田隐丁多所回护，臣谨守成例。' : '稽核钱粮，不敢稍懈。'}）` : '')
   ));
   const royalPower = royalPowerScore(state);
   const livingRoyals = (state.royals ?? []).filter((r) => r.alive);
@@ -377,6 +539,10 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     `${yearWord}玉牒在册${livingRoyals.length}位：亲王${royalPower.princes}、郡王${royalPower.fiefs}、` +
     `食邑若干，宗室${getQualitativeRoyalPower(royalPower.total)}；王府本季得${formatSilver(royalPower.fiefIncome)}，` +
     `国库支禄已按食邑扣抵。圈禁${royalPower.confined}人。` +
+    (extra.royalsArchive
+      ? `${yearWord}天家添丁${extra.royalsArchive.births.length}人、婚配${extra.royalsArchive.marriages.length}起、薨逝${extra.royalsArchive.deaths.length}人` +
+        `${extra.personage.enfeoffments ? `、册封进封${extra.personage.enfeoffments}事` : ''}。`
+      : '') +
     (heir
       ? `皇太子${heir.name}东宫${heir.tutorFaction ? `师出${FACTION_META[heir.tutorFaction].name}` : '尚未择师'}，` +
         `${heir.lastRegencyTurn === state.turn ? '本季奉敕监国' : '未预监国'}。`
@@ -402,8 +568,19 @@ function buildDecision(
   const disaster = Object.values(state.daos).find((d) => d.disaster && !d.disasterRelieved && (d.disasterReported || d.disasterVerified));
   const frontier = state.frontiers;
   const worstFrontier = (['beidi', 'xirong', 'nanman'] as const).slice().sort((a, b) => frontier[b].threatLevel - frontier[a].threatLevel)[0];
-  const shangshu = state.centralOffices.shangshuling?.holderId ? state.officials[state.centralOffices.shangshuling.holderId] : undefined;
-  const hubu = state.centralOffices.hubu?.holderId ? state.officials[state.centralOffices.hubu.holderId] : undefined;
+  const activeHolder = (oid: string) => {
+    const id = state.centralOffices[oid as keyof typeof state.centralOffices]?.holderId;
+    const off = id ? state.officials[id] : undefined;
+    return off?.status === 'active' ? off : undefined;
+  };
+  const shangshu = activeHolder('shangshuling');
+  const hubu = activeHolder('hubu');
+  // 缺员只换述职/提案文案，不造实体官：尚书令由尚书左仆射代署，户部由户部侍郎代署
+  const shangshuActing = shangshu ? undefined : GRAND_COURT_ACTING.shangshuling;
+  const hubuActing = hubu ? undefined : GRAND_COURT_ACTING.hubu;
+  const shangshuSpeaker = shangshu ? '尚书令' : '尚书左仆射';
+  const shangshuNote = shangshuActing?.note ?? '';
+  const actingForSeat = (seat: string) => seat === 'hanlin' ? GRAND_COURT_ACTING.hanlin_xueshi : GRAND_COURT_ACTING[seat];
   // 与吏部述职同一口径：只数地方实缺，避免"缺员尚多"与六部奏报打架；纯读取，不消费 RNG
   const localVacancies = Object.values(state.localOffices).filter((slot) => !slot.holderId).length;
   const vacancyWord = localVacancies === 0
@@ -423,8 +600,8 @@ function buildDecision(
       agendaKey: 'appraisal',
       decision: {
         title: '来年铨政与殿最',
-        detail: `尚书令奏：${vacancyWord}，${appraisalQuestion}所定宽严，自本届考课起行于下一三载之考。`,
-        proposerName: shangshu?.name ?? '尚书令', proposerOffice: '尚书令',
+        detail: `${shangshuSpeaker}奏：${vacancyWord}，${appraisalQuestion}所定宽严，自本届考课起行于下一三载之考。${shangshuNote}`,
+        proposerName: shangshu?.name ?? '某官', proposerOffice: shangshu ? '尚书令' : shangshuActing?.label ?? '尚书左仆射（代署）',
         directChoices: [
           { id: 'strict', label: '严考课', hint: '吏治清明，臣下怨望' },
           { id: 'lenient', label: '从宽殿最', hint: '群臣安，吏治或弛' },
@@ -444,13 +621,14 @@ function buildDecision(
     key: ev.id,
     make: () => {
       const proposer = resolveSeat(state, ev.proposerSeat);
+      const acting = proposer ? undefined : actingForSeat(String(ev.proposerSeat));
       return {
         eventId: ev.id,
         decision: {
           title: ev.title,
-          detail: `[${ev.category}] ${ev.briefFull}`,
-          proposerName: proposer?.name ?? '主管堂官',
-          proposerOffice: proposer?.officeLabel ?? '该堂官',
+          detail: `[${ev.category}] ${ev.briefFull}${acting?.note ?? ''}`,
+          proposerName: proposer?.name ?? (acting ? '某官' : '主管堂官'),
+          proposerOffice: proposer?.officeLabel ?? acting?.label ?? '该堂官',
           directChoices: ev.choices.map((c) => ({ id: c.id, label: c.label, hint: c.hint })),
           agendaSource: ev.id,
         },
@@ -464,8 +642,8 @@ function buildDecision(
       make: () => ({
         decision: {
           title: `${disaster.name}灾情赈济`,
-          detail: `${disaster.name}今岁遭${disaster.disaster}，地方请赈。户部估需银两，然国库亦须兼顾边备与俸禄。`,
-          proposerName: hubu?.name ?? '户部', proposerOffice: '户部尚书',
+          detail: `${disaster.name}今岁遭${disaster.disaster}，地方请赈。户部估需银两，然国库亦须兼顾边备与俸禄。${hubuActing?.note ?? ''}`,
+          proposerName: hubu?.name ?? (hubuActing ? '某官' : '户部'), proposerOffice: hubu ? '户部尚书' : hubuActing?.label ?? '户部侍郎（代署）',
           daoId: disaster.id,
           directChoices: [
             { id: 'relief_full', label: '足额拨赈', hint: '民心大振、流民归农，国库支出增加' },
@@ -485,8 +663,8 @@ function buildDecision(
         return {
           decision: {
             title: `${fName}边备方略`,
-            detail: `${fName}近塞不靖，边将请增兵缮城。枢密院与户部就军费多寡争议未决。`,
-            proposerName: shangshu?.name ?? '尚书令', proposerOffice: '尚书令',
+            detail: `${fName}近塞不靖，边将请增兵缮城。枢密院与户部就军费多寡争议未决。${shangshuNote}`,
+            proposerName: shangshu?.name ?? '某官', proposerOffice: shangshu ? '尚书令' : shangshuActing?.label ?? '尚书左仆射（代署）',
             directChoices: [
               { id: 'war_prep', label: '增兵缮城', hint: '边防稳固，军费增加' },
               { id: 'market', label: '开互市羁縻', hint: '以互市和缓边患，支出较省' },
@@ -503,8 +681,8 @@ function buildDecision(
       agendaKey: 'general',
       decision: {
         title: '岁政总揽',
-        detail: `尚书令奏：${vacancyWord}。诸司循旧，无甚更张，惟圣裁是听。`,
-        proposerName: shangshu?.name ?? '尚书令', proposerOffice: '尚书令',
+        detail: `${shangshuSpeaker}奏：${vacancyWord}。诸司循旧，无甚更张，惟圣裁是听。${shangshuNote}`,
+        proposerName: shangshu?.name ?? '某官', proposerOffice: shangshu ? '尚书令' : shangshuActing?.label ?? '尚书左仆射（代署）',
         directChoices: [
           { id: 'approve_full', label: '悉如所奏', hint: '循旧贯，诸司照常' },
           { id: 'approve_reduced', label: '饬令核实', hint: '责成所司核实再奏' },
@@ -627,7 +805,17 @@ function annualSummaryLines(state: GameState, year: number, led: AnnualLedger) {
     ? '灾异各道无奏报'
     : `灾异据报${disasterStats.known}起，勘实${disasterStats.verified}起，已赈${disasterStats.relieved}起`;
   const vacancies = Object.values(state.localOffices).filter((slot) => !slot.holderId).length;
-  return { incomeSum, expenseSum, balance, financeLine, grainLine, warLine, disasterLine, warStats, disasterStats, vacancies };
+  const extra = annualExtraStats(state, year);
+  const agenda = extra.agenda;
+  const agendaLine = agenda.total === 0
+    ? `${yearWord}未有钦定岁务课报`
+    : `岁务钦定${agenda.total}项，冬终超额${agenda.excellent}、如式${agenda.normal}、失举${agenda.failed}` +
+      `${agenda.goodEnvoy || agenda.badEnvoy ? `，差遣使得力称职${agenda.goodEnvoy}、勉强偾事${agenda.badEnvoy}` : ''}`;
+  const trendWord = (d: number) => d > 5 ? '见长' : d > 0 ? '略增' : d < -5 ? '见衰' : d < 0 ? '略减' : '如旧';
+  const factionLine = extra.factions.length
+    ? `朝局：${[...extra.factions].sort((a, b) => Math.abs(b.powerDelta) - Math.abs(a.powerDelta)).slice(0, 2).map((f) => `${f.name}势力${trendWord(f.powerDelta)}、圣眷${trendWord(f.favorDelta)}`).join('；')}`
+    : '';
+  return { incomeSum, expenseSum, balance, financeLine, grainLine, warLine, disasterLine, warStats, disasterStats, vacancies, agendaLine, factionLine };
 }
 
 /** 确定性哈希：同一场同一人同一题结果稳定，不消费主 rngSeed */
@@ -827,10 +1015,13 @@ export function buildGrandCourt(
   // 紧随其后的春季大朝会即"本次考课完结、下次考课开始"那次，差值恒为 1（跨季 1 季）。
   const isAppraisalCourt = state.turn - state.lastAppraisalTurn === 1;
   const { decision, eventId, agendaKey } = buildDecision(state, rng, { year, isAppraisalCourt });
-  const shangshu = state.centralOffices.shangshuling?.holderId ? state.officials[state.centralOffices.shangshuling.holderId] : undefined;
+  const shangshuId = state.centralOffices.shangshuling?.holderId;
+  const shangshuCandidate = shangshuId ? state.officials[shangshuId] : undefined;
+  const shangshu = shangshuCandidate?.status === 'active' ? shangshuCandidate : undefined;
+  const shangshuActing = shangshu ? undefined : GRAND_COURT_ACTING.shangshuling;
   const lines = annualSummaryLines(state, year, led);
-  const summary = `${shangshu?.name ?? '尚书令'}伏奏：${lines.financeLine}；${lines.grainLine}；${lines.warLine}；${lines.disasterLine}；铨政各处缺员${lines.vacancies}处。` +
-    `刑狱、工役各具六部奏牍。来年之计，一在清丈田亩以广税源，二在饬边备以固封疆，三在慎刑狱以安黎庶。臣等谨当恪恭职守，以副圣望。`;
+  const summary = `${shangshu?.name ?? shangshuActing?.label ?? '尚书令'}伏奏：${lines.financeLine}；${lines.grainLine}；${lines.warLine}；${lines.disasterLine}；铨政各处缺员${lines.vacancies}处；${lines.agendaLine}${lines.factionLine ? `；${lines.factionLine}` : ''}。` +
+    `刑狱、工役各具六部奏牍。来年之计，一在清丈田亩以广税源，二在饬边备以固封疆，三在慎刑狱以安黎庶。臣等谨当恪恭职守，以副圣望。${shangshuActing?.note ?? ''}`;
 
   // 朝堂列席：中央官 + 三师（在任荣誉列席）+ 京畿道文武 + 京兆府知府钤辖 + 本季述职官
   type Att = import('../types/game').GrandCourtAttendee;

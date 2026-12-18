@@ -15,6 +15,7 @@ import { initializePersonageArchives } from './personageArchive';
 import { buildClans } from './clanSystem';
 import { generatePersonality } from './personalitySystem';
 import { buildInitialYinLedger } from './yinSystem';
+import { kejuTierForRank } from './kejuRanking';
 import { getDifficultyConfig } from './difficulty';
 import { lockedFactionOfOffice } from './factionOfficeLock';
 import { CONSCRIPTION_RATE } from './frontierPopulationSystem';
@@ -167,20 +168,31 @@ export function createOfficial(
     forcedHometownDaoIds?: readonly DaoId[];
     /** v2.3：排除籍贯候选池；开局观风三席据此来自不同道 */
     forbiddenHometownDaoIds?: readonly DaoId[];
+    /**
+     * v2.6 第13批：开局确定性预设出身（科举/荫补/吏员/军功等）。
+     * 仅覆盖掷骰结果、不跳过掷骰链，主 RNG 次数与顺序零漂移。
+     * opts.entryPath 仍保持既有短路语义（传了就不掷骰）；此参数用于开局造人。
+     */
+    forcedEntryPath?: EntryPath;
+    /** v2.6 第14批：吏员迁转分轨（文=县署、武=武英院）；仅吏员出身生效，零 RNG */
+    forcedClerkTrack?: '文' | '武';
     overrideName?: string;
     royalMemberId?: string;
   }
 ): Official {
   const name = opts?.overrideName ?? generateOfficialName(rng, faction, usedNames, royalSurname);
-  const entryPath: EntryPath =
-    opts?.entryPath ??
-    (faction === 'eunuch'
+  let entryPath: EntryPath;
+  if (opts?.entryPath !== undefined) {
+    // 既有调用点（科举录取/三军战功/恩荫折等）：保持短路，不掷骰，序列不变。
+    entryPath = opts.entryPath;
+  } else {
+    // 掷骰链次数与顺序完全保留；开局预设出身时以 forcedEntryPath 覆盖结果。
+    const rolled: EntryPath = faction === 'eunuch'
       ? '内廷选入'
       : faction === 'imperial'
-      // 国姓宗亲才走"宗室授爵"；同派杂姓亲信走恩荫或举荐，名实相符。
       ? name.startsWith(royalSurname)
         ? '宗室授爵'
-        : rng.chance(0.6) ? '荫补' : '举荐'
+        : rng.chance(0.6) ? '荫补' : '荫补' // 保留掷骰，v2.6 起两枝均归荫补
       : faction === 'qingliu'
       ? rng.chance(0.78)
         ? '科举'
@@ -192,8 +204,10 @@ export function createOfficial(
       : faction === 'xungui'
       ? rng.chance(0.75)
         ? '荫补'
-        : '举荐'
-      : '举荐');
+        : '荫补' // 保留掷骰，v2.6 起两枝均归荫补
+      : '荫补';
+    entryPath = opts?.forcedEntryPath ?? rolled;
+  }
 
   // 职级梯度：有实职者按职位定档（低于致仕线）；荫补略年轻、科举略长，但都收在区间内。
   let age: number;
@@ -317,6 +331,10 @@ export function createOfficial(
   // 2026-12-05 第3项：科举同年批次同样从 id 派生，不额外消耗 rng，避免影响历史 AB 基线。
   const cohort = deriveExamCohort(official.id, official.entryPath);
   if (cohort !== undefined) official.examCohort = cohort;
+  // v2.6 第14批：吏员迁转分轨写入；仅吏员出身落值，其余出身不写旧档兼容字段。
+  if (official.entryPath === '吏员迁转') {
+    official.clerkTrack = opts?.forcedClerkTrack ?? ((official.military ?? 0) >= 55 ? '武' : '文');
+  }
   return official;
 }
 
@@ -348,7 +366,7 @@ export function createCountyCandidate(
       : '吏员迁转'
     : faction === 'shijia'
     ? '荫补'
-    : '举荐';
+    : '荫补'; // v2.6 第13批：举荐只是授官动作，不再是入仕来源；豪强旁额归荫补。
 
   const admin = isNepotism ? rng.int(38, 72) : rng.int(52, 86);
   const military = isFrontierFort ? rng.int(58, 86) : rng.int(28, 60);
@@ -599,6 +617,20 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     xuncha_zhongshi: 'eunuch',
   };
 
+  // v2.6 第13批：开局中央官出身预设——文官多数科举，少数荫补（两考上上特旨拔擢的先例，≤5人），
+  // 武官按军功/内廷，宦官内廷。未列者一律科举。仅覆盖掷骰结果、掷骰链照常消耗，主 RNG 零漂移。
+  const centralEntryPath: Partial<Record<CentralOfficeId, EntryPath>> = {
+    shizhong: '荫补',          // 世家文官：荫补两考上上特旨拔擢先例
+    hanlin_xueshi: '荫补',     // 世家翰林学士：荫补特旨先例
+    zongzheng_qing: '荫补',    // 世家宗正寺卿：荫补特旨先例（宗室事务由宗室荫补掌，合例）
+    shumishi: '军功',          // 枢密使：武官军功入枢
+    shumi_qianshu: '军功',     // 佥书：武官入枢正途台阶
+    bingbi_taijian: '内廷选入',
+    jianjun_dugong: '内廷选入',
+    suwei_taijian: '内廷选入',
+    xuncha_zhongshi: '内廷选入',
+  };
+
   // v2.3：开局三名观风参议来自不同道，避免「三方同籍」破坏本籍互护的可玩性。
   const guanfengOpeningDaoIds: DaoId[] = [];
   (Object.keys(CENTRAL_OFFICES) as CentralOfficeId[]).forEach((oid) => {
@@ -625,6 +657,9 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       minAdmin: def.isMilitary ? 45 : 64,
       minMilitary: def.isMilitary ? 68 : 25,
       forbiddenHometownDaoIds: isGuanfeng ? [...guanfengOpeningDaoIds] : undefined,
+      // 未列者：武职（含同知系文臣佐枢、观风、三公）按科举记，保持「文官多数科举」；
+      // 实际武职（枢密使/佥书）已在 centralEntryPath 覆盖为军功。
+      forcedEntryPath: centralEntryPath[oid] ?? '科举',
     });
     if (isGuanfeng && off.hometownDaoId && !guanfengOpeningDaoIds.includes(off.hometownDaoId as DaoId)) {
       guanfengOpeningDaoIds.push(off.hometownDaoId as DaoId);
@@ -638,7 +673,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   const hcsChief = createOfficial(rng, 'off_c_chenghuangsi', 'imperial', usedNames, config.surname, {
     officeId: 'chenghuangsi',
     officeLabel: '提举皇城司',
-    entryPath: '举荐',
+    entryPath: '荫补', // v2.6：举荐只是授官动作，近臣出身按荫补记
     intelLevel: 1,
     minAdmin: 55,
     minMilitary: 45,
@@ -843,7 +878,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     daos[did].seatPfId = seat;
   });
 
-  // 4. Reserve Talent Pool (~38 candidates across factions for appointments & replacements)
+  // 4. Reserve Talent Pool (~39 candidates across factions for appointments & replacements)
   const reserveCounts: Record<FactionId, number> = {
     qingliu: 11,
     xungui: 9,
@@ -852,15 +887,39 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     eunuch: 4,
     imperial: 4,
   };
+  // v2.6 第14批：开局出身确定性配比——科举20 / 荫补11 / 文吏2 / 武吏2 / 内廷4（总数仍39，主 RNG 零漂移）。
+  // 勋贵池原5荫补改为3荫补+2吏员迁转（武英院武吏）；荫补中仍留勋贵武荫补，开局武官候选不被清空。
+  // 按派系+能力预设：清流多为科举、世家勋贵宗室科举荫补兼有、豪强纳入科举、宦官内廷。
+  // 仅覆盖掷骰结果（forcedEntryPath），掷骰链照常消耗，主 RNG 零漂移。
+  const openingReserveEntry: Record<FactionId, EntryPath[]> = {
+    qingliu: [...Array<EntryPath>(9).fill('科举'), '吏员迁转', '吏员迁转'],
+    xungui: [...Array<EntryPath>(4).fill('科举'), ...Array<EntryPath>(3).fill('荫补'), '吏员迁转', '吏员迁转'],
+    shijia: [...Array<EntryPath>(3).fill('科举'), ...Array<EntryPath>(4).fill('荫补')],
+    haoqiang: ['科举', '科举', '荫补', '荫补'],
+    eunuch: [...Array<EntryPath>(4).fill('内廷选入')],
+    imperial: ['科举', '科举', '荫补', '荫补'],
+  };
   (Object.keys(reserveCounts) as FactionId[]).forEach((fid) => {
     for (let i = 0; i < reserveCounts[fid]; i++) {
       const id = `off_res_${fid}_${i + 1}`;
+      const forced = openingReserveEntry[fid][i];
       officials[id] = createOfficial(rng, id, fid, usedNames, config.surname, {
         officeId: null,
         officeLabel: '待缺候补',
         age: rng.int(24, 48),
+        forcedEntryPath: forced,
+        // v2.6 第14批：开局吏员分轨——清流2名县署文吏、勋贵2名武英院武吏；确定性、零 RNG。
+        forcedClerkTrack: forced === '吏员迁转' ? (fid === 'xungui' ? '武' : '文') : undefined,
       });
     }
+  });
+  // v2.6 第13批：对开局科举出身候补按吏治确定性分甲第（一甲翰林、二三甲庶吉士）。
+  // 复用科场当榜分档规则 kejuTierForRank，按 admin 降序；不掷骰、不改主 RNG。
+  const openingKeju = (Object.values(officials) as Official[])
+    .filter((o) => o.status === 'reserve' && o.entryPath === '科举')
+    .sort((a, b) => b.admin - a.admin || a.id.localeCompare(b.id));
+  openingKeju.forEach((o, idx) => {
+    o.kejuTier = kejuTierForRank(idx + 1, openingKeju.length);
   });
 
   // 5. Frontier Threats & Zones（难制三族初始威胁阶 +1，上限5）
@@ -1201,14 +1260,22 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     .map((o) => {
       let source: import('../types/game').TalentPoolEntry['source'];
       if (o.entryPath === '科举') source = '科举进士';
-      else if (o.entryPath === '荫补') source = o.faction === 'xungui' ? '勋贵子弟' : '世家子弟';
+      else if (o.entryPath === '荫补' || o.entryPath === '宗室授爵') source = o.faction === 'xungui' ? '勋贵子弟' : '世家子弟';
       else if (o.entryPath === '吏员迁转') source = '吏员迁转';
+      else if (o.entryPath === '军功') source = '三军战功';
       else source = '举荐';
-      // 科举进士中的清流高才入翰林待诏；其余来源直接进入候选池
-      const inHanlin = source === '科举进士' && o.admin >= 70;
+      // v2.6 第13批：一甲=翰林院翰林免教习、直接入候选池；二三甲=庶吉士入待诏层，须教习散馆方授官。
+      // 旧口径（admin>=70）作废，改按 kejuTier 定性；未分档科举者从严按庶吉士处理。
+      const inHanlin = source === '科举进士' && o.kejuTier !== '一甲';
       // BUGFIX 2026-11-21：须同步写回官员本体，否则崇文殿拔擢时
       // performCultureAction 查 officials[id].hanlinWaiting 为 false，误报"并非翰林院待诏"。
-      if (inHanlin) o.hanlinWaiting = true;
+      if (inHanlin) {
+        o.hanlinWaiting = true;
+        o.officeLabel = '翰林院庶吉士·待诏';
+      } else if (source === '科举进士') {
+        o.hanlinWaiting = false;
+        o.officeLabel = '翰林院翰林·候选待缺';
+      }
       return {
         id: o.id,
         name: o.name,
@@ -1217,6 +1284,9 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
         inHanlinWaiting: inHanlin,
         personality: o.personality,
         entryYear: 1,
+        kejuTier: o.kejuTier,
+        // v2.6 第14批：吏员分轨透传到人才库——武英院武吏（clerkTrack='武'）据此入武备名录。
+        clerkTrack: o.entryPath === '吏员迁转' ? (o.clerkTrack ?? ((o.military ?? 0) >= 55 ? '武' : '文')) : undefined,
       } as import('../types/game').TalentPoolEntry;
     });
 

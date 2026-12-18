@@ -15,6 +15,7 @@ import { HallSection } from '../HallSection';
 import {
   cultureProjectPlan, getRitualPolicy, scholarMoodLabel, wenhuaOfficeLabel,
 } from '../../core/engine/cultureSystem';
+import { teachingRequiredFor, originDetailLabel } from '../../core/engine/officialOrigin';
 
 interface WenhuaHallProps {
   state: GameState;
@@ -255,44 +256,50 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                     {waiting.length > 0 && (
                       <div className="pt-3 border-t border-[rgba(31,28,24,0.12)]">
                         <div className="text-xs font-medium text-[var(--color-ink)] mb-2">
-                          翰林院待诏（{waiting.length}人 · 须拔擢后方入候选池）
+                          翰林院庶吉士待诏（{waiting.length}人 · 二甲教习一次、三甲两次，散馆后方入候选池）
                         </div>
                         <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
-                          {waiting.map((t) => (
-                            <PersonCard
-                              key={t.id}
-                              layout="row"
-                              compact
-                              tone="paper"
-                              portraitSrc={getOfficePortrait('hanlin_xueshi')}
-                              portraitAlt={t.name}
-                              name={t.name}
-                              role="翰林待诏"
-                              meta={`${t.kejuTier ? `${t.kejuTier}·第${t.kejuRank}名 · ` : ''}${t.source} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
-                              actions={
-                                <>
-                                  {(state.officials[t.id]?.hanlinTeachCount ?? 0) < 2 && (
+                          {waiting.map((t) => {
+                            const off = state.officials[t.id];
+                            const need = off ? teachingRequiredFor(off) : 2;
+                            const taught = off?.hanlinTeachCount ?? 0;
+                            const tier = off?.kejuTier ?? t.kejuTier;
+                            return (
+                              <PersonCard
+                                key={t.id}
+                                layout="row"
+                                compact
+                                tone="paper"
+                                portraitSrc={getOfficePortrait('hanlin_xueshi')}
+                                portraitAlt={t.name}
+                                name={t.name}
+                                role={tier === '一甲' ? '翰林院翰林' : '翰林院庶吉士'}
+                                meta={`${tier ? `${tier}·第${t.kejuRank}名 · ` : ''}${off ? originDetailLabel(off) : t.source} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
+                                actions={
+                                  <>
+                                    {need > 0 && taught < need && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onCultureAction('teach_hanlin', undefined, t.id)}
+                                        className="btn-base btn-secondary btn-sm"
+                                        title="10,000两，提才具与忠诚"
+                                      >
+                                        教习{taught ? ` ${taught}/${need}` : ` 0/${need}`}
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
-                                      onClick={() => onCultureAction('teach_hanlin', undefined, t.id)}
-                                      className="btn-base btn-secondary btn-sm"
-                                      title="10,000两，提才具与忠诚"
+                                      onClick={() => onCultureAction('promote_hanlin', undefined, t.id)}
+                                      className="btn-base btn-accent btn-sm"
+                                      title={need === 0 ? '鼎甲免教习，可径行散馆' : taught >= need ? '教习已满，可散馆授官' : `须教习满${need}次`}
                                     >
-                                      教习{state.officials[t.id]?.hanlinTeachCount ? ` ${state.officials[t.id].hanlinTeachCount}/2` : ''}
+                                      {need === 0 ? '散馆' : taught >= need ? '散馆' : '拔擢'}
                                     </button>
-                                  )}
-                                  <button
-                                    type="button"
-                                    onClick={() => onCultureAction('promote_hanlin', undefined, t.id)}
-                                    className="btn-base btn-accent btn-sm"
-                                    title={(state.officials[t.id]?.hanlinTeachCount ?? 0) > 0 ? '已经教习' : undefined}
-                                  >
-                                    拔擢
-                                  </button>
-                                </>
-                              }
-                            />
-                          ))}
+                                  </>
+                                }
+                              />
+                            );
+                          })}
                         </div>
                       </div>
                     )}

@@ -20,7 +20,7 @@ import {
   YinQuotaRecord,
 } from '../types/game';
 import { SeededRng } from './rng';
-import { deriveMeritScore } from './meritRanking';
+import { deriveMeritScore, tierForNewEntrant } from './meritRanking';
 
 /** 官位层级 → 恩荫名额（年度 / 终身）。按游戏实际官位数量配平，非写死文档示例。 */
 interface YinQuotaRule {
@@ -248,19 +248,31 @@ export function recruitMeritSoldier(
   const chance = 0.1 + (frontierPressure / 100) * 0.1;
   if (!rng.chance(chance)) return null;
   const id = `off_merit_${state.turn}`;
-  const soldier = createOfficialFn(rng, id, 'xungui', usedNames, state.emperor.surname, {
-    entryPath: '举荐', // 底层武官由军功保举，沿用"举荐"路径枚举；source 明确标三军战功
+  // v2.6 第13批：除宦官外诸派皆可由军功入仕；按回合确定性轮转，不新增掷骰、不改主 RNG。
+  // 边境道兵权仍由勋贵硬门槛另判，此处只决定行伍出身的派系归属。
+  const meritFactions: FactionId[] = ['xungui', 'qingliu', 'xungui', 'shijia', 'xungui', 'haoqiang', 'xungui', 'imperial'];
+  const meritFaction = meritFactions[state.turn % meritFactions.length];
+  const soldier = createOfficialFn(rng, id, meritFaction, usedNames, state.emperor.surname, {
+    entryPath: '军功', // v2.6 第13批：入仕途径独立为「军功」，不再借「举荐」枚举；source 标三军战功
     age: rng.int(26, 42),
     minMilitary: 70,
   });
   soldier.officeLabel = '积功擢升·候补武官';
+  const meritScore = deriveMeritScore(soldier.military, frontierPressure);
+  // v2.6 第13批：入池固化档位——与在册三军战功候补合榜取档，此后终身不随滚动榜重排。
+  // 在册数据只读取已有 meritScore，不掷骰、不改主 RNG。
+  const incumbents = (state.talentPool ?? [])
+    .filter((t) => t.source === '三军战功' && t.id !== id && state.officials[t.id]?.status === 'reserve')
+    .map((t) => ({ id: t.id, military: state.officials[t.id]?.military ?? 50, meritScore: t.meritScore }));
+  const fixedTier = tierForNewEntrant({ id, military: soldier.military, meritScore }, incumbents);
+  soldier.meritTier = fixedTier;
   state.officials[id] = soldier;
   if (!state.talentPool) state.talentPool = [];
   state.talentPool.push({
-    id, name: soldier.name, faction: 'xungui', source: '三军战功', inHanlinWaiting: false,
+    id, name: soldier.name, faction: meritFaction, source: '三军战功', inHanlinWaiting: false,
     familyNote: '行伍出身，积战功擢为候补武官', personality: soldier.personality, entryYear: state.year,
-    // v2.5：功绩分由武略与边患派生（纯计算、零 rng）；档位在展示时按在册候补滚动重排
-    meritScore: deriveMeritScore(soldier.military, frontierPressure),
+    meritScore,
+    meritTier: fixedTier,
   });
   return id;
 }
