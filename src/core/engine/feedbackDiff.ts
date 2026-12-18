@@ -98,6 +98,12 @@ const ACTION_TITLES: Record<string, string> = {
   found_school: '崇文殿兴州县学',
   compile_history: '崇文殿修国史实录',
   ritual_policy: '崇文殿更定礼乐典仪',
+  // 岁务钦定
+  ministry_agenda_confirm: '钦定部寺岁务',
+  ministry_agenda_oversee: '督责部寺岁务',
+  ministry_envoy_assign: '差遣重臣佐理岁务',
+  ministry_envoy_clear: '撤回岁务差遣使',
+  sinong_outline_set: '订立司农岁计',
   // 核查结案
   approve: '核查准奏授官',
   monitor_approve: '准任并派耳目监视',

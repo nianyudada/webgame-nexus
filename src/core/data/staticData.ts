@@ -261,6 +261,18 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     summary: '弹劾百官、制衡勋贵世家与宦官，派遣巡按御史巡查地方。',
     riskNote: '勋贵出任则监察公信力崩塌；沦为党争工具则弹章真伪难辨。',
   },
+  dali_qing: {
+    id: 'dali_qing',
+    nominationRoute: 'other_civil',
+    name: '大理寺卿',
+    department: '大理寺',
+    tier: 'central',
+    preferredFactions: ['qingliu'],
+    contestedBy: ['shijia'],
+    weight: 19,
+    summary: '三法司之大理寺，掌刑名覆核、录囚清狱与平反冤滞；为监察线升迁之阶，御史中丞之外又一顶缺。',
+    riskNote: '清流掌寺则慎刑平允、冤狱少；勋贵或酷吏掌寺则覆核徇私、特旨极刑无人匡正。',
+  },
   hanlin_xueshi: {
     id: 'hanlin_xueshi',
     nominationRoute: 'other_civil',

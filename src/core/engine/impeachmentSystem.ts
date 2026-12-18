@@ -145,19 +145,19 @@ function targetJurisdiction(state: GameState, target: Official): {
 }
 
 /**
- * 2026-12-03：三法司第三司——大理寺复核。
- * 依宋制"权知大理寺"由在任文官暂领，从非刑部/御史台的在任官中择一人署"权知大理寺事"，
- * 不新增可任免官职（避免牵动任免/缺员/朝会席位），但第三票真实计入判决。
+ * 三法司第三司——大理寺复核。
+ * 2026-12-18 v2.6：大理寺卿已实体化为可任免官缺（dali_qing）。
+ * 复核票由在任大理寺卿本人署名；该官缺空缺或被劾/弹劾人回避时第三票缺位
+ * （"无人覆核"本身即缺员代价），不再临时抓京朝文官署名。
  */
 function findDali(state: GameState, excludeIds: string[]): { name: string; stance: Stance; note: string } {
-  const xingbuId = state.centralOffices.xingbu?.holderId;
-  const pool = Object.values(state.officials).filter((o) =>
-    o.status === 'active' && !excludeIds.includes(o.id) && o.id !== xingbuId &&
-    o.officeId !== null && !String(o.officeId).includes(':') // 京朝在任文官
-  );
-  const off = pool.sort((a, b) => (b.admin ?? 50) - (a.admin ?? 50))[0];
+  const holderId = state.centralOffices.dali_qing?.holderId;
+  const off = holderId ? state.officials[holderId] : undefined;
+  if (!off || off.status !== 'active' || excludeIds.includes(off.id)) {
+    return { name: '大理寺卿（缺员）', stance: 'neutral', note: '大理寺无人视事，刑名覆核暂缺。' };
+  }
   const s = stanceOf(off, '大理寺卿');
-  return { name: off ? `${off.name}（权知寺事）` : '大理寺卿', stance: s.stance, note: s.note };
+  return { name: off.name, stance: s.stance, note: s.note };
 }
 
 /** 署名表态：依刑部尚书/御史中丞的派系与性格推演 */
@@ -393,12 +393,12 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
   // 移交密档按条数加成（3 条封顶 18）；外朝证据（中使密折/旧案卷）权重自 11 提至 14
   const dossierBoost = Math.min(18, transferred.length * 6);
   const evidenceBoost = (c.evidence.includes('密折') || c.evidence.includes('旧案卷') ? 14 : 0) + dossierBoost;
-  // 2026-12-16：立场权重收窄（刑部±12/御史±8/大理±4，合计±24），避免派系把事实完全翻转；
-  // 仍保留法司左右结论的空间，但不再出现「巨贪三票从宽即坐诬告」的失真。
+  // 2026-12-18 v2.6：立场权重（刑部±12/御史±8/大理±6，合计±26）。
+  // 大理寺卿实体化后复核票略加重，体现"此缺有人则覆核有分量"；缺员时 stance 恒 neutral、本票自然归零。
   const stanceBoost = c.xingbuStance === 'severe' ? 12 : c.xingbuStance === 'lenient' ? -12 : 0;
   const yushiBoost = c.yushiStance === 'severe' ? 8 : c.yushiStance === 'lenient' ? -8 : 0;
-  // 2026-12-03：大理寺复核票（权重略轻于刑部/御史台，体现"复核"定位）
-  const daliBoost = c.daliStance === 'severe' ? 4 : c.daliStance === 'lenient' ? -4 : 0;
+  // 大理寺复核票（略轻于刑部，重过御史台之外的新增分量，体现独立复核定位）
+  const daliBoost = c.daliStance === 'severe' ? 6 : c.daliStance === 'lenient' ? -6 : 0;
   // 欺罔（大灾瞒报）证据来自勘灾硬据，事实分独立于官员贪腐，仍可被法司立场左右
   const fraudBoost = c.crime === '欺罔' ? 20 : 0;
   const integrity = evidenceScoreModifier(state, c);
@@ -455,9 +455,13 @@ export function buildImpeachmentReportMemorial(state: GameState, c: ImpeachmentC
   const yushiSigner = c.jurisdiction === 'local' && c.censorName
     ? `御史中丞${c.yushiName}、${c.censorName}（本道监察御史）`
     : `御史中丞${c.yushiName}`;
+  const daliSigner = c.daliName?.includes('缺员')
+    ? `大理寺卿：缺员未视事，刑名覆核暂缺。`
+    : `大理寺卿${c.daliName ?? '大理寺卿'}：${c.daliNote ?? '据律覆核。'}`;
   const stances =
     `刑部尚书${c.xingbuName}：${c.xingbuNote}\n` +
-    `${yushiSigner}：${c.yushiNote}`;
+    `${yushiSigner}：${c.yushiNote}\n` +
+    daliSigner;
   // 2026-12-05：查实回报折按罪名分档重排，choices[0] 即三省建议与默认处罚。
   // 轻→夺俸、中→贬官、重→依律赐死；全部选项仍保留，玩家可越档裁决。
   const dockLabel = c.severity === '轻' ? '夺俸一季' : c.severity === '重' ? '夺俸三季' : '夺俸两季';

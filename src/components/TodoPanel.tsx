@@ -8,7 +8,7 @@ import { useEscapeClose } from '../hooks/useEscapeClose';
 interface TodoPanelProps {
   state: GameState;
   onClose: () => void;
-  onGoHall: (hall: HallId) => void;
+  onGoHall: (hall: HallId, subView?: string) => void;
 }
 
 const TODO_GROUPS: { id: TodoCategory; title: string; note: string; tone: string }[] = [
@@ -68,7 +68,7 @@ export const TodoPanel: React.FC<TodoPanelProps> = ({ state, onClose, onGoHall }
                         <button
                           key={t.id}
                           type="button"
-                          onClick={() => { onGoHall(t.hall); onClose(); }}
+                          onClick={() => { onGoHall(t.hall, t.subView); onClose(); }}
                           className="w-full flex items-center gap-3 p-3 text-left border border-[rgba(31,28,24,0.16)] bg-[var(--color-paper)] hover:bg-[var(--color-paper-muted)] transition-colors"
                         >
                           <span className="min-w-[22px] h-[22px] px-1 rounded-full bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)] text-[11px] font-mono leading-[22px] text-center shrink-0">

@@ -54,7 +54,7 @@ export const HALL_VIEWS: Partial<Record<HallId, HallViewDef[]>> = {
     { id: 'grandCourt', label: '大朝会·岁计', icon: Landmark },
     { id: 'impeachments', label: '刑狱·三法司', icon: Gavel },
     { id: 'offices', label: '三省六部', icon: Users },
-    { id: 'ministries', label: '六部堂上', icon: Building2 },
+    { id: 'ministries', label: '部寺岁务', icon: Building2 },
     { id: 'vacancies', label: '铨政·缺阙台', icon: UserPlus },
     { id: 'archive', label: '已批卷宗', icon: Archive },
   ],

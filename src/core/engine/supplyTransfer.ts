@@ -14,6 +14,7 @@ import {
   ECONOMY_SCALE, canPayWithGrainFallback, formatGrain, formatSilver, payWithGrainFallback,
 } from './economyScale';
 import { transportOfficialEffect } from './officeDutySystem';
+import { sinongOutlineTransportAdjustment } from './sinongOutlineSystem';
 
 export type TransportMode = 'central' | 'neighbor';
 
@@ -74,6 +75,8 @@ export function distanceBetween(a: DaoId, b: DaoId): number {
 /**
  * 中央调拨损耗：距京兆府越远，人吃马喂越久。
  * 0（京畿本道）5% ／ <120 12% ／ <160 15% ／ ≥160 18%。
+ * v2.6 口径说明：此处 <120/<160 专用于脚价与途耗；sinongSystem 的 <130/<180 用于工程工期，
+ * 两套阈值服务不同结算，不共用同一档位表。
  */
 export function centralLossRate(daoId: DaoId): number {
   const d = distanceFromCapital(daoId);
@@ -160,9 +163,11 @@ export function buildTransportQuotes(state: GameState, targetDaoId: DaoId, short
   const target = state.daos[targetDaoId];
   if (!target || shortfall <= 0) return quotes;
 
-  // 转运使吏治/操守：在距离定额之上修正途耗，脚价按操守虚报程度放大
+  // 转运使吏治/操守：在距离定额之上修正途耗，脚价按操守虚报程度放大。
+  // 司农寺岁计「转运纾困」只在原定额上酌减，不替代转运使本职。
   const eff = transportOfficialEffect(state, targetDaoId);
-  const adjusted = (rate: number) => Math.min(0.24, Math.max(0.01, rate + eff.lossDelta));
+  const outlineAdj = sinongOutlineTransportAdjustment(state);
+  const adjusted = (rate: number) => Math.min(0.24, Math.max(0.01, rate + eff.lossDelta + outlineAdj.lossDelta));
   const sentFor = (lossRate: number) => Math.max(1, Math.ceil(shortfall / (1 - lossRate)));
 
   // 中央调拨：自京兆府常平仓发粮
@@ -170,7 +175,7 @@ export function buildTransportQuotes(state: GameState, targetDaoId: DaoId, short
     const lossRate = adjusted(centralLossRate(targetDaoId));
     const sent = sentFor(lossRate);
     const received = Math.round(sent * (1 - lossRate));
-    const freight = Math.max(1, Math.round(freightFor('central', sent) * eff.freightFactor));
+    const freight = Math.max(1, Math.round(freightFor('central', sent) * eff.freightFactor * outlineAdj.freightMultiplier));
     const available = state.grain >= sent && canPayWithGrainFallback(state, freight);
     quotes.push({
       id: 'central',
@@ -197,7 +202,7 @@ export function buildTransportQuotes(state: GameState, targetDaoId: DaoId, short
     const surplus = daoGrainSurplus(state, fromId);
     const sent = Math.min(wantSent, surplus);
     const received = Math.round(sent * (1 - lossRate));
-    const freight = Math.max(1, Math.round(freightFor('neighbor', sent) * eff.freightFactor));
+    const freight = Math.max(1, Math.round(freightFor('neighbor', sent) * eff.freightFactor * outlineAdj.freightMultiplier));
     const available = canPayWithGrainFallback(state, freight) && sent >= Math.ceil(shortfall * 0.5);
     const fromName = state.daos[fromId].name;
     quotes.push({

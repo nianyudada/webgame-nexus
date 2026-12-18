@@ -26,6 +26,7 @@ export const SIX_MINISTRIES: MinistryId[] = [
 export const MINISTRY_NAMES: Record<MinistryId, string> = {
   libu_personnel: '吏部', hubu: '户部', libu_rites: '礼部',
   bingbu: '兵部', xingbu: '刑部', gongbu: '工部',
+  dali_qing: '大理寺',
 };
 
 export interface MinistryOrderDef {
@@ -61,6 +62,11 @@ export const MINISTRY_ORDERS: Record<MinistryId, MinistryOrderDef> = {
     id: 'build_works', name: '河工城防营造',
     summary: '各道城防增修，国库支银，民力稍劳', cooldown: 3,
   },
+  // v2.6：大理寺卿专属部务——录囚清狱，与刑部"大案会审"分司（刑部主审、大理覆核平反）
+  dali_qing: {
+    id: 'record_prisoners', name: '录囚清狱',
+    summary: '覆核在案、平反冤滞，冤狱渐消、民心稍安，清流称善', cooldown: 3,
+  },
 };
 
 /** 派系 × 部务效率：户部沿用原商税系数，其余各部按同一口径给系数。 */
@@ -71,6 +77,7 @@ const FACTION_FACTORS: Record<MinistryId, Partial<Record<FactionId, number>>> = 
   bingbu: { xungui: 1.12, qingliu: 0.9, shijia: 0.8, haoqiang: 0.85, eunuch: 0.78, imperial: 1.0 },
   xingbu: { qingliu: 1.12, shijia: 0.8, haoqiang: 0.72, xungui: 0.85, eunuch: 0.75, imperial: 1.0 },
   gongbu: { shijia: 1.08, qingliu: 0.95, haoqiang: 0.9, xungui: 1.05, eunuch: 0.72, imperial: 1.0 },
+  dali_qing: { qingliu: 1.14, shijia: 0.78, haoqiang: 0.7, xungui: 0.82, eunuch: 0.7, imperial: 1.0 },
 };
 
 /**
@@ -84,6 +91,8 @@ const MINISTRY_ABILITY: Record<MinistryId, (s: EffectiveStats) => number> = {
   bingbu: (s) => 1 + (s.military - 50) * 0.004 - Math.max(0, s.corruption - 50) * 0.002,
   xingbu: (s) => 1 + (s.admin - 50) * 0.004 - Math.max(0, s.corruption - 50) * 0.002,
   gongbu: (s) => 1 + (s.admin - 50) * 0.004,
+  // 大理寺卿录囚：治才为主、贪腐拖累（洁身方能平反冤滞）
+  dali_qing: (s) => 1 + (s.admin - 50) * 0.004 - Math.max(0, s.corruption - 50) * 0.003,
 };
 
 /** 缺员时本部效率折损（仅用于部务效率显示；缺员另有实际惩罚） */
@@ -262,6 +271,20 @@ export function issueMinistryOrderAction(prevState: GameState, id: MinistryId): 
       state.nationalMorale = clamp(state.nationalMorale + 1, 0, 100);
       note = `各道城防增修，支银${cost.toLocaleString()}两。`;
       pushChronicle(state, '政事', `敕工部缮治河工城防，${eff.holderName}董其役，支银${cost.toLocaleString()}两。`);
+      break;
+    }
+    case 'dali_qing': {
+      // v2.6 录囚清狱：覆核在案、平反冤滞，消化既有冤狱计数（下限 0），安民心、清流称善。
+      const before = state.emperor.unjustExecutions ?? 0;
+      const cleared = Math.min(before, 0.5 * f);
+      state.emperor.unjustExecutions = Math.max(0, before - cleared);
+      state.nationalMorale = clamp(state.nationalMorale + Math.round(3 * f), 0, 100);
+      favor('qingliu', 3 * f);
+      favor('haoqiang', -1 * f);
+      note = cleared > 0
+        ? `录囚${Math.round(cleared * 10) / 10}案、平反冤滞，民心稍安。`
+        : '录囚覆核，狱案持平，民心稍安。';
+      pushChronicle(state, '政事', `敕大理寺录囚清狱，${eff.holderName}覆核案牍、平反冤滞，民情称允。`);
       break;
     }
   }

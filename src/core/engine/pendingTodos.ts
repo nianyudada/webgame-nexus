@@ -13,6 +13,8 @@ export interface PendingTodo {
   label: string;
   detail: string;
   hall: HallId;
+  /** 可选：进入殿宇后直达的二级视图（纯 UI，不落存档） */
+  subView?: string;
   /** 角标文字（短）。计数类返回纯数字，状态类返回短标签。 */
   badge: string;
   order: number;
@@ -47,6 +49,8 @@ const TODO_CATEGORY_BY_ID: Record<string, TodoCategory> = {
   audits: '时序任务',
   harem: '时序任务',
   grandCourt: '时序任务',
+  ministryAgenda: '时序任务',
+  sinongOutline: '时序任务',
   daizhiReady: '时序任务',
   royalMarriage: '时序任务',
   sacrificeReady: '时序任务',
@@ -157,6 +161,24 @@ export function getPendingTodos(state: GameState): PendingTodo[] {
 
   if (state.grandCourt && !state.grandCourt.resolved) {
     todos.push({ id: 'grandCourt', label: '大朝会未决', detail: '春季大朝会待定夺事未裁决', hall: 'xuanzheng', badge: '朝', order: 7 });
+  }
+  const agenda = state.ministryAgenda?.current;
+  if (state.season === '春' && (agenda?.year !== state.year || agenda.projects.length === 0)) {
+    todos.push({
+      id: 'ministryAgenda', label: '岁务待钦定',
+      detail: '春议已开：六部一寺各陈岁务，须择二钦定并可差遣重臣佐理',
+      hall: 'xuanzheng', subView: 'ministries', badge: '岁', order: 7.2,
+    });
+  }
+  const sinongOutline = state.sinongOutline?.current;
+  if ((state.season === '春' || state.season === '夏') && (!sinongOutline || sinongOutline.year !== state.year || !sinongOutline.main)) {
+    todos.push({
+      id: 'sinongOutline', label: '司农岁计未立',
+      detail: state.season === '春'
+        ? '春正可立本寺岁计：择一主纲、一协纲，全年钱粮诸务依此课报'
+        : '春季错过岁计者，夏月尚可补立；秋冬只可奉行与回看',
+      hall: 'dasinong', badge: '纲', order: 7.3,
+    });
   }
   if (state.courtDebate && !state.courtDebate.resolved) {
     const remain = (state.pendingDebates?.length ?? 0) + 1;
@@ -295,6 +317,7 @@ export function buildTodoViewItems(todos: PendingTodo[]): TodoViewItem[] {
       id: `group:${hall}`,
       label: `${hallName}时序事务 ${items.length} 项`,
       detail: `${sample}等；点击径赴${hallName}处理`,
+      subView: items.find((i) => i.subView)?.subView,
       badge: String(items.length),
       groupedCount: items.length,
     });

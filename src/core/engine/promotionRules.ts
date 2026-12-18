@@ -239,14 +239,15 @@ function isHeaviestPrefecturePost(officeId: string, state: GameState): boolean {
 export function careerLadderFor(officeId: string, state: GameState): Array<{ officeId: string; officeLabel: string }> {
   const chain: Array<{ officeId: string; officeLabel: string }> = [];
   const grade = gradeOfOffice(officeId, state);
-  // 监察线：知县→知州→知府→监察御史→御史中丞
-  if (officeId === 'yushi_zhongcheng' || /:censor$/.test(officeId)) {
+  // 监察线：知县→知州→知府→监察御史→御史中丞/大理寺卿
+  // v2.6：大理寺卿为监察线升迁的另一顶缺，与御史中丞同品级、监察御史可升此职。
+  if (officeId === 'yushi_zhongcheng' || officeId === 'dali_qing' || /:censor$/.test(officeId)) {
     chain.push(
       { officeId: 'ladder:county', officeLabel: '知县' },
       { officeId: 'pf:ladder:gov', officeLabel: '知州' },
       { officeId: 'pf:ladder:gov', officeLabel: '知府' },
     );
-    if (officeId === 'yushi_zhongcheng') chain.push({ officeId: 'ladder:censor', officeLabel: '监察御史' });
+    if (officeId === 'yushi_zhongcheng' || officeId === 'dali_qing') chain.push({ officeId: 'ladder:censor', officeLabel: '监察御史' });
     return chain;
   }
   // 武官线：县尉/寨堡→都监(州)/知军(军)→钤辖(府)→防御→经略→佥书→枢密

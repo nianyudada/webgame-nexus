@@ -129,12 +129,12 @@ export type GamePhase =
 export type OfficeTier = 'central' | 'dao' | 'prefecture' | 'county';
 
 /** 六部堂上：尚书省六部 */
-export type MinistryId = 'libu_personnel' | 'hubu' | 'libu_rites' | 'bingbu' | 'xingbu' | 'gongbu';
+export type MinistryId = 'libu_personnel' | 'hubu' | 'libu_rites' | 'bingbu' | 'xingbu' | 'gongbu' | 'dali_qing';
 
 /** 部务指令 id（每部一条） */
 export type MinistryOrderId =
   | 'rectify_staff' | 'audit_ledgers' | 'exam_supervise'
-  | 'check_rolls' | 'review_cases' | 'build_works';
+  | 'check_rolls' | 'review_cases' | 'build_works' | 'record_prisoners';
 
 /** 六部某部的本季部务状态 */
 export interface MinistryAffair {
@@ -143,6 +143,106 @@ export interface MinistryAffair {
   lastOrderTurn?: number;
   effectNote?: string;
   cooldownUntil?: number;
+}
+
+/** v2.6 岁务题目：每部每年按局势择一，不在玩家侧展示内部标识 */
+export type MinistryAgendaTopicId =
+  | 'rectify_staff' | 'strict_appraisal'
+  | 'audit_ledgers' | 'commerce_audit'
+  | 'exam_supervise'
+  | 'check_rolls' | 'frontier_reward'
+  | 'review_cases' | 'clear_backlog'
+  | 'river_defense' | 'disaster_repair'
+  | 'record_prisoners' | 'review_capital_cases';
+
+export interface MinistryAgendaProposal {
+  ministry: MinistryId;
+  topic: MinistryAgendaTopicId;
+  name: string;
+  summary: string;
+  riskNote: string;
+  costSilver: number;
+  /** 由本部尚书派系与对口能力推得的定性档，不暴露系数 */
+  suitability: '相宜' | '平平' | '相碍';
+  vacant: boolean;
+}
+
+/** v2.6 差遣使成色：按才守与派系合态确定性判定，不向玩家暴露系数 */
+export type MinistryEnvoyQuality = '得力' | '称职' | '勉强' | '偾事';
+/** v2.6 差遣使来源：在任重臣兼领 / 崇文殿待制复出 */
+export type MinistryEnvoySource = '在任' | '待制';
+
+/** v2.6 候选差遣使：只在春季择使时列出，不落盘 */
+export interface MinistryEnvoyCandidate {
+  officialId: string;
+  name: string;
+  source: MinistryEnvoySource;
+  /** 品级中文（二品 / 二级半 / 三品） */
+  rankLabel: string;
+  /** 现职或待制原职 */
+  officeLabel: string;
+  factionLabel: string;
+  suitability: '相宜' | '平平' | '相碍';
+  note: string;
+}
+
+/** v2.6 已委任的差遣使：随项目落盘，旧档缺省无使臣 */
+export interface MinistryEnvoyRecord {
+  officialId: string;
+  name: string;
+  source: MinistryEnvoySource;
+  rankLabel: string;
+  officeLabel: string;
+  quality: MinistryEnvoyQuality;
+  note: string;
+  costSilver: number;
+  /** 委任回合，仅用于卷宗叙述 */
+  assignedTurn: number;
+}
+
+export interface MinistryAgendaProject {
+  ministry: MinistryId;
+  topic: MinistryAgendaTopicId;
+  name: string;
+  holderId: string | null;
+  holderName: string;
+  stageNotes: string[];
+  /** 已经督责的季节序号（春=0 不督，夏=1、秋=2 可督） */
+  oversightTurns: number[];
+  /** 立项时锁定的部务成效系数，岁终课报用；不向玩家展示 */
+  baseFactor: number;
+  /** v2.6 差遣使：春季可选，改派不重复收费；旧档缺省无使臣 */
+  envoy?: MinistryEnvoyRecord;
+}
+
+export type MinistryAgendaGrade = '超额' | '如式' | '失举';
+
+export interface MinistryAgendaReport {
+  year: number;
+  ministry: MinistryId;
+  topic: MinistryAgendaTopicId;
+  name: string;
+  holderName: string;
+  grade: MinistryAgendaGrade;
+  effectNote: string;
+  consequenceNote: string;
+  /** v2.6 差遣使课报，旧档缺省 */
+  envoyName?: string;
+  envoyQuality?: MinistryEnvoyQuality;
+  envoyNote?: string;
+}
+
+export interface MinistryAgendaYear {
+  year: number;
+  proposals: MinistryAgendaProposal[];
+  selected: MinistryId[];
+  projects: MinistryAgendaProject[];
+  reports: MinistryAgendaReport[];
+}
+
+export interface MinistryAgendaState {
+  current?: MinistryAgendaYear;
+  history: MinistryAgendaReport[];
 }
 
 export type CentralOfficeId =
@@ -156,6 +256,7 @@ export type CentralOfficeId =
   | 'xingbu'          // 刑部尚书
   | 'gongbu'          // 工部尚书
   | 'yushi_zhongcheng'// 御史中丞
+  | 'dali_qing'       // 大理寺卿（三品，三法司复核，掌刑名覆核与平反冤滞）
   | 'hanlin_xueshi'   // 翰林院学士
   | 'zongzheng_qing'  // 宗正寺卿
   | 'dasinong_qing'   // 司农寺卿
@@ -965,6 +1066,7 @@ export type MemorialKind =
   | 'yin_investigation'          // 恩荫家风核查回报（御史/中使查明后再定准驳）
   | 'yin_military_fallback'      // v2.5 武备缺员恩荫兜底：长期和平且武将候补不足时请荫一人补武职
   | 'sinecure_recall'            // v2.5 特旨起复：鼎甲久沉县佐，请准起复还朝
+  | 'dali_review'                // v2.6 大理寺覆核：特旨极刑后，清廉大理寺卿请追雪冤狱或维持原判
   | 'lazy_governance'            // 御史弹劾陛下怠政（廷议积压两季不决）
   | 'official_impeachment'       // 御史纠劾在任高官折（付三法司会审 → 回报定罪）
   | 'huangchengsi_transfer'      // 皇城司主动移文：密档罪证积累，请付三法司按验（玩家朱批）
@@ -1525,6 +1627,50 @@ export interface FinanceDeed {
   detail: string;
   /** 兴工/告成：跨季工程下令与竣工各记一条；即时事项只记"即时" */
   phase: 'ordered' | 'done' | 'instant';
+}
+
+/** v2.6 司农寺岁计纲目：一年一主纲一协纲，作为本寺钱粮工程的年度执行导向 */
+export type SinongOutlineId =
+  | 'grain_reserve'
+  | 'land_register'
+  | 'water_land'
+  | 'refugee_reclaim'
+  | 'transport_relief'
+  | 'green_sprout_care';
+
+export type SinongOutlineRole = 'main' | 'support';
+export type SinongOutlineGrade = '有成' | '粗就' | '虚耗';
+
+export interface SinongOutlineSelection {
+  id: SinongOutlineId;
+  role: SinongOutlineRole;
+  name: string;
+  note: string;
+}
+
+export interface SinongOutlineReport {
+  id: SinongOutlineId;
+  role: SinongOutlineRole;
+  name: string;
+  grade: SinongOutlineGrade;
+  note: string;
+  /** 当年相关实绩条数，仅用于判档，不向玩家暴露分数 */
+  evidenceCount: number;
+}
+
+export interface SinongOutlineYear {
+  year: number;
+  status: 'pending' | 'supplemented' | 'settled' | 'skipped';
+  main?: SinongOutlineSelection;
+  support?: SinongOutlineSelection;
+  reports?: SinongOutlineReport[];
+  summary?: string;
+}
+
+export interface SinongOutlineState {
+  current?: SinongOutlineYear;
+  /** 最近若干年的岁计课报，旧档缺省为空 */
+  history: SinongOutlineYear[];
 }
 
 /** 文教实绩台账：按年记录刊经史、修国史、兴学与礼制更定，供大朝会奏报 */
@@ -2305,6 +2451,10 @@ export interface GameState {
   centralOffices: Record<CentralOfficeId, OfficeSlot>;
   /** 六部堂上：每部本季部务指令与冷却（旧档缺省，不影响读档） */
   ministryAffairs?: Partial<Record<MinistryId, MinistryAffair>>;
+  /** v2.6 岁务钦定：一年一议、夏秋奉行、冬终课报；旧档缺省按未开议兜底 */
+  ministryAgenda?: MinistryAgendaState;
+  /** v2.6 司农寺岁计纲目：春立夏补、冬终课报；旧档缺省按未立纲兜底 */
+  sinongOutline?: SinongOutlineState;
   localOffices: Record<string, OfficeSlot>; // dao/prefecture offices
   daos: Record<DaoId, DaoData>;
   prefectures: Record<string, PrefectureData>;
@@ -2394,7 +2544,8 @@ export interface GameState {
   /** 2026-12-05：最近一次戡抚急折生成回合（3 季冷却，旧档缺省） */
   rebellionCrisisLastTurn?: number;
   /** v2.5 宫变预警：最近一次「宗藩异动」折的回合与目标宗室（一季处置窗口，旧档缺省） */
-  royalCoupAlert?: { turn: number; royalId: string };
+  /** v2.6 ignoredTurn?：玩家「姑置之」的回合，宽限数季内不重掷宫变骰；旧档缺省按未姑置处理 */
+  royalCoupAlert?: { turn: number; royalId: string; ignoredTurn?: number };
   /** 2026-12-05 南蛮劫掠预警：最近一次山峒出劫的档位与方位（旧档缺省） */
   nanmanRaidAlert?: { daoId: DaoId; prefId?: string; turn: number; severe: boolean };
   /** 2026-12-05：最近一次南蛮镇抚急折生成回合（3 季冷却，旧档缺省） */

@@ -18,6 +18,12 @@ import { fieldSupervisorBenefits } from './supervisorEffect';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
+/**
+ * v2.6 战役胜利线：开局战局分 50、僵持每季 +2，旧线 52 使一季拉锯即胜。
+ * 抬到 58 后纯僵持须至少四季；胜势档位（大胜 +22 / 小胜 +13）仍可一战而定。
+ */
+export const CAMPAIGN_VICTORY_SCORE = 58;
+
 export type BattleTier = '大胜' | '小胜' | '僵持' | '小败' | '大败';
 
 /** 战力五项相乘：兵力、主将兵略、军械、士气、地形天时；敌方另加部族特长 */

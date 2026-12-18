@@ -58,6 +58,8 @@ import { deriveExamCohort } from './mentorNetwork';
 import { ensureCountyOfficial } from './countyOfficialEntity';
 import { ensureCountyMarshal } from './countyMarshalEntity';
 import { careerLadderFor, gradeOfOffice } from './promotionRules';
+import { prepareMinistryAgenda } from './ministryAgendaSystem';
+import { prepareSinongOutlineYear } from './sinongOutlineSystem';
 
 export interface NewDynastyConfig {
   dynastyName: string;
@@ -580,6 +582,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     xingbu: 'qingliu',
     gongbu: 'qingliu',
     yushi_zhongcheng: 'qingliu',
+    dali_qing: 'qingliu',
     hanlin_xueshi: 'shijia',
     zongzheng_qing: 'shijia',
     dasinong_qing: 'qingliu',
@@ -603,6 +606,12 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       // 皇室掌京城禁军：开局即由皇弟（靖安亲王）暂领殿前司都指挥使，不再由宦官占位。
       // 宦官署理仅作为兜底：登基首朝驳回册封、或皇弟身故且无成年皇子时。
       centralOffices[oid] = { officeId: oid, holderId: 'off_royal_brother', vacantSeasons: 0 };
+      return;
+    }
+    if (oid === 'dali_qing') {
+      // v2.6：大理寺卿开局留缺，由常规荐举补入——不为造人额外消耗主 RNG，保持开局序列零漂移。
+      // 缺员期间三法司复核票暂缺，正好体现"此缺有人则复核、无人则缺位"的实体价值。
+      centralOffices[oid] = { officeId: oid, holderId: null, vacantSeasons: 0 };
       return;
     }
     const def = CENTRAL_OFFICES[oid];
@@ -1411,6 +1420,11 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   initializePersonageArchives(state);
   state.marriageSearches = [];
   buildClans(state, rng);
+
+  // v2.6 岁务钦定：开局春季先立六部一寺提案，玩家在宣政殿钦定两项；不造人、不掷骰。
+  prepareMinistryAgenda(state);
+  // v2.6 司农岁计：开局春留待立纲；不造人、不掷骰。
+  prepareSinongOutlineYear(state);
 
   // 开局首季（春）即从 200 条事件池抽取 1~3 件廷议，避免第一季无廷议可议。
   // 与 advanceSeason 的常驻廷议逻辑一致：春夏秋抽，冬季/大朝会当季不抽；此处开局为春，直接抽。

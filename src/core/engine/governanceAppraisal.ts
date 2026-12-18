@@ -274,7 +274,9 @@ export function scoreToGrade(score: number, military = false, strictness?: Appra
     // v2.4 校准（种子 20261212，武官 126 人）：实测 p50=111.8、p75=120、p90=125.4。
     // 旧上中门槛 105 使武官 77% 列上等，「优先上等」形同虚设；抬到 120 后上等约 25%。
     // 上上仍 ≥125（约 12%）、下下 <70 不变；殿最宽严仍只移两极，中段阈值不动。
-    const upper = 125 + shift;
+    // v2.6 修正：从宽殿最 shift=-5 时旧 upper=120 恰与上中门槛相等，武官上中档成空集；
+    // 此处保底 121，使宽严只压低端不吞掉上中档。
+    const upper = Math.max(121, 125 + shift);
     const lower = 70 + shift;
     // v2.4 五等：上上≥125、上中120~124、中90~119、中下70~89、下下<70。
     return score >= upper ? '上上' : score >= 120 ? '上中'
@@ -282,7 +284,8 @@ export function scoreToGrade(score: number, military = false, strictness?: Appra
   }
   // v2.4 校准（文官 125 人）：实测 p50=100.6、p75=109.8、p90=118.2。
   // 旧上中门槛 105 使文官 44% 列上等；抬到 115 后上等约 16%，上上仍 ≥125（约 1%）。
-  const upper = 125 + shift;
+  // v2.6 同口径保护：文官上中门槛 115，上上保底 116，避免宽严极端时两极阈值贴合。
+  const upper = Math.max(116, 125 + shift);
   const lower = 75 + shift;
   // v2.4 五等：上上≥125、上中115~124、中90~114、中下75~89、下下<75。
   return score >= upper ? '上上' : score >= 115 ? '上中'

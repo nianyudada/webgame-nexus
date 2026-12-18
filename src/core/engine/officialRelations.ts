@@ -72,6 +72,7 @@ const RANK2_HALF = new Set(['shumi_fushi']);
 const RANK3_CIVIL_SUPERIOR: Record<string, string> = {
   libu_personnel: 'shangshuling', hubu: 'shangshuling', libu_rites: 'shangshuling',
   bingbu: 'shangshuling', xingbu: 'shangshuling', gongbu: 'shangshuling',
+  dali_qing: 'shangshuling', // 大理寺卿：三品文官，名义统于尚书令，刑名覆核与刑部尚书分司
   hanlin_xueshi: 'shizhong', yushi_zhongcheng: 'zhongshuling',
   dasinong_qing: 'shangshuling', // 司农寺卿名义统于尚书令，财赋事务咨户部尚书主议
   // 宗正寺卿无上级（直隶皇室），故不列入此表

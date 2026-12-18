@@ -233,6 +233,8 @@ export const OFFICE_PORTRAITS: Record<string, string> = {
   hubu: '/portraits/m_cui_jue.webp',               // 户部尚书：崔珏，绿袍圆脸财臣
   libu_rites: '/portraits/m_wang_ya.webp',         // 礼部尚书：王涯，绯袍持笏
   yushi_zhongcheng: '/portraits/m_han_shan.webp',  // 御史中丞：韩山，素袍竹林清流
+  // v2.6 大理寺卿：绯袍文臣持律卷，清癯肃穆、持法公允；同品级刑名官，参考刑部尚书立绘风格生成
+  dali_qing: '/portraits/m_dali_qing.webp',
   shumishi: '/portraits/m_gao_pian.webp',          // 枢密使：高骈，黑漆札甲团龙护心、龙纹凤翅兜鍪、绛紫内衬佩剑
   shumi_fushi: '/portraits/m_shumi_fushi.webp',    // 同知枢密院事：青袍文臣持笏，制衡枢密使
   // v2.2：佥书枢密院事（三品武职副贰）——仿枢密使立绘风格，去龙纹（上位规格）、改绯袍、持军籍文书，规格低于枢密使

@@ -31,7 +31,7 @@ const CLAN_CATEGORIES: DebateEventCategory[] = ['礼制宗藩', '皇后相关', 
 export type DebateSeat =
   | 'shangshuling' | 'zhongshuling' | 'shizhong' | 'shumishi' | 'shumi_fushi'
   | 'libu_personnel' | 'hubu' | 'libu_rites' | 'bingbu' | 'xingbu' | 'gongbu'
-  | 'yushi_zhongcheng' | 'dianqiansi' | 'guanfeng' | 'sanshi'
+  | 'yushi_zhongcheng' | 'dali_qing' | 'dianqiansi' | 'guanfeng' | 'sanshi'
   | 'bingbi_taijian' | 'chenghuangsi' | 'jianjun_dugong' | 'suwei_taijian' | 'xuncha_zhongshi'
   | 'zongshi' | 'huanghou' | 'taizi' | 'qinwang' | 'hanlin' | 'taizi_taifu';
 

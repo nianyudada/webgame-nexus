@@ -44,7 +44,7 @@ import {
 /** 高级官员职位集合：六部尚书、御史中丞、翰林学士、各道文武主官 */
 const SENIOR_OFFICE_IDS = new Set<string>([
   'libu_personnel', 'hubu', 'libu_rites', 'bingbu', 'xingbu', 'gongbu',
-  'yushi_zhongcheng', 'hanlin_xueshi',
+  'yushi_zhongcheng', 'dali_qing', 'hanlin_xueshi',
 ]);
 /**
  * 高级职位判定。
@@ -129,6 +129,7 @@ const RANK2_SANSHENG_IDS = new Set(['shangshuling', 'zhongshuling', 'shizhong'])
 const RANK3_SUPERIOR: Record<string, CentralOfficeId> = {
   libu_personnel: 'shangshuling', hubu: 'shangshuling', libu_rites: 'shangshuling',
   bingbu: 'shangshuling', xingbu: 'shangshuling', gongbu: 'shangshuling',
+  dali_qing: 'xingbu', // 大理寺卿出缺由刑部尚书主荐、尚书令总领（三法司刑名之属）
   hanlin_xueshi: 'shizhong', yushi_zhongcheng: 'zhongshuling',
   dasinong_qing: 'hubu', // 司农寺卿财赋由户部尚书主荐、尚书令总领
   // 宗正寺卿 v2.2 起改皇帝直授（nominationRoute='none'），只参与近臣考课、不进荐举折
@@ -161,8 +162,8 @@ function collectPeerOpinions(state: GameState, rng: SeededRng, excludeIds: strin
   const tier3 = Object.values(state.officials).filter((o) => {
     if (o.status !== 'active' || !o.officeId || exclude.has(o.id)) return false;
     if (!o.officeLabel) return false;
-    // 三级：六部尚书、翰林、御史中丞、宗正寺卿、道级主官、殿前司
-    return /尚书$|翰林院学士|御史中丞|宗正寺卿|司农寺卿|安抚使|观察使|经略使|防御使|殿前司/.test(o.officeLabel);
+    // 三级：六部尚书、翰林、御史中丞、大理寺卿、宗正寺卿、道级主官、殿前司
+    return /尚书$|翰林院学士|御史中丞|大理寺卿|宗正寺卿|司农寺卿|安抚使|观察使|经略使|防御使|殿前司/.test(o.officeLabel);
   });
   const out: { name: string; office: string; faction: FactionId; stance: 'agree' | 'disagree'; note: string }[] = [];
   for (const o of tier3) {

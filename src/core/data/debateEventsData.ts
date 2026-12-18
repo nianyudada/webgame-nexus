@@ -2267,6 +2267,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
   proposerSeat:"xingbu",inner:false,anchor:"承平道 · 熙和府、嵩州诸狱",anchorDaoIds:["chengping"],
   speeches:[
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"狱案久积，冤滥必多。",short:"狱案久积，冤滥必多。"},
+    {seat:"dali_qing",seatLabel:"大理寺卿",stance:"neutral",full:"臣掌覆核，冤滞之狱当先录囚，情法不符者即与平反。",short:"录囚平反，先雪冤滞。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"派员分道清狱，纠其冤滞。",short:"派员分道清狱。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"清狱之外，须增置推官。",short:"清狱之外，须增置推官。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"狱吏拖延，多索贿赂。",short:"狱吏拖延，多索贿赂。"},

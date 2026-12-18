@@ -49,7 +49,11 @@ export interface ProjectPlan {
   distance: number;
 }
 
-/** 工期：按道里远近分四档，水利比清丈/编审/城防多一季，远道最长五季 */
+/**
+ * 工期：按道里远近分四档，水利比清丈/编审/城防多一季，远道最长五季。
+ * v2.6 口径说明：此处 <130/<180 是「工程工期档」，与 supplyTransfer 的 <120/<160「转运损耗档」
+ * 是两套独立用途的阈值，不必对齐；同一距离在两处落不同档属预期行为。
+ */
 export function projectPlan(
   daoId: DaoId,
   type: 'land_survey' | 'register_population' | 'water_works' | 'fortify_border',

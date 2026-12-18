@@ -15,7 +15,11 @@
  */
 import { GameState, Memorial, MemorialChoice, RoyalMember } from '../types/game';
 import { GUARD_COMMANDER_OFFICE_ID } from './royalPeerageSystem';
-import { applyPrincelyHouseToCoupChance } from './princelyHouse';
+import {
+  applyPrincelyHouseToCoupChance,
+  notePrincelyHouse,
+  PRINCELY_HOUSE_STREAK_REQUIRED,
+} from './princelyHouse';
 import { royalResidenceIntrigueSource } from './royalResidence';
 
 function clamp(v: number, min: number, max: number): number {
@@ -28,6 +32,11 @@ export const COUP_AUTHORITY_LOW = 40;
 export const COUP_RESENTMENT_HIGH = 70;
 /** 宗藩异动折冷却季数：一季处置窗口内不重复上折。 */
 export const COUP_WARNING_COOLDOWN = 4;
+/**
+ * v2.6：「姑置之」后的宽限季数。旧逻辑不清预警且每季都过窗口，条件持续即慢性必反；
+ * 姑置后重记预警回合并进入宽限，宽限内不入宫变判定，隐患仍在但不退化成每季重掷。
+ */
+export const COUP_IGNORE_GRACE_TURNS = 2;
 
 /** 禁军护驾档位：血亲掌军最稳，远支权署次之，空缺/太监暂署最弱。 */
 export type GuardShieldTier = 'blood' | 'kin' | 'vacant' | 'eunuch';
@@ -148,6 +157,14 @@ export function shouldRaiseCoupWarning(state: GameState): boolean {
   return true;
 }
 
+/** v2.6 宫变判定窗口：旧折过季即开；姑置之则另计宽限，宽限内不掷宫变骰。纯读 state、零 RNG。 */
+export function isCoupWindowExpired(state: GameState): boolean {
+  const alert = state.royalCoupAlert;
+  if (!alert || alert.turn >= state.turn) return false;
+  if (alert.ignoredTurn === undefined) return true;
+  return state.turn > alert.ignoredTurn + COUP_IGNORE_GRACE_TURNS;
+}
+
 /** 生成「宗藩异动」折：给玩家一季处置窗口，正文只给定性，不露阈值/概率/ID。 */
 export function buildCoupWarningMemorial(state: GameState): { memorial: Memorial; notice: string } | null {
   if (!shouldRaiseCoupWarning(state)) return null;
@@ -161,7 +178,7 @@ export function buildCoupWarningMemorial(state: GameState): { memorial: Memorial
     { id: 'coup_appease', label: '优礼慰抚，赐第留京，释其怨望', style: 'primary', hint: '厚恩释怨，暂解干戈；然宗室尾大之患未根除' },
     { id: 'coup_reduce', label: '裁抑藩礼，削其仪卫与食邑', style: 'danger', hint: '强硬削藩，怨望更深，或逼其铤而走险' },
     { id: 'coup_guard', label: '整饬禁军，以血亲宿卫宫禁', style: 'primary', hint: '巩固护驾屏障，压低生变之机；需有可用宗室血亲' },
-    { id: 'coup_ignore', label: '姑置之，徐徐图之', style: 'secondary', hint: '暂不处置，来季仍可能再生事端' },
+    { id: 'coup_ignore', label: '姑置之，徐徐图之', style: 'secondary', hint: '暂不处置，宽限数季后仍可能再生事端' },
   ];
   const memorial: Memorial = {
     id: `royal_coup_warning_${state.turn}_${royal.id}`,
@@ -204,7 +221,19 @@ export function applyCoupWarningDecision(
   if (choiceId === 'coup_appease') {
     royal.resentment = clamp((royal.resentment ?? 0) - 45, 0, 100);
     state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 3, 0, 100);
-    return `优礼${royal.name}，赐第留京、厚加慰抚，怨望稍解，宫中图谋暂息。`;
+    // v2.6：只降怨望数值而不改潜邸标签时，findResentfulRoyal 仍会因 resentful 标签继续选中该宗室。
+    // 走潜邸白名单唯一写入口强制转为安邸守礼，并按满滞回计数，避免下一季被候选标签重新抬回。
+    if (royal.princelyHouse?.pattern === 'resentful') {
+      notePrincelyHouse(state, royal.id, 'quiet', true);
+      // 旧档或非「皇子」宗室不走潜邸白名单入口，直接清正式标签与候选，避免继续入怨望候选。
+      if (royal.princelyHouse?.pattern === 'resentful') {
+        royal.princelyHouse.pattern = 'quiet';
+        royal.princelyHouse.candidate = 'quiet';
+        royal.princelyHouse.streak = PRINCELY_HOUSE_STREAK_REQUIRED;
+        royal.princelyHouse.sinceTurn = state.turn;
+      }
+    }
+    return `优礼${royal.name}，赐第留京、厚加慰抚，怨望稍解，潜邸敛迹，宫中图谋暂息。`;
   }
   if (choiceId === 'coup_reduce') {
     royal.resentment = clamp((royal.resentment ?? 0) + 15, 0, 100);
@@ -220,6 +249,7 @@ export function applyCoupWarningDecision(
       : '然未得血亲宿卫，护驾仍薄，隐患未除。';
     return `整饬禁军，${result.note}${followup}`;
   }
-  // coup_ignore：姑置之——保留 royalCoupAlert，来季条件仍在即可触发宫变。
-  return `姑置${royal.name}异动于不问，宫中图谋未息，来季仍须留意。`;
+  // coup_ignore：姑置之——保留隐患但重记预警回合并进入宽限，避免每季重掷宫变骰。
+  state.royalCoupAlert = { turn: state.turn, royalId: royal.id, ignoredTurn: state.turn };
+  return `姑置${royal.name}异动于不问，宫中图谋未息，宽限数季后仍须留意。`;
 }

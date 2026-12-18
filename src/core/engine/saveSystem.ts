@@ -4,6 +4,7 @@ import { migrateDeficitLedger, migrateEconomyScale } from './economyScale';
 import { migratePopulationScale } from './populationScaleMigration';
 import { migrateTransportOffices } from './transportMigration';
 import { migrateCensorOffices } from './censorMigration';
+import { migrateDaliOffice } from './daliOfficeMigration';
 import { migrateCountyMarshals } from './countyMarshalMigration';
 import { migratePredecessorElder } from './predecessorElderMigration';
 import { migrateSanshiRestore } from './sanshiRestoreMigration';
@@ -22,6 +23,8 @@ import { migrateCountyMarshalsToOfficials } from './countyMarshalEntity';
 import { migrateOfficeLabels } from './officeLabel';
 import { diffAndLogMigration, snapshotForMigration } from './migrationLog';
 import { ensureImperialGuard } from './imperialGuardSystem';
+import { prepareMinistryAgenda } from './ministryAgendaSystem';
+import { prepareSinongOutlineYear } from './sinongOutlineSystem';
 
 export const CURRENT_SCHEMA_VERSION = 7;
 const MIN_SUPPORTED_SCHEMA_VERSION = 6; // v6 以上可迁移；v7 起经济尺度 ×20
@@ -102,6 +105,8 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
   const migrated = migratePopulationScale(migrateTransportOffices(migrateEconomyScale(obj.state as GameState)));
   // v2.0：补建七道监察御史槽位（须在官员实体迁移前，避免被卷宗清洗覆盖 label）
   migrateCensorOffices(migrated);
+  // v2.6：补建大理寺卿空槽，旧档亦可通过常规荐举补入；只补槽位、不造人、不掷骰。
+  migrateDaliOffice(migrated);
   ensureImperialGuard(migrated);
   migrateCountyMarshals(migrated);
   migratePredecessorElder(migrated);
@@ -124,6 +129,10 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
   migrateCountyMarshalsToOfficials(migrated);
   // 2026-12-09：存量脏 officeLabel（槽位内部 ID）清洗；须在官员实体迁移之后，纯字段值修补不消费 rng。
   migrateOfficeLabels(migrated);
+  // v2.6：旧档补建当岁岁务提案；只读局势与在任主官，已有提案原样保留、不掷骰。
+  prepareMinistryAgenda(migrated);
+  // v2.6：旧档补建当岁司农岁计空槽；已有纲目原样保留、不掷骰。
+  prepareSinongOutlineYear(migrated);
   diffAndLogMigration(migrationBefore, migrated);
   const summary: SaveSummary = buildSaveSummary(migrated);
   return {

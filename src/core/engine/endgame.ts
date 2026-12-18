@@ -21,7 +21,9 @@ const TRIGGER_LABELS: Record<EndingTrigger, string> = {
   rebellion_fall: '民变叛军攻破京师，江山易主（亡国结局）',
   royal_coup: '宗室亲王宫变篡位，逼宫易君（篡位结局）',
   sudden_death: '圣躬骤损，中道崩殂',
-  natural_end: '圣寿七秩，善终归天',
+  // v2.6：善终门槛为 58 岁，旧文案「圣寿七秩」与实际年龄不符，改为不定龄表述；
+  // 具体寿数由下方本纪正文按 emperor.age 动态写出。
+  natural_end: '天年善终，寿终归天',
 };
 
 function clamp(v: number, min: number, max: number): number {

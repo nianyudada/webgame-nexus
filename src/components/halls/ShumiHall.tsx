@@ -315,6 +315,8 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
           onSelectZone={handleSelectZone}
           onInspectOffice={onInspectOffice}
           onOpenMemo={onOpenMemo}
+          onOpenWarCouncil={onOpenWarCouncil}
+          onOpenRecoverCouncil={onOpenRecoverCouncil}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

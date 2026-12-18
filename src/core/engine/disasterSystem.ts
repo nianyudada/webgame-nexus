@@ -257,10 +257,8 @@ export function reportDisasterIntel(state: GameState, rng: SeededRng): void {
     if (!dao.disaster || dao.disasterRelieved) return;
     const reporter = pickDisasterReporter(state, rng);
     const sev = severityOf(dao);
-    // 瞒报持续季数累计：连续两季未被发现触发御史台风闻保底
-    if (dao.disasterConcealed && !dao.disasterVerified) {
-      dao.disasterHiddenTurns = (dao.disasterHiddenTurns ?? 0) + 1;
-    }
+    // v2.6：瞒报季数的累计改由 simulation 的保底循环独立执行；
+    // 本函数在皇城司未设（情报等级 0）时整体早退，累加放这里会让保底折永不触发。
     if (dao.disasterVerified) {
       // 已勘实：据实复核，不再遮掩
       pushDisasterIntel(state, {

@@ -3,12 +3,19 @@ import { AlertTriangle, Coins, Search, Wheat } from 'lucide-react';
 import { getQualitativeResentment } from '../../core/data/staticData';
 import { newTerritoryGraceLabel } from '../../core/engine/newTerritorySystem';
 import { FinanceActionType, RecruitOptions } from '../../core/engine/simulation';
-import { DaoId, GameState } from '../../core/types/game';
+import { DaoId, GameState, SinongOutlineId } from '../../core/types/game';
 import {
   financeCost, formatGrain, formatSilver, isTreasuryDeficit,
   silverByGrainAvailable, treasuryDeficitAmount,
 } from '../../core/engine/economyScale';
 import { projectPlan, sinongQingLabel } from '../../core/engine/sinongSystem';
+import {
+  SINONG_OUTLINE_OPTIONS,
+  currentSinongOutline,
+  sinongOutlineBrief,
+  sinongOutlinePhase,
+  sinongOutlineReliefAdjustment,
+} from '../../core/engine/sinongOutlineSystem';
 import { reliefCostFor, severityOf } from '../../core/engine/disasterSystem';
 import { turnActionUsed } from '../../core/engine/turnScope';
 import { nationalPolicyBriefLine } from '../../core/engine/nationalPolicy';
@@ -27,6 +34,8 @@ interface DasinongHallProps {
   onDisasterInquiry?: (daoId: DaoId, method: 'yushi' | 'zhongshi') => void;
   /** 2026-12-03：主动奏请转运（生成转运折交紫宸殿朱批） */
   onRequestTransport?: (daoId: DaoId) => void;
+  /** v2.6：订立/补立司农寺岁计纲目 */
+  onSetSinongOutline?: (mainId: SinongOutlineId, supportId: SinongOutlineId) => void;
 }
 
 /** 民心五档：数值不外显，仅示档位文字与注解 */
@@ -46,8 +55,11 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
   onInspectOffice,
   onDisasterInquiry,
   onRequestTransport,
+  onSetSinongOutline,
 }) => {
   const [selectedDaoId, setSelectedDaoId] = useState<DaoId>('qinglan');
+  const [mainOutlineId, setMainOutlineId] = useState<SinongOutlineId>('grain_reserve');
+  const [supportOutlineId, setSupportOutlineId] = useState<SinongOutlineId>('land_register');
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
   const [zhongshiPreview, setZhongshiPreview] = useState<
     { kind: 'disaster'; daoId: DaoId } | { kind: 'county'; countyId: string; countyName: string } | null
@@ -55,13 +67,27 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
   useEscapeClose(() => setZhongshiPreview(null), Boolean(zhongshiPreview));
 
   const selectedDao = state.daos[selectedDaoId];
-  const selectedReliefCost = reliefCostFor(severityOf(selectedDao));
+  const outlineRelief = sinongOutlineReliefAdjustment(state);
+  const baseReliefCost = reliefCostFor(severityOf(selectedDao));
+  const adjustedReliefSilver = Math.max(1, Math.round(baseReliefCost.silver * outlineRelief.costMultiplier));
+  const adjustedReliefGrain = Math.max(1, Math.round(baseReliefCost.grain * outlineRelief.costMultiplier));
   const daoCounties = Object.values(state.counties).filter((c) => c.daoId === selectedDaoId);
   const filteredCounties = onlyAbnormal
     ? daoCounties.filter((c) => !c.isFrontierFort && (c.vacantSeasons > 0 || c.morale < 45 || c.refugees > 200))
     : daoCounties;
 
   const sinongTier = sinongQingLabel(state);
+  const outlinePhase = sinongOutlinePhase(state);
+  const outlineCurrent = currentSinongOutline(state);
+  const outlineHistory = state.sinongOutline?.history ?? [];
+  const outlineMainOption = SINONG_OUTLINE_OPTIONS.find((o) => o.id === mainOutlineId) ?? SINONG_OUTLINE_OPTIONS[0];
+  const outlineSupportOption = SINONG_OUTLINE_OPTIONS.find((o) => o.id === supportOutlineId) ?? SINONG_OUTLINE_OPTIONS[1];
+  const canSetOutline = Boolean(
+    onSetSinongOutline &&
+      (outlinePhase === 'open' || outlinePhase === 'supplement') &&
+      !outlineCurrent?.main &&
+      mainOutlineId !== supportOutlineId,
+  );
   const policyBrief = nationalPolicyBriefLine(state);
   const hubuClerk = state.centralOffices.hubu?.holderId ? state.officials[state.centralOffices.hubu.holderId] : undefined;
   const clerkBrief = clerkReliabilityLine(state, hubuClerk);
@@ -119,6 +145,101 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
             layout="card"
             onInspectOffice={onInspectOffice}
           />
+        </div>
+      </HallSection>
+
+      {/* v2.6：司农寺岁计纲目——一年一主一协，春夏可立，冬终课报 */}
+      <HallSection
+        zone="action"
+        title="本寺岁计纲目"
+        subtitle="春正订立、夏月补立；一主纲一协纲，全年清丈水利赈济转运青苗依此导向，冬终按实绩课报"
+      >
+        <div className="space-y-3">
+          <div className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
+            {sinongOutlineBrief(state)}
+            {outlineCurrent?.status === 'supplemented' && '（夏月补立，岁终课报从粗就起评。）'}
+            {outlineCurrent?.status === 'skipped' && '今岁未立纲，钱粮诸务只照常例而行。'}
+          </div>
+
+          {outlineCurrent?.main ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="action-card">
+                <div className="text-[11px] text-[var(--color-ink-muted)]">主纲</div>
+                <div className="font-serif text-base text-[var(--color-ink)] mt-0.5">{outlineCurrent.main.name}</div>
+                <div className="text-xs text-[var(--color-ink-soft)] mt-1 leading-relaxed">{outlineCurrent.main.note}</div>
+              </div>
+              <div className="action-card">
+                <div className="text-[11px] text-[var(--color-ink-muted)]">协纲</div>
+                <div className="font-serif text-base text-[var(--color-ink)] mt-0.5">{outlineCurrent.support?.name ?? '未立'}</div>
+                <div className="text-xs text-[var(--color-ink-soft)] mt-1 leading-relaxed">{outlineCurrent.support?.note ?? '今岁只立主纲，协纲暂缺。'}</div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="action-card space-y-2">
+                <label className="block text-xs font-semibold text-[var(--color-ink)]">主纲</label>
+                <select
+                  value={mainOutlineId}
+                  onChange={(e) => setMainOutlineId(e.target.value as SinongOutlineId)}
+                  className="w-full border border-[rgba(31,28,24,0.18)] bg-[var(--color-paper-bright)] text-xs text-[var(--color-ink)] px-2 py-1.5"
+                >
+                  {SINONG_OUTLINE_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </select>
+                <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">{outlineMainOption.summary}</div>
+                <div className="text-[11px] text-[var(--color-ochre)] leading-relaxed">{outlineMainOption.caution}</div>
+              </div>
+              <div className="action-card space-y-2">
+                <label className="block text-xs font-semibold text-[var(--color-ink)]">协纲</label>
+                <select
+                  value={supportOutlineId}
+                  onChange={(e) => setSupportOutlineId(e.target.value as SinongOutlineId)}
+                  className="w-full border border-[rgba(31,28,24,0.18)] bg-[var(--color-paper-bright)] text-xs text-[var(--color-ink)] px-2 py-1.5"
+                >
+                  {SINONG_OUTLINE_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </select>
+                <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">{outlineSupportOption.summary}</div>
+                <div className="text-[11px] text-[var(--color-ochre)] leading-relaxed">{outlineSupportOption.caution}</div>
+              </div>
+              <div className="md:col-span-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!canSetOutline}
+                  onClick={() => onSetSinongOutline?.(mainOutlineId, supportOutlineId)}
+                  className="btn-base btn-primary btn-sm"
+                >
+                  {outlinePhase === 'supplement' ? '补立岁计' : outlinePhase === 'open' ? '订立岁计' : '岁计已过立期'}
+                </button>
+                {mainOutlineId === supportOutlineId && (
+                  <span className="text-[11px] text-[var(--color-cinnabar)]">主纲与协纲不可相同。</span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {!!outlineCurrent?.reports?.length && (
+            <div className="border border-[rgba(31,28,24,0.12)] bg-[var(--color-paper)] px-3.5 py-2.5">
+              <div className="text-xs font-semibold text-[var(--color-ink)] mb-1.5">今岁岁计课报</div>
+              <div className="space-y-1">
+                {outlineCurrent.reports.map((r) => (
+                  <div key={`${r.role}-${r.name}`} className="text-[11px] text-[var(--color-ink-soft)]">
+                    <span className="font-medium text-[var(--color-ink)]">{r.role === 'main' ? '主纲' : '协纲'} · {r.name}</span>
+                    <span className={`ml-2 ${r.grade === '有成' ? 'text-[var(--color-jade)]' : r.grade === '粗就' ? 'text-[var(--color-ochre)]' : 'text-[var(--color-cinnabar)]'}`}>{r.grade}</span>
+                    <span className="ml-2">{r.note}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {outlineHistory.length > 0 && (
+            <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+              历年岁计：{outlineHistory.slice(0, 4).map((h) => `${h.year} 年 ${h.summary ?? '未成课报'}`).join('；')}
+            </div>
+          )}
         </div>
       </HallSection>
 
@@ -189,7 +310,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
               }
               footer={
                 <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
-                  国难权宜：银不足时，脚价与赈济可以常平仓粮折付（3 石 = 1 两）。本季尚可折银 {formatSilver(silverByGrainAvailable(state))}，已折粮 {formatGrain(state.grainUsedForSilver ?? 0)}。
+                  国难权宜：银不足时，脚价与赈济可以常平仓粮折付（3 石 = 1 两）。本季尚可折银 {formatSilver(silverByGrainAvailable(state))}，已折粮 {formatGrain(state.grainUsedForSilver ?? 0)}。折粮抵银系银根告罄时的权宜折算，与下方常平籴粜市价不同，聊备缓急而已。
                 </div>
               }
             />
@@ -509,7 +630,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                     className="btn-base btn-primary btn-sm"
                   >
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    开仓赈济{selectedDao.disaster}（{selectedReliefCost.silver.toLocaleString()}两·{Math.round(selectedReliefCost.grain / 10000)}万石）
+                    开仓赈济{selectedDao.disaster}（{adjustedReliefSilver.toLocaleString()}两·{Math.round(adjustedReliefGrain / 10000)}万石{outlineRelief.note ? ' · 岁计减费' : ''}）
                   </button>
                 </div>
               ) : (

@@ -112,7 +112,12 @@ import { HomeScreen } from './components/halls/HomeScreen';
 import { ZongmiaoHall } from './components/halls/ZongmiaoHall';
 import { ChengwenHall } from './components/halls/ChengwenHall';
 import { HuangchengsiHall } from './components/halls/HuangchengsiHall';
-import { issueMinistryOrderAction } from './core/engine/ministrySystem';
+import {
+  assignMinistryEnvoyAction,
+  confirmMinistryAgendaAction,
+  overseeMinistryAgendaAction,
+} from './core/engine/ministryAgendaSystem';
+import { setSinongOutlineAction } from './core/engine/sinongOutlineSystem';
 import {
   countMemos,
   deleteMemoEntry,
@@ -956,12 +961,28 @@ export default function App() {
             onInspectPersonage={(pid) => pushDossier('personage', pid)}
             onInspectCounty={(cid) => pushDossier('county', cid)}
             onInspectEmperor={() => pushDossier('emperor', 'emperor')}
-            onIssueMinistryOrder={(mid) =>
+            onConfirmMinistryAgenda={(picked) =>
               applyTransition(
                 state,
-                issueMinistryOrderAction(state, mid),
-                { kind: 'royal', actionKey: 'ministry_order' },
+                confirmMinistryAgendaAction(state, picked),
+                { kind: 'royal', actionKey: 'ministry_agenda_confirm' },
                 'drum'
+              )
+            }
+            onAssignMinistryEnvoy={(mid, officialId) =>
+              applyTransition(
+                state,
+                assignMinistryEnvoyAction(state, mid, officialId),
+                { kind: 'royal', actionKey: officialId ? 'ministry_envoy_assign' : 'ministry_envoy_clear' },
+                'drum'
+              )
+            }
+            onOverseeMinistryAgenda={(mid) =>
+              applyTransition(
+                state,
+                overseeMinistryAgendaAction(state, mid),
+                { kind: 'royal', actionKey: 'ministry_agenda_oversee' },
+                'wood'
               )
             }
             onRemitTax={(taxId) =>
@@ -1318,6 +1339,14 @@ export default function App() {
         {state.activeHall === 'dasinong' && (
           <DasinongHall
             state={state}
+            onSetSinongOutline={(mainId, supportId) =>
+              applyTransition(
+                state,
+                setSinongOutlineAction(state, mainId, supportId),
+                { kind: 'finance', actionKey: 'sinong_outline_set' },
+                'brush'
+              )
+            }
             onDisasterInquiry={(daoId, method) =>
               applyTransition(
                 state,
@@ -1495,7 +1524,12 @@ export default function App() {
         <TodoPanel
           state={state}
           onClose={() => setShowTodos(false)}
-          onGoHall={navigateToHall}
+          onGoHall={(hall, subView) => {
+            if (hall === 'xuanzheng' && subView) {
+              focusXuanzhengView(subView as NonNullable<XuanzhengFocusView>);
+            }
+            navigateToHall(hall);
+          }}
         />
       )}
 

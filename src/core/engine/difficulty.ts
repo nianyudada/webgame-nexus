@@ -12,9 +12,9 @@ export interface DifficultyConfig {
   refugeeGrowth: number;       // 负面流民增长倍率（赈济/良吏消化不放大）
   refugeeDoom: number;         // 触发叛乱压力累积的流民门槛
   moraleDoom: number;          // 触发叛乱压力累积的民心门槛
-  pressureDoom: number;        // 倾国之危的边患压力门槛（须>满阶回落值78，保留喘息窗口）
-  doomTurnsRequired: number;   // 倾国之危须连续满足的季数
   rebellionDoom: number;       // 叛乱亡国压力门槛
+  // v2.6：已移除 pressureDoom / doomTurnsRequired —— 异族亡国改为京兆府失守 + 围城倒计时唯一通道，
+  // 这两个字段曾只有定义与赋值、全项目无消费点；难度差异改由开局储积/威胁阶/灾异/流民/叛乱门槛体现。
 }
 
 export const DIFFICULTY_CONFIG: Record<GameDifficulty, DifficultyConfig> = {
@@ -28,8 +28,6 @@ export const DIFFICULTY_CONFIG: Record<GameDifficulty, DifficultyConfig> = {
     refugeeGrowth: 1,
     refugeeDoom: 30000,
     moraleDoom: 45,
-    pressureDoom: 98,
-    doomTurnsRequired: 6,
     rebellionDoom: 98,
   },
   hard: {
@@ -42,8 +40,6 @@ export const DIFFICULTY_CONFIG: Record<GameDifficulty, DifficultyConfig> = {
     refugeeGrowth: 1.25,
     refugeeDoom: 24000,
     moraleDoom: 50,
-    pressureDoom: 85,
-    doomTurnsRequired: 4,
     rebellionDoom: 90,
   },
 };

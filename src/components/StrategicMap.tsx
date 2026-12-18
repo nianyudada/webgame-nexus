@@ -15,7 +15,6 @@ import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeMorale, getQ
 import { displayStationedTroops } from '../core/data/prefectureTroops';
 import {
   MapPt,
-  ZONE_COORDS,
   fractureEdge,
   fractureCartographicEdge,
   fractureClosedLoop,
@@ -2136,12 +2135,9 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         setInternalSelectionKind('zone');
       }
       onSelectZone(z);
-      // 嵌入式舆图保持原下钻行为；全屏浮层战守视图不强行拉近，便于完整察看接壤动态箭头
-      if (!overlayMode && viewMode === 'war' && ZONE_COORDS[z.id]) {
-        setFocus({ kind: 'zone', zoneId: z.id });
-      }
+      // v2.6：异族据点只选中、不缩放——域外据点无详情可下钻，放大反遮挡接壤进攻箭头
     },
-    [overlayMode, onSelectZone, viewMode]
+    [overlayMode, onSelectZone]
   );
 
   const handleSelectTacticalNode = useCallback(
