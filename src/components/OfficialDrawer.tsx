@@ -661,7 +661,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
 
               {candidates.length === 0 ? (
                 <div className="p-6 text-center text-sm text-[var(--color-ink-muted)] border border-[rgba(31,28,24,0.12)]">
-                  当前候选池无合制人选（可赴崇文殿开恩科，或待下轮科举/荫补/起复）。
+                  此刻无合此职的候补（文职可赴崇文殿查看翰林院官员池，或待下轮科举/荫补/起复；武职见枢密院武英院候补名录）。
                 </div>
               ) : (
                 <div className="space-y-2.5">

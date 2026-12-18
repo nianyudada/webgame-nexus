@@ -4,7 +4,7 @@ import { GraduationCap, Scroll, Library, ScrollText, Crown, BookOpen, Landmark, 
 import { FACTION_META, getQualitativeLoyalty, getQualitativeStat } from '../../core/data/staticData';
 import { getSanshiPortrait, getOfficePortrait, getOfficialDossierPortrait } from '../../core/data/portraits';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
-import { GameState, MinisterShiyiEntry } from '../../core/types/game';
+import { GameState, MinisterShiyiEntry, Official } from '../../core/types/game';
 import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
 import { turnActionUsed } from '../../core/engine/turnScope';
 import { DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices } from '../../core/engine/daizhiSystem';
@@ -15,7 +15,7 @@ import { HallSection } from '../HallSection';
 import {
   cultureProjectPlan, getRitualPolicy, scholarMoodLabel, wenhuaOfficeLabel,
 } from '../../core/engine/cultureSystem';
-import { teachingRequiredFor, originDetailLabel } from '../../core/engine/officialOrigin';
+import { teachingRequiredFor, originDetailLabel, officialOrigin, clerkTrackOf, OfficialOrigin } from '../../core/engine/officialOrigin';
 
 interface WenhuaHallProps {
   state: GameState;
@@ -38,7 +38,7 @@ interface WenhuaHallProps {
   onSubViewChange?: (view: string) => void;
 }
 
-type WenhuaSubView = 'rites' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'daizhi';
+type WenhuaSubView = 'rites' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'daizhi' | 'hanlin';
 
 /** 单条谥号档案卡片（辅臣录/佞臣录共用） */
 const ArchiveCard: React.FC<{ entry: MinisterShiyiEntry; shame?: boolean }> = ({ entry, shame }) => {
@@ -256,7 +256,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                     {waiting.length > 0 && (
                       <div className="pt-3 border-t border-[rgba(31,28,24,0.12)]">
                         <div className="text-xs font-medium text-[var(--color-ink)] mb-2">
-                          翰林院庶吉士待诏（{waiting.length}人 · 二甲教习一次、三甲两次，散馆后方入候选池）
+                          翰林院庶吉士待诏（{waiting.length}人 · 二甲教习一次、三甲两次，散馆后方入翰林院官员池）
                         </div>
                         <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
                           {waiting.map((t) => {
@@ -270,8 +270,6 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                                 layout="row"
                                 compact
                                 tone="paper"
-                                portraitSrc={getOfficePortrait('hanlin_xueshi')}
-                                portraitAlt={t.name}
                                 name={t.name}
                                 role={tier === '一甲' ? '翰林院翰林' : '翰林院庶吉士'}
                                 meta={`${tier ? `${tier}·第${t.kejuRank}名 · ` : ''}${off ? originDetailLabel(off) : t.source} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
@@ -372,7 +370,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                             ))}
                           </div>
                           <div className="text-[10px] text-[var(--color-ink-muted)] mt-1.5 leading-relaxed">
-                            文职恩荫出身极难升至三省长官（须更多高级履历，否则加“权”字）；武职一路不受此限。
+                            文职恩荫出身止于道级文主官，不得径升中央；连两考列上上者，由吏部另奏特旨拔擢。武职恩荫出身止于府州军武职，立有战功者可特旨升道级；不合常格暂署者加“权”字。
                           </div>
                         </div>
                       )}
@@ -422,6 +420,96 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
               </div>
             </div>
           </div>
+        );
+      })()}
+
+      {/* ===== 翰林院官员池：在册文职候补总名册（待诏散馆后入此，姓名可点卷宗） ===== */}
+      {subView === 'hanlin' && (() => {
+        const poolById = new Map((state.talentPool ?? []).map((t) => [t.id, t]));
+        const isYinMilitary = (o: Official) => o.faction === 'xungui' || (o.military ?? 0) >= 55;
+        const originOf = (o: Official): OfficialOrigin | null => {
+          const origin = officialOrigin(o);
+          if (origin === '翰林' || origin === '庶吉士') return origin;
+          if (origin === '荫补') return isYinMilitary(o) ? null : '荫补';
+          if (origin === '吏员') return clerkTrackOf(o) === '文' ? '吏员' : null;
+          return null;
+        };
+        const groups: { key: OfficialOrigin; label: string; note: string }[] = [
+          { key: '翰林', label: '翰林院翰林', note: '一甲出身 · 免教习 · 散馆后候缺' },
+          { key: '庶吉士', label: '翰林院庶吉士', note: '二三甲出身 · 教习满散馆后候缺' },
+          { key: '荫补', label: '荫补文官', note: '正途之外特例 · 武荫补另见武英院候补名录' },
+          { key: '吏员', label: '县署文吏', note: '权署知县 · 考课合格后就地转正' },
+        ];
+        const ranked = Object.values(state.officials)
+          .filter((o) => o.status === 'reserve' && !o.hanlinWaiting)
+          .map((o) => ({ off: o, origin: originOf(o) }))
+          .filter((x): x is { off: Official; origin: OfficialOrigin } => x.origin !== null);
+
+        return (
+          <HallSection
+            zone="display"
+            title="翰林院官员池 · 在册文职候补"
+            subtitle="未授实官的文职候补总名册；待诏庶吉士教习散馆后入此，姓名可点开卷宗"
+            right={<span className="text-xs text-[var(--color-ink-soft)]">在册 {ranked.length} 人</span>}
+          >
+            {ranked.length === 0 ? (
+              <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
+                目前无在册文职候补。科举放榜、恩荫入仕或贬谪起复后，候选人员将列入此册。
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {groups.map((g) => {
+                  const members = ranked
+                    .filter((x) => x.origin === g.key)
+                    .sort((a, b) =>
+                      (poolById.get(a.off.id)?.kejuRank ?? 999) - (poolById.get(b.off.id)?.kejuRank ?? 999)
+                      || (poolById.get(a.off.id)?.entryYear ?? 0) - (poolById.get(b.off.id)?.entryYear ?? 0)
+                      || a.off.name.localeCompare(b.off.name)
+                    );
+                  if (members.length === 0) return null;
+                  return (
+                    <div key={g.key}>
+                      <div className="text-xs font-semibold text-[var(--color-ink)] mb-1.5">
+                        {g.label}（{members.length}人）
+                        <span className="ml-2 font-normal text-[10px] text-[var(--color-ink-muted)]">{g.note}</span>
+                      </div>
+                      <div className="space-y-2">
+                        {members.map(({ off }) => {
+                          const entry = poolById.get(off.id);
+                          const tier = off.kejuTier ?? entry?.kejuTier;
+                          const meta = [
+                            tier && entry?.kejuRank ? `${tier}·第${entry.kejuRank}名` : null,
+                            originDetailLabel(off),
+                            FACTION_META[off.faction].name,
+                            entry?.entryYear ? `${entry.entryYear}年入仕` : null,
+                          ].filter(Boolean).join(' · ');
+                          return (
+                            <PersonCard
+                              key={off.id}
+                              layout="row"
+                              compact
+                              tone="paper"
+                              name={
+                                <PersonNameLink
+                                  state={state}
+                                  name={off.name}
+                                  preferredId={off.id}
+                                  kind="official"
+                                  inspectors={inspectors}
+                                />
+                              }
+                              role={g.label}
+                              meta={meta}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </HallSection>
         );
       })()}
 

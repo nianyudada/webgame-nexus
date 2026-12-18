@@ -36,6 +36,19 @@ import { displayOfficialLabel } from './officeLabel';
 import { findAppraisalVacancy } from './appraisalPlacement';
 
 /**
+ * v2.6 第16批：三载考课的在任季数门槛——本任未满一年（4 季）者不考。
+ * 避免考课前一季才上任的官员背前任辖区存量锅（治安/积欠/流民等），使高才被误贬。
+ * 未达门槛者本届不评分、不写回考等、不入任何决策折，其记名待擢与连考计数原样保留，
+ * 留待下一届满一年再评；轮转/秩满另按 tenureSeasons 自判，不受本门槛影响。
+ */
+export const APPRAISAL_MIN_TENURE_SEASONS = 4;
+
+/** 该官本届是否达到考课任期门槛；旧档 tenureSeasons 缺省按 0（视作新任，不考）。 */
+export function isAppraisalTenureEligible(off: Pick<Official, 'tenureSeasons'>): boolean {
+  return (off.tenureSeasons ?? 0) >= APPRAISAL_MIN_TENURE_SEASONS;
+}
+
+/**
  * 考等对铨选评分的加减分：优等加分、下等减分，未考课者中性。
  * v2.3.3：考优无阙留任者的 appraisalPending 与本届考等同权取高档，
  * 使「三年考课记名→日后有阙优先」在荐举折、廷推、候补排序中一致生效。
@@ -356,7 +369,12 @@ export interface AnnualAppraisal {
 
 /** 全员三载考绩：写回每个在任官的 lastAppraisal，并按决策动作分组 */
 export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
-  const active = Object.values(state.officials).filter((o) => o.status === 'active' && o.officeId);
+  // v2.6 第16批：本任未满一年（<4 季）者不参与本届考课。
+  // 新官接手的是前任治理的存量辖区，用当期快照评分等于替前任背锅；此处整体排除，
+  // 不评分、不写回 lastAppraisal、不入 entries/allGrades，连考与记名计数亦不动。
+  const active = Object.values(state.officials).filter(
+    (o) => o.status === 'active' && o.officeId && isAppraisalTenureEligible(o)
+  );
   const allGrades: AnnualAppraisal['allGrades'] = [];
   const detailed = state.detailAppraisalReview === true;
   // 先算分再按分数降序预留空阙：同一届内不让两人同时预判同一个阙。
@@ -464,7 +482,7 @@ function entryEvidenceText(e: AppraisalEntry): string {
 /** 奏报正文：逐人列述考等与实绩依据，文武分轨各核其职 */
 export function appraisalReportBody(result: AnnualAppraisal): string {
   const lines: string[] = [];
-  lines.push(`三载考绩已毕，在任诸臣${result.allGrades.length}员一体评定。文臣核赋税完欠、盗贼多寡、狱讼平冤、户口流亡与赈济；武臣另核城防、军心、盗贼与边患，各从其职，不相混淆。`);
+  lines.push(`三载考绩已毕，任职满一年之在任诸臣${result.allGrades.length}员一体评定（新授未及一年者不考，留俟下届，以免骤以旧辖区之积弊课其新官）。文臣核赋税完欠、盗贼多寡、狱讼平冤、户口流亡与赈济；武臣另核城防、军心、盗贼与边患，各从其职，不相混淆。`);
   if (result.promoted.length) {
     lines.push('');
     lines.push('【上上·应擢】');
@@ -497,7 +515,7 @@ function guanfengNoteLines(notes: AppraisalEntry[]): string[] {
 /** v2.2 优叙折正文：只列有阙可迁者，无缺高分者后台静默加俸不占折 */
 export function meritAppraisalBody(state: GameState, result: AnnualAppraisal, silentCount: number): string {
   const lines: string[] = [];
-  lines.push(`三载考绩已毕，在任诸臣${result.allGrades.length}员一体评定。本届优叙${result.merit.length}员，皆朝有实阙可补（含本届下下官照章腾出之阙），故具名上达；其余循职留任者吏部自行记档，不复渎听。`);
+  lines.push(`三载考绩已毕，任职满一年之在任诸臣${result.allGrades.length}员一体评定（新授未及一年者不考，留俟下届）。本届优叙${result.merit.length}员，皆朝有实阙可补（含本届下下官照章腾出之阙），故具名上达；其余循职留任者吏部自行记档，不复渎听。`);
   const ups = result.merit.filter((e) => e.grade === '上上');
   const mids = result.merit.filter((e) => e.grade === '上中');
   // 2026-12-15：拟补/拟调之阙的槽位内部 ID 须经统一显示名口径译中文，避免拼音 ID 泄露。
