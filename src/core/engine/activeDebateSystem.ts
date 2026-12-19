@@ -165,7 +165,7 @@ export function conveneActiveDebate(
     }
   }
 
-  // 廷推补缺 / 驳罢举荐：必须绑定真实空阙或荐举折，生成加权名单后动态改写选项
+  // 廷推补缺 / 驳罢举荐：必须绑定真实空阙或荐举折，生成得荐名单后动态改写选项
   if (ev.id === 'act_01' || ev.id === 'act_02') {
     const kind = ev.id === 'act_01' ? 'vacancy' : 'rejected';
     const valid = getTuituiTargets(state, kind);
@@ -186,9 +186,9 @@ export function conveneActiveDebate(
     debate.choices = tuituiChoices(nomination);
     const scope = nomination.fromGrandCourt ? '大朝会全体列席' : '朝班十四席';
     if (kind === 'vacancy') {
-      debate.proposal = `廷推${nomination.officeLabel}补缺：${scope}各举所知，加权票高者三人候圣择，亦可另择他人。`;
+      debate.proposal = `廷推${nomination.officeLabel}补缺：${scope}各举所知，得荐多者三人候圣择，亦可另择他人。`;
     } else {
-      debate.proposal = `所荐${chosen.recommendedNames || '之人'}不惬圣意，令${scope}别举：票高者三人候择，亦可另择他人。`;
+      debate.proposal = `所荐${chosen.recommendedNames || '之人'}不惬圣意，令${scope}别举：得荐多者三人候圣择，亦可另择他人。`;
     }
     // 名单已在下方独立展示，此处只交代议题与原荐，不再赘述"具列于下"。
     debate.proposalFull = `${ev.briefFull}\n\n本议所系：${nomination.officeLabel}${kind === 'rejected' && chosen.recommendedNames ? `（原荐：${chosen.recommendedNames}）` : ''}。`;

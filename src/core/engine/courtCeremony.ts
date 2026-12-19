@@ -160,6 +160,60 @@ export function annualJusticeStats(state: GameState, year: number) {
 }
 
 /**
+ * v2.7 大朝会补充述职统计（中书/门下 + 刑狱/军备/民生三类分项）。
+ * 全部纯读现有按年档案与当季折类：零主 RNG、零新增存档字段、旧档缺省走定性兜底，
+ * 不报 0 也不造数。只读 history/当年归档，不读跨年已翻新的 current。
+ * - 中书：诏敕拟颁与建言采纳，取当年「政事」编年中涉诏敕/建言者为据；
+ * - 门下：封驳与门下异议，取当年编年涉封驳/涂归者为据，另有径发中旨仅作定性；
+ * - 刑狱 B：立案/查实/论决/覆核/特旨刑（复用 annualJusticeStats，不另立口径）；
+ * - 军备 C：出征胜负、边患升降（annualWarStats）、军报折的战死/斩获/缴获净耗；
+ * - 民生 D：灾异奏报/勘实/赈济（annualDisasterStats）、流民归农、隐田清丈、加征榷课。
+ */
+export function annualBriefingStats(state: GameState, year: number) {
+  const yrArchive = (state.annualArchive ?? []).find((r) => r.year === year);
+  const events = yrArchive?.events ?? [];
+  const countText = (re: RegExp) => events.filter((e) => e.summary && re.test(e.summary)).length;
+  const warReports = (state.memorials ?? []).filter(
+    (m) => m.kind === 'war_report' && m.turn >= (year - 1) * 4 + 1 && m.turn <= year * 4,
+  );
+  const sumWarNumber = (re: RegExp): number => warReports.reduce((sum, m) => {
+    const hit = re.exec(m.body ?? '');
+    return sum + (hit ? Number(hit[1].replace(/,/g, '')) || 0 : 0);
+  }, 0);
+  const cabinet = {
+    edicts: countText(/诏|敕|中旨|制诰/),
+    counsel: countText(/建言|献议|条陈|议政/),
+    remonstrance: countText(/封驳|封还|涂归|门下/),
+    // 只用当年编年文本判断有无径发中旨，不读累计内部计数字段，避免跨年旧事混入本年述职
+    bypassed: countText(/中旨|径发|不经门下/),
+  };
+  const war = {
+    deaths: sumWarNumber(/战死：约([\d,]+)人/),
+    enemyKills: sumWarNumber(/斩获：约([\d,]+)人/),
+    lootSilver: sumWarNumber(/缴获：折银([\d,]+)两/),
+    lootGrain: sumWarNumber(/缴获：折银[\d,]+两、粮([\d,]+)石/),
+    netSilver: sumWarNumber(/净耗：银([\d,]+)两/),
+    netGrain: sumWarNumber(/净耗：银[\d,]+两、粮([\d,]+)石/),
+  };
+  const justice = annualJusticeStats(state, year);
+  const yearDeeds = (state.financeDeeds ?? []).filter((d) => d.year === year);
+  const livelihoods = {
+    disasters: annualDisasterStats(state, year),
+    refugees: yearDeeds.filter((d) => d.action === 'settle_refugees').length,
+    landSurvey: yearDeeds.filter((d) => d.action === 'land_survey' && d.phase === 'done').length,
+    extraLevy: yearDeeds.filter((d) => d.action === 'extra_levy').length,
+    commercialTax: yearDeeds.filter((d) => d.action === 'commercial_tax').length,
+  };
+  // v2.7 散官荣养：按授衔/起复回合归年纯读在册记录，旧档无册兜底为 0
+  const roster = state.honoraryRoster ?? [];
+  const honorary = {
+    promoted: roster.filter((r) => Math.floor((r.promotedTurn - 1) / 4) + 1 === year).length,
+    restored: roster.filter((r) => r.restoredTurn !== undefined && Math.floor((r.restoredTurn - 1) / 4) + 1 === year).length,
+  };
+  return { cabinet, war, justice, livelihoods, honorary };
+}
+
+/**
  * v2.6 年度补充统计：科举、岁务钦定课报、司农岁计、派系消长、天家年报、
  * 钱粮细项与宣召次数。全部从现有按年归档纯读取，零主 RNG、零新增字段、旧档缺省兜底。
  * 口径：只读 history 不读 current（跨年 current 已翻新）；金额嵌在 detail 文本中，只数条数不解析。
@@ -336,6 +390,9 @@ const GRAND_COURT_ACTING: Record<string, { label: string; note: string }> = {
   yushi_zhongcheng: { label: '侍御史（代署）', note: '（御史中丞缺员，臣暂署台事。）' },
   dasinong_qing: { label: '司农寺少卿（代署）', note: '（司农寺卿缺员，臣暂署寺事。）' },
   zongzheng_qing: { label: '宗正寺少卿（代署）', note: '（宗正寺卿缺员，臣暂署寺事。）' },
+  // v2.7：中书侍郎/门下侍郎只用于述职缺员代署文案，与六部侍郎、寺卿少卿同例，不新增实体官槽
+  zhongshuling: { label: '中书侍郎（代署）', note: '（中书令缺员，臣暂署草诏事。）' },
+  shizhong: { label: '门下侍郎（代署）', note: '（侍中缺员，臣暂署封驳事。）' },
 };
 
 /** 六部/尚书令年度述职文案（按职权取真实账目，数据来自 annualLedger 与 state） */
@@ -367,7 +424,25 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     };
   };
 
+  const yearWord = led.year < state.year ? '去岁' : '今岁';
   const reports: GrandCourt['reports'][number][] = [];
+  // v2.7 中书令/侍中述职：只据当年编年与折牍作定性陈述，缺档则用「未见…奏牍」兜底，不报 0、不造数
+  const briefing = annualBriefingStats(state, led.year);
+  const cabinetLine = briefing.cabinet.edicts + briefing.cabinet.counsel > 0
+    ? `${yearWord}中书参议军国、草拟诏敕${briefing.cabinet.edicts + briefing.cabinet.counsel}事，一依圣裁损益。`
+    : `${yearWord}军国少事，未见诏敕建言奏牍，臣谨守草诏之职。`;
+  const zhongshu = offName('zhongshuling');
+  reports.push(report('zhongshuling',
+    cabinetLine + (zhongshu?.faction === 'qingliu' ? '臣掌丝纶，当以正道格君心。' : '臣谨拟诏令，务期明白可行。')
+  ));
+  const menxiaLine = briefing.cabinet.remonstrance > 0
+    ? `${yearWord}门下核议诏敕，封驳涂归${briefing.cabinet.remonstrance}事；凡未允者，缴还中书再议。`
+    : `${yearWord}未见封驳奏牍，诏敕一循成例；臣备员门下，不敢以无过为功。`;
+  const shizhong = offName('shizhong');
+  reports.push(report('shizhong',
+    menxiaLine + (briefing.cabinet.bypassed > 0 ? '其间有径发中旨不经门下者，臣谨记其事而不敢论。' : '') +
+    (shizhong?.faction === 'shijia' ? '臣守门下封驳之权，以存朝廷礼法。' : '臣惟封驳是守，不敢阿从。')
+  ));
   // 去岁钱粮实绩：从按年台账读取真实办理事项，不套空泛虚词
   const yearDeeds = (state.financeDeeds ?? []).filter((d) => d.year === led.year);
   const doneDeeds = (a: string) => yearDeeds.filter((d) => d.action === a && d.phase === 'done');
@@ -393,7 +468,6 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const militaryReserveCount = countMeritReserve(state);
   // 户部并报上年灾情：数据取灾情年度台账，含档位、奏报/瞒报、勘实与赈济
   const disasterStats = annualDisasterStats(state, led.year);
-  const yearWord = led.year < state.year ? '去岁' : '今岁';
   const disasterLine = disasterStats.total === 0
     ? `${yearWord}各道并无灾异奏报。`
     : `${yearWord}各道灾异${disasterStats.total}起（小灾${disasterStats.small}、中灾${disasterStats.medium}、大灾${disasterStats.large}），` +
@@ -406,6 +480,8 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     disasterLine +
     `${yearWord}榷课${instantDeeds('commercial_tax').length}季、据实查抄${instantDeeds('confiscate_corruption').length}案` +
     (extra.finance.extraLevy ? `、加征杂税${extra.finance.extraLevy}次` : '') + '。' +
+    `民生分项：灾异据报${briefing.livelihoods.disasters.known}起、勘实${briefing.livelihoods.disasters.verified}起、` +
+    `已赈${briefing.livelihoods.disasters.relieved}起；榷课${briefing.livelihoods.commercialTax}次、加征${briefing.livelihoods.extraLevy}次。` +
     (hubu ? `（户部由${FACTION_META[hubu.faction].name}掌，${hubu.faction === 'shijia' ? '清丈之议多为所格。' : '催科清丈，不敢稍懈。'}）` : '')
   ));
   const libuPersonnel = offName('libu_personnel');
@@ -419,6 +495,8 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     `（新附州县占${newTerritoryVacancies}处），已行文铨补。` +
     (newTerritories.length ? `新附之州县${newTerritories.length}处，铨官皆从新籍。　` : '') +
     (extra.summons ? `今岁奉旨宣召地方官${extra.summons}员面圣，陆续到京。　` : '') +
+    ((briefing.honorary.promoted || briefing.honorary.restored)
+      ? `${yearWord}优礼荣养大臣${briefing.honorary.promoted}人、有阙起复${briefing.honorary.restored}人，进退皆存恩礼。　` : '') +
     (libuPersonnel?.faction === 'shijia' ? '铨政当重门第德行，臣谨守之。' : '臣唯才是举，不敢以私恩挠铨法。')
   ));
   const bingbu = offName('bingbu');
@@ -453,11 +531,18 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const reserveLine = militaryReserveCount === 0
     ? '武职候补无人在册，边将出缺唯临时奏补。'
     : `在册武职候补${militaryReserveCount}人，积功者候缺有序，足备缓急。`;
+  // v2.7 军备分项：军报折只有带斩获/缴获字段者才列出，旧档无明细不杜撰；0 起战役只报边患升降
+  const warLedger = briefing.war;
+  const spoilsLine = warLedger.enemyKills > 0 || warLedger.lootSilver > 0 || warLedger.lootGrain > 0
+    ? `军报分项：战死约${warLedger.deaths.toLocaleString()}人、斩获约${warLedger.enemyKills.toLocaleString()}人，` +
+      `缴获折银${warLedger.lootSilver.toLocaleString()}两、粮${warLedger.lootGrain.toLocaleString()}石，` +
+      `净耗银${warLedger.netSilver.toLocaleString()}两、粮${warLedger.netGrain.toLocaleString()}石（缴获只补军资，不充赢利）。`
+    : (warLedger.deaths > 0 ? `军报分项：战死约${warLedger.deaths.toLocaleString()}人，逐季军报存档可核。` : '');
   reports.push({
     officeId: warReportLabel,
     name: warReporter?.name ?? '（空缺）',
     officeLabel: shumishiOff ? label('shumishi') : warReporter ? `${label(warReportLabel)}（代署）` : label('shumishi'),
-    text: `${warReporter?.name ?? '某官'}谨对：${warLine}${reserveLine}${warReporter && !shumishiOff ? '（枢密使缺员，臣暂署院事。）' : ''}`,
+    text: `${warReporter?.name ?? '某官'}谨对：${warLine}${spoilsLine}${reserveLine}${warReporter && !shumishiOff ? '（枢密使缺员，臣暂署院事。）' : ''}`,
   });
   const ritual = getRitualPolicy(state);
   const ritualDeeds = yearCulture.filter((d) => d.action === 'ritual_policy');
@@ -483,8 +568,10 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const justiceWord = justiceStats.cases === 0
     ? `${yearWord}各道并无付三法司会审之重案，州县狱牍以速审结。`
     : `${yearWord}付三法司会审${justiceStats.cases}案，其中查实${justiceStats.substantiated}案；岁中论决见编年者${justiceStats.executions}事。`;
+  const justiceBLine = `刑狱分项：立案${justiceStats.cases}、查实${justiceStats.substantiated}、` +
+    `论决${justiceStats.executions}、覆核${justiceStats.reviewCount}${justiceStats.executions > 0 ? '（特旨极刑皆由大理寺覆核）' : ''}。`;
   reports.push(report('xingbu',
-    `${justiceWord}律令持平，民少冤滥。` +
+    `${justiceWord}${justiceBLine}律令持平，民少冤滥。` +
     (xingbu?.faction === 'qingliu' ? '臣愿陛下慎刑恤狱。' : '乱世用重典，臣请严惩奸宄。')
   ));
   // 大理寺卿：三法司复核之司，述职取会审署名与覆核折真实台账（v2.6 新增实缺）
@@ -502,7 +589,8 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     ? `${yearWord}台谏清简，无付会审之纠劾。`
     : `${yearWord}台臣纠劾付三法司会审${justiceStats.cases}案，查实${justiceStats.substantiated}案；巡按诸道，言事不避权贵。`;
   reports.push(report('yushi_zhongcheng',
-    `${yushiWord}风闻奏事，皆得实据而后上。` +
+    `${yushiWord}纠劾分项：立案${justiceStats.cases}、查实${justiceStats.substantiated}、` +
+    `论决${justiceStats.executions}、覆核${justiceStats.reviewCount}。风闻奏事，皆得实据而后上。` +
     (yushi?.faction === 'xungui' || yushi?.faction === 'haoqiang'
       ? '臣持法弹劾，不问贵贱。'
       : '臣愿廓清言路，以肃百僚。')
@@ -529,6 +617,8 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   reports.push(report('dasinong_qing',
     `${yearWord}清丈告成${surveyDone.length}道（${deedSummary(surveyDone)}），编审人丁告成${registrationDone.length}道（${deedSummary(registrationDone)}），` +
     `招抚流民${instantDeeds('settle_refugees').length}道、奉旨开仓赈济${instantDeeds('relieve_disaster').length}道。` +
+    `民生分项：清丈隐田告成${briefing.livelihoods.landSurvey}道、流民归农${briefing.livelihoods.refugees}道、` +
+    `灾异勘实${briefing.livelihoods.disasters.verified}起、已赈${briefing.livelihoods.disasters.relieved}起。` +
     `${outlineLine}${grainDeedLine}常平仓出入按册核发，臣不敢稍逾。` +
     (sinong ? `（寺卿由${FACTION_META[sinong.faction].name}掌，${sinong.faction === 'shijia' || sinong.faction === 'haoqiang' ? '隐田隐丁多所回护，臣谨守成例。' : '稽核钱粮，不敢稍懈。'}）` : '')
   ));

@@ -32,6 +32,8 @@ interface BottomDockProps {
   hallBadges: Partial<Record<HallId, number>>;
   activeDisasterCount: number;
   longVacancies: number;
+  /** 全局待办总数（来自 getPendingCount），用于收起态常驻提示与「有待办不自动隐藏」 */
+  pendingCount?: number;
   advanceDisabled?: boolean;
   onOpenMap: () => void;
   onSelectHall: (hall: HallId) => void;
@@ -53,6 +55,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   hallBadges,
   activeDisasterCount,
   longVacancies,
+  pendingCount = 0,
   advanceDisabled = false,
   onOpenMap,
   onSelectHall,
@@ -73,6 +76,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const mapOpenRef = useRef(mapOpen);
   const lastScrollYRef = useRef<number>(typeof window !== 'undefined' ? window.scrollY : 0);
 
+  // 待办口径：优先用全局待办总数；旧档/未传时退回灾情与久缺的并集，避免重复计数。
+  const pendingTodoCount = Math.max(0, pendingCount);
+  const pendingNoticeCount =
+    pendingTodoCount > 0 ? pendingTodoCount : activeDisasterCount + longVacancies;
+  const hasPendingNotice = pendingNoticeCount > 0;
+
   useEscapeClose(() => setExpanded(false), expanded);
 
   const clearHideTimer = useCallback(() => {
@@ -85,6 +94,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const scheduleHide = useCallback(() => {
     clearHideTimer();
     if (
+      hasPendingNotice ||
       isHoveringRef.current ||
       isFocusWithinRef.current ||
       inBottomZoneRef.current ||
@@ -95,6 +105,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     hideTimerRef.current = window.setTimeout(() => {
       hideTimerRef.current = null;
       if (
+        !hasPendingNotice &&
         !isHoveringRef.current &&
         !isFocusWithinRef.current &&
         !inBottomZoneRef.current &&
@@ -104,7 +115,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         setDockHidden(true);
       }
     }, DOCK_AUTO_HIDE_MS);
-  }, [clearHideTimer]);
+  }, [clearHideTimer, hasPendingNotice]);
 
   const revealDock = useCallback(
     (autoSchedule = true) => {
@@ -251,11 +262,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       ? 'text-[var(--color-ink)]'
       : 'text-[var(--color-jade)]';
 
-  const hasPendingNotice =
-    Object.values(hallBadges).some((count) => (count ?? 0) > 0) ||
-    activeDisasterCount > 0 ||
-    longVacancies > 0;
-
   return (
     <>
       {/* 底部居中高度触发檐：底栏隐藏时保留于视口底缘，移入或点击即浮出 */}
@@ -277,20 +283,45 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           }}
           onBlur={() => scheduleHide()}
           onClick={() => revealDock(true)}
-          aria-label={hasPendingNotice ? '展开底部导航与政况栏（尚有待处理事项）' : '展开底部舆图、殿阁导航与政况栏'}
-          title={hasPendingNotice ? '殿内尚有待处理事项，移入底缘或点击展开底栏' : '移入底缘或点击展开底栏'}
-          className={`dock-trigger-handle ${dockHidden ? 'pointer-events-auto' : 'pointer-events-none'}`}
+          aria-label={
+            hasPendingNotice
+              ? `展开底部导航与政况栏（${pendingNoticeCount} 项待办）`
+              : '展开底部舆图、殿阁导航与政况栏'
+          }
+          title={
+            hasPendingNotice
+              ? `${pendingNoticeCount} 项待办待处理，点击展开底栏`
+              : '移入底缘或点击展开底栏'
+          }
+          className={`dock-trigger-handle ${dockHidden ? 'pointer-events-auto' : 'pointer-events-none'} ${
+            dockHidden && hasPendingNotice ? 'dock-trigger-pending' : ''
+          }`}
           tabIndex={dockHidden ? 0 : -1}
         >
-          <ChevronUp className="w-3.5 h-3.5 text-[var(--color-cinnabar)] shrink-0" />
-          <span className="font-serif text-[11px] font-semibold tracking-wider leading-none">
-            殿阁 · 政况
-          </span>
-          {hasPendingNotice && (
-            <span
-              aria-hidden="true"
-              className="w-2 h-2 rounded-full bg-[var(--color-cinnabar)] shrink-0"
-            />
+          {dockHidden && hasPendingNotice ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full bg-[var(--color-cinnabar)] shrink-0"
+              />
+              <span className="font-serif text-[11px] font-semibold tracking-wider leading-none text-[var(--color-cinnabar)]">
+                {pendingNoticeCount} 项待办
+              </span>
+              <ChevronUp className="w-3 h-3 text-[var(--color-cinnabar)] shrink-0" />
+            </>
+          ) : (
+            <>
+              <ChevronUp className="w-3.5 h-3.5 text-[var(--color-cinnabar)] shrink-0" />
+              <span className="font-serif text-[11px] font-semibold tracking-wider leading-none">
+                殿阁 · 政况
+              </span>
+              {hasPendingNotice && (
+                <span
+                  aria-hidden="true"
+                  className="w-2 h-2 rounded-full bg-[var(--color-cinnabar)] shrink-0"
+                />
+              )}
+            </>
           )}
         </motion.button>
       </div>

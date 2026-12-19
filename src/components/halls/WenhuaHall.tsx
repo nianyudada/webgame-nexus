@@ -8,6 +8,7 @@ import { GameState, MinisterShiyiEntry, Official } from '../../core/types/game';
 import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
 import { turnActionUsed } from '../../core/engine/turnScope';
 import { DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices } from '../../core/engine/daizhiSystem';
+import { honoraryRosterActive, honoraryRestoreVacancies } from '../../core/engine/honoraryRankSystem';
 import { sinecureAvailability } from '../../core/engine/sinecureSystem';
 import { ECONOMY_SCALE } from '../../core/engine/economyScale';
 import { PersonNameLink } from '../PersonNameLink';
@@ -30,6 +31,8 @@ interface WenhuaHallProps {
   onInspectOfficial?: (officialId: string) => void;
   /** 崇文殿待制：指定待制与空缺起补 */
   onAppointDaizhi?: (officialId: string, officeId: string) => void;
+  /** v2.7 散官荣养：有阙时玩家主动起复 */
+  onRestoreHonorary?: (officialId: string, officeId: string) => void;
   /** 2026-12-03：跨殿跳转——起复/议谥实际操作在宣政殿奏折里 */
   onGoHall?: (hall: 'xuanzheng') => void;
   /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
@@ -38,7 +41,7 @@ interface WenhuaHallProps {
   onSubViewChange?: (view: string) => void;
 }
 
-type WenhuaSubView = 'rites' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'daizhi' | 'hanlin';
+type WenhuaSubView = 'rites' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'honorary' | 'daizhi' | 'hanlin';
 
 /** 单条谥号档案卡片（辅臣录/佞臣录共用） */
 const ArchiveCard: React.FC<{ entry: MinisterShiyiEntry; shame?: boolean }> = ({ entry, shame }) => {
@@ -91,6 +94,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
   onInspectOffice,
   onInspectOfficial,
   onAppointDaizhi,
+  onRestoreHonorary,
   onGoHall,
   focusView,
   focusToken,
@@ -765,6 +769,91 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
           </div>
         </HallSection>
       )}
+
+      {/* ===== v2.7 散官荣养录 ===== */}
+      {subView === 'honorary' && (() => {
+        const roster = honoraryRosterActive(state);
+        const groups: Array<{ tier: string; label: string; ranks: string[] }> = [
+          { tier: 'senior', label: '上散官 · 二品半（文）', ranks: ['光禄大夫'] },
+          { tier: 'upper', label: '中散官 · 三品（文武）', ranks: ['金紫光禄大夫', '冠军大将军'] },
+          { tier: 'middle', label: '下散官 · 四品（文武）', ranks: ['中散大夫', '折冲都尉'] },
+        ];
+        return (
+          <HallSection
+            zone="display"
+            title="散官荣养录 · 尊位夺权"
+            icon={<Crown className="w-4 h-4 text-[var(--color-cinnabar)]" />}
+            subtitle="散官虚衔优禄不预政：二品半、三品、四品合例重臣可优礼荣养，夺其实权而存恩礼；所遗职事另择贤能。有合例空阙时，可主动起复，代价逐次递增。四级半转运使、殿前司皇族世掌不在此列。"
+          >
+            {roster.length === 0 ? (
+              <div className="text-xs text-[var(--color-ink-soft)]">散官册空。可于合例重臣卷宗或宣政殿发起优礼荣养。</div>
+            ) : (
+              <div className="space-y-5">
+                {groups.map((g) => {
+                  const members = roster.filter((r) => g.ranks.includes(r.rank));
+                  return (
+                    <div key={g.tier}>
+                      <div className="text-xs font-semibold text-[var(--color-cinnabar)] mb-2">{g.label}</div>
+                      {members.length === 0 ? (
+                        <div className="text-[11px] text-[var(--color-ink-muted)]">此档暂无在册。</div>
+                      ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {members.map((r) => {
+                            const holder = state.officials[r.officialId];
+                            const vac = onRestoreHonorary ? honoraryRestoreVacancies(state, r.officialId) : [];
+                            return (
+                              <PersonCard
+                                key={r.officialId}
+                                layout="card"
+                                portraitSize="sm"
+                                tone="accent"
+                                name={<PersonNameLink state={state} name={r.name} preferredId={r.officialId} kind="official" inspectors={inspectors} />}
+                                role={<span className="font-serif font-semibold text-[var(--color-cinnabar)]">{r.rank}</span>}
+                                status={<span className="text-[var(--color-ink-muted)]">荣养第{state.turn - r.promotedTurn}季</span>}
+                                meta={`${FACTION_META[r.faction]?.name ?? '该派'} · 原${r.formerOfficeLabel}`}
+                                details={
+                                  <div className="space-y-1">
+                                    <div>忠诚：{holder ? getQualitativeLoyalty(holder.loyalty, holder.intelLevel) : '—'}</div>
+                                    <div>已起复 {(state.honoraryRestoreCounts?.[r.officialId] ?? 0)} 次</div>
+                                    {onRestoreHonorary && (
+                                      <div className="text-[var(--color-ink-soft)]">
+                                        {vac.length === 0 ? '暂无合例空阙可起复。' : `现有${vac.length}处合例空阙，可起复。`}
+                                      </div>
+                                    )}
+                                  </div>
+                                }
+                                actions={
+                                  onRestoreHonorary && vac.length > 0 ? (
+                                    <select
+                                      aria-label={`起复${r.name}`}
+                                      defaultValue=""
+                                      onChange={(e) => {
+                                        const oid = e.target.value;
+                                        if (oid) onRestoreHonorary(r.officialId, oid);
+                                        e.currentTarget.value = '';
+                                      }}
+                                      className="btn-base btn-secondary btn-sm"
+                                    >
+                                      <option value="">有阙起复 ›</option>
+                                      {vac.map((v) => (
+                                        <option key={v.officeId} value={v.officeId}>{v.label}</option>
+                                      ))}
+                                    </select>
+                                  ) : undefined
+                                }
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </HallSection>
+        );
+      })()}
 
       {/* ===== 待制录 ===== */}
       {subView === 'daizhi' && (

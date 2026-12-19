@@ -2,8 +2,14 @@ import React from 'react';
 import { CentralOfficeId, GameState, Official } from '../../../core/types/game';
 import { FACTION_META } from '../../../core/data/staticData';
 import { getOfficePortrait, getOfficialDossierPortrait } from '../../../core/data/portraits';
-import { getDossierStatus } from '../../../core/engine/dossierView';
+import {
+  describeImpeachmentOutcome,
+  getDossierStatus,
+  getImpeachmentCaseRows,
+  impeachmentResultLabel,
+} from '../../../core/engine/dossierView';
 import { getDossierCorroborationLabelFor } from '../../../core/engine/evidenceIntegrity';
+import { SENTENCE_LABEL, recommendSentence, sentenceChoiceHint } from '../../../core/engine/punishmentSystem';
 import { memorialIntelLine } from '../../../core/engine/imperialIntelligence';
 import { displayOfficialLabel } from '../../../core/engine/officeLabel';
 import { resolvePersonRef } from '../../../core/engine/personArchiveRef';
@@ -78,6 +84,9 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
   const reported = cases.filter((c) => c.status === 'reported');
   const closed = cases.filter((c) => c.status === 'closed');
   const inspectors = { onInspectOfficial };
+  const [expandedCases, setExpandedCases] = React.useState<Record<string, boolean>>({});
+  const [showAllClosed, setShowAllClosed] = React.useState(false);
+  const visibleClosed = showAllClosed ? closed : closed.slice(0, 20);
 
   const stanceText = (stance: string) => (
     <span className={`text-xs font-medium ${
@@ -89,6 +98,8 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
 
   const renderCase = (c: (typeof cases)[number]) => {
     const target = resolveCaseOfficial(state, c.targetName, c.targetOfficialId);
+    const sentenceTarget = target ?? state.officials[c.targetOfficialId];
+    const recommended = recommendSentence(c, sentenceTarget, state);
     const accuser = resolveCaseOfficial(state, c.accuserName, c.accuserId);
     const xingbuOff = resolveCaseOfficial(state, c.xingbuName, undefined, 'xingbu');
     const yushiOff = resolveCaseOfficial(state, c.yushiName, undefined, 'yushi_zhongcheng');
@@ -97,7 +108,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
       : undefined;
     const daliOff = c.daliName ? resolveCaseOfficial(state, c.daliName) : undefined;
 
-    const resultLabel = c.result === 'substantiated' ? '查实' : c.result === 'false_charge' ? '诬告' : c.result === 'insufficient' ? '证据不足' : '在审';
+    const resultLabel = impeachmentResultLabel(c);
     const resultTone = c.result === 'substantiated'
       ? 'text-[var(--color-cinnabar)] font-semibold'
       : c.result === 'false_charge'
@@ -369,9 +380,17 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                 <div className="flex flex-wrap gap-2">
                   {c.result === 'substantiated' ? (
                     <>
-                      <button type="button" onClick={() => onResolveVerdict(c.id, 'law_dock')} className="btn-base btn-secondary btn-sm">夺俸两季</button>
-                      <button type="button" onClick={() => onResolveVerdict(c.id, 'law_demote')} className="btn-base btn-secondary btn-sm">贬官外放</button>
-                      <button type="button" onClick={() => onResolveVerdict(c.id, 'law_dismiss')} className="btn-base btn-accent btn-sm">削职为民</button>
+                      <div className="w-full text-[11px] text-[var(--color-ink-muted)]">法司议罪：{SENTENCE_LABEL[recommended]}</div>
+                      <button type="button" title={sentenceChoiceHint(c, 'sentence_exempt', sentenceTarget, state)} onClick={() => onResolveVerdict(c.id, 'sentence_exempt')} className="btn-base btn-secondary btn-sm">免罚申诫</button>
+                      <button type="button" title={sentenceChoiceHint(c, 'sentence_reduce', sentenceTarget, state)} onClick={() => onResolveVerdict(c.id, 'sentence_reduce')} className="btn-base btn-secondary btn-sm">减等发落</button>
+                      <button type="button" onClick={() => onResolveVerdict(c.id, 'sentence_recommended')} className="btn-base btn-accent btn-sm">依律：{SENTENCE_LABEL[recommended]}</button>
+                      <button type="button" title={sentenceChoiceHint(c, 'sentence_aggravate', sentenceTarget, state)} onClick={() => onResolveVerdict(c.id, 'sentence_aggravate')} className="btn-base btn-secondary btn-sm">加等发落</button>
+                    </>
+                  ) : c.result === 'false_charge' && c.source === 'manual' ? (
+                    <>
+                      <button type="button" onClick={() => onResolveVerdict(c.id, 'close_case')} className="btn-base btn-secondary btn-sm">寝议结案</button>
+                      <button type="button" onClick={() => onResolveVerdict(c.id, 'reassure_target')} className="btn-base btn-secondary btn-sm border-[var(--color-jade)] text-[var(--color-jade)]">慰谕被劾官</button>
+                      <button type="button" onClick={() => onResolveVerdict(c.id, 'monitor')} className="btn-base btn-secondary btn-sm">留案续访</button>
                     </>
                   ) : c.result === 'false_charge' ? (
                     <>
@@ -388,20 +407,11 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                   )}
                 </div>
               </div>
-              {c.result === 'substantiated' && (
-                <div>
-                  <div className="text-[11px] text-[var(--color-cinnabar)] mb-1.5">查实重罪 · 依律极刑</div>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" onClick={() => onResolveVerdict(c.id, 'law_execute')} className="btn-base btn-danger btn-sm">依律赐死</button>
-                    <button type="button" onClick={() => onResolveVerdict(c.id, 'law_implicate')} className="btn-base btn-danger btn-sm">依律株连</button>
-                  </div>
-                </div>
-              )}
               <div>
-                <div className="text-[11px] text-[var(--color-ink-muted)] mb-1.5">特旨 · 不经查实亦可，冤狱计数、朝局动荡</div>
+                <div className="text-[11px] text-[var(--color-ink-muted)] mb-1.5">特旨 · 越过法司议罪，仍须在案凭据；冤狱计数、朝局动荡</div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => onResolveVerdict(c.id, 'special_execute')} className="btn-base btn-danger btn-sm">特旨赐死</button>
-                  <button type="button" onClick={() => onResolveVerdict(c.id, 'special_implicate')} className="btn-base btn-danger btn-sm">特旨诛杀</button>
+                  <button type="button" onClick={() => onResolveVerdict(c.id, 'special_execute')} className="btn-base btn-danger btn-sm">越法特旨赐死</button>
+                  <button type="button" onClick={() => onResolveVerdict(c.id, 'special_implicate')} className="btn-base btn-danger btn-sm">越法特旨诛杀</button>
                 </div>
               </div>
             </div>
@@ -476,51 +486,85 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
           right={<span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">共 {closed.length} 案</span>}
         >
           <div className="space-y-2.5">
-            {closed.slice(0, 20).map((c) => {
+            {visibleClosed.map((c) => {
               const target = resolveCaseOfficial(state, c.targetName, c.targetOfficialId);
+              const expanded = expandedCases[c.id] ?? false;
               return (
-                <PersonCard
-                  key={c.id}
-                  layout="row"
-                  compact
-                  tone="paper"
-                  portraitSrc={getOfficialDossierPortrait(target ?? { officeLabel: c.targetLabel })}
-                  portraitAlt={c.targetName}
-                  portraitGrayscale={target?.status === 'dead'}
-                  name={target ? (
-                    <PersonNameLink
-                      state={state}
-                      name={c.targetName}
-                      preferredId={target.id}
-                      kind="official"
-                      inspectors={inspectors}
-                    />
-                  ) : (
-                    c.targetName
+                <React.Fragment key={c.id}>
+                  <PersonCard
+                    layout="row"
+                    compact
+                    tone="paper"
+                    portraitSrc={getOfficialDossierPortrait(target ?? { officeLabel: c.targetLabel })}
+                    portraitAlt={c.targetName}
+                    portraitGrayscale={target?.status === 'dead'}
+                    name={target ? (
+                      <PersonNameLink
+                        state={state}
+                        name={c.targetName}
+                        preferredId={target.id}
+                        kind="official"
+                        inspectors={inspectors}
+                      />
+                    ) : (
+                      c.targetName
+                    )}
+                    role={c.targetLabel}
+                    status={
+                      <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">
+                        按验：{impeachmentResultLabel(c)} · 第 {c.closedTurn ?? c.startTurn} 季结案
+                      </span>
+                    }
+                    meta={[
+                      `罪名：${c.crime}${c.severity ? `（罪${c.severity}）` : ''}`,
+                      `弹劾人：${c.accuserName}`,
+                      `处置：${c.disposition ?? '—'}`,
+                    ].join(' · ')}
+                    details={<span>{describeImpeachmentOutcome(c)}</span>}
+                    actions={
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setExpandedCases((prev) => ({ ...prev, [c.id]: !expanded }))}
+                          className="btn-base btn-secondary btn-sm"
+                        >
+                          {expanded ? '收起案情' : '案情详情'}
+                        </button>
+                        {target && (
+                          <button
+                            type="button"
+                            onClick={() => onInspectOfficial(target.id)}
+                            className="btn-base btn-secondary btn-sm"
+                          >
+                            查看卷宗
+                          </button>
+                        )}
+                      </>
+                    }
+                  />
+                  {expanded && (
+                    <div className="ml-0 xl:ml-16 p-3 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] space-y-1.5">
+                      <div className="text-[11px] font-serif font-semibold text-[var(--color-ink)]">案情详情</div>
+                      {getImpeachmentCaseRows(c, state).map((row, i) => (
+                        <div key={`${row.label}_${i}`} className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
+                          <span className="text-[var(--color-ink-muted)]">{row.label}：</span>
+                          <span className="whitespace-pre-line">{row.text}</span>
+                        </div>
+                      ))}
+                    </div>
                   )}
-                  role={c.targetLabel}
-                  status={
-                    <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">
-                      第 {c.closedTurn ?? c.startTurn} 季结案
-                    </span>
-                  }
-                  meta={[
-                    `罪名：${c.crime}${c.severity ? `（罪${c.severity}）` : ''}`,
-                    `弹劾人：${c.accuserName}`,
-                    `处置：${c.disposition ?? '—'}`,
-                  ].join(' · ')}
-                  actions={target ? (
-                    <button
-                      type="button"
-                      onClick={() => onInspectOfficial(target.id)}
-                      className="btn-base btn-secondary btn-sm"
-                    >
-                      查看卷宗
-                    </button>
-                  ) : undefined}
-                />
+                </React.Fragment>
               );
             })}
+            {closed.length > 20 && (
+              <button
+                type="button"
+                onClick={() => setShowAllClosed((v) => !v)}
+                className="btn-base btn-secondary btn-sm w-full"
+              >
+                {showAllClosed ? '只显示最近二十案' : `查看更早案卷（另 ${closed.length - 20} 案）`}
+              </button>
+            )}
           </div>
         </HallSection>
       )}

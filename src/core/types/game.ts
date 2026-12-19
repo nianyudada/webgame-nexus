@@ -369,6 +369,10 @@ export interface Official {
   dismissedCooldown?: number;    // 削职/贬官复起冷却
   neverReuse?: boolean;          // 永不叙用
   honoraryTitle?: string;        // 明升暗降虚衔（如“加同平章事”“太师”）
+  /** v2.7 散官荣养虚衔（在册散官，厚禄不预政）；与 honoraryTitle 并存互不干扰 */
+  honoraryRank?: HonoraryRank;
+  /** v2.7 长期监视标记：弹劾/贪腐案留任密监的起始回合；密监期间贪迹可由皇城司加速查实。旧档缺省无。 */
+  underLongTermWatchSince?: number;
   /** 崇文殿待制：无过被顶替、暂未转任者记原职，遇同级阙优先起补 */
   displacedFromOfficeId?: string;
   /** 入崇文殿待制录的回合（满 12 季自动改授低一级职） */
@@ -1050,6 +1054,8 @@ export type MemorialKind =
   // ==== 2026-11-21：三师 / 辅臣谥议 / 宗室赐名 ====
   | 'sanshi_promotion'     // 三师荣养：吏部奏请升任不听话的重臣为太尉/司徒/司空
   | 'sanshi_restore'       // 危难起复：三师起复实职奏章
+  | 'honorary_promotion'   // v2.7 散官荣养：二品半/三品/四品官优礼虚衔、夺实权、厚禄
+  | 'honorary_restore'     // v2.7 散官起复：有阙时玩家主动起复在册散官（代价逐次递增）
   | 'elder_return'         // 国难平息：起复老臣请归荣养折
   | 'minister_shiyi'       // 辅臣/佞臣谥议：礼部拟谥三选一（复用拟谥流程）
   | 'royal_naming'         // 宗室赐名：宗正寺卿奏请皇帝为新生皇子/皇女赐名（三选一）
@@ -1334,6 +1340,10 @@ export interface Memorial {
   /** 三师荣养：拟升任的虚衔、原职、收益说明 */
   sanshiTitle?: SanshiTitle;
   formerOfficeLabel?: string;
+  /** v2.7 散官荣养：拟授虚衔与其档位/文武系 */
+  honoraryRank?: HonoraryRank;
+  honoraryTier?: HonoraryTier;
+  honoraryLine?: HonoraryLine;
   /** 危难起复：可指定官职列表（含现任者提示），选项 id 形如 restore:<officeId> */
   restoreOfficeOptions?: Array<{ officeId: string; label: string; incumbentName?: string; note?: string }>;
   /** 辅臣谥议：礼部拟谥三选一 + 生平档案ID + 入录类别 */
@@ -2274,6 +2284,33 @@ export interface SanshiRecord {
 
 /** 三师起复资格所需的"国难"标记由引擎按危机局面判定 */
 
+// ==== v2.7：散官荣养（二品半/三品/四品明升暗降，文武分治）====
+/** 散官虚衔：上散官（二品半，只文系）、中散官（三品，文武）、下散官（四品，文武） */
+export type HonoraryRank =
+  | '光禄大夫'                       // 上散官·文（二品半；二品半无武系实缺，不设武衔）
+  | '金紫光禄大夫' | '冠军大将军'   // 中散官·文 / 武（三品）
+  | '中散大夫' | '折冲都尉';        // 下散官·文 / 武（四品）
+export type HonoraryTier = 'senior' | 'upper' | 'middle';
+export type HonoraryLine = 'civil' | 'military';
+
+/** 散官在册记录：只拿厚禄、不预实政；有阙可主动起复，代价逐次递增 */
+export interface HonoraryRankRecord {
+  officialId: string;
+  name: string;
+  rank: HonoraryRank;
+  tier: HonoraryTier;
+  line: HonoraryLine;
+  promotedTurn: number;
+  formerOfficeLabel: string;
+  formerOfficeId?: string;
+  faction: FactionId;
+  /** 起复次数（含已起复离册者，按 officialId 累计），用于代价递增 */
+  restoreCount: number;
+  /** 起复后自册中移除，此处留痕供查询 */
+  restoredTurn?: number;
+  restoredToOfficeId?: string;
+}
+
 // ==== 2026-11-21：辅臣录 / 佞臣录 与臣子谥法 ====
 export type MinisterShiyiTier = '文臣' | '武臣' | '通谥' | '恶谥';
 
@@ -2613,6 +2650,8 @@ export interface GameState {
   nominationDefianceStreak?: number;
   /** 违议累计惩罚次数（供累加与 notableFault 去重） */
   nominationDefiancePunished?: number;
+  /** v2.7 县席违议计数：同席有未决县荐折而自择名单外之人时累加；听从或折已结案清零。旧档缺省为0 */
+  countyNominationDefianceStreak?: number;
   /**
    * 留中自择的荐举意见存档：折留中后 resolve，但名单外自择仍算违议，故按职位留存主荐派系与听从名单，
    * 直至该职位完成任命。key=officeId。
@@ -2688,6 +2727,10 @@ export interface GameState {
   };
   // ==== 2026-11-21：三师 / 辅臣录·佞臣录 / 宗室赐名 ====
   sanshi?: SanshiRecord[];                          // 在册三师（最多3人，各职1人）
+  /** v2.7 在册散官（上散文1、中散文武各2、下散文武各3），厚禄不预政、有阙可起复 */
+  honoraryRoster?: HonoraryRankRecord[];
+  /** v2.7 散官起复累计次数（按官员ID，离册后仍保留供下次代价递增） */
+  honoraryRestoreCounts?: Record<string, number>;
   ministerDossiers?: Record<string, MinisterDossier>; // 重臣生平档案（按官员ID）
   starchives?: MinisterShiyiEntry[];              // 《辅臣录》善谥档案
   shameArchives?: MinisterShiyiEntry[];           // 《佞臣录》恶谥档案（独立存档，不入辅臣录）
@@ -3024,14 +3067,14 @@ export interface CourtDebate {
   reshapeCount?: number;
 }
 
-/** 廷推中一位被推者：加权票数 + 推荐人明细 */
+/** 廷推中一位被推者：得荐数（按荐者官位高下折计）+ 推荐人明细 */
 export interface CourtNominee {
   candidateId: string;
   candidateName: string;
   candidateFaction: FactionId;
   /** 在任官的现任官职；有值时为调任候选，推荐文案须写明"现任XX改任/升任" */
   currentOfficeLabel?: string;
-  /** 加权票数（按推荐人官职等级加权） */
+  /** 得荐数（按荐者官位高下折计） */
   score: number;
   voters: { name: string; officeLabel: string; weight: number; note: string }[];
   /** v2.2 高野心风险提示（纯 UI 提示，不自动否决、不改廷推计算）；旧档缺省无 */

@@ -78,7 +78,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
   {
     id: 'act_01', no: 1, group: 'early', unlockYear: 1, groupLabel: '早期 · 嗣位之初', module: '吏治铨选',
     title: '廷推补缺',
-    briefFull: '州府及以上官职出缺，而未收到举荐奏章。陛下可下诏廷推，择一空阙令百官各举所知；加权票高者三人候圣择，亦可于名单外另点他人。选中在任官则调任，其原阙另走正常举荐。',
+    briefFull: '州府及以上官职出缺，而未收到举荐奏章。陛下可下诏廷推，择一空阙令百官各举所知；得荐多者三人候圣择，亦可于名单外另点他人。选中在任官则调任，其原阙另走正常举荐。',
     briefShort: '官阙未荐，诏廷推公举，三名人选候圣择。',
     proposerSeat: 'libu_personnel',
     speeches: s([
@@ -103,7 +103,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
   {
     id: 'act_02', no: 2, group: 'early', unlockYear: 1, groupLabel: '早期 · 嗣位之初', module: '吏治铨选',
     title: '驳罢举荐',
-    briefFull: '已收到州府及以上官职的荐举奏章，而所荐之人未惬圣意，又未定继任人选。可下诏驳罢此荐，令百官别举；加权票高者三人候圣择，亦可名单外另点他人。原折即予驳结。',
+    briefFull: '已收到州府及以上官职的荐举奏章，而所荐之人未惬圣意，又未定继任人选。可下诏驳罢此荐，令百官别举；得荐多者三人候圣择，亦可名单外另点他人。原折即予驳结。',
     briefShort: '所荐不惬，诏百官别举，三人候择或另点。',
     proposerSeat: 'libu_personnel',
     speeches: s([

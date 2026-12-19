@@ -12,19 +12,20 @@ import {
 } from '../core/engine/annals';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { playSound } from '../core/utils/sound';
+import { legacyOverallDescriptor, legacyScoreDescriptor } from '../core/engine/emperorChronicle';
 
 interface AnnalsModalProps {
   onClose: () => void;
 }
 
-const DIM_LABELS: { key: keyof AnnalsEntry['dimensions']; label: string }[] = [
-  { key: 'minsheng', label: '民生' },
-  { key: 'caizheng', label: '财政' },
-  { key: 'lizhi', label: '吏治' },
-  { key: 'paixi', label: '朝局' },
-  { key: 'zongshi', label: '宗室稳定' },
-  { key: 'junzheng', label: '军政' },
-  { key: 'zaiyi', label: '灾异应对' },
+const DIM_LABELS: { key: keyof AnnalsEntry['dimensions']; label: string; max: number }[] = [
+  { key: 'minsheng', label: '民生', max: 15 },
+  { key: 'caizheng', label: '财政', max: 15 },
+  { key: 'lizhi', label: '吏治', max: 15 },
+  { key: 'paixi', label: '朝局', max: 15 },
+  { key: 'zongshi', label: '宗室稳定', max: 15 },
+  { key: 'junzheng', label: '军政', max: 15 },
+  { key: 'zaiyi', label: '灾异应对', max: 10 },
 ];
 
 export const AnnalsModal: React.FC<AnnalsModalProps> = ({ onClose }) => {
@@ -166,7 +167,7 @@ export const AnnalsModal: React.FC<AnnalsModalProps> = ({ onClose }) => {
                       />
                     </div>
                     <div className="text-xs text-[var(--color-ink-muted)] mt-1">
-                      在位 {e.reignYears} 年（{e.reignTurns} 季）· 总分 {e.totalScore}
+                      在位 {e.reignYears} 年（{e.reignTurns} 季）· {legacyOverallDescriptor(e.totalScore)}
                     </div>
                     <div className="text-xs text-[var(--color-cinnabar)] mt-1 font-serif">
                       {e.endingTags.join('、')}
@@ -203,7 +204,7 @@ export const AnnalsModal: React.FC<AnnalsModalProps> = ({ onClose }) => {
                       {detail.eraName}·{detail.fullTitle}
                     </h3>
                     <p className="text-xs text-[var(--color-ink-muted)] mt-1">
-                      {detail.dynastyName} · 在位{detail.reignYears}年 · {detail.eraStart}—{detail.eraEnd}年 · 总分 {detail.totalScore}
+                      {detail.dynastyName} · 在位{detail.reignYears}年 · {detail.eraStart}—{detail.eraEnd}年 · {legacyOverallDescriptor(detail.totalScore)}
                     </p>
                   </div>
 
@@ -214,7 +215,7 @@ export const AnnalsModal: React.FC<AnnalsModalProps> = ({ onClose }) => {
                       {DIM_LABELS.map((d) => (
                         <div key={d.key} className="border border-[var(--color-paper-deep)] p-2 text-center">
                           <div className="text-[var(--color-ink-muted)]">{d.label}</div>
-                          <div className="font-mono font-bold text-sm">{detail.dimensions[d.key]}</div>
+                          <div className="font-serif font-semibold text-sm">{legacyScoreDescriptor(detail.dimensions[d.key], d.max)}</div>
                         </div>
                       ))}
                     </div>

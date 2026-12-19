@@ -3,6 +3,7 @@ import { Landmark, ScrollText, Sparkles } from 'lucide-react';
 import { canPerformSacrifice, SACRIFICE_TIERS } from '../../core/engine/templeSystem';
 import { GameState } from '../../core/types/game';
 import { formatGrain, formatSilver } from '../../core/engine/economyScale';
+import { legacyOverallDescriptor } from '../../core/engine/emperorChronicle';
 import { HallSection, MetricCard } from '../HallSection';
 
 interface ZongmiaoHallProps {
@@ -109,7 +110,7 @@ export const ZongmiaoHall: React.FC<ZongmiaoHallProps> = ({ state, onSacrifice, 
               {pred.posthumousTemple} · {pred.emperorName} · 谥「{pred.posthumousChar}」
             </div>
             <div className="text-xs text-[var(--color-ink-muted)]">
-              {pred.eraName} · 在位 {pred.reignYears} 年 · 结局：{pred.endingTriggerLabel} · 评断 {pred.totalScore} 分
+              {pred.eraName} · 在位 {pred.reignYears} 年 · 结局：{pred.endingTriggerLabel} · {legacyOverallDescriptor(pred.totalScore)}
             </div>
             <p className="text-sm text-[var(--color-ink)] leading-relaxed bg-[var(--color-paper)] p-3.5 border border-[rgba(31,28,24,0.1)]">
               {pred.summary}

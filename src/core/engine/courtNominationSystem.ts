@@ -5,7 +5,7 @@
  *   也可对「已有荐举折但不惬人意」发起驳罢廷议，另求众议。
  * - 推荐人范围：非大朝会 = 14 席（原 11 席 + 中书令、侍中、御史中丞）；
  *   大朝会期间 = 全体朝班列席（含京畿道与本季述职官）。
- * - 计票按推荐人官职等级加权：三公/三省 4，枢密与六部等 3，道级 2，府州及以下 1。
+ * - 得荐按荐者官位高下折计：三公/三省 4，枢密与六部等 3，道级 2，府州及以下 1。
  * - 并列全列，但候圣择者最多 3 人；其余合格者列入「另择他人」。
  * - 在任官可被推举：调任后原阙走正常举荐链（由 simulation 层补登记）。
  */
@@ -230,7 +230,7 @@ export function canConveneRejectedDebate(state: GameState, memorialId: string): 
   return getTuituiTargets(state, 'rejected').some((t) => t.memorialId === memorialId);
 }
 
-/** 生成加权推荐名单 */
+/** 生成得荐推荐名单 */
 export function buildCourtNomination(
   state: GameState,
   kind: CourtNomination['kind'],
@@ -325,7 +325,7 @@ export function tuituiChoices(nomination: CourtNomination): CourtDebate['choices
   const choices: CourtDebate['choices'] = nomination.candidates.map((n, i) => ({
     id: `nom:pick:${n.candidateId}`,
     label: `${i === 0 ? '众望所归' : '参议名单'} · ${n.candidateName}${n.currentOfficeLabel ? `（${n.currentOfficeLabel}）` : ''}`,
-    hint: `加权 ${n.score} 票 · ${n.voters.slice(0, 2).map((v) => `${v.name}之荐`).join('、')}${n.voters.length > 2 ? '等' : ''}`,
+    hint: `得荐 ${n.score} · ${n.voters.slice(0, 2).map((v) => `${v.name}之荐`).join('、')}${n.voters.length > 2 ? '等' : ''}`,
     style: i === 0 ? 'primary' : 'secondary',
   }));
   nomination.otherCandidates.forEach((n) => {

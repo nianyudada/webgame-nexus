@@ -4,7 +4,7 @@ import { getLocalOfficePortrait } from '../../core/data/portraits';
 import { PersonCard } from '../PersonCard';
 import { HallSection } from '../HallSection';
 import { GameState, SummonQuestionId } from '../../core/types/game';
-import { stripPersonalityAside } from '../../core/engine/summonDialogue';
+import { exchangeHasPublicIssue, stripPersonalityAside } from '../../core/engine/summonDialogue';
 import { displayOfficeText } from '../../core/engine/officeLabel';
 import { getOfficialQuestionDoubts, getCountyQuestionDoubts } from '../../core/engine/dossierView';
 import {
@@ -232,7 +232,7 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
                                 </div>
                               )}
                               <div className="mt-2.5 flex flex-wrap gap-1.5">
-                                {d.disposition !== 'published' && onPublishExchange && (
+                                {d.disposition !== 'published' && onPublishExchange && exchangeHasPublicIssue(d) && (
                                   <button
                                     type="button"
                                     onClick={() => onPublishExchange(a.id, i)}

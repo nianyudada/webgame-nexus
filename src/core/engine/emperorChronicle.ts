@@ -35,6 +35,25 @@ export const LEGACY_SCORE_META: { key: keyof LegacyScores; label: string; max: n
   { key: 'zaiyi', label: '灾异', max: 10 },
 ];
 
+/**
+ * 玩家可见史评一律只显中文定性，不暴露后台分数。
+ * 御览本纪、历代崇元庙、终局本纪共用此口径，避免同一功业在不同页面称谓漂移。
+ */
+export function legacyScoreDescriptor(value: number, max: number): string {
+  const ratio = Math.max(0, Math.min(1, value / Math.max(1, max)));
+  if (ratio >= 0.8) return '卓著';
+  if (ratio >= 0.5) return '称职';
+  if (ratio >= 0.25) return '平平';
+  return '寡效';
+}
+
+/** 总评定性：供先帝本纪与历代崇元庙替代「总分 X」显示。 */
+export function legacyOverallDescriptor(totalScore: number): string {
+  if (totalScore >= 85) return '史称上主';
+  if (totalScore >= 60) return '史称中主';
+  return '史称下主';
+}
+
 export interface TimelineEntry {
   turn: number;
   year: number;

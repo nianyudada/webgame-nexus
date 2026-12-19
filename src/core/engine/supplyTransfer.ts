@@ -219,6 +219,12 @@ export function buildTransportQuotes(state: GameState, targetDaoId: DaoId, short
     });
   });
 
+  // v2.7 方案A：把转运使才具的定性说明接进每条报价提示，换能吏/贪吏在折上可感知。
+  // 只追加中文定性、不新增系数；「转运如常」不显示，避免噪声。
+  if (eff.note !== '转运如常') {
+    quotes.forEach((q) => { q.hint = `${q.hint}（${eff.note}）`; });
+  }
+
   return quotes;
 }
 

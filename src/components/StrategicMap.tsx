@@ -136,6 +136,7 @@ const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
     { label: '已筑长城', kind: 'line', color: '#4E3E2E' },
     { label: '峻岭山脉', kind: 'mountain' },
     { label: '敌境 / 新附', kind: 'swatch', color: 'rgba(152,102,62,0.24)' },
+    { label: '诸道底色 · 只辨疆域', kind: 'swatch', color: 'rgba(224,208,178,0.45)' },
   ],
   census: [
     { label: '殷富之地', kind: 'swatch', color: '#B6D8BE' },

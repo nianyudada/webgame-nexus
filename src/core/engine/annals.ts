@@ -2,6 +2,7 @@
 // 第十八章：终局写入、本地存储、手记、对比、筛选、删除
 import { AnnalsEntry, BehaviorTags, GameState, LegacyScores } from '../types/game';
 import { getDifficultyConfig } from './difficulty';
+import { legacyOverallDescriptor, legacyScoreDescriptor } from './emperorChronicle';
 
 const STORAGE_KEY = 'yuheng_ancestral_annals_v2';
 
@@ -184,19 +185,18 @@ export function compareAnnals(a: AnnalsEntry, b: AnnalsEntry): {
   title: string;
   lines: string[];
 } {
-  const dims: { key: keyof AnnalsEntry['dimensions']; label: string }[] = [
-    { key: 'minsheng', label: '民生' }, { key: 'caizheng', label: '财政' },
-    { key: 'lizhi', label: '吏治' }, { key: 'paixi', label: '朝局' },
-    { key: 'zongshi', label: '宗室稳定' }, { key: 'junzheng', label: '军政' },
-    { key: 'zaiyi', label: '灾异应对' },
+  const dims: { key: keyof AnnalsEntry['dimensions']; label: string; max: number }[] = [
+    { key: 'minsheng', label: '民生', max: 15 }, { key: 'caizheng', label: '财政', max: 15 },
+    { key: 'lizhi', label: '吏治', max: 15 }, { key: 'paixi', label: '朝局', max: 15 },
+    { key: 'zongshi', label: '宗室稳定', max: 15 }, { key: 'junzheng', label: '军政', max: 15 },
+    { key: 'zaiyi', label: '灾异应对', max: 10 },
   ];
   const lines = dims.map((d) => {
-    const va = a.dimensions[d.key];
-    const vb = b.dimensions[d.key];
-    const diff = va - vb;
-    return `${d.label}：${va} ／ ${vb}（${diff >= 0 ? '+' : ''}${diff}）`;
+    const va = legacyScoreDescriptor(a.dimensions[d.key], d.max);
+    const vb = legacyScoreDescriptor(b.dimensions[d.key], d.max);
+    return `${d.label}：${va} ／ ${vb}`;
   });
-  lines.push(`总分：${a.totalScore} ／ ${b.totalScore}`);
+  lines.push(`总评：${legacyOverallDescriptor(a.totalScore)} ／ ${legacyOverallDescriptor(b.totalScore)}`);
   lines.push(`谥号：${a.fullTitle} ／ ${b.fullTitle}`);
   lines.push(`结局：${a.endingTags.join('、')} ／ ${b.endingTags.join('、')}`);
   return { title: `${a.eraName}·${a.fullTitle} 与 ${b.eraName}·${b.fullTitle} 对观`, lines };

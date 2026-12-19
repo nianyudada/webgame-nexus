@@ -61,6 +61,7 @@ import { ensureCountyMarshal } from './countyMarshalEntity';
 import { careerLadderFor, gradeOfOffice } from './promotionRules';
 import { prepareMinistryAgenda } from './ministryAgendaSystem';
 import { prepareSinongOutlineYear } from './sinongOutlineSystem';
+import { pickUniqueFullname, tryPickFixedSurnameName } from './namePool';
 
 export interface NewDynastyConfig {
   dynastyName: string;
@@ -72,34 +73,17 @@ export interface NewDynastyConfig {
   seed?: number;
 }
 
-/** 全名唯一性兜底：穷举「姓×名」组合，直到找到未被占用的名字；组合空间达数千，实战不会耗尽 */
+/**
+ * 全名唯一入口：名优先——先把不同名用完，名池耗尽后才允许同名不同姓。
+ * 真源在 namePool.ts；此处保留薄封装，不改变旧调用点，也不改变主 RNG 抽取次数。
+ */
 function pickUniqueName(
   rng: SeededRng,
   surnames: readonly string[],
   givenNames: readonly string[],
   usedNames: Set<string>,
 ): string {
-  for (let attempt = 0; attempt < 80; attempt++) {
-    const full = `${rng.pick(surnames)}${rng.pick(givenNames)}`;
-    if (!usedNames.has(full)) {
-      usedNames.add(full);
-      return full;
-    }
-  }
-  // 极端情况：随机反复撞名，退化为按序穷举（保证唯一，不用数字后缀）
-  for (const surname of surnames) {
-    for (const given of givenNames) {
-      const full = `${surname}${given}`;
-      if (!usedNames.has(full)) {
-        usedNames.add(full);
-        return full;
-      }
-    }
-  }
-  // 理论不可达：所有组合皆占用。以两字名拼接兜底，仍保持古风。
-  const full = `${rng.pick(surnames)}${rng.pick(givenNames)}${rng.pick(givenNames)}`;
-  usedNames.add(full);
-  return full;
+  return pickUniqueFullname(rng, surnames, givenNames, usedNames);
 }
 
 export function generateOfficialName(rng: SeededRng, faction: FactionId, usedNames: Set<string>, royalSurname: string): string {
@@ -121,15 +105,11 @@ export function generateOfficialName(rng: SeededRng, faction: FactionId, usedNam
       ? GIVEN_NAMES.martial
       : GIVEN_NAMES.scholar;
 
-  // 皇族宗亲（imperial）有 45% 概率用国姓，需单独走一次带国姓的抽取
+  // 皇族宗亲（imperial）有 45% 概率用国姓，仍需先耗尽未用的名；
+  // 固定国姓只掷名不掷姓，沿用旧 40 次抽取，保证主 RNG 零漂移。
   if (faction === 'imperial' && rng.chance(0.45)) {
-    for (let i = 0; i < 40; i++) {
-      const full = `${royalSurname}${rng.pick(GIVEN_NAMES.martial)}`;
-      if (!usedNames.has(full)) {
-        usedNames.add(full);
-        return full;
-      }
-    }
+    const royalName = tryPickFixedSurnameName(rng, royalSurname, GIVEN_NAMES.martial, usedNames, 40);
+    if (royalName) return royalName;
   }
   return pickUniqueName(rng, surnamePool, givenPool, usedNames);
 }
@@ -303,7 +283,10 @@ export function createOfficial(
   // 用 id 派生每级任职季数（确定性、不消费 RNG，避免影响历史 AB 基线），末级年龄与季数相符。
   // 此处只需按 officeId 的前缀/正则判品级，不依赖具体 state，故传最小空壳。
   const gradeProbe = {} as import('../types/game').GameState;
-  if (official.officeId && gradeOfOffice(official.officeId, gradeProbe) <= 3) {
+  // 观风参议是地方豪强列席朝廷，不走文官铨选升迁，故不逆推三品以上履历。
+  const isGuanfengSeat =
+    official.officeId?.startsWith('guanfeng_') || official.officeLabel?.includes('观风参议');
+  if (official.officeId && !isGuanfengSeat && gradeOfOffice(official.officeId, gradeProbe) <= 3) {
     const ladder = careerLadderFor(official.officeId, gradeProbe);
     if (ladder.length) {
       // 依年龄把履历季数分摊到各级：从最初任官（约 age-总季数/4）至今。
@@ -1008,16 +991,10 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
 
   const princessYoungNames = GIVEN_NAMES.royalFemale;
   const royalSurname = config.surname.trim() || '萧';
-  /** 宗室女取名：纳入全局登记处，避免两位皇妹（及与后妃/官员）撞名 */
+  /** 宗室女取名：纳入全局登记处，先耗尽未用的名，再允许同名；抽取次数沿用旧链 */
   const pickPrincessName = (): string => {
-    for (let i = 0; i < 40; i++) {
-      const full = `${royalSurname}${rng.pick(princessYoungNames)}`;
-      if (!usedNames.has(full)) {
-        usedNames.add(full);
-        return full;
-      }
-    }
-    return pickUniqueName(rng, [royalSurname], princessYoungNames, usedNames);
+    const preferred = tryPickFixedSurnameName(rng, royalSurname, princessYoungNames, usedNames, 40);
+    return preferred ?? pickUniqueName(rng, [royalSurname], princessYoungNames, usedNames);
   };
   const royals: RoyalMember[] = [
     {

@@ -18,6 +18,7 @@ import {
 import { SeededRng } from './rng';
 import { canPayWithGrainFallback, payWithGrainFallback } from './economyScale';
 import { createImpeachmentCase, buildImpeachmentMemorial } from './impeachmentSystem';
+import { disasterCrimeForConcealment } from './offenseSystem';
 import { noteJuannaEarmark } from './juannaEarmark';
 import { noteDutyDeed } from './dutyDeeds';
 
@@ -497,7 +498,7 @@ export function resolveDisasterInquiryMemorial(
     const daoIdToUse = daoId;
     const govId = dao?.disasterConcealerId ??
       (() => { const off = state.localOffices[state.daos[daoIdToUse].civilOfficeId]?.holderId; return off; })();
-    const crime = severityOf(dao ?? {}) === 'large' && dao?.disasterConcealed ? '欺罔' : '失职';
+    const crime = disasterCrimeForConcealment(severityOf(dao ?? {}) === 'large', Boolean(dao?.disasterConcealed));
     const intelLevel = state.intelligence?.level ?? 0;
     const evidence = dao?.disasterVerified
       ? `${intelLevel > 0 ? '皇城司密档＋' : ''}勘灾折：${dao.name}${dao?.disaster ?? '灾情'}，奏报不实，仓粮出库与灾状互证`

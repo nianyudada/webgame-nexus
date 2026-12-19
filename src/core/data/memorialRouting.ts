@@ -30,6 +30,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'long_vacancy_recommendation',  // 久缺兜底折：吏部催荐，御前钦点或留中
   'paired_vacancy_emergency',     // 道/州府文武并缺急递：御前逐职钦补
   'sanshi_promotion',             // 三师荣养
+  'honorary_promotion',           // v2.7 散官荣养：二品半/三品/四品官优礼虚衔、夺实权
   'sanshi_restore',               // 危难起复
   'acting_review',                // 权署暂代复奏
   'yin_special_promotion',        // v2.6 荫补两考上上/立战功的特旨越限折
@@ -110,6 +111,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   acting_review: 8,
   yin_special_promotion: 8.2, // 荫补特旨：紧随权署复奏
   sanshi_promotion: 9,
+  honorary_promotion: 9,   // 散官荣养：紧随三公荣养
   sanshi_restore: 9,
   elder_return: 9.5,
   minister_shiyi: 10,
@@ -176,6 +178,7 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   royal_naming: '宗室赐名',
   minister_shiyi: '辅臣议谥',
   sanshi_promotion: '三公荣养',
+  honorary_promotion: '散官荣养',
   sanshi_restore: '危难起复',
   elder_return: '老臣请归',
   supervisor_dispute: '监军争端',

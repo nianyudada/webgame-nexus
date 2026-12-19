@@ -18,6 +18,7 @@ import {
 import { appraisalRank } from '../core/engine/governanceAppraisal';
 import { yinNeedsActing } from '../core/engine/yinSystem';
 import { isSanshiEligible, vacantSanshiTitle } from '../core/engine/sanshiSystem';
+import { eligibleHonoraryRank } from '../core/engine/honoraryRankSystem';
 import { getOfficialDossierPortrait } from '../core/data/portraits';
 import { Portrait } from './Portrait';
 import { getClanName, isConsortClanMember } from '../core/engine/clanSystem';
@@ -30,7 +31,7 @@ import {
   officeDutyNote, prefectureCivilEffect, prefectureMilitaryEffect, shumiFushiAuditFactor,
   sanshiCounselEffect, isSanshiIncumbent,
 } from '../core/engine/officeDutySystem';
-import { getOfficialQuestionDoubts } from '../core/engine/dossierView';
+import { getOfficialDossierScrutiny, getOfficialQuestionDoubts } from '../core/engine/dossierView';
 import { isHeavyPunishment, checkHeavyPunishmentEvidence } from '../core/engine/heavyPunishmentEvidence';
 import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
@@ -53,6 +54,8 @@ interface OfficialDrawerProps {
   onImpeach?: (officialId: string) => void;
   onSummon: (officialId: string) => void;
   onProposeSanshi?: (officialId: string) => void;
+  /** v2.7 散官荣养：拟授虚衔（生成吏部奏章） */
+  onProposeHonorary?: (officialId: string) => void;
   /** 家族卷宗：点击父/子/兄弟跳转到其卷宗 */
   onInspectOfficial?: (officialId: string) => void;
   /** 2026-12-05 御览备忘角标：纯玩家批注入口 */
@@ -66,15 +69,8 @@ const PUNISHMENT_OPTIONS: {
   desc: string;
   danger?: boolean;
 }[] = [
-  { id: 'dock_salary', label: '夺俸两季', tier: '轻', desc: '只损其财，不动其位，用于警告' },
-  { id: 'demote', label: '贬官外放', tier: '轻', desc: '保留官身，离京失话语权，日后可复起' },
-  { id: 'dismiss', label: '削职为民', tier: '中', desc: '夺一切官身回籍，三年后可起复' },
-  { id: 'suspend', label: '停职待勘', tier: '中', desc: '离任受查，立明真实四维与隐案' },
-  { id: 'imprison', label: '下狱三法司会审', tier: '重', desc: '涉案派系震动，可查实贪腐' },
-  { id: 'exile', label: '流放远恶之地', tier: '重', desc: '多不复起，削弱其派系势力', danger: true },
-  { id: 'confiscate', label: '抄没家产入官', tier: '重', desc: '直接补国库银两，但令百官寒心', danger: true },
-  { id: 'execute', label: '特旨赐死', tier: '极重', desc: '不经三法司按验：冤狱计数、皇权受损、百官离心；欲依律正刑，请先付御史台纠劾', danger: true },
-  { id: 'implicate', label: '特旨株连', tier: '极重', desc: '不经按验而兴大狱：连坐同党、冤狱双倍、朝堂人人自危', danger: true },
+  { id: 'execute', label: '越法特旨赐死', tier: '极重', desc: '须有在案弹劾或已移交密档，不经三法司按验：冤狱计数、皇权受损、百官离心；依律论罪请先付御史台纠劾', danger: true },
+  { id: 'implicate', label: '越法特旨株连', tier: '极重', desc: '须有在案弹劾或已移交密档，不经按验而兴大狱：连坐同党、冤狱双倍、朝堂人人自危', danger: true },
 ];
 
 export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
@@ -87,6 +83,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   onImpeach,
   onSummon,
   onProposeSanshi,
+  onProposeHonorary,
   onInspectOfficial,
   onOpenMemo,
 }) => {
@@ -96,6 +93,9 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   const [showNonXunguiOverride, setShowNonXunguiOverride] = useState(false);
   /** 三公甲：重刑行内二次确认，记录当前待确认的处置 id（不用原生 confirm） */
   const [confirmPunishId, setConfirmPunishId] = useState<PunishmentType | null>(null);
+  /** 嫌迹稽核：分组与单条详情默认收起状态，纯 UI，不写存档。 */
+  const [expandedScrutinyGroups, setExpandedScrutinyGroups] = useState<Record<string, boolean>>({});
+  const [expandedScrutinyEntries, setExpandedScrutinyEntries] = useState<Record<string, boolean>>({});
 
   const officeMeta = officeId ? getOfficeMeta(officeId, state) : null;
   // 提举皇城司是皇帝爪牙，不列入 centralOffices，仅由 intelligence.chiefId 指向
@@ -142,6 +142,12 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   // 祖制：同一官职本季已下敕命，则本季不得再授他人
   const alreadyAppointedThisTurn = Boolean(officeId && (state.appointedOfficesThisTurn ?? []).includes(officeId));
   const questionDoubts = targetOfficial ? getOfficialQuestionDoubts(state, targetOfficial.id) : [];
+  const scrutinyGroups = useMemo(
+    () => targetOfficial
+      ? getOfficialDossierScrutiny(state, targetOfficial.id, targetOfficial.name)
+      : [],
+    [state, targetOfficial?.id, targetOfficial?.name],
+  );
 
   const candidates = useMemo(() => {
     if (!officeMeta) return [];
@@ -333,7 +339,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     }}
                     className={`tab-item ${effectiveTab === 'punish' ? 'tab-item-active' : ''}`}
                   >
-                    贬黜与刑处置
+                    纠劾与议罪
                   </button>
                 )}
               </div>
@@ -362,6 +368,24 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     ) : (
                       <div className="text-[11px] text-[var(--color-ink-soft)]">现居{targetOfficial.honoraryTitle}荣养虚衔，优礼不预政。</div>
                     )}
+                  </div>
+                );
+              })()}
+              {/* v2.7 散官荣养卷宗：虚衔、原职、起复次数与下次代价定性 */}
+              {targetOfficial.honoraryRank && (() => {
+                const rec = (state.honoraryRoster ?? []).find(
+                  (r) => r.officialId === targetOfficial.id && r.restoredTurn === undefined,
+                );
+                const restored = state.honoraryRestoreCounts?.[targetOfficial.id] ?? 0;
+                return (
+                  <div className="p-4 bg-[var(--color-paper)] border border-[var(--color-ochre)] space-y-1.5">
+                    <div className="font-serif text-sm font-bold text-[var(--color-ochre)]">散官荣养卷宗</div>
+                    <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
+                      由{rec?.formerOfficeLabel ?? '原职'}优礼荣养为{targetOfficial.honoraryRank}，位望愈尊而不预军国实政，岁禄优厚。
+                    </div>
+                    <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
+                      已起复 {restored} 次{restored > 0 ? '；再起复时代价将更重' : '；有合例空阙可于崇文殿散官荣养录起复'}。
+                    </div>
                   </div>
                 );
               })()}
@@ -457,18 +481,39 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     </div>
                   ) : null;
                 })()}
-                {targetOfficial.careerHistory && targetOfficial.careerHistory.length > 0 && (
-                  <div className="mt-3 pt-3 border-t border-[rgba(31,28,24,0.08)]">
-                    <div className="text-[11px] text-[var(--color-ink-muted)] mb-1.5">历任履历（铨选资历以高级任职累计季数计）</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {targetOfficial.careerHistory.slice().reverse().map((r, i) => (
-                        <span key={i} className="text-[11px] px-2 py-0.5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] text-[var(--color-ink-soft)]">
-                          {r.acting ? '权' : ''}{r.officeLabel} · {r.seasons}季
-                        </span>
-                      ))}
+                {(() => {
+                  const currentOfficeId = officeId ?? targetOfficial.officeId ?? '';
+                  const isGuanfeng = currentOfficeId.startsWith('guanfeng_') || targetOfficial.officeLabel?.includes('观风参议');
+                  if (isGuanfeng) {
+                    const homeDaoName = targetOfficial.hometownDaoId
+                      ? state.daos[targetOfficial.hometownDaoId as keyof GameState['daos']]?.name
+                      : undefined;
+                    const fame = (targetOfficial.prestige ?? 0) >= 70
+                      ? '乡里推重'
+                      : (targetOfficial.prestige ?? 0) >= 45 ? '薄有声名' : '乡评平平';
+                    return (
+                      <div className="mt-3 pt-3 border-t border-[rgba(31,28,24,0.08)]">
+                        <div className="text-[11px] text-[var(--color-ink-muted)] mb-1.5">乡里声望</div>
+                        <div className="text-[11px] text-[var(--color-ink-soft)]">
+                          本籍：{homeDaoName ?? '本道'} · {fame}；由地方豪强列席朝廷，不列铨选升迁。
+                        </div>
+                      </div>
+                    );
+                  }
+                  if (!targetOfficial.careerHistory || targetOfficial.careerHistory.length === 0) return null;
+                  return (
+                    <div className="mt-3 pt-3 border-t border-[rgba(31,28,24,0.08)]">
+                      <div className="text-[11px] text-[var(--color-ink-muted)] mb-1.5">历任履历</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {targetOfficial.careerHistory.slice().reverse().map((r, i) => (
+                          <span key={i} className="text-[11px] px-2 py-0.5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] text-[var(--color-ink-soft)]">
+                            {r.acting ? '权' : ''}{r.officeLabel} · {r.seasons}季
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
                 {/* 问对疑点自动归集：不必逐季翻对话，也不再暴露隐藏数值 */}
                 {questionDoubts.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-[rgba(31,28,24,0.08)]">
@@ -621,6 +666,20 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                         荣养三师（{vacantSanshiTitle(state)}）
                       </button>
                     )}
+                    {onProposeHonorary && eligibleHonoraryRank(state, targetOfficial) && (() => {
+                      const def = eligibleHonoraryRank(state, targetOfficial)!;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => onProposeHonorary(targetOfficial.id)}
+                          className="px-3.5 py-2 text-xs bg-[var(--color-paper-bright)] hover:bg-[var(--color-cinnabar)] hover:text-[var(--color-paper-bright)] text-[var(--color-cinnabar)] border border-[var(--color-cinnabar)] flex items-center gap-1.5"
+                          title="优礼荣养：授散官虚衔、位望愈尊而不预军国实政，厚禄优厚；所遗职事另择贤能"
+                        >
+                          <Crown className="w-3.5 h-3.5" />
+                          优礼荣养（{def.rank}）
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
@@ -631,7 +690,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
             <div className="space-y-4">
               {countySeat && (
                 <div className="p-3.5 bg-[rgba(43,91,78,0.06)] border border-[rgba(43,91,78,0.3)] text-xs text-[var(--color-ink-soft)]">
-                  县职既可由本道、府州按季荐举后朱批，亦可由陛下于此自候补、致仕、贬后复起者中简授。两途皆需圣裁，县况与官员卷宗同步写回。
+                  县职既可由本道、府州按季荐举后朱批，亦可由陛下于此自候补、致仕、贬后复起者中简授。两途皆需圣裁，县况与官员卷宗同步写回。本席若已有荐折在案而另简名单外之人，是为不纳州府所举；连三不纳，朝议将有反响。
                 </div>
               )}
               {alreadyAppointedThisTurn && (
@@ -765,7 +824,72 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
             <div className="space-y-2.5">
               <div className="text-xs text-[var(--color-ink-muted)] mb-2 flex items-center gap-1.5">
                 <Gavel className="w-3.5 h-3.5" />
-                极刑不可逆，且必入国史史评。欲使诛罚有名，宜先付法司按验。
+                越法重刑仍须在案弹劾或已移交密档，极刑不可逆，且必入国史史评。
+              </div>
+              <div className="p-3 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2">
+                <div className="text-xs font-serif font-semibold text-[var(--color-ink)]">嫌迹稽核</div>
+                <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                  以下仅汇录风闻、密记、问对短评与纠劾旧案，供圣裁参考；未经按验者不得径作实据。
+                </div>
+                {scrutinyGroups.length === 0 ? (
+                  <div className="text-[11px] text-[var(--color-ink-muted)]">
+                    未见可汇录的密记、问对短评或纠劾旧案。
+                  </div>
+                ) : (
+                  scrutinyGroups.map((group) => {
+                    const groupOpen = expandedScrutinyGroups[group.kind] ?? true;
+                    return (
+                      <div key={group.kind} className="border border-[rgba(31,28,24,0.12)] bg-[var(--color-paper-bright)]">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedScrutinyGroups((prev) => ({ ...prev, [group.kind]: !groupOpen }))}
+                          className="w-full px-2.5 py-1.5 flex items-center justify-between text-[11px] text-[var(--color-ink)]"
+                        >
+                          <span className="font-medium">{group.kind}</span>
+                          <span className="text-[var(--color-ink-muted)]">{groupOpen ? '收起' : '展开'}</span>
+                        </button>
+                        {groupOpen && (
+                          <div className="border-t border-[rgba(31,28,24,0.08)] p-2 space-y-1.5 max-h-64 overflow-y-auto">
+                            {group.entries.map((entry) => {
+                              const entryOpen = expandedScrutinyEntries[entry.id] ?? false;
+                              return (
+                                <div key={entry.id} className="text-[11px] leading-relaxed">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                      <div className="text-[var(--color-ink-muted)]">
+                                        {entry.title}{entry.status ? ` · ${entry.status}` : ''}
+                                      </div>
+                                      <div className="text-[var(--color-ink-soft)]">{entry.text}</div>
+                                    </div>
+                                    {entry.detail && entry.detail.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setExpandedScrutinyEntries((prev) => ({ ...prev, [entry.id]: !entryOpen }))}
+                                        className="shrink-0 text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)]"
+                                      >
+                                        {entryOpen ? '收起' : '展开'}
+                                      </button>
+                                    )}
+                                  </div>
+                                  {entryOpen && entry.detail && (
+                                    <div className="mt-1.5 pt-1.5 border-t border-[rgba(31,28,24,0.08)] space-y-1">
+                                      {entry.detail.map((row, i) => (
+                                        <div key={`${row.label}_${i}`} className="text-[11px] text-[var(--color-ink-soft)]">
+                                          <span className="text-[var(--color-ink-muted)]">{row.label}：</span>
+                                          <span className="whitespace-pre-line">{row.text}</span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
               {onImpeach && (
                 <button

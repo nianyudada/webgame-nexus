@@ -125,16 +125,36 @@ export function transportOfficialEffect(state: GameState, daoId: string): Transp
   if (!off || off.status !== 'active') {
     return { lossDelta: 0.03, freightFactor: 1.08, note: '转运使缺员，代署稽核不周，途耗与脚价稍增' };
   }
-  // 吏治 50、贪腐 ≤45 为定额基准：不增不减；能吏省耗，贪吏增耗，缺员另加 3%
+  // 吏治 50、贪腐 ≤45 为定额基准：不增不减；能吏省耗，贪吏增耗，缺员另加 3%。
+  // v2.7：才具影响适度放大（仍封顶），使换用能吏/贪吏在转运折报价上可感知；缺员兜底不变。
   const lossDelta = clamp(
-    -(off.admin - 50) * 0.0012 + Math.max(0, off.corruption - 45) * 0.0012,
-    -0.03, 0.05,
+    -(off.admin - 50) * 0.0018 + Math.max(0, off.corruption - 45) * 0.0018,
+    -0.045, 0.07,
   );
-  const freightFactor = clamp(1 + (off.corruption - 40) * 0.003, 0.96, 1.12);
+  const freightFactor = clamp(1 + (off.corruption - 40) * 0.0045, 0.94, 1.15);
   const note = lossDelta < 0
     ? '转运使稽核得力，途耗稍减'
     : lossDelta > 0.025 ? '转运使贪惰，途耗与脚价俱增' : '转运如常';
   return { lossDelta, freightFactor, note };
+}
+
+/**
+ * v2.7 方案C：边道转运使督运有方，朝廷所担边军银饷「暗补」可稍省。
+ * 只对边军道生效；取本道在任转运使治才（admin），50 为基准不省不增，
+ * 每高 1 点省 0.15%、贪腐高于 45 者抵消部分节省，封顶省 8%；缺员则不省。
+ * 纯读、零 RNG；省钱结果体现在国库军费支出（simulation 季末 addMilitary）。
+ */
+export function borderSubsidySavings(state: GameState, daoId: string): number {
+  const dao = state.daos[daoId as keyof GameState['daos']];
+  if (!dao || dao.armyType !== '边军') return 0;
+  const oid = dao.transportOfficeId;
+  const hid = oid ? state.localOffices[oid]?.holderId : undefined;
+  const off = hid ? state.officials[hid] : undefined;
+  if (!off || off.status !== 'active') return 0;
+  return clamp(
+    Math.max(0, off.admin - 50) * 0.0015 - Math.max(0, off.corruption - 45) * 0.001,
+    0, 0.08,
+  );
 }
 
 // ==================== B：县尉实权 ====================

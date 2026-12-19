@@ -5,7 +5,7 @@ import { getHealthLabel } from '../core/data/staticData';
 import { getCurrentLegacyScores } from '../core/engine/endgame';
 import {
   buildEmperorTimeline, buildReignMilestones, buildReignPhases,
-  LEGACY_SCORE_META, TIMELINE_GROUPS,
+  LEGACY_SCORE_META, TIMELINE_GROUPS, legacyScoreDescriptor,
 } from '../core/engine/emperorChronicle';
 import { Portrait } from './Portrait';
 import { formatEraYear } from '../core/utils/chrono';
@@ -314,30 +314,13 @@ export const EmperorDrawer: React.FC<EmperorDrawerProps> = ({ state, onClose, on
             <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-3 text-xs text-[var(--color-ink-soft)]">
               <div className="space-y-2">
                 <div className="text-[11px] font-semibold text-[var(--color-ink)] font-serif">七维政绩（随时而评）</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2">
-                  {LEGACY_SCORE_META.map((meta) => {
-                    const value = scores[meta.key] ?? 0;
-                    const ratio = Math.max(0, Math.min(1, value / meta.max));
-                    const barColor = ratio >= 0.8
-                      ? 'var(--color-jade)'
-                      : ratio >= 0.5
-                      ? 'var(--color-ochre)'
-                      : 'var(--color-cinnabar)';
-                    return (
-                      <div key={meta.key}>
-                        <div className="flex items-baseline justify-between">
-                          <span>{meta.label}</span>
-                          <span className="font-mono tabular-nums text-[var(--color-ink)]">{value} / {meta.max}</span>
-                        </div>
-                        <div className="h-1.5 bg-[rgba(31,28,24,0.1)] mt-1">
-                          <div className="h-full transition-all" style={{ width: `${ratio * 100}%`, backgroundColor: barColor }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="text-[11px] text-[var(--color-ink-muted)]">
-                  口径与终局国史一致（前六项满分 15，灾异满分 10）；不含亡国、宫变等结局专属修正。
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1.5">
+                  {LEGACY_SCORE_META.map((meta) => (
+                    <div key={meta.key} className="flex items-baseline justify-between">
+                      <span>{meta.label}</span>
+                      <span className="font-serif text-[var(--color-ink)]">{legacyScoreDescriptor(scores[meta.key] ?? 0, meta.max)}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
               <div className="pt-2 border-t border-[rgba(31,28,24,0.08)] space-y-2">

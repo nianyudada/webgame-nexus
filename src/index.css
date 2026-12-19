@@ -336,6 +336,14 @@
     border-top-color: var(--color-cinnabar);
   }
 
+  /* 待办态收起胶囊：仅留待办数与上箭头，尽量少占正文底缘 */
+  .dock-trigger-pending {
+    height: 22px;
+    padding: 0 0.625rem;
+    gap: 0.25rem;
+    border-top-color: var(--color-cinnabar);
+  }
+
   /* 殿内二级视图左侧直角占位菜单（深红白字高亮，与右侧正文左右并排布局） */
   .subnav-shell {
     width: 156px;

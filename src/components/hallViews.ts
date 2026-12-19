@@ -80,6 +80,7 @@ export const HALL_VIEWS: Partial<Record<HallId, HallViewDef[]>> = {
     { id: 'starchives', label: '辅臣录', icon: Scroll },
     { id: 'shame', label: '佞臣录', icon: Library },
     { id: 'sanshi', label: '三公优礼', icon: Crown },
+    { id: 'honorary', label: '散官荣养录', icon: Crown },
     { id: 'daizhi', label: '待制录', icon: UserRound },
   ],
   zongzheng: [

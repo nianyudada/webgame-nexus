@@ -840,7 +840,12 @@ export function buildActionFeedback(
   const addedMarriageSearchNow =
     (next.marriageSearches?.length ?? 0) > (prev.marriageSearches?.length ?? 0);
   // 廷议开议、大朝会生成：只在 state 上挂一个对象，当季无数值变化。
-  const openedCourtDebateNow = !prev.courtDebate && !!next.courtDebate;
+  // 从折子发起廷推时可能替换掉既有未决廷议，故按议题 id/proposal 变化判定，避免误报"政令未行"。
+  const openedCourtDebateNow =
+    !!next.courtDebate &&
+    (!prev.courtDebate ||
+      prev.courtDebate.id !== next.courtDebate.id ||
+      prev.courtDebate.proposal !== next.courtDebate.proposal);
   const openedGrandCourtNow = !prev.grandCourt && !!next.grandCourt;
   // 荐举入队：高层空缺推举折生成时只把 vacancy 挂进队列。
   const addedPendingVacancyNow =

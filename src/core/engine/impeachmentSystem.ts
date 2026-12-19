@@ -16,6 +16,8 @@ import { evidenceScoreModifier, getDossierCorroborationLabelFor, refreshCaseInte
 import { buildMentorLinks, applyMentorLinkFavor, mentorLinkSentence } from './mentorNetwork';
 import { censorVerificationBonus } from './officeDutySystem';
 import { isRoyalBloodOfficial } from './royalPeerageSystem';
+import { buildOffenseEvidence, crimeForOffense } from './offenseSystem';
+import { SENTENCE_LABEL, recommendSentence, sentenceChoiceHint } from './punishmentSystem';
 
 /**
  * 2026-12-15：是否为「宗室世掌禁军」的殿前司都指挥使。
@@ -222,7 +224,8 @@ export function buildHuangchengsiTransferMemorial(
 ): Memorial {
   const target = state.officials[targetId];
   const name = target?.name ?? '某官';
-  const crime: ImpeachmentCase['crime'] = (target?.corruption ?? 0) >= 55 ? '贪墨' : '失职';
+  // v2.7：皇城司移文罪名走统一映射；仍按贪腐分“受贿贪墨/一般失职”两途，不改掷骰。
+  const crime: ImpeachmentCase['crime'] = crimeForOffense((target?.corruption ?? 0) >= 55 ? 'bribery' : 'county_incompetent');
   const eunuch = state.tutorial?.eunuchName ?? '王谨';
   const lines = dossiers.slice(-5).map((d) => {
     const label = getDossierCorroborationLabelFor(state, d);
@@ -310,7 +313,9 @@ export function createImpeachmentCase(
   // 2026-12-05 第3项：师门/同年联动至多两条；排除弹劾人，避免弹劾人自保其门生
   const mentorLinks = buildMentorLinks(state, targetId, accuser.id ? [accuser.id] : []);
   const crime = override?.crime ?? rng.pick(CRIMES);
-  const evidence = override?.evidence ?? evidenceOf(state, target, rng);
+  // v2.7：所有入口统一经证据真源；此处不额外消费 rng，只把已附卷密档计入分档权重。
+  const evidenceBundle = buildOffenseEvidence(state, targetId, override?.evidence ?? evidenceOf(state, target, rng));
+  const evidence = evidenceBundle.text;
   const c: ImpeachmentCase = {
     id: `impeach_${state.turn}_${targetId.slice(-8)}`,
     targetOfficialId: targetId,
@@ -319,7 +324,7 @@ export function createImpeachmentCase(
     accuserName: accuser.name,
     accuserId: accuser.id,
     crime,
-    severity: deriveImpeachmentSeverity(crime, target.corruption, evidence, 0),
+    severity: deriveImpeachmentSeverity(crime, target.corruption, evidence, evidenceBundle.transferredCount),
     evidence,
     source,
     startTurn: state.turn,
@@ -424,7 +429,9 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
   return 'insufficient';
 }
 
-function resultLabel(r: ImpeachmentCase['result']): string {
+function resultLabel(r: ImpeachmentCase['result'], source?: ImpeachmentCase['source']): string {
+  // 玩家从卷宗御旨付勘的案子，若按验无实，是“所劾无实”，不是御史坐诬告。
+  if (r === 'false_charge' && source === 'manual') return '所劾无实';
   return r === 'substantiated' ? '查实' : r === 'false_charge' ? '诬告' : '证据不足';
 }
 
@@ -462,44 +469,52 @@ export function buildImpeachmentReportMemorial(state: GameState, c: ImpeachmentC
     `刑部尚书${c.xingbuName}：${c.xingbuNote}\n` +
     `${yushiSigner}：${c.yushiNote}\n` +
     daliSigner;
-  // 2026-12-05：查实回报折按罪名分档重排，choices[0] 即三省建议与默认处罚。
-  // 轻→夺俸、中→贬官、重→依律赐死；全部选项仍保留，玩家可越档裁决。
-  const dockLabel = c.severity === '轻' ? '夺俸一季' : c.severity === '重' ? '夺俸三季' : '夺俸两季';
-  const dockChoice = { id: 'law_dock', label: dockLabel, hint: '薄惩示警，留任以观后效', style: 'secondary' as const };
-  const demoteChoice = { id: 'law_demote', label: '贬官外放', hint: '保留官身，离京失话语权', style: 'secondary' as const };
-  const dismissChoice = { id: 'law_dismiss', label: '削职为民', hint: '夺官回籍，三年后可起复', style: 'secondary' as const };
-  const executeChoice = { id: 'law_execute', label: '依律赐死', hint: '查实重罪，论罪当诛；清流论列较轻', style: 'danger' as const };
-  const implicateChoice = { id: 'law_implicate', label: '依律株连', hint: '查实大逆，连坐同党；朝野震动', style: 'danger' as const };
-  const specialExecute = { id: 'special_execute', label: '特旨赐死', hint: '不经查实亦可，冤狱计数、朝局动荡', style: 'danger' as const };
-  const specialImplicate = { id: 'special_implicate', label: '特旨诛杀', hint: '不经查实亦可，大狱兴、人人自危', style: 'danger' as const };
-  const substantiatedOrder =
-    c.severity === '重'
-      ? [executeChoice, implicateChoice, dismissChoice, demoteChoice, dockChoice, specialExecute, specialImplicate]
-      : c.severity === '中'
-      ? [demoteChoice, dismissChoice, dockChoice, executeChoice, implicateChoice, specialExecute, specialImplicate]
-      : [dockChoice, demoteChoice, dismissChoice, executeChoice, implicateChoice, specialExecute, specialImplicate];
+  // v2.7：查实回报折统一量刑——三法司先给建议，玩家可免罚/减等/依律/加等，特旨越法另列。
+  // 旧档 law_* 选择仍在 resolveImpeachmentVerdict 兼容，不再生成新的旧式按钮。
+  const target = state.officials[c.targetOfficialId];
+  const manualUnfounded = c.source === 'manual' && result === 'false_charge';
+  const reportLabel = resultLabel(result, c.source);
+  const recommended = recommendSentence(c, target, state);
+  const specialExecute = { id: 'special_execute', label: '越法特旨赐死', hint: '越过法司议罪，仍须在案凭据；冤狱计数、朝局动荡', style: 'danger' as const };
+  const specialImplicate = { id: 'special_implicate', label: '越法特旨诛杀', hint: '越过法司议罪，仍须在案凭据；大狱兴、人人自危', style: 'danger' as const };
+  const substantiatedOrder = [
+    { id: 'sentence_exempt', label: '免罚申诫', hint: sentenceChoiceHint(c, 'sentence_exempt', target, state), style: 'secondary' as const },
+    { id: 'sentence_reduce', label: '减等发落', hint: sentenceChoiceHint(c, 'sentence_reduce', target, state), style: 'secondary' as const },
+    { id: 'sentence_recommended', label: `依律：${SENTENCE_LABEL[recommended]}`, hint: '三法司按罪状、赃证与覆核意见所拟；依法论罪不按擅杀冤狱记', style: 'primary' as const },
+    { id: 'sentence_aggravate', label: '加等发落', hint: sentenceChoiceHint(c, 'sentence_aggravate', target, state), style: 'secondary' as const },
+    specialExecute,
+    specialImplicate,
+  ];
   const choices = result === 'substantiated'
     ? substantiatedOrder
+    : result === 'false_charge' && manualUnfounded
+    ? [
+        { id: 'close_case', label: '寝议结案', hint: '前议无实，案结不问；朝议或谓君上过听风闻', style: 'secondary' as const },
+        { id: 'reassure_target', label: '慰谕被劾官', hint: '稍释前嫌，被劾官忠诚略复，士林谓圣断不偏', style: 'primary' as const },
+        { id: 'monitor', label: '留案续访', hint: '不罪其人，但密留后查；隐患仍在，日后可再成大案', style: 'secondary' as const },
+        specialExecute,
+        specialImplicate,
+      ]
     : result === 'false_charge'
     ? [
         { id: 'rebuke_accuser', label: '斥责御史', hint: '涉案派系满意、言路受挫', style: 'secondary' as const },
         { id: 'warn_both', label: '告诫双方', hint: '各方平淡，案结事宁', style: 'secondary' as const },
         { id: 'uphold_accuser', label: '维护御史续查', hint: '清流满意，涉案官员忠诚暴跌', style: 'primary' as const },
-        { id: 'special_execute', label: '特旨赐死', hint: '虽属诬告仍可强杀，冤狱重、天下侧目', style: 'danger' as const },
-        { id: 'special_implicate', label: '特旨诛杀', hint: '虽属诬告仍兴大狱，冤狱双倍、人人自危', style: 'danger' as const },
+        { id: 'special_execute', label: '特旨赐死', hint: '法司已辨诬，仍凭在案弹劾强杀；冤狱重、天下侧目', style: 'danger' as const },
+        { id: 'special_implicate', label: '特旨诛杀', hint: '法司已辨诬，仍凭在案弹劾兴狱；冤狱双倍、人人自危', style: 'danger' as const },
       ]
     : [
         { id: 'transfer', label: '明升暗降调离', hint: '风险暂移，党羽仍在', style: 'secondary' as const },
         { id: 'monitor', label: '留任长期监视', hint: '密派耳目，留待后查', style: 'primary' as const },
         { id: 'close_case', label: '结案不问', hint: '隐患留存，日后或成大案', style: 'secondary' as const },
-        { id: 'special_execute', label: '特旨赐死', hint: '证据不足仍强杀，冤狱计数、朝局动荡', style: 'danger' as const },
-        { id: 'special_implicate', label: '特旨诛杀', hint: '证据不足仍兴大狱，冤狱双倍、朝野侧目', style: 'danger' as const },
+        { id: 'special_execute', label: '特旨赐死', hint: '证据不足仍凭在案弹劾强杀；冤狱计数、朝局动荡', style: 'danger' as const },
+        { id: 'special_implicate', label: '特旨诛杀', hint: '证据不足仍凭在案弹劾兴狱；冤狱双倍、朝野侧目', style: 'danger' as const },
       ];
   return {
     id: `mem_impeach_report_${c.id}`,
     turn: state.turn,
     kind: 'official_impeachment',
-    title: `三法司回报：${c.targetName}（${resultLabel(result)}）`,
+    title: `三法司回报：${c.targetName}（${reportLabel}）`,
     senderName: '刑部尚书',
     senderOffice: '三法司',
     senderFaction: 'qingliu',
@@ -508,6 +523,7 @@ export function buildImpeachmentReportMemorial(state: GameState, c: ImpeachmentC
     body:
       `臣等奉旨按验${c.targetLabel}${c.targetName}一案，今据实上报：\n${report}\n\n${stances}\n\n` +
       `${mentorLinkSentence(c.mentorLinks) ? `${mentorLinkSentence(c.mentorLinks)}\n\n` : ''}` +
+      `${result === 'substantiated' ? `法司议罪：${SENTENCE_LABEL[recommended]}。依法论罪不按擅杀冤狱记；若行株连，亲族同党之狱仍以大狱书之。\n` : ''}` +
       `罪疑惟轻，国有常刑，伏候圣裁。`,
     resolved: false,
     urgent: result === 'substantiated',
@@ -524,14 +540,17 @@ export function reportImpeachments(state: GameState, rng: SeededRng): void {
     c.result = result;
     c.status = 'reported';
     const target = state.officials[c.targetOfficialId];
+    const manualUnfounded = c.source === 'manual' && result === 'false_charge';
+    const reportLabel = resultLabel(result, c.source);
     const transferLine = (c.transferredDossiers?.length ?? 0) > 0
       ? `据皇城司移文密档 ${c.transferredDossiers!.length} 条（${c.transferKind === 'proactive' ? '该司主动移送' : '奉旨函询移送'}），已附卷参验。`
       : '';
     const reportMap: Record<string, string> = {
       substantiated:
         `按验得实：${c.targetName}${c.crime}罪名成立。${c.evidence}，赃证俱在，人证可质。${transferLine}依律当论其罪。`,
-      false_charge:
-        `按验无实：${c.targetName}并无${c.crime}实据，原劾多出风闻揣测，系御史误听流言。${transferLine}请雪其诬。`,
+      false_charge: manualUnfounded
+        ? `按验无实：${c.targetName}并无${c.crime}实据，前此纠劾多出风闻，未得实据，难坐其罪。${transferLine}请圣上裁度。`
+        : `按验无实：${c.targetName}并无${c.crime}实据，原劾多出风闻揣测，系御史误听流言。${transferLine}请雪其诬。`,
       insufficient:
         `按验未竟：${c.targetName}一案线索零碎，有嫌疑而无铁证。${c.evidence}，${transferLine}未足定谳。${insufficientEvidenceHint(c)}请圣上裁度。`,
     };
@@ -542,7 +561,7 @@ export function reportImpeachments(state: GameState, rng: SeededRng): void {
       id: `rumor_impeach_${state.turn}_${c.id}`,
       turn: state.turn,
       source: '御史风闻',
-      text: `三法司回报${target?.name ?? c.targetName}案：${resultLabel(result)}，折在宣政殿候裁。`,
+      text: `三法司回报${target?.name ?? c.targetName}案：${reportLabel}，折在宣政殿候裁。`,
     } as never);
   });
 }
@@ -557,12 +576,12 @@ export function closeImpeachment(state: GameState, caseId: string, disposition: 
   const target = state.officials[c.targetOfficialId];
   if (target) {
     target.dossierNotes = target.dossierNotes ?? [];
-    target.dossierNotes.push(`三法司会审：${c.crime}案，${resultLabel(c.result)}，处置：${disposition}。`);
+    target.dossierNotes.push(`三法司会审：${c.crime}案，${resultLabel(c.result, c.source)}，处置：${disposition}。`);
   }
   state.chronicle.push({
     turn: state.turn, year: state.year, season: state.season,
     category: '人事',
-    summary: `三法司结案：${c.targetName}${c.crime}案，${resultLabel(c.result)}，${disposition}。`,
+    summary: `三法司结案：${c.targetName}${c.crime}案，${resultLabel(c.result, c.source)}，${disposition}。`,
     notable: c.result === 'substantiated',
   } as never);
 }

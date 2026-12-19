@@ -1180,9 +1180,9 @@ export function getPulseDiagnosis(health: number, age: number, overwork: number)
 export function getQualitativeStat(value: number, intelLevel: number): string {
   if (intelLevel === 0) return '未详';
   if (intelLevel === 1) {
-    if (value >= 78) return '颇著声名（高）';
-    if (value >= 55) return '堪任常职（中）';
-    return '平平无奇（偏低）';
+    if (value >= 78) return '颇著声名';
+    if (value >= 55) return '堪任常职';
+    return '平平无奇';
   }
   // intelLevel === 2
   if (value >= 85) return '上等栋梁';

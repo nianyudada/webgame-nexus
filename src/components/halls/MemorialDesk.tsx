@@ -1052,7 +1052,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                     <div className="mb-3 p-3 bg-[var(--color-paper-muted)] border border-[var(--color-cinnabar)]/40 space-y-1.5">
                       <div className="text-xs font-serif font-bold text-[var(--color-ink)]">所荐未惬圣意？</div>
                       <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
-                        可就此折下诏廷推商议：令百官别举，加权票高者三人候圣择，亦可另点他人；改授后原折驳结。占本季一次主动廷议额度。
+                        可就此折下诏廷推商议：令百官别举，得荐多者三人候圣择，亦可另点他人；改授后原折驳结。占本季一次主动廷议额度。
                       </div>
                       <button
                         type="button"

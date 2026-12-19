@@ -174,7 +174,7 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
             const statusText = !c.alive
               ? '已薨逝'
               : c.pregnantSeasons
-              ? `怀胎中（第 ${c.pregnantSeasons}/3 季）`
+              ? '怀胎中'
               : c.cooldownSeasons > 0
               ? `产后调养（尚余 ${c.cooldownSeasons} 季）`
               : c.births >= c.maxBirths
@@ -205,7 +205,7 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
                     {statusText}
                   </span>
                 }
-                meta={`母族：${FACTION_META[c.familyFaction].name} · ${c.age}岁 · 已产 ${c.births}/${c.maxBirths} 胎`}
+                meta={`母族：${FACTION_META[c.familyFaction].name} · ${c.age}岁 · 已产 ${c.births} 胎`}
                 details={
                   <div className="space-y-0.5">
                     <div>母体康健：{c.health >= 75 ? '康泰' : c.health >= 50 ? '略显体虚' : '亏虚须慎'}</div>

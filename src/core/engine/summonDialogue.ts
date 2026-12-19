@@ -22,10 +22,25 @@ import { RelationKind, RelationTarget, resolveLevel, resolveRelationTargets } fr
 import { computeLocalBrief, getLocalBriefTrend, LOCAL_TIER_TEXT } from './localBrief';
 import { formatGrain, formatSilver } from './economyScale';
 import { daoGrainSurplus, localGrainNeed, localGrainBurden } from './supplyTransfer';
+import { borderSubsidySavings } from './officeDutySystem';
 import { daoGentryPatternSummary } from './gentryPattern';
 import { countyReportBias } from './countyAttachment';
 import { clerkReliabilityOf } from './clerkReliability';
 import { getOfficialQuestionDoubts, getCountyQuestionDoubts } from './dossierView';
+
+/**
+ * 澄闻殿宣付门径：只有答话里出现可查的弊端、疑点或不靖之象，才允许宣付外朝。
+ * 纯读推导，不消费 RNG；文案只作中文定性匹配，不涉及内部数值字段。
+ */
+const PUBLIC_ISSUE_PATTERN = /贪|不靖|积欠|流民|盗|隐田|可议|所议|互异|尚薄|疑点|覆诘|有亏|弊端|拖欠|空额|空虚|见绌|案牍积压|不谨|悬缺/;
+
+export function exchangeHasPublicIssue(
+  ex: Pick<SummonDialogueExchange, 'answer' | 'intel' | 'confrontation'>,
+): boolean {
+  if (ex.confrontation?.verdict === 'disputed') return true;
+  const text = `${ex.intel?.text ?? ''} ${ex.answer ?? ''}`;
+  return PUBLIC_ISSUE_PATTERN.test(text);
+}
 
 /**
  * 六性格对口答方式的修饰：只改官员自称的发语，不附加旁白式性格判断。
@@ -188,8 +203,14 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
     const ledgerText = recent.length
       ? `近${recent.length}笔转运：${recent.map((e) => `自${e.fromName}发粮${formatGrain(e.sent)}、实到${formatGrain(e.received)}、脚价${formatSilver(e.freight)}`).join('；')}。`
       : '本季尚无跨道转运成行。';
+    // v2.7 方案C：边道转运使治才高者，问对里补一句中文定性（不报具体省银数）
+    const dutyWord = tDao.armyType === '边军'
+      ? (borderSubsidySavings(state, tDao.id) > 0
+        ? '（名义应筹' + formatGrain(need) + '，半饷库银暗补；臣督运有方，朝廷暗补稍省）'
+        : `（名义应筹${formatGrain(need)}，半饷库银暗补）`)
+      : '';
     return `臣${name}谨对：臣乃户部差遣、驻${tDao.name}专司钱粮转运，刑狱民事仍归本道安抚、观察使，臣不预地方治权。`
-      + `本道仓储${formatGrain(tDao.grainStock)}，每季实筹军粮${formatGrain(burden)}${tDao.armyType === '边军' ? `（名义应筹${formatGrain(need)}，半饷库银暗补）` : ''}，${gap > 0 ? `尚缺${formatGrain(gap)}，臣已具折请拨。` : '足敷一季支应。'}`
+      + `本道仓储${formatGrain(tDao.grainStock)}，每季实筹军粮${formatGrain(burden)}${dutyWord}，${gap > 0 ? `尚缺${formatGrain(gap)}，臣已具折请拨。` : '足敷一季支应。'}`
       + `可协济邻道之余粮${formatGrain(surplus)}，须各留两季军粮方得外调。${ledgerText}唯陛下裁之。`;
   }
 

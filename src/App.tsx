@@ -40,6 +40,8 @@ import {
   performRoyalAction,
   performSacrificeAction,
   proposeSanshiPromotionAction,
+  proposeHonoraryPromotionAction,
+  restoreHonoraryRankAction,
   publishAuditExchangeAction,
   publishSummonExchangeAction,
   punishOfficial,
@@ -1330,6 +1332,14 @@ export default function App() {
                 'chime'
               )
             }
+            onRestoreHonorary={(offId, oid) =>
+              applyTransition(
+                state,
+                restoreHonoraryRankAction(state, offId, oid),
+                { kind: 'culture', actionKey: 'honorary_restore' },
+                'chime'
+              )
+            }
             focusView={focusFor('wenhua')?.view ?? null}
             focusToken={focusFor('wenhua')?.token ?? 0}
             onSubViewChange={(v) => setActiveHallSubViews((prev) => ({ ...prev, wenhua: v }))}
@@ -1445,7 +1455,7 @@ export default function App() {
           onPunish={(offId, action: PunishmentType) =>
             applyTransition(
               state,
-              punishOfficial(state, offId, action),
+              punishOfficial(state, offId, action, false, 'edict'),
               { kind: 'punish', actionKey: action },
               'alert'
             )
@@ -1456,6 +1466,14 @@ export default function App() {
             applyTransition(
               state,
               proposeSanshiPromotionAction(state, offId),
+              { kind: 'memorial' },
+              'seal'
+            )
+          }
+          onProposeHonorary={(offId) =>
+            applyTransition(
+              state,
+              proposeHonoraryPromotionAction(state, offId),
               { kind: 'memorial' },
               'seal'
             )
@@ -1797,6 +1815,7 @@ export default function App() {
           hallBadges={hallBadges}
           activeDisasterCount={activeDisasterCount}
           longVacancies={longVacancies}
+          pendingCount={pendingCount}
           advanceDisabled={isScenarioActive}
           onOpenMap={() => {
             playSound('page', state.settings.muted);

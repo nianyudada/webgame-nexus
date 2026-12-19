@@ -1,4 +1,4 @@
-/** 廷推名单公示：加权票数 + 推荐人官职 + 所荐之人（常朝弹窗与宣政殿面板共用） */
+/** 廷推名单公示：得荐数 + 推荐人官职 + 所荐之人（常朝弹窗与宣政殿面板共用） */
 import React from 'react';
 import { CourtNomination } from '../core/types/game';
 import { FACTION_META } from '../core/data/staticData';
@@ -20,7 +20,7 @@ export function NominationTally({ nomination }: Props) {
         </div>
       </div>
       <div className="text-[11px] text-[var(--color-ink-muted)]">
-        荐举权重按推荐人官职品秩：三公、三省长官四票；枢密六部等三票；道级二票；府州一票。并列者全列，候圣择者至多三人。
+        荐章按荐者官位高下折计：三公、三省长官四通；枢密六部等三通；道级二通；府州一通。并列者全列，候圣择者至多三人。
       </div>
       <div className="space-y-2">
         {nomination.candidates.map((n, i) => (
@@ -33,12 +33,12 @@ export function NominationTally({ nomination }: Props) {
                   {n.currentOfficeLabel ? ` · 现任${n.currentOfficeLabel}` : ' · 候补在籍'}
                 </span>
               </div>
-              <span className="text-xs font-mono text-[var(--color-cinnabar)]">加权 {n.score} 票</span>
+              <span className="text-xs font-mono text-[var(--color-cinnabar)]">得荐 {n.score}</span>
             </div>
             <div className="mt-1.5 space-y-0.5">
               {n.voters.map((v, vi) => (
                 <div key={`${v.name}_${vi}`} className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
-                  <span className="text-[var(--color-ink-muted)]">[{v.officeLabel} · {v.weight}票] </span>{v.note}
+                  <span className="text-[var(--color-ink-muted)]">[{v.officeLabel} · 荐章{v.weight}通] </span>{v.note}
                 </div>
               ))}
               {n.ambitionRiskNote && (
