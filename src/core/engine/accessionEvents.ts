@@ -207,21 +207,32 @@ export function generateConsortPackages(rng: SeededRng): ConsortCandidate[][] {
   );
 }
 
+/** 登基奏折缺员代署口径：与大朝会同例，六部尚书缺员用侍郎，宗正寺卿缺员用少卿。 */
+const ACCESSION_ACTING = {
+  libu_rites: { name: '礼部侍郎（代署）', office: '礼部侍郎（代署）' },
+  libu_personnel: { name: '吏部侍郎（代署）', office: '吏部侍郎（代署）' },
+  zongzheng_qing: { name: '宗正寺少卿（代署）', office: '宗正寺少卿（代署）' },
+} as const;
+
 /** 生成登基首朝三事奏章（首次进入宣政殿上朝时调用） */
 export function buildAccessionMemorials(state: GameState, rng: SeededRng): Memorial[] {
-  const libuId = state.centralOffices.libu_rites?.holderId;
-  const libu = libuId ? state.officials[libuId] : undefined;
-  // 2026-12-15：缺额兜底名不再用官名本身（否则渲染时官衔+人名两次显示同一官名）。
-  // 用「某部堂官（署理）」作称呼，既入正文「臣…谨奏」通顺，也与 senderOffice 官衔区分。
-  const libuName = libu?.name ?? '礼部堂官（署理）';
+  // 与大朝会述职同口径：holderId 存在但人已非在任，一律按缺员交给副职代署。
+  const activeHolder = (officeId: keyof typeof state.centralOffices) => {
+    const id = state.centralOffices[officeId]?.holderId;
+    const off = id ? state.officials[id] : undefined;
+    return off && off.status === 'active' ? off : undefined;
+  };
+  const libu = activeHolder('libu_rites');
+  const libuName = libu?.name ?? ACCESSION_ACTING.libu_rites.name;
+  const libuOffice = libu ? '礼部尚书' : ACCESSION_ACTING.libu_rites.office;
   const libuFaction = libu?.faction ?? 'shijia';
-  const libuId2 = state.centralOffices.libu_personnel?.holderId;
-  const libu2 = libuId2 ? state.officials[libuId2] : undefined;
-  const libu2Name = libu2?.name ?? '吏部堂官（署理）';
+  const libu2 = activeHolder('libu_personnel');
+  const libu2Name = libu2?.name ?? ACCESSION_ACTING.libu_personnel.name;
+  const libu2Office = libu2 ? '吏部尚书' : ACCESSION_ACTING.libu_personnel.office;
   const libu2Faction = libu2?.faction ?? 'qingliu';
-  const zongzhengId = state.centralOffices.zongzheng_qing?.holderId;
-  const zongzheng = zongzhengId ? state.officials[zongzhengId] : undefined;
-  const zongzhengName = zongzheng?.name ?? '宗正寺堂官（署理）';
+  const zongzheng = activeHolder('zongzheng_qing');
+  const zongzhengName = zongzheng?.name ?? ACCESSION_ACTING.zongzheng_qing.name;
+  const zongzhengOffice = zongzheng ? '宗正寺卿' : ACCESSION_ACTING.zongzheng_qing.office;
   const zongzhengFaction = zongzheng?.faction ?? 'shijia';
 
   // 先帝虚拟结局 + 候选谥号
@@ -238,7 +249,7 @@ export function buildAccessionMemorials(state: GameState, rng: SeededRng): Memor
     kind: 'accession_shiyi',
     title: '礼部奏请：为先帝议定谥号',
     senderName: libuName,
-    senderOffice: '礼部尚书',
+    senderOffice: libuOffice,
     senderFaction: libuFaction,
     body: `臣${libuName}谨奏：大行先帝宾天，依祖制当由礼部拟谥、翰林驳议、门下复核，定先帝庙号谥号，以入崇元庙。\n\n据史馆所录，先帝一生「${ending.summary}」。臣等谨拟以下${candidates.length}字为候选，伏请陛下钦定：`,
     shiyiCandidates: candidates,
@@ -260,7 +271,7 @@ export function buildAccessionMemorials(state: GameState, rng: SeededRng): Memor
     kind: 'accession_guards',
     title: '吏部奏请：追认册封皇弟掌殿前司禁军',
     senderName: libu2Name,
-    senderOffice: '吏部尚书',
+    senderOffice: libu2Office,
     senderFaction: libu2Faction,
     body: `臣${libu2Name}谨奏：皇室世掌皇城禁军。新君登基，靖安亲王（御弟，年十八）已依祖制暂领殿前司都指挥使、统皇城禁军，以安宸居。臣等谨请陛下降旨追认册封，以正其名。待皇子成年，再按制交还兵权。伏乞圣裁。`,
     targetOfficialId: brother?.id,
@@ -278,7 +289,7 @@ export function buildAccessionMemorials(state: GameState, rng: SeededRng): Memor
     kind: 'accession_consorts',
     title: '宗正寺奏请：册立后妃',
     senderName: zongzhengName,
-    senderOffice: '宗正寺卿',
+    senderOffice: zongzhengOffice,
     senderFaction: zongzhengFaction,
     body: `臣${zongzhengName}谨奏：陛下登基，中宫虚位，依祖制当册立后妃以安崇元庙、广皇嗣。臣等谨按门第才貌，于皇后、贵妃、淑妃三档各拟三人，父族分出清流、勋贵、世家、豪强诸派。伏请陛下逐档钦定，以定后族之恩。`,
     consortSelectionGroups,

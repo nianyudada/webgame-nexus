@@ -92,16 +92,18 @@ export function generateWeddingRequests(state: GameState): void {
   );
   if (candidates.length === 0) return;
   const prompted = state.weddingPromptedIds ?? (state.weddingPromptedIds = []);
-  const zzqHolder = state.centralOffices.zongzheng_qing?.holderId
-    ? state.officials[state.centralOffices.zongzheng_qing.holderId]
-    : null;
-  const libuHolder = state.centralOffices.libu_rites?.holderId
-    ? state.officials[state.centralOffices.libu_rites.holderId]
-    : null;
+  // 与大朝会述职、登基折同口径：holderId 存在但人已非在任，一律按缺员交给副职代署。
+  const activeHolder = (officeId: 'zongzheng_qing' | 'libu_rites') => {
+    const id = state.centralOffices[officeId]?.holderId;
+    const off = id ? state.officials[id] : undefined;
+    return off && off.status === 'active' ? off : undefined;
+  };
+  const zzqHolder = activeHolder('zongzheng_qing');
+  const libuHolder = activeHolder('libu_rites');
   const sender = zzqHolder ?? libuHolder;
-  // 2026-12-15：缺额兜底避免人名与官衔同串（旧写「礼部尚书 礼部尚书」重复显示）。
-  const senderName = sender?.name ?? (zzqHolder ? '宗正寺堂官（署理）' : '礼部堂官（署理）');
-  const senderOffice = zzqHolder ? '宗正寺卿' : '礼部尚书';
+  // 缺额兜底不再写「某堂官（署理）」：寺卿缺员用少卿，尚书缺员用侍郎，姓名与官衔同串以便渲染去重。
+  const senderName = sender?.name ?? (zzqHolder ? '宗正寺少卿（代署）' : '礼部侍郎（代署）');
+  const senderOffice = sender ? (zzqHolder ? '宗正寺卿' : '礼部尚书') : '礼部侍郎（代署）';
 
   candidates.forEach((r) => {
     if (prompted.includes(r.id)) return;

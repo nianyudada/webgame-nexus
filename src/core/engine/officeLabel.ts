@@ -176,5 +176,32 @@ export function migrateOfficeLabels(state: GameState): number {
     });
   });
 
+  // 2026-12-19：登基折/选妃折旧缺员兜底「某堂官（署理）」改与大朝会同例的副职代署。
+  // 仅改无真实上奏人的存量折，不动在任官姓名与真实官衔；纯字符串替换、幂等、零 rng。
+  const ACTING_SENDER_FALLBACK: Record<string, { name: string; office: string; legacyOffice: string }> = {
+    '礼部堂官（署理）': { name: '礼部侍郎（代署）', office: '礼部侍郎（代署）', legacyOffice: '礼部尚书' },
+    '吏部堂官（署理）': { name: '吏部侍郎（代署）', office: '吏部侍郎（代署）', legacyOffice: '吏部尚书' },
+    '宗正寺堂官（署理）': { name: '宗正寺少卿（代署）', office: '宗正寺少卿（代署）', legacyOffice: '宗正寺卿' },
+  };
+  state.memorials?.forEach((m) => {
+    if (m.senderId) return;
+    const oldName = (m.senderName ?? '').trim();
+    const fallback = ACTING_SENDER_FALLBACK[oldName];
+    if (!fallback) return;
+    m.senderName = fallback.name;
+    m.senderOffice = fallback.office;
+    const replaceBoth = (text: string | undefined): string | undefined => {
+      if (!text) return text;
+      return text.split(oldName).join(fallback.name).split(fallback.legacyOffice).join(fallback.office);
+    };
+    const title = replaceBoth(m.title);
+    if (title !== undefined && title !== m.title) m.title = title;
+    const body = replaceBoth(m.body);
+    if (body !== undefined && body !== m.body) m.body = body;
+    const note = replaceBoth(m.resolutionNote);
+    if (note !== undefined && note !== m.resolutionNote) m.resolutionNote = note;
+    fixed++;
+  });
+
   return fixed;
 }
