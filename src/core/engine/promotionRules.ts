@@ -94,6 +94,11 @@ export function gradeOfOffice(officeId: string, state: GameState): number {
   if (/^dao:[^:]+:(civil|defense|expedition)$/.test(officeId)) return 4;
   if (/^pf:/.test(officeId)) return 5;
   if (/^county:/.test(officeId)) return 6;
+  // v2.7 第15批：开局履历阶梯伪 ID 归位。四级及以下补齐前资后会写入这两类占位 ID，
+  // 若继续兜底为三品会把 hasGradeCredential 的门槛误抬到二品；其余伪 ID 仍走原兜底，
+  // 三品以上老链的品级判定与铨选行为完全不变。
+  if (officeId === 'ladder:county') return 6;
+  if (officeId === 'ladder:transport') return 4.5;
   if (officeId === 'shumi_fushi') return 2.5;
   if (officeId === 'shumishi' || ['shangshuling', 'zhongshuling', 'shizhong'].includes(officeId)) return 2;
   // 佥书枢密院事：三品，与六部尚书同品，低于同知（2.5 品）

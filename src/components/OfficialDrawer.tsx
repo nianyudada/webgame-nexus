@@ -252,8 +252,6 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 : targetOfficial
                 ? `${FACTION_META[targetOfficial.faction].name} · ${originDetailLabel(targetOfficial)} · ${targetOfficial.officeLabel}`
                 : ''}
-              {targetOfficial && ` · 品级 ${getCandidatePinLabel(targetOfficial, state) || getOfficialPinLabel(targetOfficial, state)}`}
-              {targetOfficial && getPostLocationLabel(state, targetOfficial.officeId) && ` · 任地 ${getPostLocationLabel(state, targetOfficial.officeId)}`}
             </p>
           </div>
           <button
@@ -398,6 +396,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   <span className="font-serif text-xl font-bold text-[var(--color-ink)]">{targetOfficial.name}</span>
                   <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
                     {targetOfficial.age}岁（{getAgeStage(targetOfficial.age)}） · 本任 {targetOfficial.tenureSeasons} 季
+                    {` · 品级 ${getCandidatePinLabel(targetOfficial, state) || getOfficialPinLabel(targetOfficial, state)}`}
+                    {getPostLocationLabel(state, targetOfficial.officeId) && ` · 任地 ${getPostLocationLabel(state, targetOfficial.officeId)}`}
                   </span>
                 </div>
                 {isRotationEligible(state, targetOfficial) && (

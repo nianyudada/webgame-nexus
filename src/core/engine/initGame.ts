@@ -129,6 +129,23 @@ function openingAgeRange(officeId?: string | null): [number, number] {
   return [28, 45];
 }
 
+/**
+ * v2.7 第15批：升迁阶梯伪 ID 的实职品级。
+ * careerLadderFor 用 ladder:county / pf:ladder:gov 等占位 ID 表达层级，主要由标签辨识；
+ * 此处按标签归位，仅用于四级及以下截断前资（纯只读、零 RNG）。
+ */
+const LADDER_GRADE_BY_LABEL: Record<string, number> = {
+  知县: 6, 县尉: 6,
+  知州: 5, 知府: 5, 兵马都监: 5, 兵马钤辖: 5,
+  转运使: 4.5,
+  观察使: 4, 防御使: 4, 经略使: 4, 监察御史: 4,
+  六部尚书: 3, 佥书枢密院事: 3,
+};
+
+function ladderStepGrade(step: { officeLabel: string }): number {
+  return LADDER_GRADE_BY_LABEL[step.officeLabel] ?? 3;
+}
+
 export function createOfficial(
   rng: SeededRng,
   id: string,
@@ -246,6 +263,12 @@ export function createOfficial(
     : daoIds;
   const hometownDaoId = opts?.hometownDaoId ?? rng.pick(hometownPool.length ? hometownPool : daoIds);
 
+  // v2.7 第15批：本任季数与履历季数共用同一次掷骰，消除开局「本任N季/履历M季」错位。
+  // 三次掷骰（本任 / 性情 / 履历）次数与顺序保持原样，主 RNG 序列零漂移；旧档不追溯。
+  const hasPost = Boolean(opts?.officeId);
+  const tenureSeasons = hasPost ? rng.int(1, 7) : 0;
+  const personality = generatePersonality(rng);
+  if (hasPost) rng.int(1, 7); // 原履历季数掷骰保留次数、结果弃用（本任与履历共用 tenureSeasons）
   const official: Official = {
     id,
     name,
@@ -264,14 +287,14 @@ export function createOfficial(
     status: opts?.officeId ? 'active' : 'reserve',
     officeId: opts?.officeId ?? null,
     officeLabel: opts?.officeLabel ?? '待缺候补',
-    tenureSeasons: opts?.officeId ? rng.int(1, 7) : 0,
-    personality: generatePersonality(rng),
+    tenureSeasons,
+    personality,
     conductLog: [],
     careerHistory: opts?.officeId ? [{
       officeId: opts.officeId,
       officeLabel: opts.officeLabel ?? '待缺候补',
       startTurn: 1,
-      seasons: rng.int(1, 7),
+      seasons: tenureSeasons,
     }] : [],
     hasHeir: faction !== 'eunuch' && rng.chance(0.84),
     hometownDaoId,
@@ -280,26 +303,42 @@ export function createOfficial(
     cliqueTag: rng.pick(['同乡故旧', '座师门生', '世姻联宗', '旧部同袍']),
   };
   // v2.0（2026-12-12）：三品以上高官按升迁路线逆推完整履历，使开局卷宗与升迁设定自洽。
+  // v2.7 第15批：四级及以下同样补齐前资，但按升迁阶梯顺序截断，只留品级低于本任的档位；
+  //   六级知县本任即起授，截断后无前资，仅一条本任履历（出身栏已说明其来路）。
   // 用 id 派生每级任职季数（确定性、不消费 RNG，避免影响历史 AB 基线），末级年龄与季数相符。
   // 此处只需按 officeId 的前缀/正则判品级，不依赖具体 state，故传最小空壳。
   const gradeProbe = {} as import('../types/game').GameState;
-  // 观风参议是地方豪强列席朝廷，不走文官铨选升迁，故不逆推三品以上履历。
+  // 观风参议是地方豪强列席朝廷，不走文官铨选升迁，故不逆推任何履历。
   const isGuanfengSeat =
     official.officeId?.startsWith('guanfeng_') || official.officeLabel?.includes('观风参议');
-  if (official.officeId && !isGuanfengSeat && gradeOfOffice(official.officeId, gradeProbe) <= 3) {
-    const ladder = careerLadderFor(official.officeId, gradeProbe);
+  if (official.officeId && !isGuanfengSeat) {
+    const postGrade = gradeOfOffice(official.officeId, gradeProbe);
+    const fullLadder = careerLadderFor(official.officeId, gradeProbe);
+    // 三品以上维持原完整链；四级及以下只保留低于本任品级的阶梯项，
+    // 避免知县履历里冒出转运使、观察使，也避免府州官前资高过本任。
+    const ladder = postGrade <= 3
+      ? fullLadder
+      : fullLadder.filter((step) => ladderStepGrade(step) > postGrade);
     if (ladder.length) {
       // 依年龄把履历季数分摊到各级：从最初任官（约 age-总季数/4）至今。
       const totalSeasons = Math.max(4, Math.floor((official.age - 20) * 4));
-      const perStep = Math.max(2, Math.floor(totalSeasons / ladder.length));
+      const rawPerStep = Math.max(2, Math.floor(totalSeasons / ladder.length));
+      // 中低层单级不宜堆十几二十年，封顶四季一档；三品以上不设上限，保持原基线。
+      const perStep = postGrade <= 3 ? rawPerStep : Math.min(16, rawPerStep);
       let cursor = 1;
       const full: typeof official.careerHistory = [];
       ladder.forEach((step, idx) => {
         const seasons = perStep + ((official.id.charCodeAt(idx % official.id.length) + idx) % 3);
-        full.push({ officeId: step.officeId, officeLabel: step.officeLabel, startTurn: cursor, seasons, acting: idx === ladder.length - 1 });
+        full.push({
+          officeId: step.officeId,
+          officeLabel: step.officeLabel,
+          startTurn: cursor,
+          seasons,
+          ...(postGrade <= 3 && idx === ladder.length - 1 ? { acting: true } : {}),
+        });
         cursor += seasons;
       });
-      // 末段接当前实职
+      // 末段接当前实职；季数直接复用本任 tenureSeasons，不再另行掷骰。
       full.push({ officeId: official.officeId, officeLabel: official.officeLabel, startTurn: cursor, seasons: Math.max(1, official.tenureSeasons) });
       official.careerHistory = full;
     }
