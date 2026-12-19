@@ -18,6 +18,7 @@
 import type { CentralOfficeId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
 import { gradeOfOffice, hasGradeCredential } from './promotionRules';
+import { gradeToPinLabel } from './officialRelations';
 
 export type OfficialOrigin = '翰林' | '庶吉士' | '荫补' | '军功' | '吏员' | '内廷' | '举荐';
 
@@ -56,6 +57,48 @@ export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuT
 export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack'>): string {
   const base = originLabel(off);
   return off.entryPath === '军功' && off.meritTier ? `${base}（${off.meritTier}）` : base;
+}
+
+/** v2.7 第14批：三军战功功绩档→候补品级（与展示档位标签同源，避免旧档滚动派生时错配）。 */
+export function meritTierPinLabel(tier?: '首功' | '次功' | '积功'): string {
+  if (tier === '首功') return '秩同从六品';
+  if (tier === '次功') return '秩同正七品';
+  return '秩同从七品'; // 积功 / 旧档无固化档位
+}
+
+/**
+ * v2.7 第14批：无实职候补/待诏/待复者的玩家可见品级（「秩同X品」）。
+ * 场景：卷宗与三个候补名录对无 officeId 的候补改用本函数，避免 classify 兜底误显「正三品」。
+ * 判定顺序：
+ *  - 待制（displacedFromOfficeId）：原任官品级；
+ *  - 贬谪待复（status='demoted'）：贬后品级＝原品降一等（demotedFromGrade+1，封顶六级）；
+ *  - 科举一甲/二甲/三甲：从六品/正七品/从七品；
+ *  - 三军战功首功/次功/积功：从六品/正七品/从七品；
+ *  - 荫补：从七品；吏员：正八品。
+ * 有实职（officeId 非空）者返回空串，由 getOfficialPinLabel 按实职派生。纯只读、零 rng。
+ */
+export function getCandidatePinLabel(off: Official, state: GameState): string {
+  if (off.officeId) return '';
+  // 待制：原任品级
+  if (off.displacedFromOfficeId) {
+    return `秩同${gradeToPinLabel(gradeOfOffice(off.displacedFromOfficeId, state))}`;
+  }
+  // 贬谪待复：贬后品级（原品降一等，数字越大越低，封顶六级）
+  if (off.status === 'demoted' && typeof off.demotedFromGrade === 'number') {
+    return `秩同${gradeToPinLabel(Math.min(6, off.demotedFromGrade + 1))}`;
+  }
+  const origin = officialOrigin(off);
+  if (origin === '翰林') return '秩同从六品';
+  if (origin === '庶吉士') {
+    if (off.kejuTier === '二甲') return '秩同正七品';
+    return '秩同从七品'; // 三甲；旧档无甲第按三甲从严
+  }
+  if (origin === '军功') {
+    return meritTierPinLabel(off.meritTier);
+  }
+  if (origin === '荫补') return '秩同从七品';
+  if (origin === '吏员') return '秩同正八品';
+  return '';
 }
 
 /** 庶吉士散馆所需教习次数：一甲免、二甲一次、三甲两次；旧档无甲第按两次从严。 */

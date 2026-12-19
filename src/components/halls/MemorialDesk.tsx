@@ -28,7 +28,7 @@ import { formatSilver } from '../../core/engine/economyScale';
 import { getDossierStatus } from '../../core/engine/dossierView';
 import { getDossierCorroborationLabel } from '../../core/engine/evidenceIntegrity';
 import { memorialIntelLine } from '../../core/engine/imperialIntelligence';
-import { displayOfficialLabel, displayOfficeText, isRedundantSenderName } from '../../core/engine/officeLabel';
+import { displayOfficialLabel, displayOfficeText, getPostLocationLabel, isRedundantSenderName } from '../../core/engine/officeLabel';
 import ResidenceCountyPicker from '../ResidenceCountyPicker';
 import { playSound } from '../../core/utils/sound';
 import { originDetailLabel } from '../../core/engine/officialOrigin';
@@ -799,7 +799,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                                   </div>
                                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
                                     <span>{g.moves.length}员</span>
-                                    {g.hasHeavier && <span className="text-[var(--color-jade)]">含同秩迁重</span>}
+                                    {g.hasHeavier && <span className="text-[var(--color-jade)]" title="品级照旧，任地由轻移重（内地→边境→京畿、州军→府）">含同秩迁重</span>}
                                   </div>
                                   {open && (
                                     <div className="mt-1 pt-1 border-t border-[rgba(31,28,24,0.08)] space-y-1">
@@ -812,7 +812,9 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                                           <span className="text-[var(--color-cinnabar)]">→</span>
                                           <span>{mv.toOfficeLabel}</span>
                                           <span className="text-[var(--color-ink-muted)]">
-                                            （{ROTATION_MOVE_SCOPE_LABELS[mv.scope]} · {mv.moveKind === 'heavier' ? '迁重' : '平调'}
+                                            （{ROTATION_MOVE_SCOPE_LABELS[mv.scope]} · {mv.moveKind === 'heavier'
+                                              ? `迁重${getPostLocationLabel(state, mv.fromOfficeId) && getPostLocationLabel(state, mv.toOfficeId) && getPostLocationLabel(state, mv.fromOfficeId) !== getPostLocationLabel(state, mv.toOfficeId) ? `（${getPostLocationLabel(state, mv.fromOfficeId)}→${getPostLocationLabel(state, mv.toOfficeId)}，品级照旧）` : ''}`
+                                              : '平调'}
                                             {mv.appraisal ? ` · 上考${mv.appraisal}` : ''}）
                                           </span>
                                         </div>

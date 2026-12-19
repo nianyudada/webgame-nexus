@@ -11,6 +11,7 @@ import { activeDebateUsedThisSeason } from '../../core/engine/activeDebateSystem
 import { getMinistryEfficiency, SIX_MINISTRIES } from '../../core/engine/ministrySystem';
 import { ministryAgendaPhase } from '../../core/engine/ministryAgendaSystem';
 import { buildEnvoyCandidates, envoyCostFor } from '../../core/engine/ministryEnvoySystem';
+import { pinLabelForDisplay } from '../../core/engine/officialRelations';
 import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
 import { buildVacancyOverview } from '../../core/engine/vacancyOverview';
 import { PersonNameLink } from '../PersonNameLink';
@@ -485,7 +486,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                               kind="official"
                               inspectors={inspectors}
                             />
-                            <span> · {project.envoy.source}{project.envoy.rankLabel} · {project.envoy.officeLabel} · {project.envoy.quality}</span>
+                            <span> · {project.envoy.source}{pinLabelForDisplay(project.envoy.rankLabel)} · {project.envoy.officeLabel} · {project.envoy.quality}</span>
                             <div className="text-[10px] text-[var(--color-ink-muted)] mt-0.5">{project.envoy.note}</div>
                           </>
                         ) : (
@@ -536,7 +537,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                                   className="rounded border border-[var(--color-paper-deep)] p-2 text-left hover:border-[var(--color-cinnabar)] transition"
                                 >
                                   <div className="flex items-center justify-between gap-2">
-                                    <span className="font-serif text-xs font-semibold text-[var(--color-ink)]">{c.name} · {c.rankLabel}</span>
+                                    <span className="font-serif text-xs font-semibold text-[var(--color-ink)]">{c.name} · {pinLabelForDisplay(c.rankLabel)}</span>
                                     <span className={`text-[10px] shrink-0 ${c.suitability === '相碍' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
                                       {c.suitability}
                                     </span>

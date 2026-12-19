@@ -26,7 +26,7 @@ import type {
 import { classifyForRetirement } from './officialRelations';
 import { isStationInWar } from './retirementRules';
 import { gradeOfOffice, postWeight } from './promotionRules';
-import { isSlotIdLabel, tuituiOfficeLabel } from './officeLabel';
+import { getPostLocationLabel, isSlotIdLabel, tuituiOfficeLabel } from './officeLabel';
 import { appraisalRank } from './governanceAppraisal';
 
 export const ROTATION_BASE_SEASONS = 12;
@@ -355,11 +355,18 @@ function groupLabel(type: RotationPlanGroup['type'], moves: RotationMoveEntry[])
   return `${moves[0].name} → ${moves[0].toOfficeLabel}`;
 }
 
-function groupNote(type: RotationPlanGroup['type'], moves: RotationMoveEntry[]): string {
+function groupNote(type: RotationPlanGroup['type'], moves: RotationMoveEntry[], state?: GameState): string {
   const heavier = moves.filter((m) => m.moveKind === 'heavier').length;
   const cross = moves.filter((m) => m.scope === 'cross_dao').length;
   const scopeNote = cross > 0 ? `其中${cross}员外道调任` : '本道内互易';
-  if (type === 'swap') return heavier > 0 ? `上考者同秩迁重，另一员平调；${scopeNote}。` : `同级平调、互易任地；${scopeNote}。`;
+  // 迁重组补一处任地示例（品级照旧、任地由轻移重），让玩家看懂为何同品也要调。
+  const heavierMove = state ? moves.find((m) => m.moveKind === 'heavier') : undefined;
+  const hFrom = heavierMove && state ? getPostLocationLabel(state, heavierMove.fromOfficeId) : '';
+  const hTo = heavierMove && state ? getPostLocationLabel(state, heavierMove.toOfficeId) : '';
+  const heavierExample = heavierMove && hFrom && hTo && hFrom !== hTo
+    ? `（如${heavierMove.name}：${hFrom}→${hTo}，品级照旧）`
+    : '';
+  if (type === 'swap') return heavier > 0 ? `上考者同秩迁重${heavierExample}，另一员平调；${scopeNote}。` : `同级平调、互易任地；${scopeNote}。`;
   if (type === 'chain') return `${moves.length}员短链互易，上考者优先得重任地；${scopeNote}。`;
   return moves[0].scope === 'vacancy' ? '赴同级空阙，原任登记为轮转出缺。' : scopeNote;
 }
@@ -368,12 +375,13 @@ function makeGroup(
   id: string,
   type: RotationPlanGroup['type'],
   moves: RotationMoveEntry[],
+  state: GameState,
 ): RotationPlanGroup {
   return {
     id,
     type,
     label: groupLabel(type, moves),
-    note: groupNote(type, moves),
+    note: groupNote(type, moves, state),
     moves,
     hasHeavier: moves.some((m) => m.moveKind === 'heavier'),
   };
@@ -472,7 +480,7 @@ export function buildRotationPlans(
         weight: node.weight,
       })];
       if (!validateMoves(moves, probe)) continue;
-      groups.push(makeGroup(`swap_${node.entry.officialId}_${other.entry.officialId}`, 'swap', moves));
+      groups.push(makeGroup(`swap_${node.entry.officialId}_${other.entry.officialId}`, 'swap', moves, state));
       used.add(node.entry.officialId);
       used.add(other.entry.officialId);
       committedTargets.add(target.officeId);
@@ -500,7 +508,7 @@ export function buildRotationPlans(
       });
     });
     if (!validateMoves(moves, probe)) continue;
-    groups.push(makeGroup(`chain_${cycle.map((n) => n.entry.officialId).join('_')}`, 'chain', moves));
+    groups.push(makeGroup(`chain_${cycle.map((n) => n.entry.officialId).join('_')}`, 'chain', moves, state));
     cycle.forEach((n) => used.add(n.entry.officialId));
     cycleTargets.forEach((oid) => committedTargets.add(oid));
   }
@@ -513,7 +521,7 @@ export function buildRotationPlans(
       if (committedTargets.has(target.officeId)) continue;
       const moves = [makeMove(node, target)];
       if (!validateMoves(moves, probe)) continue;
-      groups.push(makeGroup(`vacancy_${node.entry.officialId}_${target.officeId}`, 'vacancy', moves));
+      groups.push(makeGroup(`vacancy_${node.entry.officialId}_${target.officeId}`, 'vacancy', moves, state));
       used.add(node.entry.officialId);
       usedVacancies.add(target.officeId);
       committedTargets.add(target.officeId);
@@ -537,6 +545,7 @@ export function rotationReportBody(entries: RotationDueEntry[], plans: RotationP
   lines.push('吏部奏：诸道府州县在任官员，历任三载者久居一地，易与豪强相结。今秩满之员尽数入池，不以名额为限，按考等与任地轻重编排对调，以杜其渐。');
   lines.push('');
   lines.push(`本届秩满 ${entries.length} 员：列入轮转 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），京畿常驻 ${jingji} 员，战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${Math.max(0, retained)} 员。`);
+  lines.push('同秩迁重者品级照旧，只把任地由轻移重（内地→边境→京畿、州军→府），任地愈重、俸禄愈优；平调则品级、轻重皆仍旧。');
   lines.push('京畿四类长官按例常驻；外道同级官考等达上等且更优者，得迁重顶替其任，原任调赴外道。');
   lines.push('');
   lines.push('裁决例：依议全准（整折诸对皆行）／只准含迁重的对调与短链／本届缓行。对调与短链皆按组准驳，不在折上逐人拆改。');
@@ -581,7 +590,7 @@ export function buildRotationMemorial(
       { id: 'rotate_all', label: `依议全员轮转（${movable}员入池）`, costEnergy: 1,
         hint: '整折准行：对调、短链与空阙补授一律照办；战地暂缓者本轮不动', style: 'primary' },
       { id: 'rotate_heavier_only', label: '只准含迁重的对调与短链', costEnergy: 1,
-        hint: '纯平调组本届缓行；含同秩迁重的整组照准（组内平调为配套）', style: 'secondary' },
+        hint: '纯平调组本届缓行；含同秩迁重的整组照准（品级照旧、任地由轻移重，组内平调为配套）', style: 'secondary' },
       { id: 'hold_all', label: '本届缓行，尽留原任', costEnergy: 1,
         hint: '所有秩满官暂不迁转，久任之弊渐积，来届仍须轮转', style: 'danger' },
     ],

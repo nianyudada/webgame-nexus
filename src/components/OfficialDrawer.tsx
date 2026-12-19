@@ -32,6 +32,8 @@ import {
   sanshiCounselEffect, isSanshiIncumbent,
 } from '../core/engine/officeDutySystem';
 import { getOfficialDossierScrutiny, getOfficialQuestionDoubts } from '../core/engine/dossierView';
+import { getOfficialPinLabel } from '../core/engine/officialRelations';
+import { getPostLocationLabel } from '../core/engine/officeLabel';
 import { isHeavyPunishment, checkHeavyPunishmentEvidence } from '../core/engine/heavyPunishmentEvidence';
 import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
@@ -39,7 +41,7 @@ import { useEscapeClose } from '../hooks/useEscapeClose';
 import { isRotationEligible, ROTATION_BASE_SEASONS } from '../core/engine/rotationSystem';
 import { isDeputyShumishiTransferForbidden } from '../core/engine/promotionRules';
 import {
-  originDetailLabel, originAppointmentCheck, magistrateModeFor, teachingRequiredFor,
+  originDetailLabel, originAppointmentCheck, magistrateModeFor, teachingRequiredFor, getCandidatePinLabel,
 } from '../core/engine/officialOrigin';
 import { FORBIDDEN_EUNUCH_OFFICES } from '../core/engine/v12Systems';
 
@@ -250,6 +252,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 : targetOfficial
                 ? `${FACTION_META[targetOfficial.faction].name} · ${originDetailLabel(targetOfficial)} · ${targetOfficial.officeLabel}`
                 : ''}
+              {targetOfficial && ` · 品级 ${getCandidatePinLabel(targetOfficial, state) || getOfficialPinLabel(targetOfficial, state)}`}
+              {targetOfficial && getPostLocationLabel(state, targetOfficial.officeId) && ` · 任地 ${getPostLocationLabel(state, targetOfficial.officeId)}`}
             </p>
           </div>
           <button

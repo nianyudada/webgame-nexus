@@ -8,6 +8,7 @@ import { ECONOMY_SCALE, formatSilver } from '../../../core/engine/economyScale';
 import { localGrainBurden } from '../../../core/engine/supplyTransfer';
 import { tuntianDeployVetoAssessment } from '../../../core/engine/powerSystem';
 import { displayMeritTier } from '../../../core/engine/meritRanking';
+import { getCandidatePinLabel, meritTierPinLabel } from '../../../core/engine/officialOrigin';
 import { turnActionUsed } from '../../../core/engine/turnScope';
 import { supervisorProfile } from '../../../core/engine/supervisorEffect';
 import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
@@ -535,7 +536,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                     <div key={m.id} className="flex gap-2.5 text-xs py-1.5 items-baseline">
                       <span className="shrink-0 font-medium text-[var(--color-cinnabar)]">{m.tier}</span>
                       <PersonNameLink state={state} name={m.name} preferredId={m.id} kind="official" inspectors={inspectors} />
-                      <span className="text-[var(--color-ink-muted)]">候补武官</span>
+                      <span className="text-[var(--color-ink-muted)]">{meritTierPinLabel(m.tier)} · 候补武官</span>
                     </div>
                   ))}
                 </div>
@@ -548,7 +549,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                   {wuyingReserves.map((w) => (
                     <div key={w.id} className="flex gap-2.5 text-xs py-1.5 items-baseline">
                       <PersonNameLink state={state} name={w.name} preferredId={w.id} kind="official" inspectors={inspectors} />
-                      <span className="text-[var(--color-ink-muted)]">{w.kind}</span>
+                      <span className="text-[var(--color-ink-muted)]">{w.kind}{state.officials[w.id] ? ` · ${getCandidatePinLabel(state.officials[w.id], state)}` : ''}</span>
                     </div>
                   ))}
                 </div>

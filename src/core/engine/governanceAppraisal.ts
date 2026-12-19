@@ -25,7 +25,7 @@ import {
 } from '../data/staticData';
 import { isNewTerritoryInGrace } from './newTerritorySystem';
 import { isStationInWar } from './retirementRules';
-import { displayOfficeText } from './officeLabel';
+import { displayOfficeText, getPostLocationLabel } from './officeLabel';
 import { resolveLevel } from './officialRelations';
 import { isGuardBloodExemptFromDismissal } from './royalPeerageSystem';
 import { COURTIER_OFFICE_IDS as COURTIER_OFFICES, GUANFENG_OFFICE_IDS as GUANFENG_OFFICES } from './directAppointmentOffices';
@@ -525,8 +525,13 @@ export function meritAppraisalBody(state: GameState, result: AnnualAppraisal, si
     for (const e of ups) lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}${e.vacancyOfficeId ? `，拟补${vacancyName(e.vacancyOfficeId)}之阙` : ''}。`);
   }
   if (mids.length) {
-    lines.push('', '【上中·同秩迁重】');
-    for (const e of mids) lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}${e.vacancyOfficeId ? `，拟调${vacancyName(e.vacancyOfficeId)}` : ''}。`);
+    lines.push('', '【上中·同秩迁重】同秩者品级照旧，惟任地由轻移重（内地→边境→京畿、州军→府），任地愈重、俸禄愈优。');
+    for (const e of mids) {
+      const fromLoc = getPostLocationLabel(state, state.officials[e.officialId]?.officeId);
+      const toLoc = getPostLocationLabel(state, e.vacancyOfficeId);
+      const locNote = fromLoc && toLoc && fromLoc !== toLoc ? `（${fromLoc}→${toLoc}）` : '';
+      lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}${e.vacancyOfficeId ? `，拟调${vacancyName(e.vacancyOfficeId)}${locNote}` : ''}。`);
+    }
   }
   if (silentCount > 0) lines.push('', `另有优等${silentCount}员，朝无相当空阙，已由吏部记名待擢、照章加俸留任，不烦圣虑。`);
   lines.push(...guanfengNoteLines(result.guanfengNotes));

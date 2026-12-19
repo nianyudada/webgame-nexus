@@ -58,6 +58,39 @@ export function displayOfficialLabel(state: GameState, off: Pick<Official, 'offi
 }
 
 /**
+ * 玩家可见「任地标签」：地缘档 + 具体地名，如「京畿·京兆府」「边境·朔方道」「内地·清禾县」。
+ * 供卷宗、优叙折、轮转折解释「同秩迁重」——品级照旧、任地由轻移重。
+ * - 地缘档取自所属道的 id/isFrontier（京畿道→京畿，边道→边境，其余→内地）；
+ * - 道级官取本道、府州军取所属道、县取所属道；中央官/内廷/观风/皇城司/三师无地方任地，返回空串。
+ * 纯只读派生：不消费 rng、不写存档字段、不暴露内部 ID 或数字权重。
+ */
+function regionOfDao(state: GameState, daoId: string | undefined): string {
+  if (!daoId) return '内地';
+  const dao = state.daos[daoId as keyof typeof state.daos];
+  if (!dao) return '内地';
+  if (dao.id === 'jingji') return '京畿';
+  return dao.isFrontier ? '边境' : '内地';
+}
+
+export function getPostLocationLabel(state: GameState, officeId: string | null | undefined): string {
+  if (!officeId) return '';
+  const parts = officeId.split(':');
+  if (parts[0] === 'dao' && parts[1]) {
+    const dao = state.daos[parts[1] as keyof typeof state.daos];
+    return `${regionOfDao(state, parts[1])}·${dao?.name ?? '该道'}`;
+  }
+  if (parts[0] === 'pf' && parts[1]) {
+    const pf = state.prefectures[parts[1]];
+    return pf ? `${regionOfDao(state, pf.daoId)}·${pf.name}` : '';
+  }
+  if (parts[0] === 'county' && parts[1]) {
+    const c = state.counties[parts[1]];
+    return c ? `${regionOfDao(state, c.daoId)}·${c.name}` : '';
+  }
+  return '';
+}
+
+/**
  * 字符串形态的官职显示名兜底（2026-12-10）。
  * 用于 `senderOffice` 等已取成字符串的字段：槽位 ID 译回中文，
  * 其余（正常官名、"致仕荣休"等状态标签、常量"吏部/御史台"）原样保留。

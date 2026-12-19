@@ -13,12 +13,13 @@
 import { AppraisalGrade, CentralOfficeId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
 import { tuituiOfficeLabel } from './courtNominationSystem';
+import { getPostLocationLabel } from './officeLabel';
 import { actingLabel, closeCareer, openCareer, registerVacancy } from './nominationSystem';
 import { vacateCountySeat } from './countySeatSync';
 import { isGuardBloodExemptFromDismissal } from './royalPeerageSystem';
 import { isStationInWar } from './retirementRules';
 import { gradeOfOffice } from './promotionRules';
-import { getOfficialGrade } from './officialRelations';
+import { getOfficialGrade, gradeToPinLabel } from './officialRelations';
 import { diagnoseVacancyRejection, findAppraisalVacancy, grantAppraisalSalaryBonus } from './appraisalPlacement';
 import { findDemotionVacancy } from './demotionPlacement';
 import { adjustRecommendationCredit, findRecommender } from './recommendationCredit';
@@ -81,6 +82,7 @@ function degradeToCountyReserve(state: GameState, off: Official): AppraisalOutco
   off.dismissedCooldown = 4;
   if (demoteTarget) {
     const dLabel = tuituiOfficeLabel(state, demoteTarget);
+    const demoteGradeLabel = gradeToPinLabel(gradeOfOffice(demoteTarget, state));
     off.officeId = demoteTarget;
     off.officeLabel = dLabel;
     off.status = 'active';
@@ -94,7 +96,7 @@ function degradeToCountyReserve(state: GameState, off: Official): AppraisalOutco
     return {
       kind: 'demoted',
       officeId: vacated,
-      note: `考课下下：${off.name}自${originGrade}级降补${dLabel}（降${Math.round(gradeOfOffice(demoteTarget, state) - originGrade)}级），留官身以观后效；削职为民仍候圣裁。`,
+      note: `考课下下：${off.name}自${gradeToPinLabel(originGrade)}降补${dLabel}（${demoteGradeLabel}），留官身以观后效；削职为民仍候圣裁。`,
     };
   }
   off.status = 'demoted';
@@ -140,6 +142,9 @@ export function applyAppraisalConsequence(
       const label = pick.acting ? actingLabel(baseLabel) : baseLabel;
       const fromGrade = getOfficialGrade(off, state);
       const toGrade = gradeOfOffice(target, state);
+      // 同秩迁重：品级照旧、任地由轻移重。存原任 officeId 供任地标签派生（清槽前）。
+      const fromPostLabel = getPostLocationLabel(state, off.officeId);
+      const toPostLabel = getPostLocationLabel(state, target);
       if (pick.acting && (off.salaryBonusTimes ?? 0) > 0) {
         // 关口跨级先加「权」过渡，此前积攒的加俸额度保留待转正后结算
       }
@@ -163,8 +168,10 @@ export function applyAppraisalConsequence(
       if (!(state.appointedOfficesThisTurn ?? []).includes(target)) {
         state.appointedOfficesThisTurn = [...(state.appointedOfficesThisTurn ?? []), target];
       }
+      const relocation = fromPostLabel && toPostLabel && fromPostLabel !== toPostLabel
+        ? `（${fromPostLabel}→${toPostLabel}，品级照旧）` : '（品级照旧，任地更重）';
       const what = pick.kind === 'promotion'
-        ? `自${fromGrade}级擢入${toGrade}级` : `同秩迁重`;
+        ? `自${gradeToPinLabel(fromGrade)}擢入${gradeToPinLabel(toGrade)}` : `同秩迁重${relocation}`;
       return {
         kind: 'promoted',
         officeId: target,

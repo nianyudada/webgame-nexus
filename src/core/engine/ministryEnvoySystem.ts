@@ -31,7 +31,7 @@ import { FACTION_META } from '../data/staticData';
 import { ECONOMY_SCALE } from './economyScale';
 import { displayOfficialLabel, tuituiOfficeLabel } from './officeLabel';
 import { effectiveStats } from './officialCapacity';
-import { getGradeLabel, getOfficialGrade, resolveLevel } from './officialRelations';
+import { gradeToPinLabel, getOfficialGrade, resolveLevel } from './officialRelations';
 import { gradeOfOffice } from './promotionRules';
 import { DAIZHI_TITLE, isDaizhi } from './daizhiSystem';
 import { SANSHI_TITLES } from './sanshiSystem';
@@ -78,7 +78,7 @@ function eligibilityFor(state: GameState, off: Official): { source: MinistryEnvo
     if (!fromId || EXCLUDED_OFFICE_IDS.has(fromId)) return null;
     const grade = gradeOfOffice(fromId, state);
     if (grade < 2 || grade > 3) return null;
-    return { source: '待制', grade, rankLabel: getGradeLabel(grade) };
+    return { source: '待制', grade, rankLabel: gradeToPinLabel(grade) };
   }
   if (off.status !== 'active') return null;
   // 观风参议标三级而无实权、宦官标五级、皇城司不上外朝，统一排除。
@@ -86,7 +86,7 @@ function eligibilityFor(state: GameState, off: Official): { source: MinistryEnvo
   if (off.officeId && EXCLUDED_OFFICE_IDS.has(off.officeId)) return null;
   const grade = getOfficialGrade(off, state);
   if (grade < 2 || grade > 3) return null;
-  return { source: '在任', grade, rankLabel: getGradeLabel(grade) };
+  return { source: '在任', grade, rankLabel: gradeToPinLabel(grade) };
 }
 
 export interface EnvoyEvaluation {

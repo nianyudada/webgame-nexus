@@ -16,7 +16,7 @@ import { HallSection } from '../HallSection';
 import {
   cultureProjectPlan, getRitualPolicy, scholarMoodLabel, wenhuaOfficeLabel,
 } from '../../core/engine/cultureSystem';
-import { teachingRequiredFor, originDetailLabel, officialOrigin, clerkTrackOf, OfficialOrigin } from '../../core/engine/officialOrigin';
+import { teachingRequiredFor, originDetailLabel, officialOrigin, clerkTrackOf, getCandidatePinLabel, OfficialOrigin } from '../../core/engine/officialOrigin';
 
 interface WenhuaHallProps {
   state: GameState;
@@ -276,7 +276,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                                 tone="paper"
                                 name={t.name}
                                 role={tier === '一甲' ? '翰林院翰林' : '翰林院庶吉士'}
-                                meta={`${tier ? `${tier}·第${t.kejuRank}名 · ` : ''}${off ? originDetailLabel(off) : t.source} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
+                                meta={`${tier ? `${tier}·第${t.kejuRank}名 · ` : ''}${off ? originDetailLabel(off) : t.source}${off ? ` · ${getCandidatePinLabel(off, state)}` : ''} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
                                 actions={
                                   <>
                                     {need > 0 && taught < need && (
@@ -484,6 +484,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                           const meta = [
                             tier && entry?.kejuRank ? `${tier}·第${entry.kejuRank}名` : null,
                             originDetailLabel(off),
+                            getCandidatePinLabel(off, state),
                             FACTION_META[off.faction].name,
                             entry?.entryYear ? `${entry.entryYear}年入仕` : null,
                           ].filter(Boolean).join(' · ');
@@ -895,7 +896,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                         候缺 {waited} 季{waited >= DAIZHI_WAIT_SEASONS - 2 ? ' · 将满改授之期' : ''}
                       </span>
                     }
-                    meta={`${FACTION_META[off.faction]?.name ?? '该派'} · 原任 ${formerLabel} · 第${off.displacedTurn}季入录`}
+                    meta={`${FACTION_META[off.faction]?.name ?? '该派'} · 原任 ${formerLabel} · ${getCandidatePinLabel(off, state)} · 第${off.displacedTurn}季入录`}
                     details={`治才 ${getQualitativeStat(off.admin, off.intelLevel)} · 兵略 ${getQualitativeStat(off.military, off.intelLevel)} · 声望 ${getQualitativeStat(off.prestige, off.intelLevel)} · 忠诚 ${getQualitativeLoyalty(off.loyalty, off.intelLevel)}`}
                     actionsClassName="sm:max-w-[380px]"
                     actions={

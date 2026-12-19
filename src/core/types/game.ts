@@ -177,7 +177,7 @@ export interface MinistryEnvoyCandidate {
   officialId: string;
   name: string;
   source: MinistryEnvoySource;
-  /** 品级中文（二品 / 二级半 / 三品） */
+  /** 玩家可见品级（正一品 / 从二品 / 正三品 …），旧档可能为一级/二级半等旧标签，展示层兜底转换 */
   rankLabel: string;
   /** 现职或待制原职 */
   officeLabel: string;

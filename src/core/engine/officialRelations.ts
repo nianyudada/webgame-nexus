@@ -308,9 +308,43 @@ const GRADE_LABELS: Record<string, string> = {
   '4': '四级', '4.5': '四级半', '5': '五级', '6': '六级',
 };
 
-/** 品级中文标签：一级 / 二级半 / 四级半 … */
+/** 内部品级中文标签（一级 / 二级半 / 四级半 …），仅用于内部比较与旧档兜底，不直接给玩家看。 */
 export function getGradeLabel(grade: number): string {
   return GRADE_LABELS[String(grade)] ?? `${grade}级`;
+}
+
+/**
+ * 玩家可见的传统品级：内部整数级→正X品、半级→从X品
+ * （一级正一品、二级正二品、二级半从二品、三级正三品、四级正四品、四级半从四品、五级正五品、六级正六品）。
+ * 降等留任叠加后可能出现 3.5/5.5，按同一规则取整+半级处理。零 rng。
+ */
+const PIN_CN: Record<number, string> = { 1: '一', 2: '二', 3: '三', 4: '四', 5: '五', 6: '六' };
+export function gradeToPinLabel(grade: number): string {
+  const base = Math.floor(grade);
+  const cn = PIN_CN[base];
+  if (!cn) return '未入品';
+  return `${grade - base >= 0.5 ? '从' : '正'}${cn}品`;
+}
+
+/** 旧档 rankLabel（一级/二级半…）兜底转品级；已是品级文案则原样返回。 */
+const PIN_BY_LEGACY_LABEL: Record<string, string> = {
+  '一级': '正一品', '二级': '正二品', '二级半': '从二品', '三级': '正三品',
+  '四级': '正四品', '四级半': '从四品', '五级': '正五品', '六级': '正六品',
+};
+export function pinLabelForDisplay(label: string | undefined): string {
+  if (!label) return '';
+  return PIN_BY_LEGACY_LABEL[label.trim()] ?? label;
+}
+
+/**
+ * 官员卷宗玩家可见品级：观风参议（标三级无实权）写"秩同正三品"、宦官四职（标五级内廷）写"秩同正五品"；
+ * 其余按实际品级。开局暂署殿前司的宿卫太监职位优先判三级武官（sphere=outer），故显示正三品、不受宦官身份影响。
+ */
+export function getOfficialPinLabel(off: Official, state: GameState): string {
+  const info = classify(off, state);
+  if (info.sphere === 'observer') return '秩同正三品';
+  if (info.sphere === 'inner') return '秩同正五品';
+  return gradeToPinLabel(getOfficialGrade(off, state));
 }
 
 /** 供 ZichenHall 判定召见范围：中央官(1-3级在京) + 京畿道长官；特例层级供剔除 */
