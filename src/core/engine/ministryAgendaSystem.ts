@@ -169,7 +169,7 @@ function legacyOrderFor(topic: MinistryAgendaTopicId): MinistryOrderId {
   }
 }
 
-function suitabilityFor(state: GameState, ministry: MinistryId, vacant: boolean): MinistryAgendaProposal['suitability'] {
+export function suitabilityFor(state: GameState, ministry: MinistryId, vacant: boolean): MinistryAgendaProposal['suitability'] {
   if (vacant) return '相碍';
   const factor = getMinistryEfficiency(state, ministry).factor;
   return factor >= 1.05 ? '相宜' : factor >= 0.9 ? '平平' : '相碍';
@@ -218,7 +218,8 @@ export function confirmMinistryAgendaAction(prevState: GameState, picked: Minist
     state.toastMessage = '今岁岁务已定，须待来春再议。';
     return state;
   }
-  const unique = Array.from(new Set(picked)).filter((m) => agenda.current!.proposals.some((p) => p.ministry === m && !p.vacant));
+  // 缺员判定用实时在任状态，不读建表快照：开局/年中补官后当年即可钦定该部岁务。
+  const unique = Array.from(new Set(picked)).filter((m) => agenda.current!.proposals.some((p) => p.ministry === m) && !getMinistryEfficiency(state, m).vacant);
   if (unique.length !== 2) {
     state.toastMessage = '须择两项在任部务，缺员之部不可钦定。';
     return state;

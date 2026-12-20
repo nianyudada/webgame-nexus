@@ -9,7 +9,7 @@ import { effectiveAppraisalStrictness } from '../../core/engine/governanceApprai
 import { formatYear } from '../../core/utils/chrono';
 import { activeDebateUsedThisSeason } from '../../core/engine/activeDebateSystem';
 import { getMinistryEfficiency, SIX_MINISTRIES } from '../../core/engine/ministrySystem';
-import { ministryAgendaPhase } from '../../core/engine/ministryAgendaSystem';
+import { ministryAgendaPhase, suitabilityFor } from '../../core/engine/ministryAgendaSystem';
 import { buildEnvoyCandidates, envoyCostFor } from '../../core/engine/ministryEnvoySystem';
 import { pinLabelForDisplay } from '../../core/engine/officialRelations';
 import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
@@ -545,7 +545,8 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
               const report = agendaReports.find((r) => r.ministry === mid);
               const overseen = project?.oversightTurns.includes(state.turn) ?? false;
               const picked = selectedAgenda.includes(mid) || agendaSelected.includes(mid);
-              const pickLocked = agendaPhase !== 'proposal' || agendaProjects.length > 0 || proposal?.vacant !== false;
+              // 缺员判定用实时在任状态（eff.vacant），不读建表快照：开局补官后当年即可择入岁议。
+              const pickLocked = agendaPhase !== 'proposal' || agendaProjects.length > 0 || eff.vacant;
               const tone = eff.label === '得力' ? 'text-[var(--color-jade)]' : eff.label === '废弛' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-soft)]';
               const body = agendaPhase === 'report'
                 ? report ? (
@@ -567,7 +568,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                   <div className="space-y-1">
                     <div className="font-medium text-[var(--color-ink-soft)]">岁议：{proposal.name}</div>
                     <div>{proposal.summary}</div>
-                    <div>{proposal.riskNote} · {proposal.vacant ? '缺员不可钦定' : `主官${proposal.suitability}`}</div>
+                    <div>{proposal.riskNote} · {eff.vacant ? '缺员不可钦定' : `主官${suitabilityFor(state, mid, eff.vacant)}`}</div>
                     <div>费银 {proposal.costSilver.toLocaleString()} 两</div>
                   </div>
                 ) : <div>岁务未立。</div>;
