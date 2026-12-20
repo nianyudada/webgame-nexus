@@ -65,10 +65,11 @@ interface XuanzhengHallProps {
 }
 
 const COURT_OFFICE_GROUPS: { title: string; ids: CentralOfficeId[] }[] = [
-  { title: '三省主官（起草 · 封驳 · 执行）', ids: ['shangshuling', 'zhongshuling', 'shizhong'] },
-  { title: '六部尚书（行政主干）', ids: ['libu_personnel', 'hubu', 'libu_rites', 'bingbu', 'xingbu', 'gongbu'] },
-  { title: '监察与文教', ids: ['yushi_zhongcheng', 'hanlin_xueshi', 'zongzheng_qing', 'dasinong_qing'] },
-  { title: '豪强列席（观风参议 · 无实权）', ids: ['guanfeng_1', 'guanfeng_2', 'guanfeng_3'] },
+  { title: '三省主官（掌诏敕起草、封驳审覆、政令施行）', ids: ['shangshuling', 'zhongshuling', 'shizhong'] },
+  { title: '六部尚书（国朝行政主干，总揽天下庶政）', ids: ['libu_personnel', 'hubu', 'libu_rites', 'bingbu', 'xingbu', 'gongbu'] },
+  { title: '诸寺翰臣', ids: ['hanlin_xueshi', 'zongzheng_qing', 'dasinong_qing'] },
+  { title: '三法司', ids: ['xingbu', 'yushi_zhongcheng', 'dali_qing'] },
+  { title: '观风参议（地方豪望，随朝列席，不参政务）', ids: ['guanfeng_1', 'guanfeng_2', 'guanfeng_3'] },
 ];
 
 const TURN_SEASONS = ['春', '夏', '秋', '冬'] as const;
@@ -380,55 +381,8 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
             </div>
 
             {agendaPhase === 'proposal' && agendaProjects.length === 0 && (
-              <div className="space-y-3">
-                <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
-                  春议：六部一寺各陈一项岁务，择其二钦定。工费于钦定时一次支给，夏秋只须另拨督责之费；余部仍照常视事，不得每季纷更。
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  {(agenda?.proposals ?? []).map((p) => {
-                    const picked = selectedAgenda.includes(p.ministry);
-                    return (
-                      <button
-                        key={p.ministry}
-                        type="button"
-                        aria-pressed={picked}
-                        disabled={p.vacant}
-                        onClick={() => toggleAgendaPick(p.ministry, p.vacant)}
-                        className={`w-full rounded border px-3 py-2 text-left transition ${picked
-                          ? 'border-[var(--color-cinnabar)] bg-[rgba(158,42,43,0.07)]'
-                          : 'border-[var(--color-paper-deep)] hover:border-[var(--color-ink-muted)]'} ${p.vacant ? 'opacity-50 cursor-not-allowed' : ''}`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-serif text-sm font-semibold text-[var(--color-ink)]">
-                            {CENTRAL_OFFICES[p.ministry].name}「{p.name}」
-                          </span>
-                          <span className={`text-[10px] shrink-0 ${p.vacant || p.suitability === '相碍'
-                            ? 'text-[var(--color-cinnabar)]'
-                            : 'text-[var(--color-jade)]'}`}>
-                            {p.vacant ? '缺员' : p.suitability}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-[var(--color-ink-soft)] mt-1 leading-relaxed">{p.summary}</div>
-                        <div className="text-[10px] text-[var(--color-ink-muted)] mt-1">
-                          {p.riskNote} · 费银 {p.costSilver.toLocaleString()} 两
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-[var(--color-ink-muted)]">
-                    已择 {selectedAgenda.length}/2 项；择满二项方可钦定。
-                  </span>
-                  <button
-                    type="button"
-                    disabled={selectedAgenda.length !== 2}
-                    onClick={() => onConfirmMinistryAgenda(selectedAgenda)}
-                    className="btn-base btn-accent btn-sm"
-                  >
-                    钦定岁务
-                  </button>
-                </div>
+              <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
+                春议：六部一寺各陈一项岁务，于下方堂官卡择其二钦定。工费于钦定时一次支给，夏秋只须另拨督责之费；余部仍照常视事，不得每季纷更。
               </div>
             )}
 
@@ -455,6 +409,22 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
               </div>
             )}
           </div>
+
+          {agendaPhase === 'proposal' && agendaProjects.length === 0 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-paper-deep)] bg-[rgba(255,255,255,0.28)] px-3 py-2">
+              <span className="text-[11px] text-[var(--color-ink-muted)]">
+                已择 {selectedAgenda.length}/2 项；于下方堂官卡点「择入岁议」，择满二项方可钦定。
+              </span>
+              <button
+                type="button"
+                disabled={selectedAgenda.length !== 2}
+                onClick={() => onConfirmMinistryAgenda(selectedAgenda)}
+                className="btn-base btn-accent btn-sm"
+              >
+                钦定岁务
+              </button>
+            </div>
+          )}
 
           {agendaProjects.length > 0 && (
             <div className="mb-4 rounded border border-[var(--color-paper-deep)] bg-[rgba(255,255,255,0.28)] p-3 sm:p-4 space-y-3">
@@ -598,6 +568,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                     <div className="font-medium text-[var(--color-ink-soft)]">岁议：{proposal.name}</div>
                     <div>{proposal.summary}</div>
                     <div>{proposal.riskNote} · {proposal.vacant ? '缺员不可钦定' : `主官${proposal.suitability}`}</div>
+                    <div>费银 {proposal.costSilver.toLocaleString()} 两</div>
                   </div>
                 ) : <div>岁务未立。</div>;
 

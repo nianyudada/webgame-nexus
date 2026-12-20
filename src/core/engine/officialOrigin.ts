@@ -40,7 +40,9 @@ export function clerkTrackOf(off: Pick<Official, 'military' | 'clerkTrack'>): '�
 }
 
 /** 玩家可见的出身称谓（不暴露内部字段） */
-export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'clerkTrack'>): string {
+export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'clerkTrack'> & { id?: string; royalMemberId?: string }): string {
+  // v2.7 第17批：皇室宗亲非臣僚，不写荫补/科举等出身，只标「皇室宗亲」（不改 officialOrigin 内部归类，避免牵动铨选）。
+  if (off.royalMemberId || off.id === 'off_royal_brother') return '皇室宗亲';
   const origin = officialOrigin(off);
   switch (origin) {
     case '翰林': return '翰林院翰林出身';
@@ -54,7 +56,8 @@ export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuT
 }
 
 /** 军功候选在展示层保留的功绩档位后缀；旧档无固化档位时不显示，由滚动榜派生。 */
-export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack'>): string {
+export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack'> & { id?: string; royalMemberId?: string }): string {
+  if (off.royalMemberId || off.id === 'off_royal_brother') return '皇室宗亲';
   const base = originLabel(off);
   return off.entryPath === '军功' && off.meritTier ? `${base}（${off.meritTier}）` : base;
 }
@@ -79,9 +82,14 @@ export function meritTierPinLabel(tier?: '首功' | '次功' | '积功'): string
  */
 export function getCandidatePinLabel(off: Official, state: GameState): string {
   if (off.officeId) return '';
-  // 待制：原任品级
+  // 待制：原任品级；贬后入录者按原品降一等显示（三品贬四品待制显示「秩同正四品」）
   if (off.displacedFromOfficeId) {
-    return `秩同${gradeToPinLabel(gradeOfOffice(off.displacedFromOfficeId, state))}`;
+    const base = gradeOfOffice(off.displacedFromOfficeId, state);
+    const effective = (off.status === 'reserve' && typeof off.demotedFromGrade === 'number'
+      && (off.demeritGradePenalty ?? 0) > 0)
+      ? base + (off.demeritGradePenalty ?? 0)
+      : base;
+    return `秩同${gradeToPinLabel(effective)}`;
   }
   // 贬谪待复：贬后品级（原品降一等，数字越大越低，封顶六级）
   if (off.status === 'demoted' && typeof off.demotedFromGrade === 'number') {

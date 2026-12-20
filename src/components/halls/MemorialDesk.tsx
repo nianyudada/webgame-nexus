@@ -13,8 +13,6 @@ import {
 } from '../../core/data/portraits';
 import {
   ArchiveInspectors,
-  canOpenPersonArchive,
-  openPersonArchive,
   resolvePersonRef,
 } from '../../core/engine/personArchiveRef';
 import { FACTION_META, getQualitativeLooks } from '../../core/data/staticData';
@@ -239,20 +237,12 @@ const MemorialSenderCard: React.FC<{
           tone="paper"
           portraitSrc={getOfficialDossierPortrait(off)}
           portraitAlt={off.name}
-          name={<PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} />}
+          name={<PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} showArchiveIcon />}
           role={roleText}
           status={<span className="text-[var(--color-ink-muted)]">上奏人</span>}
           meta={metaParts.join(' · ')}
           actions={
-            canInspectOfficial ? (
-              <button
-                type="button"
-                onClick={() => inspectors.onInspectOfficial!(off.id)}
-                className="btn-base btn-secondary btn-sm"
-              >
-                查看卷宗
-              </button>
-            ) : fallbackOfficeId ? (
+            !canInspectOfficial && fallbackOfficeId ? (
               <button
                 type="button"
                 onClick={() => onInspectOffice(fallbackOfficeId)}
@@ -292,21 +282,11 @@ const MemorialSenderCard: React.FC<{
         portraitSrc={portraitSrc}
         portraitPlaceholder={!portraitSrc ? (consort ? '宫' : '宗') : undefined}
         portraitAlt={memorial.senderName}
-        name={<PersonNameLink state={state} name={memorial.senderName} preferredId={resolvedRef.id} kind="personage" inspectors={inspectors} />}
+        name={<PersonNameLink state={state} name={memorial.senderName} preferredId={resolvedRef.id} kind="personage" inspectors={inspectors} showArchiveIcon />}
         role={officeText || undefined}
         status={<span className="text-[var(--color-ink-muted)]">上奏人</span>}
         meta={memorial.groupAttitude ? '朝臣群体 · 附五派朝议表态' : FACTION_META[memorial.senderFaction].name}
-        actions={
-          canOpenPersonArchive(resolvedRef, inspectors) ? (
-            <button
-              type="button"
-              onClick={() => openPersonArchive(resolvedRef, inspectors)}
-              className="btn-base btn-secondary btn-sm"
-            >
-              查看卷宗
-            </button>
-          ) : undefined
-        }
+        actions={undefined}
       />
     );
   }
@@ -320,21 +300,11 @@ const MemorialSenderCard: React.FC<{
         tone="paper"
         portraitSrc={getLocalOfficePortrait(officeText, county?.type)}
         portraitAlt={memorial.senderName}
-        name={<PersonNameLink state={state} name={memorial.senderName} kind="auto" inspectors={inspectors} />}
+        name={<PersonNameLink state={state} name={memorial.senderName} kind="auto" inspectors={inspectors} showArchiveIcon />}
         role={officeText || undefined}
         status={<span className="text-[var(--color-ink-muted)]">上奏人</span>}
         meta={FACTION_META[memorial.senderFaction].name}
-        actions={
-          canOpenPersonArchive(resolvedRef, inspectors) ? (
-            <button
-              type="button"
-              onClick={() => openPersonArchive(resolvedRef, inspectors)}
-              className="btn-base btn-secondary btn-sm"
-            >
-              查看县务
-            </button>
-          ) : undefined
-        }
+        actions={undefined}
       />
     );
   }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookOpen, Compass, Swords, X } from 'lucide-react';
 import { DaoId, FrontierZone, GameState, GreatWallSegmentId } from '../core/types/game';
 import { MemoTarget } from '../core/engine/memoNotes';
@@ -8,6 +8,8 @@ import { playSound } from '../core/utils/sound';
 
 interface StrategicMapOverlayProps {
   state: GameState;
+  /** 殿内「于舆图查看」携带的纯 UI 定位：打开时预置战守视图与选中目标 */
+  initialFocus?: MapJumpFocus | null;
   onClose: () => void;
   onGoShumi: (focus?: MapJumpFocus) => void;
   onGoDasinong?: () => void;
@@ -43,6 +45,7 @@ const VIEW_MODE_ICONS: Record<MapViewMode, React.ComponentType<{ className?: str
  */
 export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
   state,
+  initialFocus,
   onClose,
   onGoShumi,
   onGoDasinong,
@@ -57,11 +60,21 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
   onOpenWarCouncil,
   onOpenRecoverCouncil,
 }) => {
-  const [viewMode, setViewMode] = useState<MapViewMode>('overview');
-  const [selectionKind, setSelectionKind] = useState<MapSelectionKind>(null);
-  const [selectedDaoId, setSelectedDaoId] = useState<DaoId | null>(null);
-  const [selectedPrefectureId, setSelectedPrefectureId] = useState<string | null>(null);
-  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<MapViewMode>(() => initialFocus ? 'war' : 'overview');
+  const [selectionKind, setSelectionKind] = useState<MapSelectionKind>(() => initialFocus?.selectionKind ?? null);
+  const [selectedDaoId, setSelectedDaoId] = useState<DaoId | null>(() => initialFocus?.daoId ?? null);
+  const [selectedPrefectureId, setSelectedPrefectureId] = useState<string | null>(() => initialFocus?.prefectureId ?? null);
+  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(() => initialFocus?.zoneId ?? null);
+
+  // 浮层常驻时若再次收到殿内定位（token 变化），同步选中目标；纯 UI，不改存档、不消费 RNG。
+  useEffect(() => {
+    if (!initialFocus) return;
+    setViewMode('war');
+    setSelectionKind(initialFocus.selectionKind);
+    setSelectedDaoId(initialFocus.daoId);
+    setSelectedPrefectureId(initialFocus.prefectureId);
+    setSelectedZoneId(initialFocus.zoneId);
+  }, [initialFocus?.token]);
 
   useEscapeClose(onClose, true);
 

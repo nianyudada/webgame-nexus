@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, FileUp, FolderOpen, ScrollText, Settings, Shield } from 'lucide-react';
+import { BookOpen, FolderOpen, ScrollText, Settings, Shield } from 'lucide-react';
 import { formatYear } from '../core/utils/chrono';
 import { CURRENT_VERSION } from '../core/data/versionHistory';
 import { NewDynastyConfig } from '../core/engine/initGame';
@@ -170,19 +170,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   }}
                   className="btn-base btn-secondary btn-lg"
                 >
-                  <FileUp className="w-4 h-4" />
-                  存档管理
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound('wood');
-                    onOpenSettings('general');
-                  }}
-                  className="btn-base btn-secondary btn-lg"
-                >
                   <Settings className="w-4 h-4" />
-                  设置
+                  存档与设置
                 </button>
               </div>
             </div>

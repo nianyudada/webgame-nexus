@@ -21,6 +21,7 @@ import { isStationInWar } from './retirementRules';
 import { gradeOfOffice } from './promotionRules';
 import { getOfficialGrade, gradeToPinLabel } from './officialRelations';
 import { diagnoseVacancyRejection, findAppraisalVacancy, grantAppraisalSalaryBonus } from './appraisalPlacement';
+import { markDemotedDaizhi, daizhiList, retireOldestDaizhi, DAIZHI_CAP } from './daizhiSystem';
 import { findDemotionVacancy } from './demotionPlacement';
 import { adjustRecommendationCredit, findRecommender } from './recommendationCredit';
 
@@ -97,6 +98,17 @@ function degradeToCountyReserve(state: GameState, off: Official): AppraisalOutco
       kind: 'demoted',
       officeId: vacated,
       note: `考课下下：${off.name}自${gradeToPinLabel(originGrade)}降补${dLabel}（${demoteGradeLabel}），留官身以观后效；削职为民仍候圣裁。`,
+    };
+  }
+  // v2.7 第18批：三品以上或无合例下位阙者，降一等入崇文殿待制录（名实相符：降品而非留在原品候补）。
+  // 复用 demotedFromGrade（原品）与 demeritGradePenalty（降等），零新字段、零 RNG。
+  if (originGrade <= 3 && off.faction !== 'eunuch' && vacated) {
+    markDemotedDaizhi(off, vacated, originGrade, state.turn);
+    if (daizhiList(state).length > DAIZHI_CAP) retireOldestDaizhi(state);
+    return {
+      kind: 'demoted',
+      officeId: vacated,
+      note: `考课下下：${off.name}自${gradeToPinLabel(originGrade)}降一等，无合例下位阙，入崇文殿待制录候缺（品级随降后计，非削职）；削职为民仍候圣裁。`,
     };
   }
   off.status = 'demoted';

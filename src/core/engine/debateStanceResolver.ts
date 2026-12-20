@@ -336,7 +336,7 @@ export function tryReshapeSeat(
   const current = op.stanceLevel ?? levelFromStance(op.stance);
   const budget = debate.reshapeCount ?? 0;
   if (budget <= 0) {
-    return { ok: false, note: `${op.name}具述其详，然本场拉拢之机已尽。`, flipped: false };
+    return { ok: false, note: `${op.name}具述其详，然本场劝改之机已尽。`, flipped: false };
   }
   const off = state.officials[officialId];
   const loyalty = off?.loyalty ?? 50;

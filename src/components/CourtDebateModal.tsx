@@ -78,6 +78,7 @@ export function CourtDebateModal({ debate, onQuestion, onResolve, onClose }: Cou
             )}
           </div>
 
+          {!debate.nomination && (
           <div>
             <div className="font-serif text-sm font-bold text-[var(--color-ink)] mb-3 flex items-center gap-1.5"><ScrollText className="w-4 h-4" /> 列席官员表态</div>
             <div className="space-y-3">
@@ -120,6 +121,9 @@ export function CourtDebateModal({ debate, onQuestion, onResolve, onClose }: Cou
                                   {questioned && op.privateText && (
                                     <div className="mt-2 text-xs text-[var(--color-ink-soft)] bg-[var(--color-paper-muted)] border-l-2 border-[var(--color-cinnabar)] p-2 leading-relaxed">{op.privateText}</div>
                                   )}
+                                  {questioned && op.reshapeNote && (
+                                    <div className="mt-2 text-xs text-[var(--color-cinnabar)] leading-relaxed">劝改回执 · {op.reshapeNote}</div>
+                                  )}
                                 </>
                               )}
                               actions={!questioned ? (
@@ -131,8 +135,8 @@ export function CourtDebateModal({ debate, onQuestion, onResolve, onClose }: Cou
                                   {debate.reshapeCount === undefined
                                     ? '追问 · 听其详'
                                     : debate.reshapeCount > 0
-                                      ? `拉拢 · 试其口风（余 ${debate.reshapeCount}）`
-                                      : '问其详（拉拢之机已尽）'}
+                                      ? `劝改其议（余 ${debate.reshapeCount}）`
+                                      : '问其详（劝改之机已尽）'}
                                 </button>
                               ) : (
                                 <span className="text-[11px] text-[var(--color-ink-muted)]">已问其详</span>
@@ -147,6 +151,7 @@ export function CourtDebateModal({ debate, onQuestion, onResolve, onClose }: Cou
               })}
             </div>
           </div>
+          )}
 
           {debate.nomination && <NominationTally nomination={debate.nomination} />}
 

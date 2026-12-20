@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { motion } from 'motion/react';
+import { ScrollText } from 'lucide-react';
 import { formatYear } from './core/utils/chrono';
 import { HALL_META } from './core/data/staticData';
 import { ActionContext, buildActionFeedback } from './core/engine/feedbackDiff';
@@ -164,6 +166,8 @@ export default function App() {
   const [settingsModalTab, setSettingsModalTab] = useState<SettingsTab | null>(null);
   const [showTodos, setShowTodos] = useState(false);
   const [showMapOverlay, setShowMapOverlay] = useState(false);
+  /** 殿内「于舆图查看」携带的定位目标：打开全局舆图时预置视图与选中项，纯 UI 不入存档 */
+  const [mapOverlayFocus, setMapOverlayFocus] = useState<MapJumpFocus | null>(null);
   const [showAnnals, setShowAnnals] = useState(false);
   const [showLetter, setShowLetter] = useState(false);
   /** 御览备忘：纯 UI 辅助层，不入任何引擎判定 */
@@ -241,6 +245,17 @@ export default function App() {
 
   const openOfficialDrawer = useCallback((offId: string) => pushDossier('official', offId), [pushDossier]);
 
+  /** 卷宗内亲属跳转：替换栈顶而非续压，避免层层叠页；关闭即回到殿，不逐层出栈 */
+  const jumpOfficialDrawer = useCallback((offId: string) => {
+    setDossierTrail((prev) => {
+      const top = prev[prev.length - 1];
+      if (top && top.kind === 'official' && top.id === offId) return prev;
+      playSound('page');
+      const entry = { kind: 'official' as const, id: offId };
+      return prev.length > 0 ? [...prev.slice(0, -1), entry] : [entry];
+    });
+  }, []);
+
   const closeOfficialDrawers = useCallback(() => popDossier(), [popDossier]);
 
   /** 切档/新开/回标题时统一清空所有浮层与卷宗抽屉，防止残留旧档 ID */
@@ -249,6 +264,7 @@ export default function App() {
     setSummonDialog(null);
     setShowTodos(false);
     setShowMapOverlay(false);
+    setMapOverlayFocus(null);
     setShowAnnals(false);
     setShowLetter(false);
     setShowMemoBook(false);
@@ -733,6 +749,12 @@ export default function App() {
 
   /** 供殿组件的 focus props（仅当 focus 属于该殿） */
   const focusFor = (hid: HallId) => (hallViewFocus?.hall === hid ? hallViewFocus : null);
+
+  /** 殿内「于舆图查看」：打开全局舆图并携选中目标（纯 UI，不改 GameState） */
+  const openMapWithFocus = (focus?: MapJumpFocus) => {
+    setMapOverlayFocus(focus ?? null);
+    setShowMapOverlay(true);
+  };
 
   /** 程序跳转宣政殿指定子视图 */
   const focusXuanzhengView = (view: NonNullable<XuanzhengFocusView>) => {
@@ -1303,6 +1325,7 @@ export default function App() {
               )
             }
             onGoHall={navigateToHall}
+            onOpenMap={openMapWithFocus}
             focusView={focusFor('shumi')?.view ?? null}
             focusToken={focusFor('shumi')?.token ?? 0}
             mapFocus={shumiMapFocus}
@@ -1444,12 +1467,14 @@ export default function App() {
           officialId={inspectingOfficialId}
           onOpenMemo={openMemo}
           onClose={closeOfficialDrawers}
-          onAppoint={(oid, candId, forceViolation) => {
+          onJumpOfficial={jumpOfficialDrawer}
+          onAppoint={(oid, candId, forceViolation, specialPromotion) => {
             const countySeat = parseCountySeatOfficeId(oid);
             const next = countySeat
               ? appointCountyOfficialAction(state, countySeat.countyId, candId, countySeat.seat, forceViolation)
               // v2.4：县级以上亲授属破格拔擢——非上等考课者由核心层加「权」字，日后复奏去权
-              : appointToOffice(state, oid, candId, forceViolation, false, true);
+              // v2.7 第18批：第7参传特旨破格，放行遴选界面「破格拔擢」档（出身天花板候选）。
+              : appointToOffice(state, oid, candId, forceViolation, false, true, specialPromotion);
             applyTransition(state, next, { kind: 'appoint', forceViolation }, 'seal');
           }}
           onPunish={(offId, action: PunishmentType) =>
@@ -1668,19 +1693,26 @@ export default function App() {
         />
       )}
 
-      {/* 先帝遗命指路浮标（letter 阶段常驻，居中放大以便显眼；不锁死其他操作） */}
+      {/* 先帝遗命指路浮标（letter 阶段常驻；宣纸朱批雅致卷轴卡，淡入不闪烁、不锁死其他操作） */}
       {state.tutorial?.stage === 'letter' && !showLetter && (
-        <button
+        <motion.button
           type="button"
           title="先帝遗命，御案待阅"
           onClick={() => {
             playSound('page', state.settings.muted);
             setShowLetter(true);
           }}
-          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-40 font-serif text-xl md:text-2xl font-bold px-8 py-5 border-2 border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] shadow-2xl hover:bg-[var(--color-cinnabar)] hover:text-white transition-colors animate-pulse tracking-widest"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: 'easeOut' }}
+          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-2 px-8 py-5 bg-[var(--color-paper-bright)] border border-[var(--color-cinnabar)]/70 shadow-sm hover:shadow-md hover:bg-[var(--color-paper-muted)] transition-colors cursor-pointer"
         >
-          📜 先帝遗命 · 御案待阅
-        </button>
+          <span className="text-[11px] tracking-widest text-[var(--color-cinnabar)]">御案封存 · 先帝遗笔</span>
+          <span className="flex items-center gap-2.5 font-serif text-lg md:text-xl text-[var(--color-ink)]">
+            <ScrollText className="w-5 h-5 text-[var(--color-cinnabar)]" strokeWidth={1.6} />
+            先帝遗命 · 御案待阅
+          </span>
+        </motion.button>
       )}
 
       {/* 巡殿引导：宫城底部浮条 + 当前殿都知禀报；点击不实际入殿 */}
@@ -1735,6 +1767,7 @@ export default function App() {
       {showMapOverlay && (
         <StrategicMapOverlay
           state={state}
+          initialFocus={mapOverlayFocus}
           onClose={() => setShowMapOverlay(false)}
           onGoShumi={(focus) => {
             setShowMapOverlay(false);
@@ -1819,6 +1852,7 @@ export default function App() {
           advanceDisabled={isScenarioActive}
           onOpenMap={() => {
             playSound('page', state.settings.muted);
+            setMapOverlayFocus(null); // 底部入口仍按总览舆图打开；殿内定位走 onOpenMap(focus)
             setShowMapOverlay((v) => !v);
           }}
           onSelectHall={handleSelectHall}

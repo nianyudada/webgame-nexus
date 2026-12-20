@@ -32,7 +32,7 @@ export function generatePredecessorEnding(state: GameState, rng: SeededRng): {
     { label: '寿终正寝', score: rng.int(62, 88), summary: '先帝在位二十五年，勤政有功，晚年安养，寿终正寝。' },
     { label: '边功鼎盛而民生凋敝', score: rng.int(52, 74), summary: '先帝一生重在边功，拓土开疆，然民生财用为之疲敝，论者惜其偏科。' },
     { label: '承平守成', score: rng.int(60, 80), summary: '先帝守成有余、开创不足，四海粗安，史称平治。' },
-    { label: '积劳成疾，中道崩殂', score: rng.int(48, 70), summary: '先帝宵衣旰食，积劳成疾，未及耳顺而崩，朝野哀之。' },
+    { label: '积劳成疾，中道崩殂', score: rng.int(60, 76), summary: '先帝宵衣旰食，积劳成疾，未及耳顺而崩，朝野哀之。' },
   ];
   const t = rng.pick(triggers);
   const deeds = [
@@ -47,14 +47,48 @@ export function generatePredecessorEnding(state: GameState, rng: SeededRng): {
   return { triggerLabel: t.label, totalScore: t.score, summary: t.summary, notableDeeds: picked };
 }
 
-/** 依分数给3个候选谥号（按上下谥规则，供玩家选择） */
-function pickShiyiCandidates(rng: SeededRng, score: number): { char: string; tier: '上谥' | '平谥' | '下谥'; meaning: string }[] {
+/**
+ * 各先帝生平可用的谥字（v2.7 第十八批续补：生平与谥号相称）。
+ * 仅取与 ending.summary 相合的字；「殇」短折、「炀」奢靡等不再出现在寿终正寝的一生。
+ * 与 POSTHUMOUS_TABLE.trigger（玩家终局情境）不同源，此处按生成的虚拟先帝结局分档。
+ */
+const SHIYI_FIT_BY_ENDING: Record<string, string[]> = {
+  '寿终正寝': ['文', '宣', '成', '康', '仁', '孝', '平', '简', '宪', '穆', '德'],
+  '边功鼎盛而民生凋敝': ['武', '昭', '景', '成', '宪', '简', '缪', '炀', '荒', '厉', '灵'],
+  '承平守成': ['文', '成', '康', '仁', '平', '简', '宪', '穆', '德'],
+  '积劳成疾，中道崩殂': ['明', '成', '昭', '宪', '简', '悼', '哀', '怀', '愍'],
+};
+
+/**
+ * 依分数与生平给3个候选谥号（按上下谥规则，供玩家选择）。
+ * 洗牌调用次数与旧版完全一致（零主 RNG 漂移），只把不合生平的候选做确定性替换。
+ */
+function pickShiyiCandidates(rng: SeededRng, score: number, triggerLabel: string): { char: string; tier: '上谥' | '平谥' | '下谥'; meaning: string }[] {
   const tier: '上谥' | '平谥' | '下谥' = score >= 85 ? '上谥' : score >= 60 ? '平谥' : '下谥';
   const pool = POSTHUMOUS_TABLE.filter((p) => p.tier === tier);
   const fallback = POSTHUMOUS_TABLE.filter((p) => p.tier === '平谥');
   const source = pool.length >= 3 ? pool : [...pool, ...fallback];
   const picked = [...source].sort(() => rng.next() - 0.5).slice(0, 3);
-  return picked.map((p) => ({ char: p.char, tier: p.tier as '上谥' | '平谥' | '下谥', meaning: p.meaning }));
+  // 生平合宜字（与其本档对齐；不足3个则用该生平全组合宜字，保留档位梯度）
+  const fitChars = SHIYI_FIT_BY_ENDING[triggerLabel] ?? SHIYI_FIT_BY_ENDING['承平守成'];
+  const fitAll = fitChars
+    .map((c) => POSTHUMOUS_TABLE.find((p) => p.char === c))
+    .filter((p): p is (typeof POSTHUMOUS_TABLE)[number] => Boolean(p));
+  const sameTier = fitAll.filter((p) => p.tier === tier);
+  const usable = sameTier.length >= 3 ? sameTier : fitAll;
+  const used = new Set<string>();
+  return picked.map((p) => {
+    if (!used.has(p.char) && usable.some((e) => e.char === p.char)) {
+      used.add(p.char);
+      return { char: p.char, tier: p.tier as '上谥' | '平谥' | '下谥', meaning: p.meaning };
+    }
+    const start = Math.max(0, POSTHUMOUS_TABLE.findIndex((e) => e.char === p.char));
+    let k = start % usable.length;
+    for (let g = 0; g < usable.length && used.has(usable[k].char); g++) k = (k + 1) % usable.length;
+    const e = usable[k];
+    used.add(e.char);
+    return { char: e.char, tier: e.tier as '上谥' | '平谥' | '下谥', meaning: e.meaning };
+  });
 }
 
 /** 合法后妃位号（2026-12-03 修复：旧版误用 consortTitles 封号强转 rank，导致立绘与位号加成失效） */
@@ -77,7 +111,7 @@ function makeCandidate(
     name,
     rank,
     familyFaction: faction,
-    age: rank === '皇后' ? rng.int(18, 22) : rng.int(16, 24),
+    age: rng.int(16, 18),
     talent: rng.int(58, 88),
     familyNote: `${FACTION_META[faction].name}门第，${rng.pick(['父为朝官', '兄镇边郡', '祖上曾拜相', '家世清显'])}`,
     trait: rng.pick(CONSORT_TRAITS),
@@ -199,7 +233,7 @@ export function generateConsortPackages(rng: SeededRng): ConsortCandidate[][] {
       name: `${rng.pick(surnames)}氏`,
       rank: slot.rank,
       familyFaction: slot.faction,
-      age: rng.int(slot.rank === '皇后' ? 18 : 16, slot.rank === '皇后' ? 22 : 24),
+      age: rng.int(16, 18),
       talent: rng.int(58, 88),
       familyNote: `${FACTION_META[slot.faction].name}门第，${rng.pick(['父为朝官', '兄镇边郡', '祖上曾拜相', '家世清显'])}`,
       trait: rng.pick(traits),
@@ -237,7 +271,7 @@ export function buildAccessionMemorials(state: GameState, rng: SeededRng): Memor
 
   // 先帝虚拟结局 + 候选谥号
   const ending = generatePredecessorEnding(state, rng);
-  const candidates = pickShiyiCandidates(rng, ending.totalScore);
+  const candidates = pickShiyiCandidates(rng, ending.totalScore, ending.triggerLabel);
 
   const brother = state.royals.find((r) => r.id === 'royal_brother');
   const usedNames = collectAllUsedNames(state);
@@ -251,7 +285,7 @@ export function buildAccessionMemorials(state: GameState, rng: SeededRng): Memor
     senderName: libuName,
     senderOffice: libuOffice,
     senderFaction: libuFaction,
-    body: `臣${libuName}谨奏：大行先帝宾天，依祖制当由礼部拟谥、翰林驳议、门下复核，定先帝庙号谥号，以入崇元庙。\n\n据史馆所录，先帝一生「${ending.summary}」。臣等谨拟以下${candidates.length}字为候选，伏请陛下钦定：`,
+    body: `臣${libuName}谨奏：大行先帝宾天，依祖制当由礼部拟谥、翰林驳议、门下复核，定先帝庙号谥号，以入崇元庙。\n\n据史馆所录，先帝一生「${ending.summary}」。臣等谨拟以下三字为候选，伏请陛下钦定：`,
     shiyiCandidates: candidates,
     predecessorEnding: ending,
     predecessorEndingSummary: ending.summary + '\n' + ending.notableDeeds.map((d, i) => `· ${d}`).join('\n'),

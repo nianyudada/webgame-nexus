@@ -139,6 +139,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                 preferredId={target.id}
                 kind="official"
                 inspectors={inspectors}
+                showArchiveIcon
               />
             ) : (
               c.targetName
@@ -152,15 +153,6 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                 {c.evidence}
               </span>
             }
-            actions={target ? (
-              <button
-                type="button"
-                onClick={() => onInspectOfficial(target.id)}
-                className="btn-base btn-secondary btn-sm"
-              >
-                查看卷宗
-              </button>
-            ) : undefined}
           />
 
           <PersonCard
@@ -178,6 +170,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                 preferredId={accuser.id}
                 kind="official"
                 inspectors={inspectors}
+                showArchiveIcon
               />
             ) : (
               c.accuserName
@@ -189,15 +182,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
               </span>
             }
             meta={buildOfficialMeta(state, accuser) ?? '台谏纠劾'}
-            actions={accuser ? (
-              <button
-                type="button"
-                onClick={() => onInspectOfficial(accuser.id)}
-                className="btn-base btn-secondary btn-sm"
-              >
-                查看卷宗
-              </button>
-            ) : (
+            actions={accuser ? undefined : (
               <button
                 type="button"
                 onClick={() => onInspectOffice('yushi_zhongcheng')}
@@ -260,6 +245,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                 preferredId={xingbuOff.id}
                 kind="official"
                 inspectors={inspectors}
+                showArchiveIcon
               />
             ) : (
               c.xingbuName
@@ -268,15 +254,15 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             status={stanceText(c.xingbuStance)}
             meta={buildOfficialMeta(state, xingbuOff)}
             details={c.xingbuNote}
-            actions={
+            actions={xingbuOff ? undefined : (
               <button
                 type="button"
-                onClick={() => (xingbuOff ? onInspectOfficial(xingbuOff.id) : onInspectOffice('xingbu'))}
+                onClick={() => onInspectOffice('xingbu')}
                 className="btn-base btn-secondary btn-sm"
               >
-                {xingbuOff ? '查看卷宗' : '刑部官职'}
+                刑部官职
               </button>
-            }
+            )}
           />
 
           <PersonCard
@@ -293,6 +279,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                 preferredId={yushiOff.id}
                 kind="official"
                 inspectors={inspectors}
+                showArchiveIcon
               />
             ) : (
               c.yushiName
@@ -307,13 +294,15 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             details={c.yushiNote}
             actions={
               <>
-                <button
-                  type="button"
-                  onClick={() => (yushiOff ? onInspectOfficial(yushiOff.id) : onInspectOffice('yushi_zhongcheng'))}
-                  className="btn-base btn-secondary btn-sm"
-                >
-                  {yushiOff ? '查看卷宗' : '御史台官职'}
-                </button>
+                {!yushiOff && (
+                  <button
+                    type="button"
+                    onClick={() => onInspectOffice('yushi_zhongcheng')}
+                    className="btn-base btn-secondary btn-sm"
+                  >
+                    御史台官职
+                  </button>
+                )}
                 {censorOff && (
                   <button
                     type="button"
@@ -343,6 +332,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                   preferredId={daliOff.id}
                   kind="official"
                   inspectors={inspectors}
+                  showArchiveIcon
                 />
               ) : (
                 c.daliName
@@ -351,15 +341,6 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
               status={c.daliStance ? stanceText(c.daliStance) : undefined}
               meta={buildOfficialMeta(state, daliOff)}
               details={c.daliNote}
-              actions={daliOff ? (
-                <button
-                  type="button"
-                  onClick={() => onInspectOfficial(daliOff.id)}
-                  className="btn-base btn-secondary btn-sm"
-                >
-                  查看卷宗
-                </button>
-              ) : undefined}
             />
           )}
         </div>
@@ -432,7 +413,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
         title="三法司堂官"
         subtitle="刑部主审、御史台纠劾，会同大理寺复核案卷；堂官操守与派系立场皆会影响按验裁断。"
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           <PresidingOfficeCard
             state={state}
             officeId="xingbu"
@@ -445,6 +426,13 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             state={state}
             officeId="yushi_zhongcheng"
             roleLabel="御史中丞 · 纠劾百官"
+            onInspectOffice={onInspectOffice}
+            inspectors={inspectors}
+          />
+          <PresidingOfficeCard
+            state={state}
+            officeId="dali_qing"
+            roleLabel="大理寺卿 · 复核平反"
             onInspectOffice={onInspectOffice}
             inspectors={inspectors}
           />
@@ -505,6 +493,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                         preferredId={target.id}
                         kind="official"
                         inspectors={inspectors}
+                        showArchiveIcon
                       />
                     ) : (
                       c.targetName
@@ -530,15 +519,6 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                         >
                           {expanded ? '收起案情' : '案情详情'}
                         </button>
-                        {target && (
-                          <button
-                            type="button"
-                            onClick={() => onInspectOfficial(target.id)}
-                            className="btn-base btn-secondary btn-sm"
-                          >
-                            查看卷宗
-                          </button>
-                        )}
                       </>
                     }
                   />

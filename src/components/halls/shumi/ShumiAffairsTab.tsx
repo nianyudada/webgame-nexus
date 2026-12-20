@@ -12,6 +12,7 @@ import { getCandidatePinLabel, meritTierPinLabel } from '../../../core/engine/of
 import { turnActionUsed } from '../../../core/engine/turnScope';
 import { supervisorProfile } from '../../../core/engine/supervisorEffect';
 import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
+import { MapJumpFocus } from '../../StrategicMap';
 import { PersonNameLink } from '../../PersonNameLink';
 import { HallSection, MetricCard } from '../../HallSection';
 import { DaoId, GameState } from '../../../core/types/game';
@@ -27,6 +28,8 @@ interface ShumiAffairsTabProps {
   onDispatchReinforcement?: (siegeId: string, fromDaoId: DaoId) => void;
   onOpenRebellionCrisis?: () => void;
   onGoHall?: (hall: 'zichen' | 'xuanzheng') => void;
+  /** 纯 UI：只读速览表「于舆图查看」唤起全局舆图并定位到该道 */
+  onOpenMap?: (focus?: MapJumpFocus) => void;
 }
 
 export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
@@ -40,6 +43,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
   onDispatchReinforcement,
   onOpenRebellionCrisis,
   onGoHall,
+  onOpenMap,
 }) => {
   const [recruitDaoKey, setRecruitDaoKey] = useState<string>('');
   const [recruitSource, setRecruitSource] = useState<'stream' | 'cross_stream' | 'civilian'>('stream');
@@ -123,8 +127,85 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
   const recruitSourceValid = recruitSource === 'civilian' ? true : selectedRecruitDao?.armyType === '镇军';
   const recruitUsed = turnActionUsed(state, 'recruit', selectedRecruitDao?.id ?? '');
 
+  /** 速览表官职只给姓名与定性档，不暴露内部槽位；点姓名仍进卷宗。 */
+  const officeHolderLink = (officeId?: string | null) => {
+    const holderId = officeId ? state.localOffices[officeId]?.holderId : undefined;
+    const holder = holderId ? state.officials[holderId] : null;
+    return holder
+      ? <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
+      : <span className="text-[var(--color-cinnabar)]">阙</span>;
+  };
+
+  const openDaoOnMap = (daoId: DaoId) => {
+    onOpenMap?.({ selectionKind: 'dao', daoId, prefectureId: null, zoneId: null, token: Date.now() });
+  };
+
   return (
     <div className={hidden ? 'hidden' : 'space-y-5'}>
+      {/* 只读：七道兵备速览表（置于军务页上方；原三功能不动） */}
+      <HallSection
+        zone="display"
+        title="七道兵备速览"
+        subtitle="只读总览各道兵额、城防、士气、屯田与粮储；点姓名阅卷宗，点道名于全局舆图查看"
+        right={<span className="text-xs text-[var(--color-ink-muted)]">共 {allDaos.length} 道</span>}
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[980px] text-xs border-collapse">
+            <thead>
+              <tr className="text-[11px] text-[var(--color-ink-muted)] border-b border-[rgba(31,28,24,0.16)]">
+                <th className="text-left py-1.5 pr-3 font-normal">道 / 兵类</th>
+                <th className="text-left py-1.5 pr-3 font-normal">在籍 / 城防</th>
+                <th className="text-left py-1.5 pr-3 font-normal">士气 / 屯田</th>
+                <th className="text-left py-1.5 pr-3 font-normal">粮储 / 季担</th>
+                <th className="text-left py-1.5 pr-3 font-normal">民政 / 军政</th>
+                <th className="text-left py-1.5 pr-3 font-normal">经略 / 转运</th>
+                <th className="text-left py-1.5 font-normal">舆图</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allDaos.map((d) => (
+                <tr key={d.id} className="border-b border-[rgba(31,28,24,0.08)] last:border-b-0">
+                  <td className="py-2 pr-3">
+                    <button
+                      type="button"
+                      onClick={() => openDaoOnMap(d.id)}
+                      className="font-serif font-semibold text-[var(--color-ink)] hover:text-[var(--color-cinnabar)]"
+                    >
+                      {d.name}
+                    </button>
+                    <div className="text-[11px] text-[var(--color-ink-muted)]">{d.armyType}</div>
+                  </td>
+                  <td className="py-2 pr-3 font-mono tabular-nums text-[var(--color-ink-soft)]">
+                    {d.troops.toLocaleString()} 人 / 城防 {d.fortification}
+                  </td>
+                  <td className="py-2 pr-3 text-[var(--color-ink-soft)]">
+                    {getQualitativeArmyMorale(d.armyMorale)} / {(d.tuntianRatio ?? 0) > 0 ? `屯田 ${Math.round((d.tuntianRatio ?? 0) * 100)}%` : '无屯田'}
+                  </td>
+                  <td className="py-2 pr-3 font-mono tabular-nums text-[var(--color-ink-soft)]">
+                    {d.grainStock.toLocaleString()} 石 / {localGrainBurden(d).toLocaleString()} 石
+                  </td>
+                  <td className="py-2 pr-3 text-[var(--color-ink-soft)]">
+                    民：{officeHolderLink(d.civilOfficeId)} · 军：{officeHolderLink(d.militaryOfficeId)}
+                  </td>
+                  <td className="py-2 pr-3 text-[var(--color-ink-soft)]">
+                    经略：{d.expeditionOfficeId ? officeHolderLink(d.expeditionOfficeId) : '—'} · 转运：{d.transportOfficeId ? officeHolderLink(d.transportOfficeId) : '—'}
+                  </td>
+                  <td className="py-2">
+                    <button
+                      type="button"
+                      onClick={() => openDaoOnMap(d.id)}
+                      className="text-[var(--color-cinnabar)] hover:underline"
+                    >
+                      于舆图查看 ›
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </HallSection>
+
       {/* 一、急报区：边城被围（条件置顶） */}
       {sieges.length > 0 && chosenSiege && (
         <HallSection

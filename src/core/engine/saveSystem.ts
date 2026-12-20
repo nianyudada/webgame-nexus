@@ -21,6 +21,7 @@ import { migrateCountyAttachment, migrateLocalCaseBacklog } from './countyLocalM
 import { migrateCountyOfficials } from './countyOfficialEntity';
 import { migrateCountyMarshalsToOfficials } from './countyMarshalEntity';
 import { migrateOfficeLabels } from './officeLabel';
+import { migrateKinHometown } from './clanSystem';
 import { diffAndLogMigration, snapshotForMigration } from './migrationLog';
 import { ensureImperialGuard } from './imperialGuardSystem';
 import { prepareMinistryAgenda } from './ministryAgendaSystem';
@@ -129,6 +130,8 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
   migrateCountyMarshalsToOfficials(migrated);
   // 2026-12-09：存量脏 officeLabel（槽位内部 ID）清洗；须在官员实体迁移之后，纯字段值修补不消费 rng。
   migrateOfficeLabels(migrated);
+  // v2.7：旧档父子/兄弟籍贯拉齐（子随父恩荫随祖、观风跳过），幂等零 RNG；须在官员实体迁移之后。
+  migrateKinHometown(migrated);
   // v2.6：旧档补建当岁岁务提案；只读局势与在任主官，已有提案原样保留、不掷骰。
   prepareMinistryAgenda(migrated);
   // v2.6：旧档补建当岁司农岁计空槽；已有纲目原样保留、不掷骰。

@@ -14,6 +14,8 @@ import {
   hasSeniorExperience,
   getSeniorExperienceSeasons,
   nextLowerGradeCandidates,
+  classifyCandidateTier,
+  type CandidateTier,
 } from '../core/engine/nominationSystem';
 import { appraisalRank } from '../core/engine/governanceAppraisal';
 import { yinNeedsActing } from '../core/engine/yinSystem';
@@ -44,13 +46,14 @@ import {
   originDetailLabel, originAppointmentCheck, magistrateModeFor, teachingRequiredFor, getCandidatePinLabel,
 } from '../core/engine/officialOrigin';
 import { FORBIDDEN_EUNUCH_OFFICES } from '../core/engine/v12Systems';
+import { isDaizhi } from '../core/engine/daizhiSystem';
 
 interface OfficialDrawerProps {
   state: GameState;
   officeId?: string | null;
   officialId?: string | null;
   onClose: () => void;
-  onAppoint: (officeId: string, candidateId: string, forceViolation?: boolean) => void;
+  onAppoint: (officeId: string, candidateId: string, forceViolation?: boolean, specialPromotion?: boolean) => void;
   onPunish: (officialId: string, action: PunishmentType) => void;
   /** 付御史台纠劾：开三法司会审案 */
   onImpeach?: (officialId: string) => void;
@@ -58,8 +61,10 @@ interface OfficialDrawerProps {
   onProposeSanshi?: (officialId: string) => void;
   /** v2.7 散官荣养：拟授虚衔（生成吏部奏章） */
   onProposeHonorary?: (officialId: string) => void;
-  /** 家族卷宗：点击父/子/兄弟跳转到其卷宗 */
+  /** 家族卷宗：点击父/子/兄弟跳转到其卷宗（压栈，保留返回路径） */
   onInspectOfficial?: (officialId: string) => void;
+  /** 家族亲属跳转：替换当前卷宗栈顶而非续压，避免层层叠页；缺此时回退到 onInspectOfficial */
+  onJumpOfficial?: (officialId: string) => void;
   /** 2026-12-05 御览备忘角标：纯玩家批注入口 */
   onOpenMemo?: (target: MemoTarget) => void;
 }
@@ -87,6 +92,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   onProposeSanshi,
   onProposeHonorary,
   onInspectOfficial,
+  onJumpOfficial,
   onOpenMemo,
 }) => {
   useEscapeClose(onClose);
@@ -118,6 +124,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
     : officialId ?? null;
 
   const targetOfficial: Official | null = currentHolderId ? state.officials[currentHolderId] ?? null : null;
+  /** 三公荣养：honoraryTitle 也用于崇文殿待制，须排除待制，避免误显示「三公荣养卷宗」 */
+  const isSanshiHonor = Boolean(targetOfficial?.honoraryTitle) && !isDaizhi(targetOfficial ?? undefined);
 
   useEffect(() => {
     setTab(targetOfficial ? 'info' : 'appoint');
@@ -184,21 +192,34 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       ? nextLowerGradeCandidates(state, officeId, false).filter((o) => o.id !== currentHolderId)
       : [];
     const seen = new Set<string>();
-    return [...reservePool, ...lowerPool]
-      .filter((o) => {
-        if (seen.has(o.id)) return false;
-        seen.add(o.id);
-        return true;
-      })
-      // v2.3.3：考课优先——先按考等档位，再按立场偏好与声望
-      .sort((a, b) => {
-        const rankGap = appraisalRank(b) - appraisalRank(a);
-        if (rankGap !== 0) return rankGap;
-        const aPref = officeMeta.preferredFactions.includes(a.faction) ? 1 : 0;
-        const bPref = officeMeta.preferredFactions.includes(b.faction) ? 1 : 0;
-        if (aPref !== bPref) return bPref - aPref;
-        return b.prestige - a.prestige;
-      });
+    const tiered = [...reservePool, ...lowerPool].filter((o) => {
+      if (seen.has(o.id)) return false;
+      seen.add(o.id);
+      return true;
+    });
+    // v2.7 第18批：遴选三档——合例可授 > 可加权 > 破格拔擢；完全不满足者剔除。
+    // 同档内沿用「考等优先→立场偏好→声望」原次序，零 RNG。
+    const needsSenior = Boolean(officeMeta.requiresSeniorExperience);
+    const tierOf = (o: Official): CandidateTier | null => classifyCandidateTier(
+      o, officeId!, state,
+      {
+        requiresSenior: needsSenior,
+        shijiaExempt: officeId === 'shizhong' && o.faction === 'shijia',
+        preferredFactions: officeMeta.preferredFactions,
+      },
+    );
+    const kept = tiered.filter((o) => tierOf(o) !== null);
+    const order: Record<CandidateTier, number> = { regular: 0, acting: 1, special: 2 };
+    return kept.sort((a, b) => {
+      const tierGap = order[tierOf(a)!] - order[tierOf(b)!];
+      if (tierGap !== 0) return tierGap;
+      const rankGap = appraisalRank(b) - appraisalRank(a);
+      if (rankGap !== 0) return rankGap;
+      const aPref = officeMeta.preferredFactions.includes(a.faction) ? 1 : 0;
+      const bPref = officeMeta.preferredFactions.includes(b.faction) ? 1 : 0;
+      if (aPref !== bPref) return bPref - aPref;
+      return b.prestige - a.prestige;
+    });
   }, [officeMeta, state, countySeat, currentHolderId, showNonXunguiOverride, officeId]);
 
   const dossierPortraitSrc = targetOfficial
@@ -292,7 +313,9 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                       {FACTION_META[targetOfficial.faction].name} · {targetOfficial.age}岁
                       {targetOfficial.status === 'dead'
                         ? ' · 已故'
-                        : targetOfficial.honoraryTitle
+                        : isDaizhi(targetOfficial)
+                        ? ' · 候缺待制'
+                        : isSanshiHonor
                         ? ' · 荣养优礼'
                         : ` · 任 ${targetOfficial.tenureSeasons} 季`}
                     </>
@@ -351,8 +374,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
             <div className="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4 sm:space-y-5">
               {effectiveTab === 'info' && targetOfficial && (
                 <div className="space-y-5">
-                  {/* 三公荣养卷宗：升任辞、原职、俸禄、起复条件 */}
-              {targetOfficial.honoraryTitle && (() => {
+                  {/* 三公荣养卷宗：升任辞、原职、俸禄、起复条件（待制虽带虚衔，不属三公荣养） */}
+              {isSanshiHonor && (() => {
                 const rec = (state.sanshi ?? []).find((r) => r.officialId === targetOfficial.id);
                 return (
                   <div className="p-4 bg-[var(--color-paper)] border border-[var(--color-ochre)] space-y-1.5">
@@ -560,6 +583,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     .filter((o): o is Official => Boolean(o));
                   const hasKin = Boolean(father) || children.length > 0 || siblings.length > 0;
                   const kinNode = (kin: Official) => {
+                    // 家族亲属跳转为「替换当前卷宗」，不层层压栈；无专用回调时回退到普通下钻
+                    const jumpTo = onJumpOfficial ?? onInspectOfficial;
                     // 族诛连坐者：状态与亲等后果在族谱中醒目标出
                     const implicated = kin.officeLabel?.includes('族诛');
                     const label = implicated ? (
@@ -570,11 +595,11 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     ) : (
                       <>{kin.name}（{kin.officeLabel}）</>
                     );
-                    return onInspectOfficial ? (
+                    return jumpTo ? (
                       <button
                         key={kin.id}
                         type="button"
-                        onClick={() => onInspectOfficial(kin.id)}
+                        onClick={() => jumpTo(kin.id)}
                         title={`查看${kin.name}卷宗`}
                         className="text-[var(--color-cinnabar)] hover:underline"
                       >
@@ -728,8 +753,32 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {candidates.map((cand) => {
-                    const isBreakRule = !officeMeta.preferredFactions.includes(cand.faction);
+                  {(() => {
+                    // v2.7 第18批：候选三档小标题，仅在档位切换处渲染；县席不分组。
+                    const tierLabels: Record<CandidateTier, string> = {
+                      regular: '合例可授', acting: '权署可用', special: '破格拔擢',
+                    };
+                    const tierOrder: CandidateTier[] = ['regular', 'acting', 'special'];
+                    const tierFor = (o: Official): CandidateTier | null => countySeat ? 'regular' : classifyCandidateTier(
+                      o, officeId!, state,
+                      {
+                        requiresSenior: Boolean(officeMeta.requiresSeniorExperience),
+                        shijiaExempt: officeId === 'shizhong' && o.faction === 'shijia',
+                        preferredFactions: officeMeta.preferredFactions,
+                        isCountySeat: Boolean(countySeat),
+                      },
+                    );
+                    let lastTier: CandidateTier | null = null;
+                    return candidates.map((cand) => {
+                      const curTier = tierFor(cand);
+                      const header = !countySeat && curTier && curTier !== lastTier
+                        ? (
+                          <div key={`tier-${curTier}`} className="pt-1 text-[11px] font-serif font-bold tracking-wide text-[var(--color-cinnabar)] border-b border-[rgba(154,42,43,0.25)] pb-1">
+                            {tierLabels[curTier]} · {tierOrder.indexOf(curTier) === 0 ? '循资格而授' : tierOrder.indexOf(curTier) === 1 ? '加「权」字暂署，俟合例者改授' : '特旨破格，朝议或有反弹'}
+                          </div>
+                        ) : null;
+                      lastTier = curTier;
+                      const isBreakRule = !officeMeta.preferredFactions.includes(cand.faction);
                     const isFrontierViolation = officeMeta.isFrontierMilitary && cand.faction !== 'xungui';
                     const heirForbidden = officeId ? isForbiddenHeirAppointment(state, officeId, cand) : false;
                     const consortForbidden = Boolean(officeId &&
@@ -745,7 +794,11 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     const actingNeeded = originCheck?.acting
                       || (needsSenior && !shijiaException && (!hasSeniorExperience(cand) || yinCeiling));
                     const originBlocked = Boolean(originCheck && !originCheck.allowed);
+                    // v2.7 第18批：破格档候选须以 specialPromotion 放行；祖制红线仍禁授。
+                    const needsSpecial = curTier === 'special';
                     return (
+                      <>
+                      {header}
                       <div
                         key={cand.id}
                         className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] flex items-center justify-between gap-3"
@@ -798,27 +851,28 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                         </div>
                         <button
                           type="button"
-                          disabled={alreadyAppointedThisTurn || heirForbidden || consortForbidden || originBlocked}
-                          title={originBlocked ? originCheck?.reason
-                            : heirForbidden ? '祖制：储君不得任实兵权职'
+                          disabled={alreadyAppointedThisTurn || heirForbidden || consortForbidden}
+                          title={heirForbidden ? '祖制：储君不得任实兵权职'
                             : consortForbidden ? '祖制：后族不得掌此职'
                             : alreadyAppointedThisTurn ? '此官职本季已下敕命，须待来季方可再换人'
-                            : undefined}
+                            : needsSpecial ? '特旨破格任命，将有朝议反弹' : undefined}
                           onClick={() => {
-                            onAppoint(officeId, cand.id, isFrontierViolation);
+                            onAppoint(officeId, cand.id, isFrontierViolation, needsSpecial);
                             onClose();
                           }}
                           className={`px-3.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed ${
-                            isFrontierViolation
+                            isFrontierViolation || needsSpecial
                               ? 'bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)]'
                               : 'bg-[var(--color-ink)] hover:bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)] transition-colors'
                           }`}
                         >
-                          {originBlocked ? '出身不合' : heirForbidden || consortForbidden ? '祖制禁任' : alreadyAppointedThisTurn ? '本季已授' : actingNeeded ? '权署' : '授任'}
+                          {heirForbidden || consortForbidden ? '祖制禁任' : alreadyAppointedThisTurn ? '本季已授' : needsSpecial ? '破格拔擢' : actingNeeded ? '权署' : '授任'}
                         </button>
                       </div>
+                      </>
                     );
-                  })}
+                    });
+                  })()}
                 </div>
               )}
             </div>

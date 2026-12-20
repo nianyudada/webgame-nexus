@@ -299,6 +299,13 @@ export function hasGradeCredential(off: Official, targetOfficeId: string, state:
   if (off.status === 'demoted' && typeof off.demotedFromGrade === 'number') {
     return toGrade >= off.demotedFromGrade && toGrade <= off.demotedFromGrade + 2;
   }
+  // v2.7 第18批：贬后降品待制按「原品+降等」作有效品级，同贬官限 1~2 级内起授；
+  // 无过待制仍走下方履历最高品级口径（按原任官品级）。用字段直判避免与 daizhiSystem 循环引用。
+  if (off.status === 'reserve' && off.displacedFromOfficeId && typeof off.demotedFromGrade === 'number'
+      && (off.demeritGradePenalty ?? 0) > 0) {
+    const effective = off.demotedFromGrade + (off.demeritGradePenalty ?? 0);
+    return toGrade >= effective && toGrade <= effective + 2;
+  }
   const history = off.careerHistory ?? [];
   if (!history.length) {
     // 无履历（新科/荫补/军功）：只能六级起授

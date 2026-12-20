@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Coins, Search, Wheat } from 'lucide-react';
+import { AlertTriangle, Coins, Wheat } from 'lucide-react';
 import { getQualitativeResentment } from '../../core/data/staticData';
 import { newTerritoryGraceLabel } from '../../core/engine/newTerritorySystem';
 import { FinanceActionType, RecruitOptions } from '../../core/engine/simulation';
@@ -57,7 +57,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
   onRequestTransport,
   onSetSinongOutline,
 }) => {
-  const [selectedDaoId, setSelectedDaoId] = useState<DaoId>('qinglan');
+  const [selectedDaoId, setSelectedDaoId] = useState<DaoId>('jingji');
   const [mainOutlineId, setMainOutlineId] = useState<SinongOutlineId>('grain_reserve');
   const [supportOutlineId, setSupportOutlineId] = useState<SinongOutlineId>('land_register');
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
@@ -618,7 +618,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                         type="button"
                         onClick={() => setZhongshiPreview({ kind: 'disaster', daoId: selectedDaoId })}
                         className="btn-base btn-secondary btn-sm border-[var(--color-ochre)] text-[var(--color-ochre)]"
-                        title="中使当季可望得实据，然耗内帑不赀、本道停摆、宦官势盛"
+                        title="中使当季可望得实据，然动内帑不赀、宦官势盛、豪强戒备"
                       >
                         遣中使密查
                       </button>
@@ -767,23 +767,26 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                       ) : c.underInvestigation ? (
                         <span className="text-[var(--color-ochre)]">核查中</span>
                       ) : (
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => onInvestigateCounty(c.id, 'yushi')}
-                            className="text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] underline underline-offset-2 disabled:opacity-40"
-                          >
-                            御史查
-                          </button>
-                          <button
-                            type="button"
-                            disabled={(state.imperialPurser?.balance ?? 0) < 24000}
-                            onClick={() => setZhongshiPreview({ kind: 'county', countyId: c.id, countyName: c.name })}
-                            className="text-[var(--color-cinnabar)] hover:underline disabled:opacity-40 inline-flex items-center gap-0.5"
-                          >
-                            <Search className="w-3 h-3" />
-                            中使查
-                          </button>
+                        <div className="inline-flex flex-col items-end gap-1">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => onInvestigateCounty(c.id, 'yushi')}
+                              className="text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] underline underline-offset-2 disabled:opacity-40"
+                            >
+                              遣御史核查
+                            </button>
+                            <button
+                              type="button"
+                              disabled={(state.imperialPurser?.balance ?? 0) < 24000}
+                              onClick={() => setZhongshiPreview({ kind: 'county', countyId: c.id, countyName: c.name })}
+                              className="text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] underline underline-offset-2 disabled:opacity-40"
+                              title="动内帑·当季得实"
+                            >
+                              遣中使密查
+                            </button>
+                          </div>
+                          <span className="text-[10px] text-[var(--color-ink-muted)]">中使动内帑 · 当季得实</span>
                         </div>
                       )}
                     </td>
@@ -801,11 +804,11 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
             className="modal-shell max-w-md border-[var(--color-ochre)] p-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="font-serif text-lg font-bold text-[var(--color-ink)] mb-2">遣中使前 · 代价预览</div>
+            <div className="font-serif text-lg font-bold text-[var(--color-ink)] mb-2">遣中使密查 · 请三思</div>
             <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
               {zhongshiPreview.kind === 'disaster'
-                ? '拟遣中使密查本道灾情。预计耗内帑不赀，当季可望得实据；本道政务暂滞一季，中使得势、宦官势力渐增，地方豪强闻之多生戒备。'
-                : `拟遣中使覆核${zhongshiPreview.countyName}钱粮。预计耗内帑不赀，当季可望回报；本道政务暂滞一季，宦官势力渐增，豪强多生戒备，日后查核更难。`}
+                ? '拟遣中使密查本道灾情。预计动内帑不赀，当季可望得实据；中使得势、宦官势力渐增，地方豪强闻之多生戒备。'
+                : `拟遣中使覆核${zhongshiPreview.countyName}钱粮。预计动内帑不赀，当季可望回报；该县钱粮稍减、政务暂滞一季，宦官势力渐增，豪强多生戒备，日后查核更难。`}
             </p>
             <div className="mt-3 text-[11px] text-[var(--color-ink-muted)]">
               以上仅为定性预估，实际损益视地方情形与中使本领而定。

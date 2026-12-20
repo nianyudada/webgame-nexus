@@ -31,7 +31,7 @@ function isEligibleBachelor(state: GameState, off: Official): boolean {
   // royalMemberId 是权威映射；off_royal_brother 为旧档兜底（与 royalPeerageSystem 一致）。
   if (off.royalMemberId || off.id === 'off_royal_brother') return false;
   if (off.faction === 'eunuch') return false;
-  if (off.age < 18 || off.age > 40) return false;
+  if (off.age < 18 || off.age > 30) return false;
   if (off.status === 'dead' || off.status === 'dismissed' || off.status === 'imprisoned' || off.status === 'exiled') return false;
   if (state.royals.some((r) => r.marriedOfficialId === off.id)) return false;
   return true;

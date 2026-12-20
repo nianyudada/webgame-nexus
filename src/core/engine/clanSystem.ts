@@ -25,22 +25,43 @@ const CLAN_KIN_CHANCE: Record<FactionId, number> = {
   eunuch: 0,       // 宦官无子嗣，不建父子
 };
 
-/** 郡望雅称：给大姓一个门第感的名字，没有就统一“某氏” */
+/**
+ * 郡望雅称：给大姓一个门第感的名字，没有就统一“某氏”。
+ * v2.7 第16批：地名前缀一律取自游戏内真实存在的州府/军（见 staticData.RAW_GEO_TABLE），
+ * 不用现实历史郡望，避免出现在游戏地图上不存在的地点。
+ * 第17批：按姓氏“主场派系”分档——世家京畿最多、各道皆有分布、边境最少，
+ * 勋贵多在边境（少量京畿）、清流多在内地、豪强各道兼有（内地为主）、宦官专属姓（刘）门第未显。
+ * 主场取该姓出现的派系池首个命中（shijia>xungui>qingliu>haoqiang>eunuch）；跨池大姓
+ * 的 clan 主体由 dominantFaction 决定，门第不随宦官抹去，仅纯宦官姓标“某氏”。
+ * 郡望为祖居门第、与官员当前籍贯（hometownDaoId 随机）本就不必相同，纯展示、不涉机制。
+ */
 const CLAN_TITLES: Record<string, string> = {
-  王: '太原王氏', 李: '陇西李氏', 崔: '清河崔氏', 卢: '范阳卢氏', 郑: '荥阳郑氏',
-  谢: '陈郡谢氏', 萧: '兰陵萧氏', 裴: '河东裴氏', 韦: '京兆韦氏', 柳: '河东柳氏',
-  袁: '汝南袁氏', 杜: '京兆杜氏', 沈: '吴兴沈氏', 温: '太原温氏', 房: '清河房氏',
-  颜: '琅琊颜氏', 孔: '曲阜孔氏', 孟: '邹鲁孟氏', 钟: '颍川钟氏', 杨: '弘农杨氏',
-  郭: '太原郭氏', 岳: '正定岳氏', 狄: '太原狄氏', 曹: '谯国曹氏', 赵: '天水赵氏',
-  薛: '河东薛氏', 高: '渤海高氏', 徐: '东海徐氏', 张: '清河张氏', 刘: '彭城刘氏',
-  陈: '颍川陈氏', 周: '汝南周氏', 吴: '延陵吴氏', 冯: '长乐冯氏', 褚: '河南褚氏',
-  韩: '南阳韩氏', 叶: '南阳叶氏', 江: '济阳江氏', 秦: '天水秦氏', 魏: '巨鹿魏氏',
-  范: '高平范氏', 陆: '吴郡陆氏', 顾: '吴郡顾氏', 苏: '武功苏氏', 林: '济南林氏',
-  何: '庐江何氏', 孙: '太原孙氏', 胡: '安定胡氏', 朱: '沛国朱氏', 陶: '浔阳陶氏',
-  欧阳: '欧阳氏', 司马: '司马氏', 宇文: '宇文氏', 独孤: '独孤氏', 长孙: '长孙氏',
-  皇甫: '皇甫氏', 尉迟: '尉迟氏', 公孙: '公孙氏', 慕容: '慕容氏', 上官: '上官氏',
-  夏侯: '夏侯氏', 诸葛: '诸葛氏', 澹台: '澹台氏', 端木: '端木氏', 百里: '百里氏',
-  呼延: '呼延氏', 羊舌: '羊舌氏',
+  // 世家（主场 shijia）→ 京畿15、内地四道各4、边境两道共4（京畿最多、各道皆有、边境最少）
+  // 京畿道（15）：京兆府/临州/昭州/元州/熙州
+  王: '京兆王氏', 谢: '京兆谢氏', 袁: '京兆袁氏',
+  李: '临州李氏', 萧: '临州萧氏', 杜: '临州杜氏',
+  崔: '昭州崔氏', 裴: '昭州裴氏', 沈: '昭州沈氏',
+  卢: '元州卢氏', 韦: '元州韦氏', 钟: '元州钟氏',
+  郑: '熙州郑氏', 柳: '熙州柳氏', 温: '熙州温氏',
+  // 内地（16）：青澜/宣和/泰宁/承平各4
+  房: '明澜房氏', 颜: '望州颜氏', 孔: '云州孔氏', 孟: '淳州孟氏',
+  司马: '怀川司马氏', 长孙: '怀川长孙氏', 宇文: '宁州宇文氏', 独孤: '泰州独孤氏',
+  皇甫: '丰靖皇甫氏', 慕容: '丰靖慕容氏', 尉迟: '丰州尉迟氏', 公孙: '绥州公孙氏',
+  上官: '熙和上官氏', 澹台: '熙和澹台氏', 夏侯: '良州夏侯氏', 诸葛: '嵩州诸葛氏',
+  // 边境（4）：朔方两、瀚宁两
+  端木: '定朔端木氏', 百里: '镇戎百里氏', 呼延: '靖瀚呼延氏', 羊舌: '威远羊舌氏',
+  // 勋贵（主场 xungui）→ 边境道为主、少量京畿
+  杨: '定朔杨氏', 郭: '镇戎郭氏', 岳: '安朔岳氏', 狄: '怀朔狄氏', 曹: '靖瀚曹氏',
+  赵: '京兆赵氏', 薛: '宣威薛氏', 高: '威远高氏', 徐: '元州徐氏', 张: '定朔张氏',
+  秦: '镇戎秦氏', 胡: '临州胡氏', 朱: '安朔朱氏',
+  // 清流（主场 qingliu）→ 内地道
+  陈: '明澜陈氏', 周: '望州周氏', 韩: '云州韩氏', 叶: '淳州叶氏', 江: '怀川江氏',
+  魏: '宁州魏氏', 范: '泰州范氏', 陆: '丰靖陆氏', 顾: '丰州顾氏', 苏: '绥州苏氏',
+  林: '熙和林氏', 陶: '良州陶氏', 欧阳: '嵩州欧阳氏',
+  // 豪强（主场 haoqiang）→ 内地为主、京畿边地各一
+  吴: '明澜吴氏', 冯: '望州冯氏', 褚: '云州褚氏', 何: '京兆何氏', 孙: '定朔孙氏',
+  // 宦官专属姓 → 门第未显
+  刘: '刘氏',
 };
 
 /** 从各派系姓氏池汇总出"已知姓氏"，按长度降序以便优先匹配复姓 */
@@ -61,6 +82,21 @@ function extractSurname(name: string): string {
 /** 家族显示名 */
 function clanTitle(surname: string): string {
   return CLAN_TITLES[surname] ?? `${surname}氏`;
+}
+
+/** 是否观风参议：仅用于旧档迁移保护（旧档观风仍是旧年龄，可能已被认作子） */
+function isGuanfengOfficial(off: Official): boolean {
+  return Boolean(off.officeId?.startsWith('guanfeng_') || off.officeLabel?.includes('观风参议'));
+}
+
+/**
+ * v2.7：父子/兄弟同籍——子（或弟）随父（或兄）籍贯。
+ * 新档观风参议年龄下限 57（见 initGame.openingAgeRange），建族认父时只可能为父辈、
+ * 不会被认作子，故无特例；本籍回避照常读最终 hometownDaoId 字段。
+ * 纯字段赋值，不消费 rng，不改品级/铨选/本籍回避以外的任何机制。
+ */
+function syncHometown(heir: Official, elder: Official): void {
+  if (elder.hometownDaoId) heir.hometownDaoId = elder.hometownDaoId;
 }
 
 /** 取家族主派系（成员中最多数的派系，宦官不计） */
@@ -113,6 +149,7 @@ export function buildClans(state: GameState, rng: SeededRng): void {
     off.fatherId = patron.id;
     if (!patron.childrenIds) patron.childrenIds = [];
     if (!patron.childrenIds.includes(off.id)) patron.childrenIds.push(off.id);
+    syncHometown(off, patron);
   });
 
   // 3. 父子关系：其余官员按本派系权重，在同族年长者中认父
@@ -130,6 +167,7 @@ export function buildClans(state: GameState, rng: SeededRng): void {
       child.fatherId = father.id;
       if (!father.childrenIds) father.childrenIds = [];
       if (!father.childrenIds.includes(child.id)) father.childrenIds.push(child.id);
+      syncHometown(child, father);
     });
   });
 
@@ -149,11 +187,31 @@ export function buildClans(state: GameState, rng: SeededRng): void {
         if (!b.siblingIds) b.siblingIds = [];
         if (!a.siblingIds.includes(b.id)) a.siblingIds.push(b.id);
         if (!b.siblingIds.includes(a.id)) b.siblingIds.push(a.id);
+        // v2.7 第16批：兄弟只建族亲关系、不强制同籍。
+        // 结对含亲兄弟/堂兄弟/从兄弟，长辈分家后各在不同道任官本就常见，籍贯可不同；
+        // 各人籍贯随其父（父子链已同步），不在此处拉齐。
       }
     }
   });
 
   state.clans = clans;
+}
+
+/**
+ * v2.7 读档迁移：把旧档已有父子/兄弟的籍贯拉齐（子随父、恩荫子随父祖、弟随兄）。
+ * 幂等、零 RNG；新档在 buildClans 内已同步，此处只补旧档。
+ * 旧档观风参议仍是旧年龄、可能已被认作子，同步会撞掉其开局分属三道的籍贯，故跳过维持现状。
+ */
+export function migrateKinHometown(state: GameState): void {
+  const officials = state.officials ?? {};
+  const apply = (child: Official, elderId: string | undefined): void => {
+    const elder = elderId ? officials[elderId] : undefined;
+    if (elder && !isGuanfengOfficial(child)) syncHometown(child, elder);
+  };
+  Object.values(officials).forEach((off) => {
+    if (off.fatherId) apply(off, off.fatherId);
+  });
+  // 第16批：兄弟不再强制同籍（堂亲分家可不同籍），故无纯兄弟段的籍贯拉齐。
 }
 
 /** 供卷宗展示：取某官员的家族名 */

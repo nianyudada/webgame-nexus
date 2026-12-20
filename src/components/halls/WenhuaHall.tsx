@@ -7,7 +7,7 @@ import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { GameState, MinisterShiyiEntry, Official } from '../../core/types/game';
 import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
 import { turnActionUsed } from '../../core/engine/turnScope';
-import { DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices } from '../../core/engine/daizhiSystem';
+import { DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices, isDemotedDaizhi } from '../../core/engine/daizhiSystem';
 import { honoraryRosterActive, honoraryRestoreVacancies } from '../../core/engine/honoraryRankSystem';
 import { sinecureAvailability } from '../../core/engine/sinecureSystem';
 import { ECONOMY_SCALE } from '../../core/engine/economyScale';
@@ -730,7 +730,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                   portraitMuted={!rec}
                   name={
                     rec ? (
-                      <PersonNameLink state={state} name={rec.name} preferredId={rec.officialId} kind="official" inspectors={inspectors} />
+                      <PersonNameLink state={state} name={rec.name} preferredId={rec.officialId} kind="official" inspectors={inspectors} showArchiveIcon />
                     ) : (
                       <span className="text-[var(--color-ink-muted)]">虚位以待</span>
                     )
@@ -752,17 +752,6 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                     ) : (
                       <div className="text-[var(--color-ink-muted)]">此席空缺。可于宣政殿/官员卷宗对合资格重臣发起荣养奏请。</div>
                     )
-                  }
-                  actions={
-                    holder && onInspectOfficial ? (
-                      <button
-                        type="button"
-                        onClick={() => onInspectOfficial(holder.id)}
-                        className="btn-base btn-secondary btn-sm"
-                      >
-                        查看卷宗 ›
-                      </button>
-                    ) : undefined
                   }
                 />
               );
@@ -862,7 +851,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
           zone="action"
           title="崇文殿待制录"
           icon={<UserRound className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-          subtitle={`无过而被他人顶替、暂未转任之员，授「${DAIZHI_TITLE}」虚衔以备顾问，不占实职。遇同级官职出缺可优先起补。`}
+          subtitle={`无过被顶替者，或考课下下/议罪贬官而无合例下位阙者，降品入「${DAIZHI_TITLE}」录候缺，不占实职。遇同级官职出缺可优先起补；品级随原任官（贬后者按降后品）。`}
           right={
             <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
               在录 {daizhiList(state).length} / {DAIZHI_CAP} 人 · 候缺满 {DAIZHI_WAIT_SEASONS} 季改授
@@ -871,7 +860,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         >
           {daizhiList(state).length === 0 ? (
             <div className="text-xs text-[var(--color-ink-muted)] border border-dashed border-[rgba(31,28,24,0.18)] p-6 text-center">
-              录中暂无待制。以他人顶替现任官职时，原任无过者自动入录。
+              录中暂无待制。以他人顶替现任官职、或贬官而无合例下位阙时，原任依制入录。
             </div>
           ) : (
             <div className="space-y-3">
@@ -880,6 +869,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                 const chosen = selectedDaizhiOffice[off.id] ?? vacancies.find((v) => v.sameTier)?.officeId ?? vacancies[0]?.officeId ?? '';
                 const waited = state.turn - (off.displacedTurn ?? state.turn);
                 const formerLabel = off.displacedFromOfficeId ? getOfficeMeta(off.displacedFromOfficeId, state).label : '—';
+                const demoted = isDemotedDaizhi(off);
                 return (
                   <PersonCard
                     key={off.id}
@@ -888,15 +878,15 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                     portraitSrc={getOfficialDossierPortrait({ officeId: off.displacedFromOfficeId, officeLabel: formerLabel })}
                     portraitAlt={off.name}
                     name={
-                      <PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} />
+                      <PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} showArchiveIcon />
                     }
-                    role={<span className="text-[var(--color-cinnabar)]">{DAIZHI_TITLE}</span>}
+                    role={<span className="text-[var(--color-cinnabar)]">{DAIZHI_TITLE}{demoted ? '（贬后）' : ''}</span>}
                     status={
                       <span className={waited >= DAIZHI_WAIT_SEASONS - 2 ? 'text-[var(--color-cinnabar)] font-medium' : 'text-[var(--color-ink-muted)]'}>
                         候缺 {waited} 季{waited >= DAIZHI_WAIT_SEASONS - 2 ? ' · 将满改授之期' : ''}
                       </span>
                     }
-                    meta={`${FACTION_META[off.faction]?.name ?? '该派'} · 原任 ${formerLabel} · ${getCandidatePinLabel(off, state)} · 第${off.displacedTurn}季入录`}
+                    meta={`${FACTION_META[off.faction]?.name ?? '该派'} · ${demoted ? '贬自' : '原任'} ${formerLabel} · ${getCandidatePinLabel(off, state)} · 第${off.displacedTurn}季入录`}
                     details={`治才 ${getQualitativeStat(off.admin, off.intelLevel)} · 兵略 ${getQualitativeStat(off.military, off.intelLevel)} · 声望 ${getQualitativeStat(off.prestige, off.intelLevel)} · 忠诚 ${getQualitativeLoyalty(off.loyalty, off.intelLevel)}`}
                     actionsClassName="sm:max-w-[380px]"
                     actions={
@@ -921,11 +911,6 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                         >
                           起补视事
                         </button>
-                        {onInspectOfficial && (
-                          <button type="button" onClick={() => onInspectOfficial(off.id)} className="btn-base btn-secondary btn-sm">
-                            查看卷宗 ›
-                          </button>
-                        )}
                       </>
                     }
                   />

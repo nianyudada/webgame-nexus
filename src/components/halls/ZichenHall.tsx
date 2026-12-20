@@ -514,18 +514,9 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                     tone="accent"
                     portraitSrc={getOfficialDossierPortrait(selectedOff)}
                     portraitAlt={selectedOff.name}
-                    name={<PersonNameLink state={state} name={selectedOff.name} preferredId={selectedOff.id} kind="official" inspectors={inspectors} />}
+                    name={<PersonNameLink state={state} name={selectedOff.name} preferredId={selectedOff.id} kind="official" inspectors={inspectors} showArchiveIcon />}
                     role={selectedOff.officeLabel}
                     meta={`${FACTION_META[selectedOff.faction].name} · ${selectedOff.age}岁 · 任 ${selectedOff.tenureSeasons} 季`}
-                    actions={onInspectOfficial ? (
-                      <button
-                        type="button"
-                        onClick={() => onInspectOfficial(selectedOff.id)}
-                        className="btn-base btn-secondary btn-sm"
-                      >
-                        查看卷宗
-                      </button>
-                    ) : undefined}
                   />
 
                   <div>

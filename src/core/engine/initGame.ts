@@ -22,6 +22,7 @@ import { CONSCRIPTION_RATE } from './frontierPopulationSystem';
 import { ECONOMY_SCALE } from './economyScale';
 import { POP_SCALE_VERSION } from './populationScaleMigration';
 import { installPredecessorElder } from './predecessorElder';
+import { markDaizhi, markDemotedDaizhi } from './daizhiSystem';
 import {
   CentralOfficeId,
   Consort,
@@ -122,6 +123,10 @@ export function generateOfficialName(rng: SeededRng, faction: FactionId, usedNam
  */
 function openingAgeRange(officeId?: string | null): [number, number] {
   if (!officeId) return [26, 48]; // 候补池
+  // v2.7 第16批：观风参议秩同正三品，为地方豪望宿老，非青壮可任。
+  // 年龄下限抬到 57（>70−14），使其在建族认父时找不到年长 14 岁以上的同族，只可能为父辈、
+  // 不会被认作子，从而不必在 syncHometown 里为它开跳过特例；上限 62 仍在中央致仕线 65 之下。
+  if (officeId.startsWith('guanfeng_')) return [57, 62];
   if (officeId === 'shangshuling' || officeId === 'zhongshuling' || officeId === 'shizhong' ||
       officeId === 'shumishi' || officeId === 'shumi_fushi' || officeId === 'dianqiansi') return [50, 62];
   if (officeId in CENTRAL_OFFICES || /^dao:[^:]+:(civil|defense|expedition)$/.test(officeId)) return [45, 58];
@@ -311,7 +316,9 @@ export function createOfficial(
   // 观风参议是地方豪强列席朝廷，不走文官铨选升迁，故不逆推任何履历。
   const isGuanfengSeat =
     official.officeId?.startsWith('guanfeng_') || official.officeLabel?.includes('观风参议');
-  if (official.officeId && !isGuanfengSeat) {
+  // v2.7 第17批：皇室宗亲非臣僚，除殿前司本任外不编造任职履历（皇子成年掌兵同理）。
+  const isRoyalMember = Boolean(official.royalMemberId) || official.id === 'off_royal_brother';
+  if (official.officeId && !isGuanfengSeat && !isRoyalMember) {
     const postGrade = gradeOfOffice(official.officeId, gradeProbe);
     const fullLadder = careerLadderFor(official.officeId, gradeProbe);
     // 三品以上维持原完整链；四级及以下只保留低于本任品级的阶梯项，
@@ -495,7 +502,9 @@ export function calculateAllFactionPowers(state: GameState): void {
 
 /**
  * 开局预置缺额（2026-11-23 用户确认）：让新君一开局即见各级荐举机制。
- * 分级总数：二级1 / 三级2 / 四级2 / 五级1（另有青澜、宣和两县教学缺额，县级合计3）。
+ * 分级总数：二级1 / 三级1 / 四级2 / 五级1（另有青澜、宣和两县教学缺额，县级合计3）。
+ * v2.7 第18批：二级、三级中央官开局全部满员（高层只留大理寺卿一缺）；原腾缺掷骰照常消耗、
+ * 结果弃用，主 RNG 零漂移。四级2 / 五级1 + 两县教学缺照旧。
  * 地点与人选每局随机，只固定数量；原任官按 death/retirement/mourning 转非在任状态。
  * 反馈：二/三级 vacancy.turn=1 当季即折；四级 turn=1 隔1季（出折条件 v.turn<state.turn）；
  *       五级靠县级举荐折既有 0.7 概率、延迟数季自然出现。
@@ -523,19 +532,21 @@ function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
     return true;
   };
 
-  // 二级：三省长官与枢密院两使中随机取1（不取殿前司=皇弟，不动观风/内廷）
+  // v2.7 第18批：高层中央官开局满员，取消二级、三级腾缺。
+  // 掷骰次数与顺序照旧消耗、结果弃用（二级 1 选职+1 原因；三级 2×(选职+原因)），主 RNG 序列零漂移。
+  // 二级：三省长官与枢密院两使（不取殿前司=皇弟，不动观风/内廷）
   const rank2 = ['shangshuling', 'zhongshuling', 'shizhong', 'shumishi', 'shumi_fushi'];
-  const rank2Pick = rng.pick(rank2);
-  vacateSlot(rank2Pick, true);
+  rng.pick(rank2);
+  rng.pick(reasonPool); // 原 vacateSlot 内原因掷骰
 
-  // 三级：六部尚书+御史中丞+翰林+宗正，以及道级文武，随机取2
+  // 三级：六部尚书+御史中丞+翰林+宗正，以及道级文武
   const rank3Central = ['libu_personnel', 'hubu', 'libu_rites', 'bingbu', 'xingbu', 'gongbu', 'yushi_zhongcheng', 'hanlin_xueshi', 'zongzheng_qing'];
   const rank3Local = Object.keys(state.localOffices).filter((id) => /^dao:[^:]+:(civil|defense|expedition)$/.test(id));
   const rank3Pool = [...rank3Central.map((id) => ({ id, isCentral: true })), ...rank3Local.map((id) => ({ id, isCentral: false }))];
   for (let i = 0; i < 2 && rank3Pool.length > 0; i++) {
-    const idx = rng.int(0, rank3Pool.length - 1);
-    const chosen = rank3Pool.splice(idx, 1)[0];
-    vacateSlot(chosen.id, chosen.isCentral);
+    rng.int(0, rank3Pool.length - 1); // 原选职掷骰
+    rng.pick(reasonPool);            // 原原因掷骰
+    rank3Pool.splice(0, 1);
   }
 
   // 四级：府州长官与府州武官随机取2
@@ -564,6 +575,46 @@ function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
     c.vacantSeasons = 1;
     void reason; // 县级缺口原因不必单列，举荐折生成时以"出缺待补"叙述
   }
+}
+
+/**
+ * v2.7 第18批：大理寺卿两名「崇文殿待制」接任者（演示合例实授与加权署理两途）。
+ * - 清流：原御史中丞（正三品），无过被腾阙入录 → 秩同正三品，补大理寺卿（三品）合例实授、不加权。
+ * - 世家：原翰林学士（正三品），考课下下、无合例下位阙，降一等入录 → 秩同正四品，
+ *   补大理寺卿时资序未足，须加「权」字署理（hasGradeCredential 按降后品判，不新增字段）。
+ * - 用独立派生 RNG 造人（不碰主 rng）、共享 usedNames 避免撞名；待制为 reserve，不计开局派系势力。
+ */
+function installDaliSuccessors(
+  state: GameState,
+  seed: number,
+  usedNames: Set<string>,
+  royalSurname: string,
+): void {
+  const specs: Array<{ id: string; faction: FactionId; fromOffice: string; fromLabel: string; demoted: boolean }> = [
+    { id: 'off_daizhi_dali_qingliu', faction: 'qingliu', fromOffice: 'yushi_zhongcheng', fromLabel: CENTRAL_OFFICES.yushi_zhongcheng.name, demoted: false },
+    { id: 'off_daizhi_dali_shijia', faction: 'shijia', fromOffice: 'hanlin_xueshi', fromLabel: CENTRAL_OFFICES.hanlin_xueshi.name, demoted: true },
+  ];
+  const derived = new SeededRng((seed ^ 0x44414c49) | 0); // 'DALI' 派生盐，独立序列
+  specs.forEach((spec) => {
+    if (state.officials[spec.id]) return;
+    // 借 createOfficial 生成完整三品履历（用原职槽位定档），派生 RNG 不影响主序列。
+    const off = createOfficial(derived, spec.id, spec.faction, usedNames, royalSurname, {
+      officeId: spec.fromOffice,
+      officeLabel: spec.fromLabel,
+      intelLevel: 1,
+      minAdmin: 70,
+      minMilitary: 20,
+      forcedEntryPath: '科举', // 科举文轨，避开「文荫补不得升中央官」
+    });
+    if (spec.demoted) {
+      off.bio = `前朝${spec.fromLabel}，考课下下而无合例下位阙，降一等入崇文殿待制候缺；秩同正四品，补三品阙须权署。`;
+      markDemotedDaizhi(off, spec.fromOffice, gradeOfOffice(spec.fromOffice, state), 1);
+    } else {
+      off.bio = `前朝${spec.fromLabel}，无过被腾阙，入崇文殿待制候缺；秩同原职，遇同级阙优先起补。`;
+      markDaizhi(off, spec.fromOffice, 1);
+    }
+    state.officials[off.id] = off;
+  });
 }
 
 /** 开局皇弟封号：官员职衔与玉牒 title 共用同一常量，避免「皇弟亲王」身份泛称泄露到可见文案 */
@@ -1498,6 +1549,13 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   installPredecessorElder(state, rng);
   // 开局预置各级缺额（年龄梯度已在 createOfficial 中按职级落地）
   applyOpeningVacancies(state, rng);
+  // v2.7 第17批：给开局留缺的大理寺卿登记待补队列（否则高层荐举折不带此缺），并造两名崇文殿待制候补。
+  // pendingVacancies 为旧档兼容 optional，新局这里首次写入前显式兜底。
+  const openingPending = state.pendingVacancies ?? (state.pendingVacancies = []);
+  if (!openingPending.some((v) => v.officeId === 'dali_qing')) {
+    openingPending.push({ officeId: 'dali_qing', reason: 'retirement', turn: state.turn });
+  }
+  installDaliSuccessors(state, seed, usedNames, config.surname);
   // 当季即生成一份高层荐举折，让新君开局便见三级以上出缺机制；其余缺额换季后逐季补折
   const openingHighNom = generateHighOfficeRecommendation(state, rng);
   if (openingHighNom) state.memorials.unshift(openingHighNom);

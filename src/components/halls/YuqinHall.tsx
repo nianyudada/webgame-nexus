@@ -209,7 +209,7 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
                 details={
                   <div className="space-y-0.5">
                     <div>母体康健：{c.health >= 75 ? '康泰' : c.health >= 50 ? '略显体虚' : '亏虚须慎'}</div>
-                    <div>恩宠：{c.favor >= 75 ? '殊宠' : c.favor >= 45 ? '得宠' : c.favor >= 20 ? '寻常' : '疏远'} · 势力：{(c.influence ?? 40) >= 70 ? '外戚坐大' : (c.influence ?? 40) >= 45 ? '略有根基' : '势微'}</div>
+                    <div>恩宠：{c.favor >= 75 ? '殊宠' : c.favor >= 45 ? '得宠' : c.favor >= 20 ? '寻常' : '疏远'} · 宫闱之势：{(c.influence ?? 40) >= 70 ? '势倾后宫' : (c.influence ?? 40) >= 45 ? '恩宠有加' : '位卑言轻'}</div>
                     <div className={(c.resentment ?? 0) >= 60 ? 'text-[var(--color-cinnabar)] font-medium' : ''}>
                       怨望：{(c.resentment ?? 0) >= 60 ? '积怨难平（易构祸）' : (c.resentment ?? 0) >= 30 ? '微有怨色' : '安分'}
                     </div>
@@ -300,7 +300,7 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
               return (
                 <div
                   key={clan.consortId}
-                  className={`p-3 border ${clan.power > 70 ? 'border-[rgba(158,42,43,0.5)]' : 'border-[rgba(31,28,24,0.12)]'} bg-[var(--color-paper)]`}
+                  className={`p-3 border ${clan.power >= 70 ? 'border-[rgba(158,42,43,0.5)]' : 'border-[rgba(31,28,24,0.12)]'} bg-[var(--color-paper)]`}
                 >
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="font-serif text-sm font-bold text-[var(--color-ink)]">{clan.name}</span>
@@ -309,7 +309,7 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
                     </span>
                   </div>
                   <div className="text-[11px] text-[var(--color-ink-muted)] mt-1.5 space-y-0.5">
-                    <div>外戚之势：{getQualitativeClanPower(clan.power)}</div>
+                    <div>后族在朝之势：{getQualitativeClanPower(clan.power)}</div>
                     <div>在朝多士 · 田产颇广</div>
                     {clan.curbed && <div>曾被裁抑，势稍敛。</div>}
                   </div>

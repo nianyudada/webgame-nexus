@@ -357,6 +357,43 @@ export function eligibleCandidatesForOffice(
 }
 
 /**
+ * v2.7 第18批：遴选界面候选分档（纯只读、零 RNG、零字段）。
+ * - 'regular' 合例可授：出身/祖制/品级/高级经历全过，不加权字。
+ * - 'acting' 可加权：硬门槛过，但品级资历或高级经历不足，须加「权」字。
+ * - 'special' 破格拔擢：平时被出身天花板挡住，特旨（specialPromotion）可放行；
+ *   非倾向派系任命亦归此档（现有「破格任用」文案口径）。
+ * - null 完全不满足：加了特旨仍不可授，或祖制红线（太子/后族/同知/禁军/内廷外任），不进候选。
+ * requiresSenior/allowShijiaLegacy 由调用方按职位传入，与 UI 现行判定同源。
+ */
+export type CandidateTier = 'regular' | 'acting' | 'special';
+export function classifyCandidateTier(
+  off: Official,
+  officeId: string,
+  state: GameState,
+  opts: {
+    requiresSenior?: boolean;
+    shijiaExempt?: boolean;
+    preferredFactions?: FactionId[];
+    isCountySeat?: boolean;
+  } = {},
+): CandidateTier | null {
+  const base = originAppointmentCheck(off, officeId, state, { isCountySeat: opts.isCountySeat });
+  const special = originAppointmentCheck(off, officeId, state, { specialPromotion: true, isCountySeat: opts.isCountySeat });
+  // 特旨仍不可授：硬门槛/祖制红线，直接排除
+  if (!special.allowed) return null;
+  // 非倾向派系任命：算破格拔擢（保留朝议反弹提示）
+  const breakFaction = Boolean(opts.preferredFactions?.length && !opts.preferredFactions.includes(off.faction));
+  // 高级经历不足（门下侍中为衣冠旧族留例外的不算）
+  const seniorShort = Boolean(opts.requiresSenior && !opts.shijiaExempt && !hasSeniorExperience(off));
+  // 文荫补升中央等：须特旨才放行 → 破格
+  if (!base.allowed && special.allowed) return 'special';
+  if (base.allowed && base.acting) return 'acting';
+  if (seniorShort) return 'acting';
+  if (breakFaction) return 'special';
+  return 'regular';
+}
+
+/**
  * v2.3.3：有阙时优先推荐的「记名待擢」在任官。
  * 仅用于荐举折名单覆盖，不进入皇帝自择/缺阙看板的默认候补池；
  * 硬门槛、文武分轨、祖制红线与 grade credential 仍复用同一口径。
@@ -679,15 +716,27 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
         }));
         coSignatures.push(...sanshiSignatures(state));
         // 侍中出缺：世家自荐折（保持其清议衣冠旧族的传统）
+        // v2.7 第18批：自荐人须与荐举候选池同口径合例——此前直接 find 在任世家高官 push，
+        // 绕过出身/品级/祖制硬门槛，折中所列之人一到朱批即被任命链拦回（"为祖制所格"），名实不符。
+        // 现对找到的在任世家官补一遍与任命链同源的硬门槛（出身、太子、禁军、外戚、同知、品级），
+        // 保留"在任同列自荐"叙事；零新增字段、零 RNG。
         if (vacancy.officeId === 'shizhong') {
-          selfNominationByShijia = true;
-          const shijia = Object.values(state.officials).find((o) => o.status === 'active' && o.faction === 'shijia' &&
-            o.officeId && /^(shangshuling|zhongshuling|libu_rites|hanlin_xueshi)$/.test(o.officeId));
-          if (shijia) {
+          const shijiaSelf = Object.values(state.officials).find((o) =>
+            o.status === 'active' && o.faction === 'shijia' &&
+            o.officeId && /^(shangshuling|zhongshuling|libu_rites|hanlin_xueshi)$/.test(o.officeId) &&
+            !nominees.some((n) => n.candidateId === o.id) &&
+            originAppointmentCheck(o, vacancy.officeId, state).allowed &&
+            !isForbiddenHeirAppointment(state, vacancy.officeId, o) &&
+            !guardCommanderRestrictions(state, vacancy.officeId, o) &&
+            !isConsortBarredFromOffice(state, vacancy.officeId, isConsortClanMember(state, o)) &&
+            !isDeputyShumishiTransferForbidden(o, vacancy.officeId, state) &&
+            hasGradeCredential(o, vacancy.officeId, state));
+          if (shijiaSelf) {
+            selfNominationByShijia = true;
             nominees.push({
-              candidateId: shijia.id, candidateName: shijia.name, candidateFaction: 'shijia',
-              nominatorName: shijia.name, nominatorOffice: shijia.officeLabel ?? '世家', nominatorFaction: 'shijia',
-              note: `${shijia.name}（世家）自陈：侍中掌封驳清议，例简衣冠旧族，愿自备规制以副众望。`,
+              candidateId: shijiaSelf.id, candidateName: shijiaSelf.name, candidateFaction: 'shijia',
+              nominatorName: shijiaSelf.name, nominatorOffice: shijiaSelf.officeLabel ?? '世家', nominatorFaction: 'shijia',
+              note: `${shijiaSelf.name}（世家）自陈：侍中掌封驳清议，例简衣冠旧族，愿自备规制以副众望。`,
             });
           }
         }
@@ -704,6 +753,24 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
           nominatorFaction: mainNominator?.faction ?? 'qingliu',
           note: nomineeNote(c, route),
         }));
+        // v2.7 第18批：开局大理寺卿两备选（清流无过待制合例 / 世家贬后待制权署）确定性置顶，
+        // 演示「荐举—廷推—权署」三途。降品待制被严格候选池过滤，这里定点补入；不额外消费 RNG。
+        if (vacancy.officeId === 'dali_qing') {
+          const heirs = [
+            { id: 'off_daizhi_dali_qingliu', note: '前御史中丞，无过腾阙、秩同原职，合例可即真。' },
+            { id: 'off_daizhi_dali_shijia', note: '前翰林学士，考课下下、降一等入录，秩同正四品；资序未足，须加「权」字署理，俟合例者改授。' },
+          ].map((h) => ({ ...h, off: state.officials[h.id] })).filter((h) => Boolean(h.off));
+          const inject = heirs
+            .filter((h) => !nominees.some((n) => n.candidateId === h.id))
+            .map((h) => ({
+              candidateId: h.id, candidateName: h.off!.name, candidateFaction: h.off!.faction,
+              nominatorName: mainNominator?.name ?? '主荐长官',
+              nominatorOffice: mainNominator?.officeLabel ?? '上级长官',
+              nominatorFaction: mainNominator?.faction ?? 'qingliu' as FactionId,
+              note: `${h.off!.name}（${FACTION_META[h.off!.faction].name}）${h.note}`,
+            }));
+          nominees = [...inject, ...nominees].slice(0, 2);
+        }
         clerkNote = clerkNoteFor(state, mainNominator?.id);
       }
     }

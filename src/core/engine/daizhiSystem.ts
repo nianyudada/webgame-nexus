@@ -11,6 +11,7 @@
  */
 import { GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
+import { gradeOfOffice } from './promotionRules';
 
 export const DAIZHI_TITLE = '崇文殿待制';
 export const DAIZHI_CAP = 5;
@@ -21,6 +22,22 @@ export function isDaizhi(off: Official | undefined): boolean {
   return !!off && off.status === 'reserve'
     && off.displacedFromOfficeId !== undefined
     && off.honoraryTitle === DAIZHI_TITLE;
+}
+
+/** 是否贬后降品待制（考课下下/议罪贬官无合例下位阙而入录）；旧档无降等标记者按无过待制处理 */
+export function isDemotedDaizhi(off: Official | undefined): boolean {
+  return isDaizhi(off) && typeof off?.demotedFromGrade === 'number' && (off?.demeritGradePenalty ?? 0) > 0;
+}
+
+/**
+ * v2.7 第18批：待制有效品级。待制无固定品级，随原任官；贬后入录者按原品再降 demeritGradePenalty 一等。
+ * 供品级展示与起授资格共用，避免"三品贬四品待制"被误当三品合例候选。
+ */
+export function daizhiEffectiveGrade(off: Official, state: GameState): number | undefined {
+  if (!isDaizhi(off) || !off.displacedFromOfficeId) return undefined;
+  const base = gradeOfOffice(off.displacedFromOfficeId, state);
+  if (isDemotedDaizhi(off)) return base + (off.demeritGradePenalty ?? 0);
+  return base;
 }
 
 /** 当前待制录名录（按入录先后） */
@@ -65,6 +82,24 @@ export function markDaizhi(off: Official, officeId: string, turn: number): void 
   off.officeId = null;
   off.displacedFromOfficeId = officeId;
   off.displacedTurn = turn;
+}
+
+/**
+ * v2.7 第18批：贬后降品入录。复用现有 demotedFromGrade（原品）与 demeritGradePenalty（降等），
+ * 不新增字段。status 仍为 reserve 入待制录，但品级按原品降等计，起授资格同贬官口径。
+ * 调用前须由调用方清槽并关闭当前履历（与 markDaizhi 一致）。
+ */
+export function markDemotedDaizhi(off: Official, officeId: string, originalGrade: number, turn: number): void {
+  off.honoraryTitle = DAIZHI_TITLE;
+  off.officeLabel = `${DAIZHI_TITLE}（贬后候缺）`;
+  off.status = 'reserve';
+  off.officeId = null;
+  off.displacedFromOfficeId = officeId;
+  off.displacedTurn = turn;
+  off.demotedFromGrade = originalGrade;
+  off.demeritGradePenalty = Math.max(1, off.demeritGradePenalty ?? 0);
+  // 贬后入录不按"无过"回补忠诚，且保留官身可起复（非削职为民）
+  off.dismissedCooldown = off.dismissedCooldown ?? 4;
 }
 
 /** 清录：起补/改授/超额清退时调用，履历不动 */

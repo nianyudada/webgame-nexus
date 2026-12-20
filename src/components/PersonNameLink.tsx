@@ -1,4 +1,5 @@
 import React from 'react';
+import { ScrollText } from 'lucide-react';
 import { GameState } from '../core/types/game';
 import {
   ArchiveInspectors,
@@ -17,6 +18,8 @@ interface PersonNameLinkProps {
   className?: string;
   children?: React.ReactNode;
   title?: string;
+  /** 姓名后附一枚小卷宗图标，作为"可点看卷宗"的可视提示（替代冗余的「查看卷宗」按钮）。默认关闭。 */
+  showArchiveIcon?: boolean;
 }
 
 /**
@@ -32,9 +35,13 @@ export const PersonNameLink: React.FC<PersonNameLinkProps> = ({
   className,
   children,
   title,
+  showArchiveIcon = false,
 }) => {
   const content = children ?? name ?? '';
   const ref = resolvePersonRef(state, name, preferredId, kind);
+  const icon = showArchiveIcon
+    ? <ScrollText className="inline-block w-3 h-3 ml-0.5 align-[-1px] opacity-55" aria-hidden="true" />
+    : null;
   if (!ref || !canOpenPersonArchive(ref, inspectors)) {
     return <span className={className}>{content}</span>;
   }
@@ -47,7 +54,7 @@ export const PersonNameLink: React.FC<PersonNameLinkProps> = ({
         openPersonArchive(ref, inspectors);
       }}
     >
-      {content}
+      {content}{icon}
     </span>
   );
 };

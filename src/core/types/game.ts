@@ -894,6 +894,8 @@ export interface ActiveCampaign {
   armySource?: 'dao' | 'guard';
   commanderId: string;
   commanderName: string;
+  /** v2.7 第17批：随主帅出征的本道武官名单（府州军武职、县尉、寨堡），出征时锁定；旧档缺省按空。 */
+  campaignOfficerIds?: string[];
   armyType: '边军' | '镇军' | '禁军';
   /** 2026-12-10：战役性质。punitive=惩创（逐季削敌丁口，裁定只给击溃/招抚）；缺省/ conquest=征伐 */
   purpose?: 'punitive' | 'conquest';
@@ -3125,6 +3127,8 @@ export interface DebateOpinion {
   stanceLevel?: DebateStanceLevel;
   /** 廷议甲：立场缘由定性（如「素重礼法」「素重武备」），不露数值 */
   motive?: string;
+  /** 廷议甲：劝改其议后的定性回执（改口/守正不阿/仍持某论），追问后持久显示于卡片；旧档缺省不显示 */
+  reshapeNote?: string;
 }
 
 /** 作战议事：枢密使发文 → 问策 → 三档规模+自定义 → 胜率区间 → 玩家下令 → 封驳/中旨 */

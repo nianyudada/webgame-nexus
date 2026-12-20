@@ -5,11 +5,11 @@ import { ActiveCampaign, DaoId, FrontierFactionId, FrontierZone, GameState, Grea
 import { assessGuardRally, assessRecoverPrefecture, occupiedPrefectures } from '../../core/engine/occupationSystem';
 import { greatWallStatusLabel } from '../../core/engine/greatWallSystem';
 import { GUARD_INITIAL_TROOPS } from '../../core/engine/imperialGuardSystem';
-import { armyTraitLine, getArmyTrait } from '../../core/engine/armyTypeSystem';
+import { getArmyTrait } from '../../core/engine/armyTypeSystem';
 import { enemyIntelLine } from '../../core/engine/frontierBattleSystem';
 import { populationOf } from '../../core/engine/frontierPopulationSystem';
 import { isZoneReachable, zoneReachabilityNote } from '../../core/data/zoneAdjacency';
-import { MapJumpFocus, StrategicMap } from '../StrategicMap';
+import { MapJumpFocus } from '../StrategicMap';
 import { ECONOMY_SCALE, formatSilver } from '../../core/engine/economyScale';
 import { PersonNameLink } from '../PersonNameLink';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
@@ -60,8 +60,10 @@ interface ShumiHallProps {
   /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
   focusView?: string | null;
   focusToken?: number;
-  /** 大地图「前往枢密院统筹战守」携带的选中目标：token 变化时同步舆图选中，不改 GameState */
+  /** 大地图「前往枢密院统筹战守」携带的选中目标：token 变化时同步面板选中，不改 GameState */
   mapFocus?: MapJumpFocus | null;
+  /** 枢密院面板「于舆图查看」：打开全局舆图并定位到对应道/据点，纯 UI 不改存档 */
+  onOpenMap?: (focus?: MapJumpFocus) => void;
   onSubViewChange?: (view: string) => void;
 }
 
@@ -89,10 +91,10 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   onWithdrawWar,
   onCloseWarCouncil,
   onGoHall,
-  onOpenMemo,
   focusView,
   focusToken,
   mapFocus,
+  onOpenMap,
   onSubViewChange,
 }) => {
   const inspectors = { onInspectOfficial };
@@ -155,7 +157,41 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
 
   const handleSelectZone = (z: FrontierZone) => {
     setSelectedZoneId(z.id);
-    setExpeditionSourceKey(z.linkedDaoId);
+    setSelectedPrefectureId(null);
+    if (z.linkedDaoId) {
+      setSelectedDaoId(z.linkedDaoId);
+      setExpeditionSourceKey(z.linkedDaoId);
+    }
+  };
+
+  /** 面板内官职姓名一律走卷宗入口；空缺用「阙」字定性，不暴露内部槽位 id。 */
+  const officeHolderLink = (officeId?: string | null) => {
+    const holderId = officeId ? state.localOffices[officeId]?.holderId : undefined;
+    const holder = holderId ? state.officials[holderId] : null;
+    return holder
+      ? <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
+      : <span className="text-[var(--color-cinnabar)]">阙</span>;
+  };
+
+  const openDaoOnMap = (daoId: DaoId) => {
+    onOpenMap?.({ selectionKind: 'dao', daoId, prefectureId: null, zoneId: null, token: Date.now() });
+  };
+
+  const openZoneOnMap = (zone: FrontierZone) => {
+    onOpenMap?.({
+      selectionKind: 'zone',
+      daoId: zone.linkedDaoId ?? null,
+      prefectureId: null,
+      zoneId: zone.id,
+      token: Date.now(),
+    });
+  };
+
+  const zoneStatusLabel = (z: FrontierZone) => {
+    if (z.status === 'annexed') return '已内附';
+    if (z.status === 'hostile') return '敌据';
+    if (z.status === 'raided') return '新挫';
+    return '未附';
   };
 
   const shumishiHolder = state.centralOffices.shumishi.holderId
@@ -289,35 +325,147 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
         onDispatchReinforcement={onDispatchReinforcement}
         onOpenRebellionCrisis={onOpenRebellionCrisis}
         onGoHall={onGoHall}
+        onOpenMap={onOpenMap}
       />
 
-      {/* 作战页：舆图与部署 */}
+      {/* 作战页：三面板取代内嵌战守舆图；全局舆图仍由底部 Dock 唤起，可「于舆图查看」 */}
       <div className={activeTab === 'war' ? 'space-y-6' : 'hidden'}>
-        <StrategicMap
-          state={state}
-          viewMode="war"
-          showViewTabs={false}
-          title="战守指挥图 · 七道边备"
-          selectedDaoId={selectedDaoId}
-          selectedPrefectureId={selectedPrefectureId}
-          selectedZoneId={selectedZoneId}
-          onSelectDao={(id) => {
-            setSelectedDaoId(id);
-            const firstPf = Object.values(state.prefectures).find((p) => p.daoId === id && !p.isJimi);
-            if (firstPf && state.prefectures[selectedPrefectureId ?? '']?.daoId !== id) {
-              setSelectedPrefectureId(firstPf.id);
-            }
-          }}
-          onSelectPrefecture={(pfId, daoId) => {
-            setSelectedDaoId(daoId);
-            setSelectedPrefectureId(pfId);
-          }}
-          onSelectZone={handleSelectZone}
-          onInspectOffice={onInspectOffice}
-          onOpenMemo={onOpenMemo}
-          onOpenWarCouncil={onOpenWarCouncil}
-          onOpenRecoverCouncil={onOpenRecoverCouncil}
-        />
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
+          {/* 面板一：七道武官名录（只读总览，点姓名进卷宗） */}
+          <HallSection
+            zone="display"
+            title="七道武官名录"
+            subtitle="各道军政、民政、经略与转运堂官一览；点姓名可阅卷宗"
+            right={<span className="text-xs text-[var(--color-ink-muted)]">共 {Object.values(state.daos).length} 道</span>}
+          >
+            <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+              {Object.values(state.daos).map((d) => {
+                const isSelected = d.id === selectedDaoId;
+                return (
+                  <div
+                    key={d.id}
+                    onClick={() => {
+                      setSelectedDaoId(d.id);
+                      setSelectedZoneId(null);
+                      const firstPf = Object.values(state.prefectures).find((p) => p.daoId === d.id && !p.isJimi);
+                      setSelectedPrefectureId(firstPf?.id ?? null);
+                    }}
+                    className={`p-2.5 border cursor-pointer transition-colors ${
+                      isSelected
+                        ? 'border-[var(--color-cinnabar)] bg-[var(--color-paper-bright)]'
+                        : 'border-[rgba(31,28,24,0.12)] bg-[var(--color-paper)] hover:border-[rgba(31,28,24,0.3)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-serif font-semibold text-sm text-[var(--color-ink)]">{d.name}</span>
+                      <span className="text-[11px] text-[var(--color-ink-muted)]">{d.armyType} · 兵额 {d.troops.toLocaleString()}</span>
+                    </div>
+                    <div className="mt-1 grid grid-cols-1 gap-0.5 text-[11px] text-[var(--color-ink-soft)]">
+                      <div>民政：{officeHolderLink(d.civilOfficeId)}</div>
+                      <div>军政：{officeHolderLink(d.militaryOfficeId)}</div>
+                      {d.expeditionOfficeId && <div>经略：{officeHolderLink(d.expeditionOfficeId)}</div>}
+                      {d.transportOfficeId && <div>转运：{officeHolderLink(d.transportOfficeId)}</div>}
+                    </div>
+                    <div className="mt-1.5 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); openDaoOnMap(d.id); }}
+                        className="text-[11px] text-[var(--color-cinnabar)] hover:underline"
+                      >
+                        于舆图查看 ›
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </HallSection>
+
+          {/* 面板二：边情据点（点选后下方出征区联动；不在此重复画舆图） */}
+          <HallSection
+            zone="display"
+            title="边情据点"
+            subtitle="依三族分列据点态势；未接壤者不得越境发兵"
+            right={<span className="text-xs text-[var(--color-ink-muted)]">据点 {Object.keys(state.frontierZones).length} 处</span>}
+          >
+            <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
+              {(['beidi', 'xirong', 'nanman'] as FrontierFactionId[]).map((fid) => {
+                const zones = Object.values(state.frontierZones).filter((z) => z.factionId === fid);
+                if (zones.length === 0) return null;
+                return (
+                  <div key={fid} className="space-y-1.5">
+                    <div className="text-[11px] font-serif font-semibold text-[var(--color-ink)] border-b border-[rgba(31,28,24,0.1)] pb-1">
+                      {state.frontiers[fid]?.name ?? fid}
+                    </div>
+                    {zones.map((z) => {
+                      const reachable = isZoneReachable(state, z.id);
+                      const isSelected = selectedZoneId === z.id;
+                      return (
+                        <div key={z.id} className={`p-2 border text-[11px] ${
+                          isSelected
+                            ? 'border-[var(--color-cinnabar)] bg-[var(--color-paper-bright)]'
+                            : 'border-[rgba(31,28,24,0.12)] bg-[var(--color-paper)]'
+                        }`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectZone(z)}
+                              className="font-serif font-semibold text-[var(--color-ink)] hover:text-[var(--color-cinnabar)]"
+                            >
+                              {z.name}
+                            </button>
+                            <span className={z.status === 'annexed' ? 'text-[var(--color-jade)]' : 'text-[var(--color-ochre)]'}>
+                              {zoneStatusLabel(z)}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 text-[var(--color-ink-muted)]">
+                            {z.tierLabel} · {reachable ? '已接壤' : '未接壤'}
+                          </div>
+                          <div className="mt-1 text-right">
+                            <button
+                              type="button"
+                              onClick={() => openZoneOnMap(z)}
+                              className="text-[var(--color-cinnabar)] hover:underline"
+                            >
+                              于舆图查看 ›
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </HallSection>
+
+          {/* 面板三：在途战报（浅表速览，详情见下方出征区与军务页台账） */}
+          <HallSection
+            zone="display"
+            title="在途战报"
+            subtitle="各路征讨逐季军情摘要；详细战报见军务台账"
+            right={<span className="text-xs text-[var(--color-ink-muted)]">在途 {state.campaigns.length} 路</span>}
+          >
+            {state.campaigns.length === 0 ? (
+              <p className="text-xs text-[var(--color-ink-muted)]">当前无在途远征，三军按例戍守。</p>
+            ) : (
+              <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+                {state.campaigns.map((cmp) => (
+                  <div key={cmp.id} className="p-2.5 border border-[rgba(31,28,24,0.12)] bg-[var(--color-paper)] text-[11px] space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-serif font-semibold text-[var(--color-ink)]">征讨{cmp.zoneName}</span>
+                      <span className="text-[var(--color-cinnabar)]">第 {cmp.elapsedSeasons}/{cmp.totalSeasons} 季</span>
+                    </div>
+                    <div className="text-[var(--color-ink-soft)]">主帅 {cmp.commanderName} · {cmp.victoryTier ?? '胜负未分'}</div>
+                    {(cmp.logs ?? []).slice(-2).map((line, i) => (
+                      <div key={i} className="text-[var(--color-ink-muted)] leading-relaxed">{line}</div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </HallSection>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* 展示区：选中道防务与辖下官职 */}
@@ -628,65 +776,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
               </HallSection>
             )}
 
-            {/* 展示区：在途跨季战事 */}
-            <HallSection
-              zone="display"
-              title="在途跨季战事与阶段战报"
-              right={<span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">在途 {state.campaigns.length} 路</span>}
-            >
-              {state.campaigns.length === 0 ? (
-                <p className="text-xs text-[var(--color-ink-muted)]">当前无在途远征战事，三军按例戍守。</p>
-              ) : (
-                <div className="space-y-3">
-                  {state.campaigns.map((cmp) => {
-                    const tier = cmp.victoryTier;
-                    const tierTone = tier === '大胜' || tier === '小胜'
-                      ? 'text-[var(--color-jade)]'
-                      : tier === '僵持'
-                      ? 'text-[var(--color-ochre)]'
-                      : tier
-                      ? 'text-[var(--color-cinnabar)]'
-                      : 'text-[var(--color-ink-soft)]';
-                    const trait = getArmyTrait(cmp);
-                    const grouped = cmp.logs.reduce<{ battle: string[]; other: string[] }>((acc, line) => {
-                      if (/野战【/.test(line)) acc.battle.push(line);
-                      else acc.other.push(line);
-                      return acc;
-                    }, { battle: [], other: [] });
-                    return (
-                      <div key={cmp.id} className="p-3.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2">
-                        <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
-                          <span className="font-serif font-bold text-sm text-[var(--color-ink)]">
-                            征讨{cmp.zoneName} · 主帅 {cmp.commanderName}
-                          </span>
-                          <span className="flex items-center gap-2 font-mono tabular-nums">
-                            <span className={`text-[11px] font-sans ${tierTone}`}>
-                              {trait.label.split(' · ')[0]}{tier ? ` · ${tier}` : ''}
-                            </span>
-                            <span className="text-[var(--color-cinnabar)]">
-                              第 {cmp.elapsedSeasons}/{cmp.totalSeasons} 季 · 补给 {cmp.supplyHealth}%
-                            </span>
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-[var(--color-ink-muted)]">{armyTraitLine(cmp)}</div>
-                        {grouped.battle.length > 0 && (
-                          <div className="space-y-1 text-xs">
-                            {grouped.battle.slice(-2).map((line, i) => (
-                              <div key={i} className={`px-2.5 py-1.5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] ${tierTone}`}>{line}</div>
-                            ))}
-                          </div>
-                        )}
-                        <div className="space-y-1 text-xs text-[var(--color-ink-soft)]">
-                          {grouped.other.slice(-2).map((line, i) => (
-                            <div key={i}>{line}</div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </HallSection>
+            {/* 在途战报已并入上方「三面板」，不再重复陈列 */}
           </div>
         </div>
 

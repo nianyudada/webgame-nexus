@@ -41,7 +41,7 @@ export function collectLadyCandidates(state: GameState, rng: SeededRng): LadyCan
       name: `${surname}${nameChar}`,
       surname,
       faction: fid,
-      age: rng.int(16, 26),
+      age: rng.int(16, 18),
       talent: rng.int(52, 88),
       familyNote: `${FACTION_META[fid].name}门第 · ${surname}氏`,
     });

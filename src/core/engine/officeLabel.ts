@@ -72,6 +72,28 @@ function regionOfDao(state: GameState, daoId: string | undefined): string {
   return dao.isFrontier ? '边境' : '内地';
 }
 
+/**
+ * v2.7 第17批：治所同城标注（纯派生、零 RNG、零新增字段）。
+ * 道治所读 dao.seatPfId/originalSeatPfId（失守迁移时随之变化）；府附郭首县取所属府中
+ * 第一个 type==='县' 的县（生成期县 id 为 ct_<pfId>_<序号>，首县即附郭，京兆府治永安县）。
+ * 用于任地标签形成「京兆府（道治）→永安县（附郭）」的三级同城叙事；不改 officeId 绑定。
+ */
+function isSeatPrefecture(state: GameState, pfId: string): boolean {
+  const pf = state.prefectures[pfId];
+  if (!pf) return false;
+  const dao = state.daos[pf.daoId as keyof typeof state.daos];
+  return (dao?.seatPfId ?? dao?.originalSeatPfId) === pfId;
+}
+
+function isSeatCounty(state: GameState, countyId: string): boolean {
+  const c = state.counties[countyId];
+  if (!c || c.type !== '县') return false;
+  const seat = Object.values(state.counties).find(
+    (x) => x.prefectureId === c.prefectureId && x.type === '县',
+  );
+  return seat?.id === countyId;
+}
+
 export function getPostLocationLabel(state: GameState, officeId: string | null | undefined): string {
   if (!officeId) return '';
   const parts = officeId.split(':');
@@ -81,11 +103,11 @@ export function getPostLocationLabel(state: GameState, officeId: string | null |
   }
   if (parts[0] === 'pf' && parts[1]) {
     const pf = state.prefectures[parts[1]];
-    return pf ? `${regionOfDao(state, pf.daoId)}·${pf.name}` : '';
+    return pf ? `${regionOfDao(state, pf.daoId)}·${pf.name}${isSeatPrefecture(state, parts[1]) ? '（道治）' : ''}` : '';
   }
   if (parts[0] === 'county' && parts[1]) {
     const c = state.counties[parts[1]];
-    return c ? `${regionOfDao(state, c.daoId)}·${c.name}` : '';
+    return c ? `${regionOfDao(state, c.daoId)}·${c.name}${isSeatCounty(state, parts[1]) ? '（附郭）' : ''}` : '';
   }
   return '';
 }

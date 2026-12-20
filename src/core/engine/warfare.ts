@@ -1,7 +1,7 @@
 import { formatYear, formatEraYear } from '../utils/chrono';
 // ===== 《御衡》V1.2 新增：战争、围城与野战结算细化 =====
 // 第十三章：战力五项相乘、野战五档、围城两策、战后三选一、战败连锁、监军将帅不和、兵力恢复与残部复起
-import { ActiveCampaign, GameState, FrontierFactionId } from '../types/game';
+import { ActiveCampaign, GameState, FrontierFactionId, Official } from '../types/game';
 import { SeededRng } from './rng';
 import { getDifficultyConfig } from './difficulty';
 import { ensureImperialGuard, GUARD_MAX_TROOPS, GUARD_MIN_TROOPS } from './imperialGuardSystem';
@@ -34,6 +34,89 @@ export interface CombatPower {
   moraleFactor: number;
   terrainFactor: number;
   total: number;
+}
+
+/**
+ * 出征时扫描本道境内随军武职并锁定名单（纯派生、零 RNG）。
+ * 条件同 campaignSubordinates：pf:*:mil、县尉（countyRole='marshal'）、寨堡（县 type 非'县'），
+ * 排除主帅本人、只取在任实职。禁军出征不抽调道兵武官，返回空名单。
+ */
+export function collectCampaignSubordinateIds(
+  state: GameState,
+  daoId: string,
+  commanderId: string,
+  armySource?: 'dao' | 'guard',
+): string[] {
+  if (armySource === 'guard') return [];
+  const ids: string[] = [];
+  for (const off of Object.values(state.officials)) {
+    if (off.id === commanderId || off.status !== 'active' || !off.officeId) continue;
+    const pm = /^pf:([^:]+):mil$/.exec(off.officeId);
+    if (pm) {
+      if (state.prefectures[pm[1]]?.daoId === daoId) ids.push(off.id);
+      continue;
+    }
+    const cm = /^county:([^:]+)/.exec(off.officeId);
+    if (cm) {
+      const county = state.counties[cm[1]];
+      if (county?.daoId === daoId && (off.countyRole === 'marshal' || county.type !== '县')) ids.push(off.id);
+    }
+  }
+  return ids;
+}
+
+/**
+ * v2.7 第17批：随军武官（纯派生、零 RNG、零新增存档字段除参战名单本身）。
+ * 从出征时锁定的 campaignOfficerIds 读取当前仍在任的武职；旧档无名单时返回空数组。
+ */
+export function campaignSubordinates(state: GameState, cmp: ActiveCampaign): Official[] {
+  const ids = cmp.campaignOfficerIds ?? [];
+  const out: Official[] = [];
+  for (const id of ids) {
+    if (id === cmp.commanderId) continue;
+    const off = state.officials[id];
+    if (!off || off.status !== 'active' || !off.officeId) continue;
+    // 只认本道境内武职：府州军 mil / 县尉 / 寨堡
+    let isMartial = false;
+    const pm = /^pf:([^:]+):mil$/.exec(off.officeId);
+    if (pm) isMartial = state.prefectures[pm[1]]?.daoId === cmp.daoId;
+    const cm = /^county:([^:]+)/.exec(off.officeId);
+    if (cm) {
+      const county = state.counties[cm[1]];
+      if (county?.daoId === cmp.daoId) {
+        isMartial = off.countyRole === 'marshal' || county.type !== '县';
+      }
+    }
+    if (isMartial) out.push(off);
+  }
+  return out;
+}
+
+/** 随军武官战力加成：每人武略折算后按人数递减缩放（边际递减），合计封顶 +20%，避免全道武官顶格。 */
+const SUBORDINATE_POWER_CAP = 0.20;
+export function subordinateCommanderFactor(staff: Official[]): number {
+  let raw = 0;
+  for (const off of staff) {
+    raw += clamp(((off.military ?? 50) - 50) / 500, -0.04, 0.04);
+  }
+  // 人数越多每员贡献越稀释，避免一道十余县尉把加成瞬间顶满。
+  const scaled = raw / (1 + staff.length / 6);
+  return 1 + clamp(scaled, -SUBORDINATE_POWER_CAP, SUBORDINATE_POWER_CAP);
+}
+
+/**
+ * 随军武官本季战死基数：级别越低、亲冒矢石越深，风险越高——府州军中级将佐 < 县尉/寨堡低级武官，
+ * 且均高于主帅同级战况基数（主帅有精锐护帅、善兵知进退，级别越高越不易死）。随战况档位浮动。
+ */
+const SUBORDINATE_TIER_MULT: Record<BattleTier, number> = {
+  大胜: 0.25, 小胜: 0.5, 僵持: 1, 小败: 1.8, 大败: 3,
+};
+export function subordinateDeathChance(off: Official, tier: BattleTier): number {
+  // 府州军武职（pf:*）为中级将佐、随帅运筹，基数较低；县尉/寨堡低级武官亲冒矢石，基数较高。
+  const base = /^pf:/.test(off.officeId ?? '') ? 0.018 : 0.028;
+  const mil = off.military ?? 50;
+  const byMilitary = mil >= 75 ? 0.7 : mil < 40 ? 1.4 : 1;
+  return clamp(base * SUBORDINATE_TIER_MULT[tier] * byMilitary, 0.001, 0.05);
 }
 
 export function computeCombatPower(
@@ -96,8 +179,12 @@ export function computeCombatPower(
   const armyFit = armyTerrainFactor(cmp, zone as { seasonalType?: string; nature?: string } | undefined, cmp.factionId);
   terrainFactor *= armyFit.factor;
 
+  // v2.7 第17批：随军武官战力并入主将项（每名武略折算、合计封顶 ±20%），零新增 rng；
+  // 旧档无参战名单时 staff 为空、系数为 1，既有战力基线不变。
+  const staff = campaignSubordinates(state, cmp);
+  const staffFactor = subordinateCommanderFactor(staff);
   const total =
-    troopFactor * commanderFactor * armoryFactor * moraleFactor * clamp(terrainFactor, 0.5, 1.4) *
+    troopFactor * commanderFactor * staffFactor * armoryFactor * moraleFactor * clamp(terrainFactor, 0.5, 1.4) *
     (0.92 + rng.next() * 0.16);
   // 第5项②：营伍风气只修正禁军出征的战力总分，不动任何阈值常量或兵额
   const finalTotal = guard ? total * (1 + clampedBarrackCombat(state)) : total;

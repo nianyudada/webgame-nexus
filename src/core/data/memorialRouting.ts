@@ -12,7 +12,8 @@ import { Memorial } from '../types/game';
 /** 归宣政殿面议的奏章类型（其余全部归紫宸殿） */
 export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<Memorial['kind']>([
   'accession_shiyi',              // 先帝拟谥
-  // 2026-12-04：立后折改走紫宸殿——分组册立 UI 只在 MemorialDesk，宣政殿只渲染 choices（空数组）导致无法册立。
+  // v2.7 第16批：皇后册立折回归宣政殿（两殿现共用 MemorialDesk，分组册立 UI 已可用）；
+  // 具体按位号在 isXuanzhengMemorial 中区分：仅皇后档走此殿，贵妃/淑妃等补选仍留紫宸殿。
   'accession_guards',             // 皇弟典禁军
   'minister_shiyi',               // 辅臣谥议
   'campaign_settlement',          // 战争凯旋裁定
@@ -39,6 +40,9 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'purser_grant',                 // 户部请拨内帑济国用：国用大事，朝臣在侧面议
   'shumi_emergency',              // 枢密院两使并缺军国急递（宣政殿有专用处置席）
   'shumi_resign',                 // 枢密使乞休：军国中枢去留，宣政殿面议
+  // v2.7 第16批补：治所迁移与州府失守急递，虽为 advisory 仅告知，仍属边防军国动态，归宣政殿面议
+  'seat_relocation',              // 治所迁移急递
+  'prefecture_lost',              // 州府失守急递
 ]);
 
 /** court_event 中归宣政殿的模板：急递、灾异、军国边务、封驳争议 */
@@ -59,7 +63,32 @@ export const XUANZHENG_COURT_EVENT_IDS: ReadonlySet<string> = new Set([
   'secret_sect',               // 秘密教门，不办易酿民变
   'canal_silt',                // 漕渠淤塞，军国转输
   'border_horse_market',       // 边贸马市，关涉边防战马
+  // v2.7 第16批补：叛乱/南蛮平定为军国戡乱大事，边饷转运/边谍/空饷/科场舞弊涉边防与铨政，归宣政殿面议
+  'rebellion_crisis',          // 叛乱戡乱危机
+  'nanman_pacification',       // 南蛮平定
+  'border_supply_convoy',      // 边饷转运
+  'frontier_spy_network',      // 边谍网络
+  'ghost_soldiers',            // 军中吃空饷
+  'exam_scandal',              // 科场舞弊
 ]);
+
+/**
+ * 立后妃折按位号分流（v2.7 第16批）：皇后册立是国本大事，归宣政殿面议；
+ * 贵妃、淑妃、德妃、贤妃等妃嫔补选与三十岁广选仍属内廷私事，留紫宸殿。
+ * 判位号优先看候选/分组的 rank；旧档迁移可能给补选折补上三档分组，
+ * 故有 consortCandidates 时以其 rank 为准，避免妃嫔补选被误判成皇后。
+ */
+function consortsMemorialInvolvesEmpress(m: Memorial): boolean {
+  const cands = m.consortCandidates;
+  if (Array.isArray(cands) && cands.length > 0) {
+    return cands.some((c) => c.rank === '皇后');
+  }
+  const groups = m.consortSelectionGroups;
+  if (Array.isArray(groups) && groups.length > 0) {
+    return groups.some((g) => g.rank === '皇后');
+  }
+  return false;
+}
 
 /** 外交折一律视为军国大事，归宣政殿 */
 export function isXuanzhengMemorial(m: Memorial): boolean {
@@ -69,6 +98,9 @@ export function isXuanzhengMemorial(m: Memorial): boolean {
     // 贪腐链属密查回报，留紫宸殿
     if (tid.startsWith('corruption_chain:')) return false;
     return XUANZHENG_COURT_EVENT_IDS.has(tid);
+  }
+  if (m.kind === 'accession_consorts') {
+    return consortsMemorialInvolvesEmpress(m);
   }
   return XUANZHENG_MEMORIAL_KINDS.has(m.kind);
 }
