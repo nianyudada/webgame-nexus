@@ -152,7 +152,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['qingliu', 'shijia'],
     weight: 28,
     summary: '执行机构首脑，总领全国行政，统辖六部，参决朝政。',
-    riskNote: '总摄六部，位冠百僚，须德望足以镇服中外；若居位者偏徇一隅，则朝纲失其统纪。',
+    riskNote: '祖制：尚书令总领六部，不兼枢密、不典禁军，权不得归一处。',
   },
   zhongshuling: {
     id: 'zhongshuling',
@@ -164,7 +164,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['qingliu', 'shijia'],
     weight: 28,
     summary: '掌草拟诏敕，参议军国大政，专司诏令撰制。',
-    riskNote: '掌诏令出纳，为政令所由；草诏失当则圣意壅滞，措辞过烈则启朝议之纷。',
+    riskNote: '祖制：制诏须中书起草、门下审署方行；军机调发之令，别由枢密廷议，不循此制。',
   },
   shizhong: {
     id: 'shizhong',
@@ -176,8 +176,8 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['shijia', 'qingliu'],
     contestedBy: ['qingliu'],
     weight: 28,
-    summary: '主封驳审覆，诏敕必经门下审署方可颁行，掌审察政令、匡正朝议。',
-    riskNote: '门下封驳，为诏令之防；若侍中失守，则中旨得径行而无复稽核。',
+    summary: '主行政诏敕封驳审覆，行政制敕必经门下审署方可颁行，掌审察政令、匡正朝议。',
+    riskNote: '祖制：门下专司行政诏敕封驳；军机出师之议，归枢密院廷议，不在门下审覆之列。',
   },
   libu_personnel: {
     id: 'libu_personnel',
@@ -189,7 +189,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     contestedBy: ['shijia'],
     weight: 28,
     summary: '掌官吏铨选、任免、考课，甄别吏治，抑世家荫袭、拔寒门才俊。',
-    riskNote: '铨选为治乱之源，藻鉴须公；若部臣偏徇，则仕途淆乱而贤路塞。',
+    riskNote: '祖制：吏部掌铨选，宰执不得自除亲故；荫补有定额，逾额者许台谏执奏。',
   },
   hubu: {
     id: 'hubu',
@@ -201,7 +201,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     contestedBy: ['shijia'],
     weight: 22,
     summary: '掌国库出纳、田赋商税与财赋调度，总领天下经费收支。',
-    riskNote: '财赋为国家命脉，出纳须有制；若经理失宜，则经费告匮而民力困。',
+    riskNote: '祖制：户部掌出纳，岁计四季奏报，非奉旨不得擅支；田亩清丈归司农寺，户部不得侵其权。',
   },
   libu_rites: {
     id: 'libu_rites',
@@ -213,7 +213,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     contestedBy: ['shijia'],
     weight: 18,
     summary: '掌科举取士、教化礼制、谥议、郊庙仪典及藩属朝贡事务，为寒门入仕之途。',
-    riskNote: '礼部掌风化与贡举，持议须正；若仪制乖舛，则士林无所矜式。',
+    riskNote: '祖制：贡举糊名誊录，考官亲属别试；谥议须礼部拟议、翰林参驳，不得一人专断。',
   },
   bingbu: {
     id: 'bingbu',
@@ -225,7 +225,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     contestedBy: ['xungui'],
     weight: 22,
     summary: '掌军政规制、兵籍簿册、军饷核销，简核军功，约束勋武。',
-    riskNote: '兵籍军饷关乎国本，核销不宜稍苟。',
+    riskNote: '祖制：兵籍岁一核，虚冒者坐；军功须勘覆无伪方许叙赏。',
     forbiddenHeir: true,
   },
   xingbu: {
@@ -237,7 +237,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['qingliu'],
     weight: 18,
     summary: '掌律令刑狱、吏治纠察，主理重案，纠劾贪墨豪强。',
-    riskNote: '刑狱系人命生死，鞫谳须慎；若锻炼罗织，则冤滥生而国法隳。',
+    riskNote: '祖制：死刑须三法司会审、奏取旨裁；刑部拟罪、大理寺驳正、御史台纠劾，三者不得相兼。',
   },
   gongbu: {
     id: 'gongbu',
@@ -248,7 +248,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['qingliu'],
     weight: 16,
     summary: '掌营造工程、河防水利、屯田城防、马场修造，事关民生储积与边防守备。',
-    riskNote: '营造经手钱粮最巨，最易滋弊；工程苟且则隳边防而耗国力。',
+    riskNote: '祖制：大役先奏工料后兴作，岁终核销；河防失守者，工部与转运使同坐。',
   },
   yushi_zhongcheng: {
     id: 'yushi_zhongcheng',
@@ -259,7 +259,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['qingliu', 'shijia'],
     weight: 20,
     summary: '掌纠察弹劾百官，监察勋贵、世家、内侍，遣巡按巡察地方。',
-    riskNote: '御史为朝廷耳目，纠劾须公；若风宪失守，则弹章真伪莫辨。',
+    riskNote: '祖制：御史得风闻奏事、独立纠劾，宰执不得荐举台官；巡按回道须具实核。',
   },
   dali_qing: {
     id: 'dali_qing',
@@ -271,7 +271,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     contestedBy: ['shijia'],
     weight: 19,
     summary: '三法司大理寺之长，掌刑名覆核、录囚平冤，为台臣迁转清要之阶。',
-    riskNote: '大理寺为刑名覆核之司，掌生杀之平；若覆核徇私，则冤狱无由得雪。',
+    riskNote: '祖制：大理寺专掌覆核驳正，不预缉捕勘问；所驳之狱，刑部须复勘奏闻。',
   },
   hanlin_xueshi: {
     id: 'hanlin_xueshi',
@@ -283,7 +283,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     contestedBy: ['qingliu'],
     weight: 18,
     summary: '掌文史典章、国子文教、制诰参订，参议谥议，领东宫讲读。',
-    riskNote: '翰苑掌文翰清议，为礼法所从出；若持论偏颇，则士林风向为之转移。',
+    riskNote: '祖制：翰林备顾问、掌文翰，不预政务差遣；非奉旨不得径通中书、枢密。',
   },
   zongzheng_qing: {
     id: 'zongzheng_qing',
@@ -295,7 +295,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['shijia', 'imperial'],
     weight: 16,
     summary: '掌宗室玉牒、谱系、爵秩、婚嫁登记，厘定宗藩等差。',
-    riskNote: '宗正掌玉牒谱系，为宗藩等差所系；若厘定不公，则禄米虚糜而宗室生怨。',
+    riskNote: '祖制：玉牒十年一修，宗室婚嫁须报寺登籍；裁抑虚冒者，宗室不得私讼，须奏裁。',
   },
   dasinong_qing: {
     id: 'dasinong_qing',
@@ -307,7 +307,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     contestedBy: ['shijia', 'haoqiang'],
     weight: 17,
     summary: '掌常平仓、荒政赈济、土地清丈、地方籍账，为户部、工部承办公事。',
-    riskNote: '司农掌仓储赈济与清丈编审，事务繁剧；若稽核不严，则仓粮虚耗而赈济失实。',
+    riskNote: '祖制：常平仓岁核出入，赈济须奏准后散；清丈田亩须乡耆具结、州县勘覆，不得独任一人。',
   },
   shumishi: {
     id: 'shumishi',
@@ -317,8 +317,8 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['xungui'],
     weight: 28,
     isMilitary: true,
-    summary: '本朝最高军府长官，掌兵制政令、军檄调度，参议军国兵谋。',
-    riskNote: '枢府掌兵，久任则威权震主，宜以制节之。',
+    summary: '本朝最高军府长官，掌兵制政令、军檄调度，主持军国兵议。',
+    riskNote: '祖制：出师由枢密院廷议定夺，枢密使得封驳兵令；军事之命不送门下审署。',
     forbiddenHeir: true,
     nominationRoute: 'military',
   },
@@ -332,7 +332,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     isMilitary: true,
     cannotPromoteToShumishi: true,
     summary: '枢密院副贰，文臣佐贰，参议军务、典理军籍文书，武臣荐举须附署参核。',
-    riskNote: '同知佐枢，本为文武相维之制；若与枢使同气相求，则牵制之意尽失。',
+    riskNote: '祖制：同知以文臣充，武臣荐举须其附署；枢密使在，不得专断府议。',
     nominationRoute: 'military',
   },
   // v2.2：佥书枢密院事——武官入枢正途的必经台阶（三品，与六部尚书同品、低于同知 2.5 品）。
@@ -346,7 +346,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     weight: 16,
     isMilitary: true,
     summary: '枢密院武臣副贰，参议方略、核勘兵籍、汇总边报，为武臣入枢迁转正途。',
-    riskNote: '佥书参议而不典兵，本为分权之制；若久任专军议，则武臣之势渐重。',
+    riskNote: '祖制：佥书以武臣充，止预谋议、不与调发；军械采办须转运司覆核，不得自市。',
     nominationRoute: 'military',
   },
   dianqiansi: {
@@ -361,7 +361,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     weight: 24,
     isMilitary: true,
     summary: '统领京畿禁军，主京城宿卫防务，受内臣监军节制。',
-    riskNote: '禁军宿卫宫掖，宗室掌兵宜避嫌而勤易。',
+    riskNote: '祖制：殿前司掌宿卫，禁军出京须枢密调符；都指挥使不得久任，家属留京。',
     forbiddenHeir: true,
   },
   guanfeng_1: {
@@ -373,8 +373,8 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['haoqiang'],
     lockedFaction: 'haoqiang',
     weight: 10,
-    summary: '观风参议，遴选地方乡望大族充任，按期赴阙廷奏民情，不掌军政民政。',
-    riskNote: '观风为地方乡望之代表，三年一任；若一籍之人占多席，则访察有所偏。',
+    summary: '遴选地方乡望大族充任，按期赴阙廷奏民情，不掌军政民政。',
+    riskNote: '祖制：参议得列朝班陈情，不得干预有司决事；奏事须具名，诬奏者罢黜。',
   },
   guanfeng_2: {
     id: 'guanfeng_2',
@@ -385,8 +385,8 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['haoqiang'],
     lockedFaction: 'haoqiang',
     weight: 10,
-    summary: '观风参议，遴选地方乡望大族充任，按期赴阙廷奏民情，不掌军政民政。',
-    riskNote: '观风参议本为广采民情；若两席同出一道，则他道之利弊无人陈于朝。',
+    summary: '遴选地方乡望大族充任，按期赴阙廷奏民情，不掌军政民政。',
+    riskNote: '祖制：参议得列朝班陈情，不得干预有司决事；奏事须具名，诬奏者罢黜。',
   },
   guanfeng_3: {
     id: 'guanfeng_3',
@@ -397,8 +397,8 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['haoqiang'],
     lockedFaction: 'haoqiang',
     weight: 10,
-    summary: '观风参议，遴选地方乡望大族充任，按期赴阙廷奏民情，不掌军政民政。',
-    riskNote: '观风参议可不满员，随时可罢；每届出自何道，须权衡均平，以防偏私。',
+    summary: '遴选地方乡望大族充任，按期赴阙廷奏民情，不掌军政民政。',
+    riskNote: '祖制：参议得列朝班陈情，不得干预有司决事；奏事须具名，诬奏者罢黜。',
   },
   bingbi_taijian: {
     id: 'bingbi_taijian',
@@ -410,7 +410,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     lockedFaction: 'eunuch',
     weight: 22,
     summary: '入内内侍省之长，掌传宣宸旨、进呈章奏草稿，可径下中旨，绕门下封驳。',
-    riskNote: '都知掌内廷传宣，不得取代中书门下正规流程；若勾连外朝，则君臣之隔自此而生。',
+    riskNote: '祖制：内侍不得预外朝除授；中旨须录送门下备察，违者台谏得执奏。',
   },
   jianjun_dugong: {
     id: 'jianjun_dugong',
@@ -422,7 +422,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     lockedFaction: 'eunuch',
     weight: 18,
     summary: '随军监临，察核边镇勋武，密奏军中情状，不掌兵柄。',
-    riskNote: '监军为天子耳目，随军察核；其操守关乎边报真伪，须择公正者任之。',
+    riskNote: '祖制：监军止司察奏，不得干预号令、不得预军资；与将帅交结者以赃论。',
   },
   suwei_taijian: {
     id: 'suwei_taijian',
@@ -434,7 +434,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     lockedFaction: 'eunuch',
     weight: 16,
     summary: '掌宫门禁卫人员调度、出入稽察，协理内廷密访。',
-    riskNote: '宿卫太监掌宫门稽查，为宫禁第一关；若一姓垄断门禁，则所系非轻。',
+    riskNote: '祖制：宫门启闭有籍，宿卫不得私放外臣入禁；失察者与犯者同罪。',
   },
   xuncha_zhongshi: {
     id: 'xuncha_zhongshi',
@@ -446,7 +446,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     lockedFaction: 'eunuch',
     weight: 16,
     summary: '奉使分道巡访，绕开外朝有司，密劾地方豪强隐事。',
-    riskNote: '巡察中使奉旨分道密察，为临时差遣；外派耗财扰民，不宜频数。',
+    riskNote: '祖制：中使外出事毕即还，不得久驻、不得受地方供馈；还奏须具事状。',
   },
 };
 

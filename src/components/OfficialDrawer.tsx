@@ -31,7 +31,7 @@ import { playSound } from '../core/utils/sound';
 import { centralDutyEvidence, centralDutyEvidenceText } from '../core/engine/dutyDeeds';
 import { GameState, Official } from '../core/types/game';
 import {
-  officeDutyNote, officeSummaryNote, prefectureCivilEffect, prefectureMilitaryEffect, shumiFushiAuditFactor,
+  officeDutyNote, officeSummaryNote, officeRiskNote, prefectureCivilEffect, prefectureMilitaryEffect, shumiFushiAuditFactor,
   sanshiCounselEffect, isSanshiIncumbent,
 } from '../core/engine/officeDutySystem';
 import { getOfficialDossierScrutiny, getOfficialQuestionDoubts } from '../core/engine/dossierView';
@@ -501,6 +501,17 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     本朝职掌：{officeDutyNote(officeId ?? targetOfficial.officeId, targetOfficial.officeLabel)}
                   </div>
                 )}
+                {(() => {
+                  // v2.9：卷宗典制警示单行展示——中央官读 CENTRAL_OFFICES.riskNote，地方官与皇城司走 officeRiskNote
+                  const oid = officeId ?? targetOfficial.officeId;
+                  const centralDef = oid ? CENTRAL_OFFICES[oid as keyof typeof CENTRAL_OFFICES] : undefined;
+                  const risk = centralDef?.riskNote ?? officeRiskNote(oid, targetOfficial.officeLabel);
+                  return risk ? (
+                    <div className="mt-1 text-[11px] text-[var(--color-ochre)] leading-relaxed">
+                      {risk}
+                    </div>
+                  ) : null;
+                })()}
                 {(() => {
                   // v2.3：府州文/武职与同知枢密院事卷宗显示本任成效的中文定性说明，不暴露公式与内部 ID
                   const oid = officeId ?? targetOfficial.officeId ?? '';
