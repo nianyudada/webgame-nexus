@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Gavel, UserCheck, X, Crown } from 'lucide-react';
 import {
   FACTION_META,
+  CENTRAL_OFFICES,
   getAgeStage,
   getQualitativeAmbition,
   getQualitativeLoyalty,
@@ -30,7 +31,7 @@ import { playSound } from '../core/utils/sound';
 import { centralDutyEvidence, centralDutyEvidenceText } from '../core/engine/dutyDeeds';
 import { GameState, Official } from '../core/types/game';
 import {
-  officeDutyNote, prefectureCivilEffect, prefectureMilitaryEffect, shumiFushiAuditFactor,
+  officeDutyNote, officeSummaryNote, prefectureCivilEffect, prefectureMilitaryEffect, shumiFushiAuditFactor,
   sanshiCounselEffect, isSanshiIncumbent,
 } from '../core/engine/officeDutySystem';
 import { getOfficialDossierScrutiny, getOfficialQuestionDoubts } from '../core/engine/dossierView';
@@ -483,6 +484,17 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                       举主：{recommender.name} · 荐举之声：{recommendationCreditLabel(recommender)}
                     </div>
                   );
+                })()}
+                {(() => {
+                  // v2.9：卷宗简介单行展示——中央官读 CENTRAL_OFFICES.summary，地方官与皇城司走 officeSummaryNote
+                  const oid = officeId ?? targetOfficial.officeId;
+                  const centralDef = oid ? CENTRAL_OFFICES[oid as keyof typeof CENTRAL_OFFICES] : undefined;
+                  const intro = centralDef?.summary ?? officeSummaryNote(oid, targetOfficial.officeLabel);
+                  return intro ? (
+                    <div className="mt-2 text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
+                      简介：{intro}
+                    </div>
+                  ) : null;
                 })()}
                 {officeDutyNote(officeId ?? targetOfficial.officeId, targetOfficial.officeLabel) && (
                   <div className="mt-2 text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
