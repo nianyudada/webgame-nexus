@@ -27,6 +27,7 @@ import { ensureEunuchReserve } from './initGame';
 import { ensureImperialGuard } from './imperialGuardSystem';
 import { prepareMinistryAgenda } from './ministryAgendaSystem';
 import { prepareSinongOutlineYear } from './sinongOutlineSystem';
+import { migrateRefugeeCurrents } from './refugeeCurrents';
 
 export const CURRENT_SCHEMA_VERSION = 7;
 const MIN_SUPPORTED_SCHEMA_VERSION = 6; // v6 以上可迁移；v7 起经济尺度 ×20
@@ -138,6 +139,8 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
   ensureEunuchReserve(migrated, eunuchUsedNames, migrated.emperor.surname);
   // v2.9 武科举：旧档补武科回合锚点（设为当前回合，避免读档即放榜）；零字段造人、零 RNG。
   if (migrated.lastWukejuTurn === undefined) migrated.lastWukejuTurn = migrated.turn;
+  // v2.9 流民流向账：旧档补空账；不追溯历史、不掷骰、不升 schemaVersion。
+  migrateRefugeeCurrents(migrated);
   // v2.6：旧档补建当岁岁务提案；只读局势与在任主官，已有提案原样保留、不掷骰。
   prepareMinistryAgenda(migrated);
   // v2.6：旧档补建当岁司农岁计空槽；已有纲目原样保留、不掷骰。

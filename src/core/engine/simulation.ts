@@ -344,6 +344,9 @@ import { noteDutyDeed, noteShumiDuty } from './dutyDeeds';
 import {
   isTurnActionUsed, markTurnAction, settleTurnScopedActions, turnActionKey,
 } from './turnScope';
+import {
+  accrueRefugeeCurrents, recordRefugeeCurrent,
+} from './refugeeCurrents';
 
 /** 工程竣工记功用的简短名目 */
 const PROJECT_TYPE_LABEL: Record<string, string> = {
@@ -6147,16 +6150,23 @@ export function performFinanceAction(
         settled += s;
         c.morale = clamp(c.morale + 5, 0, 100);
         c.security = clamp(c.security + 5, 0, 100);
+        // v2.9：招抚归农即真正入册，入册丁口是本系统唯一新增来源；非军寨同时抬税基。
+        c.registeredPop = (c.registeredPop ?? Math.round(c.taxBase * 12)) + s;
         if (!c.isFrontierFort) c.taxBase += Math.round(s * 0.08);
         if (c.manUnrest) c.manUnrest = Math.max(0, c.manUnrest - 22);
       }
     });
     state.rebellionPressure = Math.max(0, state.rebellionPressure - 6);
-    // v2.6 文案口径：归农只把流民转为在籍劳动力并抬税基，不直接增加在册丁口，
-    // 故不写「入册」，以免与编审人丁的丁口增长混淆。
-    recordFinanceDeed(state, 'settle_refugees', 'instant', `招抚流民${settled}人垦荒`, dao.id);
-    addChronicle(state, '政事', `司农寺于${dao.name}发粮招抚流民 ${settled} 人归农垦荒，渐充税基。`);
-    state.toastMessage = `已于${dao.name}招抚流民 ${settled} 人归农安居。`;
+    if (settled > 0) {
+      recordRefugeeCurrent(state, dao.id, 'court', settled);
+      applyAuthorityOutcome(state, settled >= 3000 ? 'great' : 'good');
+      adjustFavor(state, 'qingliu', 1);
+      adjustFavor(state, 'haoqiang', -1);
+      adjustFavor(state, 'shijia', -1);
+    }
+    recordFinanceDeed(state, 'settle_refugees', 'instant', `招抚流民${settled}人入册垦荒`, dao.id);
+    addChronicle(state, '政事', `司农寺于${dao.name}发粮招抚流民 ${settled} 人归农入册，渐充税基，朝廷威柄稍振。`);
+    state.toastMessage = `已于${dao.name}招抚流民 ${settled} 人入册安居。`;
   } else if (action === 'register_population' && dao) {
     // 2026-12-10：编审人丁改跨季工程——下令当季只扣银登记，届期季末统一结算隐丁入册。
     const pending = state.pendingProjects ?? [];
@@ -6412,6 +6422,7 @@ export function performFinanceAction(
       });
     }
     markTurnAction(state, scopeKey);
+    if (source !== 'civilian') recordRefugeeCurrent(state, dao.id, 'court', count);
     const srcLabel = source === 'civilian' ? '良民' : source === 'cross_stream' ? '跨道流民' : '本道流民';
     recordFinanceDeed(state, 'recruit', 'instant', `${dao.name}募${srcLabel}${count}人，费银${totalCost.toLocaleString()}两`, dao.id);
     addChronicle(state, '军务', `${dao.name}募${srcLabel} ${count} 人入伍${source !== 'civilian' ? '（新募未习战，战力暂折）' : ''}。`, true);
@@ -10450,6 +10461,9 @@ export function advanceSeason(prevState: GameState): GameState {
   } else {
     state.rebellionPressure = clamp(state.rebellionPressure - 2, 0, 100);
   }
+
+  // v2.9：季末只记流民依附大势，不扣县里流民、不进派系势力；未抚之众继续作民变燃料。
+  accrueRefugeeCurrents(state);
 
   // P2-①：举荐信用每季向 0 慢衰减（褒扬/失察的增量扰动随季抹平，不永久固化）
   decayRecommendationCredits(state);

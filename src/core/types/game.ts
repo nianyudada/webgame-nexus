@@ -2479,6 +2479,15 @@ export interface MemoEntry {
   label?: string;
 }
 
+/** v2.9 流民流向账：只记官府安置、豪右荫附、避役隐附与啸聚为乱的大势，不入派系势力结算。 */
+export interface RefugeeCurrentEntry {
+  court?: number;
+  private?: number;
+  hidden?: number;
+  rebel?: number;
+  lastTurn?: number;
+}
+
 export interface GameState {
   schemaVersion: number;
   difficulty?: GameDifficulty; // 缺省按常制（旧档兼容）
@@ -2515,6 +2524,8 @@ export interface GameState {
   grain: number;           // 国家仓廪（石）
   nationalMorale: number;  // 全国民心均值
   totalRefugees: number;   // 全国流民总数
+  /** v2.9 流民流向账：旧档缺省按空账兼容；仅供内部记账与定性文案，不向玩家展示人数或隐丁确数。 */
+  refugeeCurrents?: Partial<Record<DaoId, RefugeeCurrentEntry>>;
   lastSeasonRevenue: number;
   lastSeasonExpense: number;
   /** 本季秋税征粮（石），供结算框单独呈现，避免秋季只见银两进项 */

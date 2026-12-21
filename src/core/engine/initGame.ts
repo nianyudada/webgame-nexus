@@ -1400,6 +1400,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     popScaleVersion: POP_SCALE_VERSION,
     nationalMorale: totalMorale,
     totalRefugees,
+    refugeeCurrents: {},
     lastSeasonRevenue: 0,
     lastSeasonExpense: 0,
     lastSeasonGrainRevenue: 0,

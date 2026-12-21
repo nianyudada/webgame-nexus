@@ -17,6 +17,7 @@ import {
   sinongOutlineReliefAdjustment,
 } from '../../core/engine/sinongOutlineSystem';
 import { reliefCostFor, severityOf } from '../../core/engine/disasterSystem';
+import { getRefugeeCurrentBrief } from '../../core/engine/refugeeCurrents';
 import { turnActionUsed } from '../../core/engine/turnScope';
 import { nationalPolicyBriefLine } from '../../core/engine/nationalPolicy';
 import { clerkReliabilityLine } from '../../core/engine/clerkReliability';
@@ -358,7 +359,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
               mono={false}
               valueClassName={moraleTier.tone}
               meta={<span className="font-mono tabular-nums">全国流民约 {state.totalRefugees.toLocaleString()} 人</span>}
-              note={moraleTier.note}
+              note={<span>{moraleTier.note} {getRefugeeCurrentBrief(state)}</span>}
             />
           </div>
         </div>
