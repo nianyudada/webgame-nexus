@@ -221,7 +221,7 @@ export function getPendingTodos(state: GameState): PendingTodo[] {
   if (canPerformSacrifice(state) && state.treasury >= SACRIFICE_COST_SILVER && state.grain >= SACRIFICE_COST_GRAIN) {
     todos.push({
       id: 'sacrificeReady', label: '祭期已至',
-      detail: '崇元庙三年大祭可亲祀，钱粮已足',
+      detail: '崇元庙祭期已届，可亲祀历代先君，钱粮已足',
       hall: 'zongmiao', badge: '祭', order: 13,
     });
   }

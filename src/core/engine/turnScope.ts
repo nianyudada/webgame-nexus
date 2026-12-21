@@ -12,6 +12,7 @@ export type TurnScopedAction =
   | 'green_sprout'
   | 'confiscate_corruption'
   | 'expand_keju'
+  | 'expand_wuke'  // v2.9 武恩科：每季一次
   | 'designate_heir'
   | 'educate_child'
   | 'county_investigation'

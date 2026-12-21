@@ -1,4 +1,4 @@
-// ===== v2.7：散官荣养体系（二品半/三品/四品明升暗降，文武分治）=====
+// ===== v2.7：散官荣养体系（从二品/正三品/正四品明升暗降，文武分治）=====
 // 尊其位而夺其权：授虚衔、厚禄、无实权，避免直接贬官造成的好感流失。
 // 与三公（二品）并列但独立：不入 CENTRAL_OFFICES、不参与铨选考课差遣监军、不计入缺员。
 // 固定季俸、纯规则计算，不消费主 RNG、不使用 Math.random。
@@ -24,8 +24,8 @@ export interface HonoraryRankDef {
   favorBonus: number;
 }
 
-// 三档：上散（二品半，只文系）、中散（三品，文武）、下散（四品，文武）。
-// 四级半仅转运使一职、不设散官；殿前司皇族世掌、排除；二品半无武系实缺、不设武衔。
+// 三档：上散（从二品，只文系）、中散（正三品，文武）、下散（正四品，文武）。
+// 从四品仅转运使一职、不设散官；殿前司皇族世掌、排除；从二品无武系实缺、不设武衔。
 export const HONORARY_RANKS: HonoraryRankDef[] = [
   { rank: '光禄大夫', tier: 'senior', line: 'civil', cap: 1, quarterlySalary: 5000, loyaltyBonus: 14, favorBonus: 5 },
   { rank: '金紫光禄大夫', tier: 'upper', line: 'civil', cap: 2, quarterlySalary: 4000, loyaltyBonus: 12, favorBonus: 4 },
@@ -65,10 +65,10 @@ export function isHonoraryRetired(state: GameState, officialId: string): boolean
 
 /**
  * 官员可授的散官虚衔（单一真相源）。
- * 资格：在任、status=active、二品半/三品/四品（getOfficialGrade 2.5/3/4）、
- *   非宦官/皇城司/观风/宗室/三公/殿前司/已荣养；四级半（仅转运使）不设散官。
+ * 资格：在任、status=active、从二品/正三品/正四品（getOfficialGrade 2.5/3/4）、
+ *   非宦官/皇城司/观风/宗室/三公/殿前司/已荣养；从四品（仅转运使）不设散官。
  * 品级决定档位（2.5→上散、3→中散、4→下散），文武由 resolveLevel().line 决定；
- * 二品半只有文系（无武系实缺）；同名衔满额则回退同档另一系（若亦满则 null）。
+ * 从二品只有文系（无武系实缺）；同名衔满额则回退同档另一系（若亦满则 null）。
  */
 export function eligibleHonoraryRank(state: GameState, off: Official): HonoraryRankDef | null {
   if (off.status !== 'active' || !off.officeId) return null;
@@ -235,7 +235,7 @@ export function settleHonorarySalaries(state: GameState): number {
 
 /**
  * 在册散官可选起复的实阙：只列当前无人占据、且品级相称的官缺（文/武线匹配）。
- * 上散（原二品半）补二~三品中央职，不补道级（避免连降两级）；
+ * 上散（原从二品）补二~三品中央职，不补道级（避免连降两级）；
  * 中散（原三品）补三~四品并开放道级要职；下散（原四品）补四~五品并开放道级要职。
  * 纯读、不造人、不消费 RNG；旧档无册返回空。
  */
@@ -265,7 +265,7 @@ export function honoraryRestoreVacancies(state: GameState, officialId: string): 
       : g >= 4 && g <= 5;
     if (fits) add(oid, def.name);
   });
-  // 道级要职空阙（四级，文武对应）：上散不补道级，避免二品半连降两级
+  // 道级要职空阙（四级，文武对应）：上散不补道级，避免从二品连降两级
   if (rec.tier !== 'senior') {
     Object.values(state.daos).forEach((dao) => {
       const needMil = rec.line === 'military';

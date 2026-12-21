@@ -15,7 +15,7 @@ import { PersonNameLink } from '../PersonNameLink';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { getOfficialDossierPortrait } from '../../core/data/portraits';
 import { MemoTarget } from '../../core/engine/memoNotes';
-import { isFactionAtWar } from '../../core/engine/simulation';
+import { isFactionAtWar, WukejuActionId } from '../../core/engine/simulation';
 import { shumiFactionCollusion } from '../../core/engine/shumiFactionCollusion';
 import { imperialAuthorityLabel } from '../../core/engine/powerSystem';
 import { GreatWallEngineeringPanel } from './shumi/GreatWallEngineeringPanel';
@@ -65,6 +65,8 @@ interface ShumiHallProps {
   /** 枢密院面板「于舆图查看」：打开全局舆图并定位到对应道/据点，纯 UI 不改存档 */
   onOpenMap?: (focus?: MapJumpFocus) => void;
   onSubViewChange?: (view: string) => void;
+  /** v2.9 武科举操作：武恩科、武科待诏教习与散馆 */
+  onWukeAction?: (action: WukejuActionId, officialId?: string) => void;
 }
 
 type ShumiTab = 'war' | 'affairs' | 'diplomacy';
@@ -96,6 +98,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   mapFocus,
   onOpenMap,
   onSubViewChange,
+  onWukeAction,
 }) => {
   const inspectors = { onInspectOfficial };
   const [selectedDaoId, setSelectedDaoId] = useState<DaoId>('shuofang');
@@ -326,6 +329,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
         onOpenRebellionCrisis={onOpenRebellionCrisis}
         onGoHall={onGoHall}
         onOpenMap={onOpenMap}
+        onWukeAction={onWukeAction}
       />
 
       {/* 作战页：三面板取代内嵌战守舆图；全局舆图仍由底部 Dock 唤起，可「于舆图查看」 */}

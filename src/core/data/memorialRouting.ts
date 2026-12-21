@@ -31,7 +31,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'long_vacancy_recommendation',  // 久缺兜底折：吏部催荐，御前钦点或留中
   'paired_vacancy_emergency',     // 道/州府文武并缺急递：御前逐职钦补
   'sanshi_promotion',             // 三师荣养
-  'honorary_promotion',           // v2.7 散官荣养：二品半/三品/四品官优礼虚衔、夺实权
+  'honorary_promotion',           // v2.7 散官荣养：从二品/正三品/正四品官优礼虚衔、夺实权
   'sanshi_restore',               // 危难起复
   'acting_review',                // 权署暂代复奏
   'yin_special_promotion',        // v2.6 荫补两考上上/立战功的特旨越限折
@@ -149,6 +149,8 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   minister_shiyi: 10,
   yin_investigation: 11,
   yin_military_fallback: 11.8, // v2.5 武备缺员恩荫兜底：紧随常例恩荫折
+  eunuch_supplement: 11.9, // v2.9 内廷选补：紧随恩荫补武折
+  wukeju_record: 12.15, // v2.9 武科登科录：知会折，随人事折之后
   yin_petition: 12,
   sinecure_recall: 12.1, // v2.5 鼎甲特旨起复：人事折，先于县级荐举
   dali_review: 12.2, // v2.6 大理寺覆核追雪：紧随起复折之后
@@ -221,6 +223,8 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   yin_petition: '恩荫奏请',
   yin_investigation: '恩荫家风核查',
   yin_military_fallback: '恩荫补武奏请',
+  eunuch_supplement: '内廷选补奏请',
+  wukeju_record: '武科登科录',
   yin_special_promotion: '荫补特旨拔擢',
   sinecure_recall: '鼎甲起复奏请',
   dali_review: '大理寺覆核',

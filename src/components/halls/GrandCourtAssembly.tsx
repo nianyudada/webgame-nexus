@@ -112,16 +112,17 @@ export function GrandCourtAssembly({
           <div className="font-serif text-sm font-bold text-[var(--color-ink)] mb-2">诸司堂官奏岁政</div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {court.reports.map((r) => {
+              const reportKey = r.id ?? r.officeId;
               const portrait = r.officeId ? getOfficePortrait(r.officeId) : undefined;
-              const isOpen = expanded === r.officeId;
+              const isOpen = expanded === reportKey;
               return (
                 <PersonCard
-                  key={r.officeId}
+                  key={reportKey}
                   layout="card"
                   compact
                   tone="paper"
                   selected={isOpen}
-                  onClick={() => setExpanded(isOpen ? null : r.officeId)}
+                  onClick={() => setExpanded(isOpen ? null : reportKey)}
                   portraitSrc={portrait}
                   portraitAlt={r.name}
                   name={r.name}
@@ -132,7 +133,7 @@ export function GrandCourtAssembly({
                   actions={(
                     <button
                       type="button"
-                      onClick={() => setExpanded(isOpen ? null : r.officeId)}
+                      onClick={() => setExpanded(isOpen ? null : reportKey)}
                       className="btn-base btn-ghost btn-sm"
                     >
                       {isOpen ? '收起奏报' : '展阅岁政'}

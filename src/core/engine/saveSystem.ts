@@ -23,6 +23,7 @@ import { migrateCountyMarshalsToOfficials } from './countyMarshalEntity';
 import { migrateOfficeLabels } from './officeLabel';
 import { migrateKinHometown } from './clanSystem';
 import { diffAndLogMigration, snapshotForMigration } from './migrationLog';
+import { ensureEunuchReserve } from './initGame';
 import { ensureImperialGuard } from './imperialGuardSystem';
 import { prepareMinistryAgenda } from './ministryAgendaSystem';
 import { prepareSinongOutlineYear } from './sinongOutlineSystem';
@@ -132,6 +133,11 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
   migrateOfficeLabels(migrated);
   // v2.7：旧档父子/兄弟籍贯拉齐（子随父恩荫随祖、观风跳过），幂等零 RNG；须在官员实体迁移之后。
   migrateKinHometown(migrated);
+  // v2.9 内廷选补：旧档首次读档补足宦官候补，派生 RNG 不碰主序列、无感兼容。
+  const eunuchUsedNames = new Set(Object.values(migrated.officials).map((o) => o.name));
+  ensureEunuchReserve(migrated, eunuchUsedNames, migrated.emperor.surname);
+  // v2.9 武科举：旧档补武科回合锚点（设为当前回合，避免读档即放榜）；零字段造人、零 RNG。
+  if (migrated.lastWukejuTurn === undefined) migrated.lastWukejuTurn = migrated.turn;
   // v2.6：旧档补建当岁岁务提案；只读局势与在任主官，已有提案原样保留、不掷骰。
   prepareMinistryAgenda(migrated);
   // v2.6：旧档补建当岁司农岁计空槽；已有纲目原样保留、不掷骰。

@@ -38,6 +38,7 @@ import {
   orderAudienceAction2,
   orderGreatWallSegmentAction,
   performCultureAction,
+  performWukejuAction,
   performFinanceAction,
   performRoyalAction,
   performSacrificeAction,
@@ -1219,6 +1220,14 @@ export default function App() {
             state={state}
             onInspectOffice={openOfficeDrawer}
             onInspectOfficial={openOfficialDrawer}
+            onWukeAction={(action, officialId) =>
+              applyTransition(
+                state,
+                performWukejuAction(state, action, officialId),
+                { kind: 'culture', actionKey: action },
+                'chime'
+              )
+            }
             onOpenMemo={openMemo}
             onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) =>
               applyTransition(

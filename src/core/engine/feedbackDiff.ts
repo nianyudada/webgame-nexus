@@ -776,6 +776,11 @@ export function buildActionFeedback(
       positiveMajorFlag = true;
       highlights.push('【三年大比】崇文殿开科取士放榜，新录进士已入候补池。');
     }
+    if ((next.lastWukejuTurn ?? -1) > (prev.lastWukejuTurn ?? -1)) {
+      forceModal = true;
+      positiveMajorFlag = true;
+      highlights.push('【武科大比】枢密院武英院三年一科放榜，新录武进士已入武英院候补池。');
+    }
     if (!prev.brotherHandoverTriggered && next.brotherHandoverTriggered) {
       forceModal = true;
       highlights.push('【禁军交权】皇子既长，靖安亲王上表请交还殿前司皇城禁军虎符，请速赴宣政殿圣裁！');

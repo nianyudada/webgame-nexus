@@ -20,10 +20,12 @@ import { CENTRAL_OFFICES } from '../data/staticData';
 import { gradeOfOffice, hasGradeCredential } from './promotionRules';
 import { gradeToPinLabel } from './officialRelations';
 
-export type OfficialOrigin = '翰林' | '庶吉士' | '荫补' | '军功' | '吏员' | '内廷' | '举荐';
+export type OfficialOrigin = '翰林' | '庶吉士' | '武科' | '荫补' | '军功' | '吏员' | '内廷' | '举荐';
 
-export function officialOrigin(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military'>): OfficialOrigin {
+export function officialOrigin(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'wukeTier'>): OfficialOrigin {
   if (off.faction === 'eunuch' || off.entryPath === '内廷选入') return '内廷';
+  // v2.9：武科举人以 wukeTier 标记（与文科举同用 entryPath='科举'），优先识别为武科、走武轨
+  if (off.wukeTier) return '武科';
   if (off.entryPath === '科举') return off.kejuTier === '一甲' ? '翰林' : '庶吉士';
   if (off.entryPath === '军功') return '军功';
   if (off.entryPath === '荫补' || off.entryPath === '宗室授爵') return '荫补';
@@ -40,12 +42,15 @@ export function clerkTrackOf(off: Pick<Official, 'military' | 'clerkTrack'>): '�
 }
 
 /** 玩家可见的出身称谓（不暴露内部字段） */
-export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'clerkTrack'> & { id?: string; royalMemberId?: string }): string {
+export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string }): string {
   // v2.7 第17批：皇室宗亲非臣僚，不写荫补/科举等出身，只标「皇室宗亲」（不改 officialOrigin 内部归类，避免牵动铨选）。
   if (off.royalMemberId || off.id === 'off_royal_brother') return '皇室宗亲';
   const origin = officialOrigin(off);
   switch (origin) {
     case '翰林': return '翰林院翰林出身';
+    // v2.9：武科一甲「武英院翊麾郞」、二三甲「武英院宣节郞」，对齐文科翰林/庶吉士；
+    // 称谓本身已含甲第，originDetailLabel 不再另缀「（武科X甲）」。
+    case '武科': return off.wukeTier === '一甲' ? '武英院翊麾郞出身' : '武英院宣节郞出身';
     case '庶吉士': return '翰林院庶吉士出身';
     case '荫补': return '荫补出身';
     case '军功': return '军功出身';
@@ -56,9 +61,10 @@ export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuT
 }
 
 /** 军功候选在展示层保留的功绩档位后缀；旧档无固化档位时不显示，由滚动榜派生。 */
-export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack'> & { id?: string; royalMemberId?: string }): string {
+export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string }): string {
   if (off.royalMemberId || off.id === 'off_royal_brother') return '皇室宗亲';
   const base = originLabel(off);
+  // v2.9：武科称谓（翊麾郞/宣节郞）已按甲第区分，不再另缀甲第，避免与军功后缀口径冲突。
   return off.entryPath === '军功' && off.meritTier ? `${base}（${off.meritTier}）` : base;
 }
 
@@ -97,6 +103,12 @@ export function getCandidatePinLabel(off: Official, state: GameState): string {
   }
   const origin = officialOrigin(off);
   if (origin === '翰林') return '秩同从六品';
+  // v2.9 武科三甲与文举同秩：从六/正七/从七
+  if (origin === '武科') {
+    if (off.wukeTier === '一甲') return '秩同从六品';
+    if (off.wukeTier === '二甲') return '秩同正七品';
+    return '秩同从七品';
+  }
   if (origin === '庶吉士') {
     if (off.kejuTier === '二甲') return '秩同正七品';
     return '秩同从七品'; // 三甲；旧档无甲第按三甲从严
@@ -251,6 +263,13 @@ export function originAppointmentCheck(
       return { allowed: false, acting: false, reason: '武英院吏员上限府州军武职，须立战功方可升道级。' };
     }
     return hasGradeCredential(off, officeId, state) ? ALLOWED : ACTING('武英院吏员资序未足，权署以俟考课。');
+  }
+
+  // v2.9 武科举人：只入武职；待诏未散馆者禁任，散馆后按武科资序铨选（品级不足者权署）
+  if (origin === '武科') {
+    if (!isMil) return { allowed: false, acting: false, reason: '武科举人不入文职铨选。' };
+    if (off.wukeWaiting) return { allowed: false, acting: false, reason: '武进士尚在武英院待诏，未散馆。' };
+    return hasGradeCredential(off, officeId, state) ? ALLOWED : ACTING('武科举人资序未足，权署以俟历练。');
   }
 
   if (origin === '军功') {

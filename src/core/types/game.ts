@@ -466,6 +466,12 @@ export interface Official {
   countyRole?: 'magistrate' | 'marshal';
   /** v2.5 科举当榜出身：人物固有标记，外放县佐后仍随人留存；非科举者缺省 */
   kejuTier?: '一甲' | '二甲' | '三甲';
+  /** v2.9 武科举当榜甲第：武科独有、与文科 kejuTier 分列；非武科者缺省 */
+  wukeTier?: '一甲' | '二甲' | '三甲';
+  /** v2.9 武科待诏：武一甲直接入池、二三甲入武英院待教习，散馆后方入候选；旧档缺省 */
+  wukeWaiting?: boolean;
+  /** v2.9 武科散馆教习次数：二甲一次、三甲两次；旧档缺省 */
+  wukeTeachCount?: number;
   /** v2.5 冗员外放：所挂名县份ID，起复时据此销去县佐名录；旧档缺省 */
   sinecureCountyId?: string;
   /** v2.5 一甲外放特旨起复已用标记（一生一次，驳回即作废）；旧档缺省 false */
@@ -1056,7 +1062,7 @@ export type MemorialKind =
   // ==== 2026-11-21：三师 / 辅臣谥议 / 宗室赐名 ====
   | 'sanshi_promotion'     // 三师荣养：吏部奏请升任不听话的重臣为太尉/司徒/司空
   | 'sanshi_restore'       // 危难起复：三师起复实职奏章
-  | 'honorary_promotion'   // v2.7 散官荣养：二品半/三品/四品官优礼虚衔、夺实权、厚禄
+  | 'honorary_promotion'   // v2.7 散官荣养：从二品/正三品/正四品官优礼虚衔、夺实权、厚禄
   | 'honorary_restore'     // v2.7 散官起复：有阙时玩家主动起复在册散官（代价逐次递增）
   | 'elder_return'         // 国难平息：起复老臣请归荣养折
   | 'minister_shiyi'       // 辅臣/佞臣谥议：礼部拟谥三选一（复用拟谥流程）
@@ -1081,6 +1087,8 @@ export type MemorialKind =
   | 'yin_petition'               // 恩荫奏请：臣下上表请荫子弟，玩家只能准/驳或遣使查家风
   | 'yin_investigation'          // 恩荫家风核查回报（御史/中使查明后再定准驳）
   | 'yin_military_fallback'      // v2.5 武备缺员恩荫兜底：长期和平且武将候补不足时请荫一人补武职
+  | 'eunuch_supplement'          // v2.9 内廷选补：内廷候补不足时岁首出折，朱批后补足候补
+  | 'wukeju_record'              // v2.9 武科登科录折（三年一届武举放榜结果）
   | 'yin_special_promotion'      // v2.6 第13批：荫补出身两考上上/立有战功，吏部奏请特旨越出身天花板
   | 'sinecure_recall'            // v2.5 特旨起复：鼎甲久沉县佐，请准起复还朝
   | 'dali_review'                // v2.6 大理寺覆核：特旨极刑后，清廉大理寺卿请追雪冤狱或维持原判
@@ -1159,6 +1167,17 @@ export interface RecommendedCandidate {
   sourceGrade?: AppraisalGrade;
   /** v2.3.3：原始随机造人派系——复用既存官时写回阶段用它烧掉等量的 RNG，保证零漂移 */
   rngFaction?: FactionId;
+}
+
+/** v2.9 内廷选补候选：折中预置的内廷候补，准奏后以派生 RNG 实体化入候补池。 */
+export interface EunuchSupplementCandidate {
+  id: string;
+  name: string;
+  age: number;
+  admin: number;
+  military: number;
+  corruption: number;
+  note: string;
 }
 
 export interface MemorialChoice {
@@ -1435,6 +1454,8 @@ export interface Memorial {
   yinQuotaNote?: string;      // 名额与剩余说明
   yinStanceFaction?: FactionId; // 被荫子弟继承派系
   yinInvestigated?: boolean;
+  /** v2.9 内廷选补候选：折中预置的三名内廷候补，准奏后入候补池；旧档缺省 */
+  eunuchCandidates?: EunuchSupplementCandidate[];
   /** v2.5 特旨起复候选：鼎甲外放县佐者，选项 id 为 recall:<officialId>；旧档缺省 */
   sinecureRecallCandidates?: { id: string; name: string; countyName: string }[];
   // ==== 2026-11-21：宗正寺赐婚海选名单 ====
@@ -1605,6 +1626,18 @@ export interface KejuRecord {
   commonerRatio: number;
   factionSummary: string;
   moodNote: string; // 士林风向
+  policyNote: string;
+}
+
+/** v2.9 武科登科录：三年一届武举放榜结果，与文科举分列 */
+export interface WukejuRecord {
+  id: string;
+  turn: number;
+  year: number;
+  kind: '武正科' | '武恩科';
+  quota: number;
+  admitted: { name: string; faction: FactionId; rank?: number; tier?: string }[];
+  factionSummary: string;
   policyNote: string;
 }
 
@@ -2286,12 +2319,12 @@ export interface SanshiRecord {
 
 /** 三师起复资格所需的"国难"标记由引擎按危机局面判定 */
 
-// ==== v2.7：散官荣养（二品半/三品/四品明升暗降，文武分治）====
-/** 散官虚衔：上散官（二品半，只文系）、中散官（三品，文武）、下散官（四品，文武） */
+// ==== v2.7：散官荣养（从二品/正三品/正四品明升暗降，文武分治）====
+/** 散官虚衔：上散官（从二品，只文系）、中散官（正三品，文武）、下散官（正四品，文武） */
 export type HonoraryRank =
-  | '光禄大夫'                       // 上散官·文（二品半；二品半无武系实缺，不设武衔）
-  | '金紫光禄大夫' | '冠军大将军'   // 中散官·文 / 武（三品）
-  | '中散大夫' | '折冲都尉';        // 下散官·文 / 武（四品）
+  | '光禄大夫'                       // 上散官·文（从二品；从二品无武系实缺，不设武衔）
+  | '金紫光禄大夫' | '冠军大将军'   // 中散官·文 / 武（正三品）
+  | '中散大夫' | '折冲都尉';        // 下散官·文 / 武（正四品）
 export type HonoraryTier = 'senior' | 'upper' | 'middle';
 export type HonoraryLine = 'civil' | 'military';
 
@@ -2585,6 +2618,8 @@ export interface GameState {
   brotherHandoverTriggered: boolean;
   predecessorTutorialDone: boolean;
   lastKejuTurn: number;
+  /** v2.9 上次武科回合：三年一届、第11季放榜（文举之后、考课之前）；旧档缺省设为当前回合避免读档即开科 */
+  lastWukejuTurn?: number;
   lastAppraisalTurn: number;
   rebellionPressure: number; // 地方大规模民变/叛乱压力 (0-100)
   /** 2026-12-05 民变镇压/预警：最近一次民情预警档位与回合（旧档缺省） */
@@ -2706,6 +2741,8 @@ export interface GameState {
   disasterYearLog?: DisasterYearEntry[];
   /** 科举登科录：正科/恩科放榜结果存档 */
   kejuRecords?: KejuRecord[];
+  /** v2.9 武科登科录：武正科/武恩科放榜结果存档 */
+  wukejuRecords?: WukejuRecord[];
   /** 崇文殿取士国策：影响下一科录取 */
   kejuPolicy?: KejuPolicy;
   /** 在办工程：清丈/水利跨季结算台账 */
@@ -2900,8 +2937,8 @@ export interface GrandCourt {
   id: string;
   year: number;
   turn: number;
-  /** 六部尚书年度述职文本（按职权汇报真实账目） */
-  reports: { officeId: string; name: string; officeLabel: string; text: string }[];
+  /** 六部尚书年度述职文本（按职权汇报真实账目）；id 用于科举等专项子项的独立卡片键，缺省按 officeId */
+  reports: { id?: string; officeId: string; name: string; officeLabel: string; text: string }[];
   /** 待定夺事项：可直接决定或发起廷议 */
   decision: {
     title: string;
@@ -2977,7 +3014,7 @@ export interface TalentPoolEntry {
   id: string;                    // 对应 officials 池中的官员ID
   name: string;
   faction: FactionId;
-  source: '科举进士' | '世家子弟' | '勋贵子弟' | '三军战功' | '恩荫子弟' | '吏员迁转' | '举荐';
+  source: '科举进士' | '世家子弟' | '勋贵子弟' | '三军战功' | '恩荫子弟' | '吏员迁转' | '举荐' | '武科举人';
   /** 是否已在翰林院待诏（进士/高才）——待诏者需经拔擢才可入候选池 */
   inHanlinWaiting: boolean;
   /** 父祖官员ID（恩荫子弟） */
@@ -2996,6 +3033,11 @@ export interface TalentPoolEntry {
   meritTier?: '首功' | '次功' | '积功';
   /** v2.6 第14批：吏员迁转分轨（文=县署、武=武英院）；旧档按 military≥55 兜底推为武 */
   clerkTrack?: '文' | '武';
+  /** v2.9 武科当榜名次与甲第（仅 source='武科举人'；旧档缺省不显示） */
+  wukeRank?: number;
+  wukeTier?: '一甲' | '二甲' | '三甲';
+  /** v2.9 武科待诏：二三甲入武英院待教习，散馆后方入候选；旧档缺省 */
+  inWukeWaiting?: boolean;
 }
 
 /** 恩荫名额台账条目：按在任高官逐人记录 */

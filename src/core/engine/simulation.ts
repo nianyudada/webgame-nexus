@@ -315,6 +315,11 @@ import {
   recruitMeritSoldier,
 } from './yinSystem';
 import { generateYinMilitaryFallback, createFallbackMilitaryOfficial } from './militaryReserveFallback';
+import { generateEunuchSupplementMemorial, approveEunuchSupplement } from './eunuchReserveFallback';
+import {
+  WUKE_ZHENG_QUOTA, WUKE_EN_QUOTA, isWukejuDue, wukejuFactionPlan, rankWukeAdmitted,
+  wukejuTeachingRequired, hasCompletedWukejuTeaching, wukejuTeacherBonus, wukejuTeacherName, wukejuRng,
+} from './wukejuSystem';
 import { settleSinecureAssignees, generateSinecureRecallMemorial, sinecureAvailability } from './sinecureSystem';
 import {
   buildWarCouncil,
@@ -2758,6 +2763,12 @@ function resolveMemorialCore(
     mem.resolutionNote = '御览登科录，留存崇文殿。';
     return state;
   }
+  // v2.9 武科登科录折：知会性质，览而嘉之
+  if (mem.kind === 'wukeju_record') {
+    mem.resolved = true;
+    mem.resolutionNote = '御览武科登科录，礼部存档，副录付枢密院武英院。';
+    return state;
+  }
 
   // v2.6 第13批：荫补特旨折——两考上上/立有战功方可越出身上限；准奏即破格实授。
   if (mem.kind === 'yin_special_promotion') {
@@ -4879,6 +4890,20 @@ function resolveMemorialCore(
       addChronicle(state, '人事', `帝不从大理寺覆核，明谕${who}罪状以安众心，言官侧目。`);
       state.toastMessage = `维持原判，冤狱之记不改。`;
     }
+  } else if (mem.kind === 'eunuch_supplement' && mem.eunuchCandidates) {
+    // v2.9 内廷选补：朱批准奏后候选入内廷候补池，派生 RNG 零主漂移
+    if (choiceId === 'approve') {
+      const created = approveEunuchSupplement(state, mem.eunuchCandidates);
+      mem.resolved = true;
+      mem.resolutionNote = `朱批"准"：${created.map((o) => o.name).join('、')}入内廷候补，听紫宸殿简授。`;
+      addChronicle(state, '人事', `内廷候补不足，选补${created.length}人入侍，宫禁传旨有备。`);
+      state.toastMessage = `已选补 ${created.length} 名内廷候补。`;
+    } else {
+      mem.resolved = true;
+      mem.resolutionNote = '朱批"驳"：内廷选补暂缓，候补缺额仍待他日。';
+      addChronicle(state, '人事', '帝驳内廷选补之请，宫禁缺人仍悬。');
+      state.toastMessage = mem.resolutionNote;
+    }
   } else if (mem.kind === 'yin_military_fallback' && mem.yinCandidate && mem.yinPatronId) {
     // v2.5 武备缺员恩荫兜底：准奏按台账扣名额，造武官入候补池；派生 RNG 零主漂移
     const patron = state.officials[mem.yinPatronId];
@@ -5865,6 +5890,119 @@ function recordKejuRecord(
       { id: 'acknowledge', label: '览而嘉之', hint: '照例留中，士林无议', style: 'primary' },
     ],
   });
+}
+
+/** v2.9 武科登科录：武正科/武恩科放榜后记录派系分布并附登科录折（知会性质） */
+function recordWukejuRecord(
+  state: GameState,
+  kind: '武正科' | '武恩科',
+  admitted: { name: string; faction: FactionId; rank?: number; tier?: string }[]
+): void {
+  const counts: Partial<Record<FactionId, number>> = {};
+  admitted.forEach((a) => { counts[a.faction] = (counts[a.faction] ?? 0) + 1; });
+  const factionSummary = (Object.keys(counts) as FactionId[])
+    .map((f) => `${FACTION_META[f].name}${counts[f]}人`).join('、');
+  const record = {
+    id: `wuke_${state.turn}_${kind}`,
+    turn: state.turn,
+    year: state.year,
+    kind,
+    quota: admitted.length,
+    admitted,
+    factionSummary,
+    policyNote: '武科三载一科，取额从减；勋贵居多，清流与远支宗室从寡，宦官不预。',
+  };
+  state.wukejuRecords = [...(state.wukejuRecords ?? []), record];
+  // v2.9：武闱由礼部主持、枢密院评定三甲，登科录折由礼部尚书与枢密使联署；缺员按既有代署口径。
+  const libuHolderId = state.centralOffices.libu_rites?.holderId;
+  const libuOff = libuHolderId ? state.officials[libuHolderId] : undefined;
+  const libuActive = libuOff?.status === 'active' ? libuOff : undefined;
+  const shumiHolderId = state.centralOffices.shumishi?.holderId;
+  const shumiOff = shumiHolderId ? state.officials[shumiHolderId] : undefined;
+  const shumiActive = shumiOff?.status === 'active' ? shumiOff : undefined;
+  const fushiHolderId = state.centralOffices.shumi_fushi?.holderId;
+  const fushiOff = fushiHolderId ? state.officials[fushiHolderId] : undefined;
+  const fushiActive = fushiOff?.status === 'active' ? fushiOff : undefined;
+  const qianshuHolderId = state.centralOffices.shumi_qianshu?.holderId;
+  const qianshuOff = qianshuHolderId ? state.officials[qianshuHolderId] : undefined;
+  const qianshuActive = qianshuOff?.status === 'active' ? qianshuOff : undefined;
+  const libuSigner = libuActive ? `礼部尚书${libuActive.name}` : '礼部侍郎（代署）';
+  const shumiSigner = shumiActive
+    ? `枢密使${shumiActive.name}`
+    : fushiActive
+      ? `同知枢密院事${fushiActive.name}（代署）`
+      : qianshuActive
+        ? `佥书枢密院事${qianshuActive.name}（代署）`
+        : '枢密院（代署）';
+  state.memorials.unshift({
+    id: `mem_wuke_record_${state.turn}_${kind}`,
+    turn: state.turn,
+    kind: 'wukeju_record',
+    title: `武科登科录 · ${state.emperor.eraName}${formatYear(state.year)}${kind}`,
+    senderName: `${libuSigner}、${shumiSigner}`,
+    senderOffice: '礼部 · 枢密院',
+    senderFaction: 'qingliu',
+    body:
+      `臣等谨进武科登科录：是科取武进士${admitted.length}名，${factionSummary}。` +
+      `武闱由礼部主持，三甲次序由枢密院评定。` +
+      `武一甲入武英院候缺，二三甲入武英院待诏，教习散馆后补官。\n\n` +
+      `登第诸名：${admitted.map((a) => `${a.tier && a.rank ? `${a.tier}·` : ''}${a.name}（${FACTION_META[a.faction].name}）`).join('、')}。`,
+    resolved: false,
+    choices: [
+      { id: 'acknowledge', label: '览而嘉之', hint: '照例留中，礼部存档、武英院录名', style: 'primary' },
+    ],
+  });
+}
+
+/**
+ * v2.9 武科举正科放榜：三年一届、turn%12===11 触发（第11季，文举之后、考课之前）。
+ * 派系配额按届确定性轮转；排名纯武略、零 RNG；全员派生 RNG 造人，主 RNG 零消耗。
+ * 武一甲免教习直接入池，二三甲入武英院待诏、枢密使（缺则佥书）执教。
+ */
+function runWukejuExam(state: GameState, usedNames: Set<string>): void {
+  if (!isWukejuDue(state)) return;
+  state.lastWukejuTurn = state.turn;
+  if (!state.talentPool) state.talentPool = [];
+  const plan = wukejuFactionPlan(state.turn, WUKE_ZHENG_QUOTA);
+  const rankCandidates: { id: string; name: string; faction: string; military: number }[] = [];
+  for (let i = 0; i < plan.length; i++) {
+    const fid = plan[i];
+    // 每人独立派生 RNG：seed 只依赖 rngSeed + turn + 序号，主 RNG 与既有派生链零影响
+    const r = wukejuRng(state, 44009 + i * 17);
+    const id = `off_wk_${state.turn}_${i}`;
+    const jinshi = createOfficial(r, id, fid, usedNames, state.emperor.surname, {
+      entryPath: '科举',
+      age: r.int(20, 33),
+      minMilitary: 62,
+    });
+    jinshi.wukeWaiting = true;
+    state.officials[id] = jinshi;
+    state.talentPool.push({
+      id, name: jinshi.name, faction: fid, source: '武科举人', inHanlinWaiting: false, inWukeWaiting: true,
+      personality: jinshi.personality, entryYear: state.year,
+    });
+    rankCandidates.push({ id, name: jinshi.name, faction: fid, military: jinshi.military ?? 50 });
+  }
+  const ranked = rankWukeAdmitted(rankCandidates);
+  for (const r of ranked) {
+    const entry = state.talentPool?.find((t) => t.id === r.id);
+    if (entry) { entry.wukeRank = r.rank; entry.wukeTier = r.tier; }
+    const jinshi = state.officials[r.id];
+    if (!jinshi) continue;
+    jinshi.wukeTier = r.tier;
+    if (r.tier === '一甲') {
+      jinshi.wukeWaiting = false;
+      jinshi.officeLabel = '武英院武进士·候选待缺';
+      if (entry) entry.inWukeWaiting = false;
+    } else {
+      jinshi.officeLabel = '武英院武进士·待诏';
+    }
+  }
+  recordWukejuRecord(state, '武正科', ranked.map((r) => ({
+    name: r.name, faction: r.faction as FactionId, rank: r.rank, tier: r.tier,
+  })));
+  addChronicle(state, '军务',
+    `枢密院武英院三年一科放榜，录武进士${WUKE_ZHENG_QUOTA}名：武一甲入武英院候缺，二三甲入武英院待诏，教习散馆后补官。`);
 }
 
 export type FinanceActionType =
@@ -7208,6 +7346,109 @@ export function performCultureAction(
   }
 
   calculateAllFactionPowers(state);
+  return state;
+}
+
+// v2.9 武科操作：武恩科（特开）、武科待诏教习与散馆
+export type WukejuActionId = 'expand_wuke' | 'teach_wuke' | 'promote_wuke';
+
+export function performWukejuAction(
+  prevState: GameState,
+  action: WukejuActionId,
+  officialId?: string,
+): GameState {
+  const state = cloneState(prevState);
+  if (action === 'expand_wuke') {
+    // 武恩科：每季一次，花银取三名武进士，派系配额轮转、全派生 RNG
+    const scopeKey = turnActionKey(state.turn, 'expand_wuke');
+    if (isTurnActionUsed(state, scopeKey)) {
+      state.toastMessage = '本季武恩科已开，取士须待来季。';
+      return state;
+    }
+    if (!paySilver(state, 2000 * ECONOMY_SCALE, '特开武恩科')) return state;
+    markTurnAction(state, scopeKey);
+    const used = collectUsedNames(state);
+    if (!state.talentPool) state.talentPool = [];
+    const plan = wukejuFactionPlan(state.turn, WUKE_EN_QUOTA);
+    const rankCandidates: { id: string; name: string; faction: string; military: number }[] = [];
+    for (let i = 0; i < plan.length; i++) {
+      const r = wukejuRng(state, 66007 + i * 23);
+      const id = `off_wke_${state.turn}_${i}`;
+      const jinshi = createOfficial(r, id, plan[i], used, state.emperor.surname, {
+        entryPath: '科举', age: r.int(20, 32), minMilitary: 64,
+      });
+      jinshi.wukeWaiting = true;
+      state.officials[id] = jinshi;
+      state.talentPool.push({
+        id, name: jinshi.name, faction: plan[i], source: '武科举人', inHanlinWaiting: false, inWukeWaiting: true,
+        personality: jinshi.personality, entryYear: state.year,
+      });
+      rankCandidates.push({ id, name: jinshi.name, faction: plan[i], military: jinshi.military ?? 50 });
+    }
+    const ranked = rankWukeAdmitted(rankCandidates);
+    for (const r of ranked) {
+      const entry = state.talentPool?.find((t) => t.id === r.id);
+      if (entry) { entry.wukeRank = r.rank; entry.wukeTier = r.tier; }
+      const jinshi = state.officials[r.id];
+      if (!jinshi) continue;
+      jinshi.wukeTier = r.tier;
+      if (r.tier === '一甲') {
+        jinshi.wukeWaiting = false;
+        jinshi.officeLabel = '武英院武进士·候选待缺';
+        if (entry) entry.inWukeWaiting = false;
+      } else {
+        jinshi.officeLabel = '武英院武进士·待诏';
+      }
+    }
+    recordWukejuRecord(state, '武恩科', ranked.map((r) => ({
+      name: r.name, faction: r.faction as FactionId, rank: r.rank, tier: r.tier,
+    })));
+    addChronicle(state, '军务',
+      `枢密院特开武恩科，录武进士${WUKE_EN_QUOTA}名，鼎甲入武英院候缺、余者待诏散馆。`);
+    state.toastMessage = `已特开武恩科，录武进士${WUKE_EN_QUOTA}名，武科登科录已呈。`;
+    return state;
+  }
+  const off = officialId ? state.officials[officialId] : undefined;
+  if (!off?.wukeWaiting) {
+    state.toastMessage = '该员非武英院待诏，无从办理。';
+    return state;
+  }
+  const need = wukejuTeachingRequired(off.wukeTier);
+  if (action === 'teach_wuke') {
+    if (need === 0) {
+      state.toastMessage = '武科一甲出身免教习，无须再教。';
+      return state;
+    }
+    const taught = off.wukeTeachCount ?? 0;
+    if (taught >= need) {
+      state.toastMessage = `该待诏教习已满散馆之数（${need}次），不宜再教。`;
+      return state;
+    }
+    if (!paySilver(state, 500 * ECONOMY_SCALE, `教习${off.name}`)) return state;
+    const bonus = wukejuTeacherBonus(state);
+    const teacher = wukejuTeacherName(state);
+    off.military = clamp((off.military ?? 50) + bonus, 0, 100);
+    off.loyalty = clamp(off.loyalty + bonus * 2, 0, 100);
+    off.wukeTeachCount = taught + 1;
+    addChronicle(state, '军务',
+      `武英院教习武进士${off.name}，武略与忠诚稍进（${teacher}指授）。`);
+    state.toastMessage = `已教习${off.name}（第${taught + 1}/${need}次，${teacher}执教）。`;
+    return state;
+  }
+  // promote_wuke：散馆，须满教习
+  if (!hasCompletedWukejuTeaching(off)) {
+    state.toastMessage = need === 0
+      ? `${off.name}不必教习，可径行散馆候缺。`
+      : `${off.name}教习未满（${off.wukeTeachCount ?? 0}/${need}），须散馆后方得拔擢补武职。`;
+    return state;
+  }
+  off.wukeWaiting = false;
+  off.officeLabel = need === 0 ? '武英院武进士·候选待缺' : '武英院武进士·散馆候缺';
+  const tp = state.talentPool?.find((t) => t.id === officialId);
+  if (tp) tp.inWukeWaiting = false;
+  addChronicle(state, '军务',
+    `枢密院准${off.name}武英院散馆，${need === 0 ? '鼎甲出身免教习' : `历${off.wukeTeachCount}次教习`}，命候缺补武职。`);
+  state.toastMessage = `已准${off.name}武英院散馆，转入候补池，可于卷宗中任命武职。`;
   return state;
 }
 
@@ -8962,8 +9203,10 @@ export function advanceSeason(prevState: GameState): GameState {
     generateWeddingRequests(state);
   }
 
-  // === STEP E: 定期科举（每12回合）与考课（每4回合） ===
-  if (state.turn - state.lastKejuTurn >= 12) {
+  // === STEP E: 定期科举与考课（三载一举，错峰举行） ===
+  // v2.9 错峰：文举第9季（turn%12===9）、祭祀第10季、武举第11季、考课第12季、殿最第13季。
+  // 先放榜取士入池，再考课黜陟，避免贬官无候选可用；相位判定 + lastKejuTurn 去重，旧档兼容。
+  if (state.turn % 12 === 9 && state.lastKejuTurn !== state.turn) {
     state.lastKejuTurn = state.turn;
     const libuOff = state.centralOffices.libu_rites.holderId ? state.officials[state.centralOffices.libu_rites.holderId] : undefined;
     const policy = state.kejuPolicy ?? { quota: 8 as const, enQuota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
@@ -9065,6 +9308,7 @@ export function advanceSeason(prevState: GameState): GameState {
     const result = runAnnualAppraisal(state);
     // v2.6 第13批 + 第14批：吏员权署考得上上/上中即就地转正；文吏权署知县、武吏（武英院）权署初级武职，
     // 履历保留权署一段，写 convertedFromClerk 后按常格考课轮转，仍守各自出身天花板。
+    // v2.9：文/武吏员统一为「首次考课合格即转正」，不再要求权署满一考（4 季），先转正再按常格升迁。
     const seenActingTurn = new Set<string>();
     for (const e of [...result.entries, ...result.silent]) {
       if (seenActingTurn.has(e.officialId)) continue;
@@ -9080,18 +9324,10 @@ export function advanceSeason(prevState: GameState): GameState {
         && (off.officeId.endsWith(':marshal') || off.officeId.startsWith('pf:')
           || (off.officeId.startsWith('county:') && state.counties[off.officeId.split(':')[1]]?.type !== '县'));
       if (!isMagistrateSeat && !isMartialSeat) continue;
-      // v2.7：权署须满一考（4 季）方得就地转正；用现成履历起始季或县席任期判定，不新增字段。
-      // 旧档两者皆无时按已满处理，避免存量权署官长期卡在「权」字。
+      // v2.9：本循环的官员已被 runAnnualAppraisal 过滤为本任满一年（tenureSeasons≥4）者，
+      // 故无需再用 careerHistory 起始季重复判「权署满一考」；首次考课达上上/上中即去权转正。
       const currentRecord = [...(off.careerHistory ?? [])].reverse()
         .find((r) => r.officeId === off.officeId && r.endTurn === undefined);
-      const countyId = off.officeId.startsWith('county:') ? off.officeId.split(':')[1] : undefined;
-      const county = countyId ? state.counties[countyId] : undefined;
-      const tenureFallback = county
-        ? (off.countyRole === 'marshal' ? county.marshalTenure : county.magistrateTenure)
-        : undefined;
-      const actingSeasons = currentRecord?.startTurn !== undefined
-        ? state.turn - currentRecord.startTurn + 1 : tenureFallback;
-      if (actingSeasons !== undefined && actingSeasons < 4) continue;
       const formalLabel = dropActingLabel(off.officeLabel);
       if (currentRecord) currentRecord.endTurn = state.turn;
       off.officeLabel = formalLabel;
@@ -9099,7 +9335,7 @@ export function advanceSeason(prevState: GameState): GameState {
       const slot = state.localOffices[off.officeId];
       if (slot) slot.acting = false;
       openCareer(off, off.officeId, formalLabel, state.turn, false);
-      addChronicle(state, '人事', `${off.name}权署${track === '武' ? '武职' : '知县'}${actingSeasons !== undefined ? `历${actingSeasons}季` : '已满一考'}，考列${e.grade}，吏部奏准去权转正，自本届起按常格与缺调。`);
+      addChronicle(state, '人事', `${off.name}权署${track === '武' ? '武职' : '知县'}，考列${e.grade}，吏部奏准去权转正，自本届起按常格与缺调。`);
     }
     // 考课/战功达标者仅上折，不自动越过荫补天花板；与优等腾阙折互斥由未决折去重保证。
     const yinSpecial = buildYinSpecialPromotionMemorial(state);
@@ -9240,6 +9476,9 @@ export function advanceSeason(prevState: GameState): GameState {
   // 基层武官积功擢升：来源三军战功，履历写明，不凭空刷新
   recruitMeritSoldier(state, rng, createOfficial, usedNames);
 
+  // v2.9 武科举：三年一届、第11季放榜（文举第9季之后、考课第12季之前），全派生 RNG、零主漂移
+  runWukejuExam(state, usedNames);
+
   // === STEP E2: 恩荫名额按年结算（2026-11-21 固定制度，按年份推进）与恩荫奏请 ===
   if (state.lastYinSettlementYear === undefined) state.lastYinSettlementYear = state.year - 1;
   if (state.year > state.lastYinSettlementYear) {
@@ -9253,6 +9492,9 @@ export function advanceSeason(prevState: GameState): GameState {
       const yinMem = generateYinMilitaryFallback(state) ?? generateYinPetition(state, rng);
       if (yinMem) state.memorials.unshift(yinMem);
     }
+    // v2.9 内廷选补：候补不足时岁首出折，玩家朱批后补足；派生 RNG 零主漂移
+    const eunuchMem = generateEunuchSupplementMemorial(state);
+    if (eunuchMem) state.memorials.unshift(eunuchMem);
     // v2.5：外放改玩家在崇文殿主动办理（不再年初自动）；年初若有鼎甲沉沦仍上特旨起复折
     const recallMem = generateSinecureRecallMemorial(state);
     if (recallMem) state.memorials.unshift(recallMem);
@@ -10078,7 +10320,7 @@ export function advanceSeason(prevState: GameState): GameState {
   generateResidencePlanMemorials(state);
   // 2026-12-05：太子薨逝后储位空悬，宗正寺续奏立储（不掷 rng）
   maybeGenerateHeirSuccessionMemorial(state);
-  // 祭祀提醒（advisory，不占待办）
+  // 祭期提醒（advisory，不占待办）：v2.9 错峰后仅第10季、此后每12季当季由礼部尚书上奏
   if (canPerformSacrifice(state)) {
     const sacReminder = buildSacrificeReminder(state);
     if (sacReminder && !state.memorials.some((m) => m.id === sacReminder.id)) {
@@ -10996,7 +11238,7 @@ export function proposeSanshiPromotionAction(prevState: GameState, officialId: s
 }
 
 // ===== v2.7 散官荣养 / 有阙起复 对外入口 =====
-/** 玩家发起：拟授某官散官虚衔（二品半/三品/四品），生成吏部奏章进待批，不立即生效。 */
+/** 玩家发起：拟授某官散官虚衔（从二品/正三品/正四品），生成吏部奏章进待批，不立即生效。 */
 export function proposeHonoraryPromotionAction(prevState: GameState, officialId: string): GameState {
   const state = cloneState(prevState);
   const off = state.officials[officialId];

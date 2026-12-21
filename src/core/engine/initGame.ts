@@ -1467,6 +1467,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     brotherHandoverTriggered: false,
     predecessorTutorialDone: true,
     lastKejuTurn: 0,
+    lastWukejuTurn: 0,
     lastAppraisalTurn: 0,
     rebellionPressure: 12,
     toastMessage: null,
@@ -1556,6 +1557,8 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     openingPending.push({ officeId: 'dali_qing', reason: 'retirement', turn: state.turn });
   }
   installDaliSuccessors(state, seed, usedNames, config.surname);
+  // v2.9 内廷选补：开局把宦官候补补足到下限，派生 RNG 不碰主序列，开局便有充足替换人选
+  ensureEunuchReserve(state, usedNames, config.surname);
   // 当季即生成一份高层荐举折，让新君开局便见三级以上出缺机制；其余缺额换季后逐季补折
   const openingHighNom = generateHighOfficeRecommendation(state, rng);
   if (openingHighNom) state.memorials.unshift(openingHighNom);
@@ -1580,4 +1583,41 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   // 回写 rng：使首季廷议（及此前的 buildClans）消耗的随机推进反映到存档种子，保证读档后续可复现
   state.rngSeed = rng.seed;
   return state;
+}
+
+/**
+ * v2.9 内廷选补：把 reserve 宦官补足到下限，开局与旧档读档共用。
+ * 派生 RNG（种子 rngSeed + turn），主 RNG 序列与开局属性零漂移；不新增必填字段。
+ * 新补宦官治才按选补口径 55–80，高于开局宦官 48–76、仍低于清流 64–90。
+ */
+export const EUNUCH_RESERVE_THRESHOLD = 6;
+
+export function ensureEunuchReserve(
+  state: GameState,
+  usedNames: Set<string>,
+  royalSurname: string,
+): Official[] {
+  const reserveCount = Object.values(state.officials).filter(
+    (o) => o.faction === 'eunuch' && o.status === 'reserve',
+  ).length;
+  const need = EUNUCH_RESERVE_THRESHOLD - reserveCount;
+  if (need <= 0) return [];
+
+  const rng = new SeededRng(state.rngSeed + state.turn * 7919 + 13);
+  const created: Official[] = [];
+  for (let i = 0; i < need; i++) {
+    let seq = 1;
+    while (state.officials[`off_res_eunuch_supp_${state.turn}_${seq}`]) seq++;
+    const id = `off_res_eunuch_supp_${state.turn}_${seq}`;
+    const off = createOfficial(rng, id, 'eunuch', usedNames, royalSurname, {
+      officeId: null,
+      officeLabel: '内廷选补·候补',
+      entryPath: '内廷选入',
+    });
+    off.admin = rng.int(55, 80);
+    state.officials[id] = off;
+    usedNames.add(off.name);
+    created.push(off);
+  }
+  return created;
 }

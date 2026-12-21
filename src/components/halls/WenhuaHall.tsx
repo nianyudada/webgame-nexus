@@ -109,7 +109,8 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
     ? state.officials[state.centralOffices.libu_rites.holderId]
     : null;
 
-  const nextKejuIn = Math.max(1, 12 - (state.turn - state.lastKejuTurn));
+  // v2.9：文举第9季（turn%12===9）放榜，按相位算倒计时，开局首次亦准
+  const nextKejuIn = (9 - (state.turn % 12) + 12) % 12 || 12;
 
   return (
     <div className="space-y-6">
@@ -764,7 +765,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
       {subView === 'honorary' && (() => {
         const roster = honoraryRosterActive(state);
         const groups: Array<{ tier: string; label: string; ranks: string[] }> = [
-          { tier: 'senior', label: '上散官 · 二品半（文）', ranks: ['光禄大夫'] },
+          { tier: 'senior', label: '上散官 · 从二品（文）', ranks: ['光禄大夫'] },
           { tier: 'upper', label: '中散官 · 三品（文武）', ranks: ['金紫光禄大夫', '冠军大将军'] },
           { tier: 'middle', label: '下散官 · 四品（文武）', ranks: ['中散大夫', '折冲都尉'] },
         ];
@@ -773,7 +774,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
             zone="display"
             title="散官荣养录 · 尊位夺权"
             icon={<Crown className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-            subtitle="散官虚衔优禄不预政：二品半、三品、四品合例重臣可优礼荣养，夺其实权而存恩礼；所遗职事另择贤能。有合例空阙时，可主动起复，代价逐次递增。四级半转运使、殿前司皇族世掌不在此列。"
+            subtitle="散官虚衔优禄不预政：从二品、正三品、正四品合例重臣可优礼荣养，夺其实权而存恩礼；所遗职事另择贤能。有合例空阙时，可主动起复，代价逐次递增。从四品转运使、殿前司皇族世掌不在此列。"
           >
             {roster.length === 0 ? (
               <div className="text-xs text-[var(--color-ink-soft)]">散官册空。可于合例重臣卷宗或宣政殿发起优礼荣养。</div>

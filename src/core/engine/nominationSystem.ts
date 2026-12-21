@@ -282,7 +282,7 @@ export function eligibleCandidatesForOffice(
     const pool = Object.values(state.officials).filter((off) => {
       if (!isEligiblePoolStatus(off, includeActiveMerit, state)) return false;
       if (includeActiveMerit && off.id === currentHolder) return false;
-      if (off.hanlinWaiting || off.neverReuse) return false;
+      if (off.hanlinWaiting || off.wukeWaiting || off.neverReuse) return false;
       if (off.faction === 'eunuch' || off.faction === 'imperial') return false;
       const candidateIsMilitary = (off.military ?? 0) >= 55;
       if (needXungui && (off.faction !== 'xungui' || !candidateIsMilitary)) return false;
@@ -331,6 +331,7 @@ export function eligibleCandidatesForOffice(
     if (!targetIsMilitary && candidateIsMilitary) return false;
     if (targetIsMilitary && !candidateIsMilitary) return false;
     if (off.hanlinWaiting) return false; // 翰林待诏须先拔擢，不直接入候选池
+    if (off.wukeWaiting) return false; // v2.9 武科待诏须先在武英院散馆，不直接入候选池
     if (off.neverReuse) return false;
     if (def?.lockedFaction && off.faction !== def.lockedFaction) return false;
     // 2026-12-15 统一真相源：边镇兵权岗位（含道级经略使 dao:*:expedition）一律须勋贵专任。

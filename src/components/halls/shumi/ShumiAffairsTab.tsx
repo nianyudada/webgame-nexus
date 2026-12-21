@@ -12,6 +12,8 @@ import { getCandidatePinLabel, meritTierPinLabel } from '../../../core/engine/of
 import { turnActionUsed } from '../../../core/engine/turnScope';
 import { supervisorProfile } from '../../../core/engine/supervisorEffect';
 import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
+import { wukejuTeachingRequired, hasCompletedWukejuTeaching, wukejuTeacherName, isWukejuDue } from '../../../core/engine/wukejuSystem';
+import { WukejuActionId } from '../../../core/engine/simulation';
 import { MapJumpFocus } from '../../StrategicMap';
 import { PersonNameLink } from '../../PersonNameLink';
 import { HallSection, MetricCard } from '../../HallSection';
@@ -30,6 +32,8 @@ interface ShumiAffairsTabProps {
   onGoHall?: (hall: 'zichen' | 'xuanzheng') => void;
   /** 纯 UI：只读速览表「于舆图查看」唤起全局舆图并定位到该道 */
   onOpenMap?: (focus?: MapJumpFocus) => void;
+  /** v2.9 武科举操作：武恩科、武科待诏教习与散馆 */
+  onWukeAction?: (action: WukejuActionId, officialId?: string) => void;
 }
 
 export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
@@ -44,6 +48,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
   onOpenRebellionCrisis,
   onGoHall,
   onOpenMap,
+  onWukeAction,
 }) => {
   const [recruitDaoKey, setRecruitDaoKey] = useState<string>('');
   const [recruitSource, setRecruitSource] = useState<'stream' | 'cross_stream' | 'civilian'>('stream');
@@ -79,6 +84,22 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
     name: t.name,
     kind: (t.source === '吏员迁转' && t.clerkTrack === '武') ? '武英院吏员候补' : '荫补武备候补',
   }));
+
+  // v2.9 武科举：武英院待诏名录（二三甲教习散馆中），一甲与散馆者已在候选池、不在此列
+  const wukejuWaiters = (state.talentPool ?? []).filter(
+    (t) => t.source === '武科举人' && t.inWukeWaiting && state.officials[t.id]?.wukeWaiting
+  ).map((t) => {
+    const off = state.officials[t.id];
+    return {
+      id: t.id, name: t.name, faction: t.faction,
+      tier: t.wukeTier ?? off?.wukeTier,
+      taught: off?.wukeTeachCount ?? 0,
+      need: wukejuTeachingRequired(off?.wukeTier),
+      done: off ? hasCompletedWukejuTeaching(off) : false,
+    };
+  });
+  const wukejuTeacher = wukejuTeacherName(state);
+  const wukejuDue = isWukejuDue(state);
 
   const rebellionTier = getRebellionTier(state);
   const rebellionSpot = getRebellionHotspot(state);
@@ -638,6 +659,57 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
             )}
           </div>
         )}
+      </HallSection>
+
+      {/* v2.9 武科举：武英院待诏名录（教习散馆）与武恩科 */}
+      <HallSection
+        zone="display"
+        title="武科待诏 · 武英院教习"
+        subtitle="武科举二三甲入武英院待诏，由枢密使（缺则佥书）执教，教习满方散馆入候选池；武一甲径入候缺。"
+        right={<span className="text-xs text-[var(--color-ink-soft)]">执教：{wukejuTeacher}</span>}
+      >
+        {wukejuWaiters.length === 0 ? (
+          <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
+            武英院现无待诏武进士。武科三年一科放榜，二三甲入此教习散馆。
+          </p>
+        ) : (
+          <div className="divide-y divide-[rgba(31,28,24,0.08)]">
+            {wukejuWaiters.map((w) => (
+              <div key={w.id} className="flex gap-2.5 text-xs py-1.5 items-baseline flex-wrap">
+                <span className="shrink-0 font-medium text-[var(--color-cinnabar)]">武科{w.tier ?? '三甲'}</span>
+                <PersonNameLink state={state} name={w.name} preferredId={w.id} kind="official" inspectors={inspectors} />
+                <span className="text-[var(--color-ink-muted)]">教习 {w.taught}/{w.need}</span>
+                <span className="ml-auto flex gap-1.5">
+                  {!w.done && w.need > 0 && (
+                    <button
+                      type="button"
+                      disabled={!onWukeAction}
+                      onClick={() => onWukeAction?.('teach_wuke', w.id)}
+                      className="px-2 py-0.5 rounded border border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] disabled:opacity-40"
+                    >教习</button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!onWukeAction}
+                    onClick={() => onWukeAction?.('promote_wuke', w.id)}
+                    className="px-2 py-0.5 rounded border border-[var(--color-line)] text-[var(--color-ink)] disabled:opacity-40"
+                  >散馆</button>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="mt-3 flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            disabled={!onWukeAction}
+            onClick={() => onWukeAction?.('expand_wuke')}
+            className="px-2.5 py-1 rounded border border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] text-xs disabled:opacity-40"
+          >特开武恩科（耗银）</button>
+          <span className="text-[11px] text-[var(--color-ink-muted)]">
+            {wukejuDue ? '本届武科大比将届' : '武科三年一科，文举之后、考课之前开科'}；恩科每季一次。
+          </span>
+        </div>
       </HallSection>
     </div>
   );

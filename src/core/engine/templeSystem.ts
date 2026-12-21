@@ -2,7 +2,9 @@
  * 崇元庙系统（2026-11-21 新增）
  * - 先帝本纪：单条，登基首朝拟谥后生成（虚拟先帝结局），新开局覆盖，不占玩家结局评价。
  * - 列祖本纪：玩家自己的历代结局，仍由 annals.ts 存于 localStorage（UI 迁入崇元庙殿）。
- * - 三年一祭：耗银粮，小幅加皇权；可祭祀之年由礼部尚书上奏提醒，不在崇元庙设待办。
+ * - 三年一祭：耗银粮，小幅加皇权；祭期由礼部尚书上奏提醒，不在崇元庙设待办。
+ * - v2.9 错峰：祭期定为第10季（第三年夏）起、每12季一次，夹在文举第9季与武举第11季之间；
+ *   与考课第12季、殿最第13季依次错开，避免固定年份折子扎堆。
  */
 import { GameState, PredecessorAnnalsEntry, Memorial } from '../types/game';
 import { ECONOMY_SCALE } from './economyScale';
@@ -11,11 +13,24 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-/** 三年祭祀：判定本年是否可祭（距上次祭祀满3年，且从未祭过则第4年起可祭） */
+/** 祭期相位：三年一祭，首次第10季（第三年夏），此后每12季一次 */
+export const SACRIFICE_PHASE = 10;
+export const SACRIFICE_INTERVAL = 12;
+
+/** 是否逢祭期当季：turn 对 12 取模为 10，且已过首次门槛（第10季） */
+export function isSacrificeSeason(state: GameState): boolean {
+  return state.turn >= SACRIFICE_PHASE && state.turn % SACRIFICE_INTERVAL === SACRIFICE_PHASE;
+}
+
+/**
+ * 三年祭祀：仅祭期当季可祭，且距上次祭祀满12季。
+ * 从未祭过者第10季即可祭；已祭过者须逢祭期且满12季，错过当季则等下一届（12季后）。
+ */
 export function canPerformSacrifice(state: GameState): boolean {
+  if (!isSacrificeSeason(state)) return false;
   const rec = state.templeSacrifice;
-  if (!rec || rec.totalSacrifices === 0) return state.year >= 4;
-  return state.year - rec.lastSacrificeYear >= 3;
+  if (!rec || rec.totalSacrifices === 0) return true;
+  return state.turn - rec.lastSacrificeTurn >= SACRIFICE_INTERVAL;
 }
 
 /** 祭祀耗费与收益（2026-12-03 三档规格：小祭/中祭/大祭） */
@@ -66,21 +81,23 @@ export function performSacrifice(prev: GameState, tier: SacrificeTier = '中祭'
   return state;
 }
 
-/** 礼部祭祀提醒奏章（advisory，非待办：resolved=true，仅作禀报） */
+/** 礼部祭期提醒奏章（advisory，非待办：resolved=true，仅作禀报；祭期当季由礼部尚书上奏） */
 export function buildSacrificeReminder(state: GameState): Memorial | null {
   if (!canPerformSacrifice(state)) return null;
-  if (state.memorials.some((m) => m.kind === 'sacrifice_reminder' && m.turn >= state.year * 4 - 3)) return null;
+  // 按祭期当季去重（旧档 year 口径的旧折不复用，避免相位错配）
+  if (state.memorials.some((m) => m.kind === 'sacrifice_reminder' && m.turn === state.turn)) return null;
   const libuId = state.centralOffices.libu_rites?.holderId;
-  const libu = libuId ? state.officials[libuId] : undefined;
+  const libu = libuId && state.officials[libuId]?.status === 'active' ? state.officials[libuId] : undefined;
+  const senderName = libu?.name ?? '礼部侍郎（代署）';
   return {
-    id: `mem_sacrifice_${state.year}`,
+    id: `mem_sacrifice_${state.turn}`,
     turn: state.turn,
     kind: 'sacrifice_reminder',
     title: '礼部奏请岁祭崇元庙',
-    senderName: libu?.name ?? '礼部尚书',
-    senderOffice: '礼部',
+    senderName,
+    senderOffice: libu ? '礼部' : '礼部侍郎（代署）',
     senderFaction: libu?.faction ?? 'shijia',
-    body: `臣${libu?.name ?? '礼部尚书'}谨奏：今岁时序已届，依祖制三年一祭之例，请陛下择吉亲祀崇元庙，谒历代先君，以安宗社、固皇权。祭仪需银${SACRIFICE_COST_SILVER}两、粮${SACRIFICE_COST_GRAIN}石。此乃礼制常典，臣先禀明，陛下可于崇元庙自行降旨举行。`,
+    body: `臣${senderName}谨奏：今岁祭期已届，依祖制三年一祭之例，请陛下择吉亲祀崇元庙，谒历代先君，以安宗社、固皇权。祭仪需银${SACRIFICE_COST_SILVER.toLocaleString()}两、粮${SACRIFICE_COST_GRAIN.toLocaleString()}石。此乃礼制常典，臣先禀明，陛下可于崇元庙自行降旨举行。`,
     resolved: true, // advisory，不占待办
     resolutionNote: '礼制禀报：可于崇元庙殿择时举祭。',
     choices: [],

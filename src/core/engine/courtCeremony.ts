@@ -225,6 +225,9 @@ export function annualExtraStats(state: GameState, year: number) {
 
   const keju = (state.kejuRecords ?? []).filter((r) => r.year === year);
   const admitted = keju.flatMap((r) => r.admitted ?? []);
+  // v2.9：武科举按年归档（与文举分列，旧档 ?? [] 兜底）；武科不设寒门/士林字段
+  const wukeju = (state.wukejuRecords ?? []).filter((r) => r.year === year);
+  const wuAdmitted = wukeju.flatMap((r) => r.admitted ?? []);
   const agendaReports = (state.ministryAgenda?.history ?? []).filter((r) => r.year === year);
   const sinongYear = (state.sinongOutline?.history ?? []).find((r) => r.year === year);
   const deeds = (state.financeDeeds ?? []).filter((d) => d.year === year);
@@ -239,6 +242,14 @@ export function annualExtraStats(state: GameState, year: number) {
       second: admitted.filter((a) => a.tier === '二甲').length,
       third: admitted.filter((a) => a.tier === '三甲').length,
       commoner: admitted.filter((a) => a.isCommoner).length,
+    },
+    wukeju: {
+      total: wuAdmitted.length,
+      regular: wukeju.filter((r) => r.kind === '武正科').length,
+      special: wukeju.filter((r) => r.kind === '武恩科').length,
+      first: wuAdmitted.filter((a) => a.tier === '一甲').length,
+      second: wuAdmitted.filter((a) => a.tier === '二甲').length,
+      third: wuAdmitted.filter((a) => a.tier === '三甲').length,
     },
     agenda: {
       total: agendaReports.length,
@@ -546,16 +557,28 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   });
   const ritual = getRitualPolicy(state);
   const ritualDeeds = yearCulture.filter((d) => d.action === 'ritual_policy');
+  reports.push(report('libu_rites',
+    `${yearWord}祭祀规格${ritual.sacrifice}、朝会仪轨${ritual.courtRitual}、服色车舆${ritual.dressCode}，` +
+    `更定礼制${ritualDeeds.length}次；崇元庙岁时致祭、册封赐名如仪，宗室安宁。士林风向：${scholarMoodLabel(state)}。`
+  ));
+  // v2.9：文武科举各占一条独立述职子项。礼部主持开科取士；文举由礼部评定三甲，武举由枢密院评定三甲。
   const kejuTierKnown = extra.keju.first + extra.keju.second + extra.keju.third > 0;
   const kejuLine = extra.keju.total === 0
     ? `${yearWord}未开科取士。`
     : `${yearWord}取士${extra.keju.total}人（正科${extra.keju.regular}榜${extra.keju.special ? `、恩科${extra.keju.special}榜` : ''}）` +
       (kejuTierKnown ? `：一甲${extra.keju.first}人、二甲${extra.keju.second}人、三甲${extra.keju.third}人` : '') +
       `，寒门出身${extra.keju.commoner}人。`;
-  reports.push(report('libu_rites',
-    `${yearWord}祭祀规格${ritual.sacrifice}、朝会仪轨${ritual.courtRitual}、服色车舆${ritual.dressCode}，` +
-    `更定礼制${ritualDeeds.length}次；崇元庙岁时致祭、册封赐名如仪，宗室安宁。${kejuLine}士林风向：${scholarMoodLabel(state)}。`
-  ));
+  const wukeTierKnown = extra.wukeju.first + extra.wukeju.second + extra.wukeju.third > 0;
+  const wukeLine = extra.wukeju.total === 0
+    ? `${yearWord}未开武科取士。`
+    : `${yearWord}取武进士${extra.wukeju.total}人（武正科${extra.wukeju.regular}榜${extra.wukeju.special ? `、武恩科${extra.wukeju.special}榜` : ''}）` +
+      (wukeTierKnown ? `：武一甲${extra.wukeju.first}人、武二甲${extra.wukeju.second}人、武三甲${extra.wukeju.third}人` : '') + '。';
+  const libuReport = report('libu_rites', `${kejuLine}文闱由臣礼部主考，三甲次序亦由臣核定。`);
+  const wukeReport = report('libu_rites', `${wukeLine}武闱由臣礼部主持，三甲次序由枢密院评定。`);
+  reports.push(
+    { ...libuReport, id: 'keju_report', officeLabel: '礼部 · 文举取士' },
+    { ...wukeReport, id: 'wukeju_report', officeLabel: '礼部 · 武举取士' },
+  );
   const classicsDone = cultureDone('publish_classics');
   const schoolsDone = cultureDone('found_school');
   const historyDone = cultureDone('compile_history');

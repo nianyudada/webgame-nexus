@@ -76,7 +76,7 @@ export const ZongmiaoHall: React.FC<ZongmiaoHallProps> = ({ state, onSacrifice, 
         <div className="flex flex-wrap gap-2">
           {!canSacrifice ? (
             <span className="text-xs text-[var(--color-ochre)]">
-              {(sac?.totalSacrifices ?? 0) === 0 ? '登基未满四载，祭期未至' : '三年之期未满'}
+              祭期未至，三年一祭，例于第三年夏举行
             </span>
           ) : (['小祭', '中祭', '大祭'] as const).map((tier) => {
             const spec = SACRIFICE_TIERS[tier];

@@ -168,7 +168,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       const extra = Object.values(state.officials).filter((o) =>
         !pool.includes(o) && o.id !== currentHolderId &&
         ['reserve', 'retired', 'demoted'].includes(o.status) &&
-        !o.hanlinWaiting && !o.neverReuse &&
+        !o.hanlinWaiting && !o.wukeWaiting && !o.neverReuse &&
         o.faction !== 'eunuch' && o.faction !== 'imperial' && (o.military ?? 0) >= 55);
       return [...pool, ...extra];
     }
@@ -177,6 +177,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       if (o.id === currentHolderId) return false;
       if (o.status !== 'reserve' && o.status !== 'retired' && o.status !== 'demoted') return false;
       if (o.hanlinWaiting) return false; // 翰林待诏须先在崇文殿拔擢
+      if (o.wukeWaiting) return false; // v2.9 武科待诏须先在武英院散馆
       if (o.neverReuse) return false;
       if (officeId && isDeputyShumishiTransferForbidden(o, officeId, state)) return false; // 同知禁转武职
       if (officeMeta.isFrontierMilitary) {
