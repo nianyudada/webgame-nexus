@@ -1,7 +1,7 @@
 import React from 'react';
 import { CentralOfficeId, GameState, Official } from '../../../core/types/game';
 import { FACTION_META } from '../../../core/data/staticData';
-import { getOfficePortrait, getOfficialDossierPortrait } from '../../../core/data/portraits';
+import { getOfficePortrait, getOfficialDossierPortrait, getUnassignedPortrait } from '../../../core/data/portraits';
 import {
   describeImpeachmentOutcome,
   getDossierStatus,
@@ -129,7 +129,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             layout="row"
             tone={c.result === 'substantiated' ? 'danger' : 'paper'}
             className="xl:col-span-7"
-            portraitSrc={getOfficialDossierPortrait(target ?? { officeLabel: c.targetLabel })}
+            portraitSrc={getUnassignedPortrait(target, undefined, c.targetLabel)}
             portraitAlt={c.targetName}
             portraitGrayscale={target?.status === 'dead'}
             name={target ? (
@@ -322,7 +322,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
               compact
               tone="default"
               className="lg:col-span-2"
-              portraitSrc={getOfficialDossierPortrait(daliOff ?? { officeLabel: '大理寺卿' })}
+              portraitSrc={getUnassignedPortrait(daliOff, 'dali_qing', '大理寺卿')}
               portraitAlt={c.daliName}
               portraitGrayscale={daliOff?.status === 'dead'}
               name={daliOff ? (
@@ -483,7 +483,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                     layout="row"
                     compact
                     tone="paper"
-                    portraitSrc={getOfficialDossierPortrait(target ?? { officeLabel: c.targetLabel })}
+                    portraitSrc={getUnassignedPortrait(target, undefined, c.targetLabel)}
                     portraitAlt={c.targetName}
                     portraitGrayscale={target?.status === 'dead'}
                     name={target ? (

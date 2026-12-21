@@ -3,7 +3,7 @@
  * 由宣政殿「岁末大朝会」子视图内嵌显示，弹窗仅作太监提醒。
  */
 import React from 'react';
-import { getOfficePortrait, getLocalOfficePortrait, getJingjiPortrait } from '../../core/data/portraits';
+import { getOfficePortrait, getLocalOfficePortrait, getJingjiPortrait, getSanshiPortrait } from '../../core/data/portraits';
 import { PersonCard } from '../PersonCard';
 import { CourtQaEntry, CourtQuestionId, GrandCourt, NationalPolicyId } from '../../core/types/game';
 import { NATIONAL_POLICY_TEXT } from '../../core/engine/nationalPolicy';
@@ -251,7 +251,11 @@ export function GrandCourtAssembly({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[280px] overflow-y-auto pr-1">
               {court.attendees.map((a, i) => {
-                const portrait = a.officeId?.startsWith('dao:') && a.officeId.endsWith(':transport')
+                const sanshiTitle = a.honoraryTitle
+                  ?? (/^(太尉|司徒|司空)$/.test(a.officeLabel) && (!a.officeId || a.officeId === 'shangshuling') ? a.officeLabel : undefined);
+                const portrait = sanshiTitle
+                  ? getSanshiPortrait(sanshiTitle)
+                  : a.officeId?.startsWith('dao:') && a.officeId.endsWith(':transport')
                   ? getOfficePortrait(a.officeId)
                   : a.group === 'central'
                   ? getOfficePortrait(a.officeId ?? '')

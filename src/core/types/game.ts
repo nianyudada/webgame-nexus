@@ -2992,6 +2992,8 @@ export interface GrandCourtAttendee {
   name: string;
   officeLabel: string;
   officeId?: string;          // 立绘取用（中央官）
+  /** 三师列席：按荣誉虚衔取三公像，不占实职 officeId；旧档缺省 */
+  honoraryTitle?: string;
   countyType?: '县' | '寨' | '堡';  // 立绘取用（地方官）
   group: 'central' | 'jingji' | 'audit';  // 中央 / 京畿道 / 本季述职
   /** 询问用：官员 id（中央可从 officials 取性格派系；述职官为 stableKey） */

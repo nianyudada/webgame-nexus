@@ -2,7 +2,7 @@ import { formatYear } from '../../core/utils/chrono';
 import React, { useEffect, useState } from 'react';
 import { GraduationCap, Scroll, Library, ScrollText, Crown, BookOpen, Landmark, UserRound } from 'lucide-react';
 import { FACTION_META, getQualitativeLoyalty, getQualitativeStat } from '../../core/data/staticData';
-import { getSanshiPortrait, getOfficePortrait, getOfficialDossierPortrait } from '../../core/data/portraits';
+import { getSanshiPortrait, getOfficePortrait, getOfficialDossierPortrait, getUnassignedPortrait, getHonoraryPortrait, getDaizhiPortrait } from '../../core/data/portraits';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { GameState, MinisterShiyiEntry, Official } from '../../core/types/game';
 import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
@@ -275,6 +275,8 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                                 layout="row"
                                 compact
                                 tone="paper"
+                                portraitSrc={getUnassignedPortrait(off, 'hanlin_xueshi', '翰林院')}
+                                portraitAlt={t.name}
                                 name={t.name}
                                 role={tier === '一甲' ? '翰林院翰林' : '翰林院庶吉士'}
                                 meta={`${tier ? `${tier}·第${t.kejuRank}名 · ` : ''}${off ? originDetailLabel(off) : t.source}${off ? ` · ${getCandidatePinLabel(off, state)}` : ''} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
@@ -495,6 +497,8 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                               layout="row"
                               compact
                               tone="paper"
+                              portraitSrc={getUnassignedPortrait(off, 'hanlin_xueshi', g.label)}
+                              portraitAlt={off.name}
                               name={
                                 <PersonNameLink
                                   state={state}
@@ -798,6 +802,8 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                                 layout="card"
                                 portraitSize="sm"
                                 tone="accent"
+                                portraitSrc={getHonoraryPortrait(r.line)}
+                                portraitAlt={r.name}
                                 name={<PersonNameLink state={state} name={r.name} preferredId={r.officialId} kind="official" inspectors={inspectors} />}
                                 role={<span className="font-serif font-semibold text-[var(--color-cinnabar)]">{r.rank}</span>}
                                 status={<span className="text-[var(--color-ink-muted)]">荣养第{state.turn - r.promotedTurn}季</span>}
@@ -876,7 +882,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                     key={off.id}
                     layout="row"
                     tone="paper"
-                    portraitSrc={getOfficialDossierPortrait({ officeId: off.displacedFromOfficeId, officeLabel: formerLabel })}
+                    portraitSrc={getDaizhiPortrait(off.displacedFromOfficeId, formerLabel)}
                     portraitAlt={off.name}
                     name={
                       <PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} showArchiveIcon />

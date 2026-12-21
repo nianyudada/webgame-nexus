@@ -5,8 +5,8 @@
  */
 import React from 'react';
 import { Users, ScrollText } from 'lucide-react';
-import { CourtDebate, DebateOpinion } from '../../core/types/game';
-import { getOfficePortrait } from '../../core/data/portraits';
+import { CourtDebate, DebateOpinion, GameState } from '../../core/types/game';
+import { getDebateOpinionPortrait } from '../../core/data/portraits';
 import { PersonCard } from '../PersonCard';
 import { FACTION_META } from '../../core/data/staticData';
 import { CATEGORY_CLASS, DebateEventCategory } from '../../core/engine/debateEvents';
@@ -15,6 +15,7 @@ import { formatSilver } from '../../core/engine/economyScale';
 import { bandOfDebate, levelLabel, momentumReadout } from '../../core/engine/debateStanceResolver';
 
 interface DebatePanelProps {
+  state: GameState;
   debate: CourtDebate;
   onQuestion: (officialId: string) => void;
   onResolve: (choiceId: string) => void;
@@ -29,7 +30,7 @@ const stanceTextClass = (s: DebateOpinion['stance']) =>
     : s === 'oppose' ? 'text-[var(--color-cinnabar)]'
     : 'text-[var(--color-ink-muted)]';
 
-export function DebatePanel({ debate, onQuestion, onResolve, onReturnToGrandCourt }: DebatePanelProps) {
+export function DebatePanel({ state, debate, onQuestion, onResolve, onReturnToGrandCourt }: DebatePanelProps) {
   const [openGroup, setOpenGroup] = React.useState<Record<DebateOpinion['stance'], boolean>>({
     support: true, oppose: true, neutral: true,
   });
@@ -120,7 +121,7 @@ export function DebatePanel({ debate, onQuestion, onResolve, onReturnToGrandCour
                             layout="row"
                             compact
                             tone="paper"
-                            portraitSrc={getOfficePortrait(op.officeId ?? '')}
+                            portraitSrc={getDebateOpinionPortrait(state, op)}
                             portraitAlt={op.name}
                             name={op.name}
                             role={op.officeLabel}

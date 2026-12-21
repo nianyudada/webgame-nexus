@@ -310,3 +310,125 @@ export function getOfficialDossierPortrait(opts: {
   }
   return getOfficePortrait(opts.officeId);
 }
+
+/**
+ * 无实任人物通用立绘（v2.9）：只分文武、不着官袍。
+ * 用于候选池、荐举折、翰林院与武英院名录；有实任低阶官仍保留现任官职像。
+ * 路径须为完整字面量，单文件打包脚本按字符串匹配内联。
+ */
+export const GENERIC_SCHOLAR_PORTRAIT = '/portraits/m_candidate_scholar.webp';
+export const GENERIC_WARRIOR_PORTRAIT = '/portraits/m_candidate_warrior.webp';
+
+/**
+ * 有官身而无实任的状态立绘（v2.9 同日续补五）：只分文武，路径须为完整字面量供单文件内联。
+ * 散官退居华服像：华贵便服、无官帽无补子，用于优礼荣养、夺实权而存恩礼的散官。
+ * 待制去冠官服像：官服有补子、无官帽，用于以原官身份候缺的待制，与在任官（有官帽）区分。
+ */
+export const HONORARY_SCHOLAR_PORTRAIT = '/portraits/m_honorary_scholar.webp';
+export const HONORARY_WARRIOR_PORTRAIT = '/portraits/m_honorary_warrior.webp';
+export const DAIZHI_SCHOLAR_PORTRAIT = '/portraits/m_daizhi_scholar.webp';
+export const DAIZHI_WARRIOR_PORTRAIT = '/portraits/m_daizhi_warrior.webp';
+
+/** 散官退居华服像：按文武系取，衣饰华贵但无官阶标识。 */
+export function getHonoraryPortrait(line: 'civil' | 'military'): string {
+  return line === 'military' ? HONORARY_WARRIOR_PORTRAIT : HONORARY_SCHOLAR_PORTRAIT;
+}
+
+/** 待制去冠官服像：按原任官职文武取，官服有补子但无官帽。 */
+export function getDaizhiPortrait(officeId?: string | null, officeLabel?: string | null): string {
+  return isMartialOfficeHint(officeId, officeLabel) ? DAIZHI_WARRIOR_PORTRAIT : DAIZHI_SCHOLAR_PORTRAIT;
+}
+
+/**
+ * 粗判目标职位文武，仅用于挑通用像；不参与任免、品级或任何玩法判定。
+ */
+export function isMartialOfficeHint(officeId?: string | null, officeLabel?: string | null): boolean {
+  const id = officeId ?? '';
+  if (/^(shumishi|shumi_fushi|shumi_qianshu|dianqiansi)$/.test(id)) return true;
+  if (/^dao:[^:]+:(defense|expedition)$/.test(id)) return true;
+  if (/^pf:[^:]+:mil$/.test(id)) return true;
+  if (/^county:.+:marshal$/.test(id)) return true;
+  const label = officeLabel ?? '';
+  return /枢密|殿前司|都指挥使|钤辖|都监|寨主|堡监押|县尉|防御使|经略使|武英院|禁军|统制|亲从|武将/.test(label);
+}
+
+/** 宽松人物结构：避免 portraits 层依赖 GameState/Official 类型 */
+export interface UnassignedOfficialHint {
+  officeId?: string | null;
+  officeLabel?: string | null;
+  status?: string;
+  honoraryTitle?: string | null;
+  wukeTier?: string;
+  wukeWaiting?: boolean;
+  meritTier?: string;
+  warMerit?: boolean;
+  clerkTrack?: '文' | '武';
+  militaryReserve?: boolean;
+  military?: number;
+}
+
+/**
+ * 无实任人物取像：
+ * - 在任（status 非候补/冗员/削职/身故且占着 officeId）：按官职取像，换人不换图；
+ * - 三公虚衔：按荣誉虚衔取三公像；
+ * - 丁忧、停职、削职、候补及候选池无实任者：按目标职位文武、出身与军功线索取素服文士/武士像。
+ *   丁忧、停职均已解任清缺、officeId 为空，不再按官职取像。
+ * 纯展示函数，零字段、零 RNG、旧档无感。
+ */
+export function getUnassignedPortrait(
+  off?: UnassignedOfficialHint | null,
+  targetOfficeId?: string | null,
+  targetOfficeLabel?: string | null,
+  fallbackKind: 'civil' | 'military' = 'civil',
+): string {
+  const hasRealPost = Boolean(off?.officeId)
+    && !['reserve', 'sinecure', 'dismissed', 'dead'].includes(off?.status ?? '');
+  if (hasRealPost && off) return getOfficialDossierPortrait(off);
+  if (!off?.officeId && off?.honoraryTitle && off.honoraryTitle in SANSHI_PORTRAITS) {
+    return getSanshiPortrait(off.honoraryTitle);
+  }
+  const martial = isMartialOfficeHint(targetOfficeId, targetOfficeLabel)
+    || Boolean(off?.wukeTier || off?.wukeWaiting || off?.meritTier || off?.warMerit || off?.militaryReserve || off?.clerkTrack === '武')
+    || (!targetOfficeId && !targetOfficeLabel && (off?.military ?? 0) >= 55)
+    || fallbackKind === 'military';
+  return martial ? GENERIC_WARRIOR_PORTRAIT : GENERIC_SCHOLAR_PORTRAIT;
+}
+
+/** 廷议席位取像的宽松结构（后妃/宗室/三师按人物身份，不按官职） */
+interface DebatePortraitState {
+  consorts?: { id: string; rank: string; age: number; portrait?: string }[];
+  royals?: { id: string; title: string; gender: '男' | '女'; age: number; portrait?: string }[];
+  sanshi?: { officialId: string; title: string; restoredTurn?: number }[];
+}
+
+/**
+ * 廷议表态取像：三师、皇后、太子、亲王、宗室不再落到郑注占位。
+ * 优先沿用人物已定立的后妃/宗室立绘；未成年按统一规则不示人。
+ */
+export function getDebateOpinionPortrait(state: DebatePortraitState, op: {
+  officialId: string;
+  officeId?: string;
+  officeLabel?: string;
+  seat?: string;
+}): string | undefined {
+  const sanshi = (state.sanshi ?? []).find((r) => r.officialId === op.officialId && !r.restoredTurn);
+  if (sanshi) return getSanshiPortrait(sanshi.title);
+  if (op.officeId === 'shangshuling' && /^(太尉|司徒|司空)$/.test(op.officeLabel ?? '')) {
+    return getSanshiPortrait(op.officeLabel as string);
+  }
+  if (op.officialId.startsWith('consort_')) {
+    const c = (state.consorts ?? []).find((x) => x.id === op.officialId.slice('consort_'.length));
+    if (c) {
+      const pool = CONSORT_PORTRAITS[c.rank] ?? CONSORT_PORTRAITS['贵妃'];
+      return resolvePersonagePortrait('女', c.age, c.portrait, pool, c.id);
+    }
+  }
+  if (op.officialId.startsWith('royal_')) {
+    const r = (state.royals ?? []).find((x) => x.id === op.officialId.slice('royal_'.length));
+    if (r) {
+      const pool = ROYAL_PORTRAITS[r.title] ?? (r.gender === '女' ? ROYAL_PORTRAITS['皇女'] : ROYAL_PORTRAITS['皇子']);
+      return resolvePersonagePortrait(r.gender, r.age, r.portrait, pool, r.id);
+    }
+  }
+  return getOfficePortrait(op.officeId ?? '');
+}

@@ -16,6 +16,8 @@ import { wukejuTeachingRequired, hasCompletedWukejuTeaching, wukejuTeacherName, 
 import { WukejuActionId } from '../../../core/engine/simulation';
 import { MapJumpFocus } from '../../StrategicMap';
 import { PersonNameLink } from '../../PersonNameLink';
+import { PersonCard } from '../../PersonCard';
+import { getUnassignedPortrait } from '../../../core/data/portraits';
 import { HallSection, MetricCard } from '../../HallSection';
 import { DaoId, GameState } from '../../../core/types/game';
 
@@ -635,11 +637,18 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                 <div className="text-[11px] text-[var(--color-ink-muted)] mb-1">积功候补（三军战功）</div>
                 <div className="divide-y divide-[rgba(31,28,24,0.08)]">
                   {meritRanked.map((m) => (
-                    <div key={m.id} className="flex gap-2.5 text-xs py-1.5 items-baseline">
-                      <span className="shrink-0 font-medium text-[var(--color-cinnabar)]">{m.tier}</span>
-                      <PersonNameLink state={state} name={m.name} preferredId={m.id} kind="official" inspectors={inspectors} />
-                      <span className="text-[var(--color-ink-muted)]">{meritTierPinLabel(m.tier)} · 候补武官</span>
-                    </div>
+                    <PersonCard
+                      key={m.id}
+                      layout="row"
+                      compact
+                      tone="paper"
+                      portraitSrc={getUnassignedPortrait(state.officials[m.id], 'shumishi', '武英院')}
+                      portraitAlt={m.name}
+                      name={<PersonNameLink state={state} name={m.name} preferredId={m.id} kind="official" inspectors={inspectors} />}
+                      role="候补武官"
+                      status={<span className="font-medium text-[var(--color-cinnabar)]">{m.tier}</span>}
+                      meta={meritTierPinLabel(m.tier)}
+                    />
                   ))}
                 </div>
               </div>
@@ -649,10 +658,17 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                 <div className="text-[11px] text-[var(--color-ink-muted)] mb-1">荫补武备与武英院吏员候补</div>
                 <div className="divide-y divide-[rgba(31,28,24,0.08)]">
                   {wuyingReserves.map((w) => (
-                    <div key={w.id} className="flex gap-2.5 text-xs py-1.5 items-baseline">
-                      <PersonNameLink state={state} name={w.name} preferredId={w.id} kind="official" inspectors={inspectors} />
-                      <span className="text-[var(--color-ink-muted)]">{w.kind}{state.officials[w.id] ? ` · ${getCandidatePinLabel(state.officials[w.id], state)}` : ''}</span>
-                    </div>
+                    <PersonCard
+                      key={w.id}
+                      layout="row"
+                      compact
+                      tone="paper"
+                      portraitSrc={getUnassignedPortrait(state.officials[w.id], 'shumishi', '武英院')}
+                      portraitAlt={w.name}
+                      name={<PersonNameLink state={state} name={w.name} preferredId={w.id} kind="official" inspectors={inspectors} />}
+                      role={w.kind}
+                      meta={state.officials[w.id] ? getCandidatePinLabel(state.officials[w.id], state) : undefined}
+                    />
                   ))}
                 </div>
               </div>
@@ -675,27 +691,36 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
         ) : (
           <div className="divide-y divide-[rgba(31,28,24,0.08)]">
             {wukejuWaiters.map((w) => (
-              <div key={w.id} className="flex gap-2.5 text-xs py-1.5 items-baseline flex-wrap">
-                <span className="shrink-0 font-medium text-[var(--color-cinnabar)]">武科{w.tier ?? '三甲'}</span>
-                <PersonNameLink state={state} name={w.name} preferredId={w.id} kind="official" inspectors={inspectors} />
-                <span className="text-[var(--color-ink-muted)]">教习 {w.taught}/{w.need}</span>
-                <span className="ml-auto flex gap-1.5">
-                  {!w.done && w.need > 0 && (
+              <PersonCard
+                key={w.id}
+                layout="row"
+                compact
+                tone="paper"
+                portraitSrc={getUnassignedPortrait(state.officials[w.id], 'shumi_qianshu', '武英院')}
+                portraitAlt={w.name}
+                name={<PersonNameLink state={state} name={w.name} preferredId={w.id} kind="official" inspectors={inspectors} />}
+                role="武英院待诏"
+                status={<span className="font-medium text-[var(--color-cinnabar)]">武科{w.tier ?? '三甲'}</span>}
+                meta={`教习 ${w.taught}/${w.need}`}
+                actions={(
+                  <span className="flex gap-1.5">
+                    {!w.done && w.need > 0 && (
+                      <button
+                        type="button"
+                        disabled={!onWukeAction}
+                        onClick={() => onWukeAction?.('teach_wuke', w.id)}
+                        className="px-2 py-0.5 rounded border border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] disabled:opacity-40"
+                      >教习</button>
+                    )}
                     <button
                       type="button"
                       disabled={!onWukeAction}
-                      onClick={() => onWukeAction?.('teach_wuke', w.id)}
-                      className="px-2 py-0.5 rounded border border-[var(--color-cinnabar)] text-[var(--color-cinnabar)] disabled:opacity-40"
-                    >教习</button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={!onWukeAction}
-                    onClick={() => onWukeAction?.('promote_wuke', w.id)}
-                    className="px-2 py-0.5 rounded border border-[var(--color-line)] text-[var(--color-ink)] disabled:opacity-40"
-                  >散馆</button>
-                </span>
-              </div>
+                      onClick={() => onWukeAction?.('promote_wuke', w.id)}
+                      className="px-2 py-0.5 rounded border border-[var(--color-line)] text-[var(--color-ink)] disabled:opacity-40"
+                    >散馆</button>
+                  </span>
+                )}
+              />
             ))}
           </div>
         )}

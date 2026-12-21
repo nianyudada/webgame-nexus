@@ -5,7 +5,7 @@ import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
 import { isFactionAtWar } from '../../../core/engine/simulation';
 import { PersonNameLink } from '../../PersonNameLink';
 import { PersonCard } from '../../PersonCard';
-import { getOfficialDossierPortrait } from '../../../core/data/portraits';
+import { getUnassignedPortrait } from '../../../core/data/portraits';
 import { GameState, WarCouncil } from '../../../core/types/game';
 import { useEscapeClose } from '../../../hooks/useEscapeClose';
 
@@ -96,7 +96,7 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
                     layout="row"
                     compact
                     tone="paper"
-                    portraitSrc={getOfficialDossierPortrait(off ?? { officeLabel: op.officeLabel })}
+                    portraitSrc={getUnassignedPortrait(off, undefined, op.officeLabel, 'military')}
                     portraitAlt={op.name}
                     name={<PersonNameLink state={state} name={op.name} preferredId={op.officialId} kind="official" inspectors={inspectors} />}
                     role={op.officeLabel}

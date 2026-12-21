@@ -9,6 +9,7 @@ import {
   getLocalOfficePortrait,
   getOfficePortrait,
   getOfficialDossierPortrait,
+  getUnassignedPortrait,
   resolvePersonagePortrait,
 } from '../../core/data/portraits';
 import {
@@ -123,7 +124,8 @@ const NomineeCard: React.FC<{
   n: NonNullable<Memorial['nominees']>[number];
   state: GameState;
   inspectors: ArchiveInspectors;
-}> = ({ idx, n, state, inspectors }) => {
+  targetOfficeId?: string;
+}> = ({ idx, n, state, inspectors, targetOfficeId }) => {
   const [open, setOpen] = useState(false);
   const off = state.officials[n.candidateId];
   return (
@@ -131,8 +133,11 @@ const NomineeCard: React.FC<{
       layout="row"
       compact
       tone="default"
-      portraitSrc={off ? getOfficialDossierPortrait(off) : undefined}
-      portraitPlaceholder={!off ? '候' : undefined}
+      portraitSrc={getUnassignedPortrait(
+        off,
+        targetOfficeId,
+        targetOfficeId ? displayOfficeText(state, targetOfficeId) : undefined,
+      )}
       portraitAlt={n.candidateName}
       name={(
         <>
@@ -636,7 +641,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                       </div>
                     )}
                     {selectedMemorial.nominees.map((n, idx) => (
-                      <NomineeCard key={n.candidateId} idx={idx} n={n} state={state} inspectors={inspectors} />
+                      <NomineeCard key={n.candidateId} idx={idx} n={n} state={state} inspectors={inspectors} targetOfficeId={selectedMemorial.targetOfficeId} />
                     ))}
                     {selectedMemorial.kind === 'high_office_recommendation' && selectedMemorial.coSignatures && selectedMemorial.coSignatures.length > 0 && (
                       <div className="p-3 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)]">
@@ -683,7 +688,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                             layout="row"
                             compact
                             tone="default"
-                            portraitSrc={getOfficialDossierPortrait(off ?? { officeLabel: e.officeLabel })}
+                            portraitSrc={getUnassignedPortrait(off, e.vacancyOfficeId, e.officeLabel)}
                             portraitAlt={e.name}
                             name={<PersonNameLink state={state} name={e.name} preferredId={e.officialId} kind="official" inspectors={inspectors} />}
                             role={e.officeLabel}
@@ -906,7 +911,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                               layout="row"
                               compact
                               tone={already ? 'muted' : 'default'}
-                              portraitSrc={getOfficialDossierPortrait(off ?? {})}
+                              portraitSrc={getUnassignedPortrait(off, label === '枢密使' ? 'shumishi' : 'shumi_fushi', label)}
                               portraitAlt={n.candidateName}
                               portraitMuted={already}
                               name={<PersonNameLink state={state} name={n.candidateName} preferredId={n.candidateId} kind="official" inspectors={inspectors} />}

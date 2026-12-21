@@ -1147,7 +1147,7 @@ export function buildGrandCourt(
     }
   });
   (state.sanshi ?? []).filter((r) => !r.restoredTurn).forEach((r) => {
-    attendees.push({ name: r.name, officeLabel: r.title, officeId: 'shangshuling', group: 'central', refId: r.officialId, faction: r.faction, personality: state.officials[r.officialId]?.personality });
+    attendees.push({ name: r.name, officeLabel: r.title, honoraryTitle: r.title, group: 'central', refId: r.officialId, faction: r.faction, personality: state.officials[r.officialId]?.personality });
   });
   const jj = state.daos.jingji;
   if (jj) {

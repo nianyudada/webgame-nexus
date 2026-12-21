@@ -221,6 +221,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
           {state.courtDebate ? (
             <div className="space-y-4">
               <DebatePanel
+                state={state}
                 debate={state.courtDebate}
                 onQuestion={onQuestionDebate}
                 onResolve={onResolveDebate}
