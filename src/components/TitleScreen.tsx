@@ -87,17 +87,21 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#16120F] flex flex-col justify-between px-4 sm:px-6 py-6 sm:py-10">
-      {/* 全幅宫阙画卷背景与墨金光影罩层 */}
+    <div className="relative min-h-screen overflow-hidden bg-[#282019] flex flex-col justify-between px-4 sm:px-6 py-6 sm:py-10">
+      {/* 全幅宫阙画卷背景与紫檀金光罩层 */}
       <img
         src={BACKGROUNDS.palace}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 w-full h-full object-cover object-center opacity-50 scale-[1.02]"
+        className="pointer-events-none select-none fixed inset-0 w-full h-full object-cover object-center opacity-55 scale-[1.02]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_90%_75%_at_50%_22%,rgba(42,28,18,0.38)_0%,rgba(19,14,11,0.82)_68%,rgba(12,9,7,0.95)_100%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_90%_75%_at_50%_22%,rgba(54,40,28,0.32)_0%,rgba(36,28,22,0.72)_68%,rgba(28,21,17,0.84)_100%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 lacquer-cloud-overlay opacity-55"
       />
       <div
         aria-hidden="true"
@@ -108,7 +112,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         {mode === 'cover' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
             {/* 左侧主匾额：玄漆描金帝王理政主舞台 */}
-            <div className="lg:col-span-7 bg-[rgba(24,19,16,0.86)] backdrop-blur-md border border-[rgba(200,162,90,0.44)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_28px_68px_rgba(0,0,0,0.58)] p-7 sm:p-9 md:p-11 flex flex-col justify-between">
+            <div className="lg:col-span-7 lacquer-cloud-panel backdrop-blur-md border border-[rgba(200,162,90,0.44)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_28px_68px_rgba(0,0,0,0.58)] p-7 sm:p-9 md:p-11 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-3 text-xs text-[var(--color-gold-bright)] tracking-[0.22em] font-serif mb-6">
                   <span>朝堂博弈策略推演</span>
@@ -195,7 +199,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </div>
 
             {/* 右侧宫城十殿图录卷 */}
-            <div className="lg:col-span-5 bg-[rgba(20,16,13,0.82)] backdrop-blur-md border border-[rgba(200,162,90,0.34)] border-t-2 border-t-[var(--color-gold)] shadow-[0_24px_60px_rgba(0,0,0,0.48)] p-7 sm:p-8 flex flex-col justify-between">
+            <div className="lg:col-span-5 lacquer-cloud-panel backdrop-blur-md border border-[rgba(200,162,90,0.34)] border-t-2 border-t-[var(--color-gold)] shadow-[0_24px_60px_rgba(0,0,0,0.48)] p-7 sm:p-8 flex flex-col justify-between">
               <div>
                 <h2 className="font-serif text-lg font-bold tracking-wider text-[var(--color-gold-bright)] mb-4 pb-2.5 border-b border-[rgba(200,162,90,0.28)]">
                   宫城十殿 · 一殿一事

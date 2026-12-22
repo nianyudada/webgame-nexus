@@ -178,15 +178,6 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">皇城司</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            西列·宫禁缉察 · 掌宫城宿卫、官员卷宗；宿卫三职与缉察之任分权，不得合于一人
-          </p>
-        </div>
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-4 space-y-5">
           <HallSection

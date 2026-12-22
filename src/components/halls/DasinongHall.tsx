@@ -110,15 +110,6 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">司农寺</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            常平仓储 · 钱粮承办 · 按道穿透百县实收 · 清丈编审、水利拨付、赈济与流民招抚
-          </p>
-        </div>
-      </div>
-
       <HallSection
         zone="display"
         title="本寺主官与协同堂官"

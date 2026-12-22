@@ -45,15 +45,6 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">清宁殿</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            太医院圣体脉案 · 后宫起居与皇嗣诞育
-          </p>
-        </div>
-      </div>
-
       {/* 急报区：后宫与外戚待处理事件 */}
       {unresolvedHaremEvents.length > 0 && (
         <HallSection

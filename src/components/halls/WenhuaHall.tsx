@@ -149,15 +149,6 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">崇文殿</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            科举取士 · 刊书修史兴学 · 礼乐典仪 · 起居注与辅臣佞臣录
-          </p>
-        </div>
-      </div>
-
       <HallSection
         zone="display"
         title="本殿主官"

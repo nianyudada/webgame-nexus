@@ -135,12 +135,20 @@ export function resolvePersonagePortrait(
 }
 
 
-/** 过场背景 */
+/** 过场与十殿氛围背景（全量统一置入 public/portraits/bg_*.webp，路径写成完整字面量以兼容单文件打包） */
 export const BACKGROUNDS = {
   palace: '/portraits/bg_palace.webp',
   frontier: '/portraits/bg_frontier.webp',
   /** 2026-11-21：宫城全景俯瞰图，主页八殿分布用 */
   palaceMap: '/portraits/bg_palace_map.webp',
+  hallZichen: '/portraits/bg_hall_zichen.webp',
+  hallDasinong: '/portraits/bg_hall_dasinong.webp',
+  hallWenhua: '/portraits/bg_hall_wenhua.webp',
+  hallHuangchengsi: '/portraits/bg_hall_huangchengsi.webp',
+  hallYuqin: '/portraits/bg_hall_yuqin.webp',
+  hallZongmiao: '/portraits/bg_hall_zongmiao.webp',
+  hallZongzheng: '/portraits/bg_hall_zongzheng.webp',
+  hallChengwen: '/portraits/bg_hall_chengwen.webp',
 };
 
 /** 皇城司主官立绘（宋代皇城司内廷缉察风格） */

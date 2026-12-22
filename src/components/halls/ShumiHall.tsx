@@ -224,15 +224,6 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   return (
     <div className="space-y-6">
       {/* 枢密院抬头（二级视图由左侧居中悬浮菜单承载） */}
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">枢密院</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            调兵与统兵分离 · 三军粮饷体系 · 边境武职限勋贵 · 跨季北伐西征与南蛮平叛
-          </p>
-        </div>
-      </div>
-
       {/* 枢密院与禁军主官 */}
       <HallSection
         zone={shumiCollusion.colluded || (!shumishiHolder && !shumiFushiHolder) ? 'alert' : 'display'}

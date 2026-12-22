@@ -23,25 +23,21 @@ export const ZongmiaoHall: React.FC<ZongmiaoHallProps> = ({ state, onSacrifice, 
 
   return (
     <div className="space-y-5">
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">崇元庙</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            列祖本纪 · 先帝谥号 · 岁时祭祀（三年一祭，安宗社、固皇权）
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenFullAnnals}
-          className="btn-base btn-secondary btn-md"
-        >
-          <ScrollText className="w-3.5 h-3.5" />
-          历代先帝本纪全卷
-        </button>
-      </div>
-
       {/* 指标区：岁时祭祀与国用概览 */}
-      <HallSection zone="metrics" title="岁时祭祀概览">
+      <HallSection
+        zone="metrics"
+        title="岁时祭祀概览"
+        right={(
+          <button
+            type="button"
+            onClick={onOpenFullAnnals}
+            className="btn-base btn-secondary btn-sm"
+          >
+            <ScrollText className="w-3.5 h-3.5" />
+            历代先帝本纪全卷
+          </button>
+        )}
+      >
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <MetricCard label="在位年数" value={`第 ${state.year} 年`} />
           <MetricCard

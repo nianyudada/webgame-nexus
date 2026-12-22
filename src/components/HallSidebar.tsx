@@ -1,34 +1,9 @@
 import React from 'react';
-import {
-  BookOpen,
-  Castle,
-  Coins,
-  Crown,
-  Flame,
-  Heart,
-  Landmark,
-  Scale,
-  ScrollText,
-  Shield,
-  Swords,
-  type LucideIcon,
-} from 'lucide-react';
 import { HALL_META } from '../core/data/staticData';
 import { HallId } from '../core/types/game';
+import { CHINESE_HALL_ICONS, type ChineseEmblemProps } from './ChineseHallIcons';
 
-export const HALL_ICONS: Record<HallId, LucideIcon> = {
-  home: Castle,
-  xuanzheng: Landmark,
-  zichen: ScrollText,
-  shumi: Swords,
-  dasinong: Coins,
-  chengwen: Scale,
-  huangchengsi: Shield,
-  zongzheng: Crown,
-  wenhua: BookOpen,
-  yuqin: Heart,
-  zongmiao: Flame,
-};
+export const HALL_ICONS: Record<HallId, React.ComponentType<ChineseEmblemProps>> = CHINESE_HALL_ICONS;
 
 interface HallNavGroup {
   label: string;
@@ -104,14 +79,14 @@ export const HallDock: React.FC<HallDockProps> = ({
                     className={`dock-item group ${active ? 'dock-item-active' : ''}`}
                   >
                     <Icon
-                      className={`w-[21px] h-[21px] shrink-0 ${
+                      className={`w-[26px] h-[26px] shrink-0 transition-transform duration-150 group-hover:scale-105 ${
                         active
                           ? 'text-[var(--color-gold-bright)]'
                           : 'text-[var(--color-ivory-muted)] group-hover:text-[var(--color-gold-bright)]'
                       }`}
                     />
                     <span
-                      className={`font-serif text-[13px] font-semibold leading-none mt-1.5 whitespace-nowrap ${
+                      className={`font-serif text-[13px] font-semibold leading-none mt-1 whitespace-nowrap ${
                         active ? 'text-white' : 'text-[var(--color-ivory)]/90 group-hover:text-white'
                       }`}
                     >

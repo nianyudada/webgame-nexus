@@ -38,7 +38,7 @@ export const CoronationModal: React.FC<CoronationModalProps> = ({ state, onCompl
 
   return (
     <motion.div
-      className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-[#0f0e0c] text-[#e8e0cf] px-6 py-10"
+      className="fixed inset-0 z-[80] flex flex-col items-center justify-center bg-[#241D17] text-[#efe7d6] px-6 py-10"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -51,6 +51,11 @@ export const CoronationModal: React.FC<CoronationModalProps> = ({ state, onCompl
       <div
         className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.22]"
         style={{ backgroundImage: `url(${BACKGROUNDS.palace})` }}
+        aria-hidden="true"
+      />
+      {/* 玄漆描金祥云与回纹细线暗纹 */}
+      <div
+        className="pointer-events-none absolute inset-0 lacquer-cloud-overlay opacity-70"
         aria-hidden="true"
       />
       {/* 雨幕与钟声氛围：纯 CSS 竖线，轻量不遮字 */}
@@ -117,7 +122,7 @@ export const CoronationModal: React.FC<CoronationModalProps> = ({ state, onCompl
               alt="陛下御容"
               size="hero"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0f0e0c] via-transparent to-transparent opacity-50" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#241D17] via-transparent to-transparent opacity-50" />
           </div>
           <div className="mt-3 text-center">
             <div className="font-serif text-sm tracking-[0.3em] text-[#c9bda4]">陛下御容</div>

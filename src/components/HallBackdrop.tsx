@@ -2,14 +2,6 @@ import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BACKGROUNDS } from '../core/data/portraits';
 import { HallId } from '../core/types/game';
-import hallZichenBg from '../assets/images/hall_zichen_1797927802950.jpg';
-import hallDasinongBg from '../assets/images/hall_dasinong_1797927831891.jpg';
-import hallWenhuaBg from '../assets/images/hall_wenhua_1797927805089.jpg';
-import hallHuangchengsiBg from '../assets/images/hall_huangchengsi_1797927806680.jpg';
-import hallYuqinBg from '../assets/images/hall_yuqin_1797927805623.jpg';
-import hallZongmiaoBg from '../assets/images/hall_zongmiao_1797927806593.jpg';
-import hallZongzhengBg from '../assets/images/hall_zongzheng_1797929031559.jpg';
-import hallChengwenBg from '../assets/images/hall_chengwen_1797929034136.jpg';
 
 interface HallBackdropProps {
   activeHall: HallId;
@@ -51,7 +43,7 @@ const HALL_SCENES: Record<HallId, HallSceneConfig> = {
     },
   },
   zichen: {
-    image: hallZichenBg,
+    image: BACKGROUNDS.hallZichen,
     imageOpacity: 'opacity-[0.34]',
     veilStyle: {
       background:
@@ -75,7 +67,7 @@ const HALL_SCENES: Record<HallId, HallSceneConfig> = {
     },
   },
   dasinong: {
-    image: hallDasinongBg,
+    image: BACKGROUNDS.hallDasinong,
     imageOpacity: 'opacity-[0.42]',
     veilStyle: {
       background:
@@ -87,7 +79,7 @@ const HALL_SCENES: Record<HallId, HallSceneConfig> = {
     },
   },
   wenhua: {
-    image: hallWenhuaBg,
+    image: BACKGROUNDS.hallWenhua,
     imageOpacity: 'opacity-[0.42]',
     veilStyle: {
       background:
@@ -99,7 +91,7 @@ const HALL_SCENES: Record<HallId, HallSceneConfig> = {
     },
   },
   huangchengsi: {
-    image: hallHuangchengsiBg,
+    image: BACKGROUNDS.hallHuangchengsi,
     imageOpacity: 'opacity-[0.28]',
     veilStyle: {
       background:
@@ -111,7 +103,7 @@ const HALL_SCENES: Record<HallId, HallSceneConfig> = {
     },
   },
   yuqin: {
-    image: hallYuqinBg,
+    image: BACKGROUNDS.hallYuqin,
     imageOpacity: 'opacity-[0.42]',
     veilStyle: {
       background:
@@ -123,7 +115,7 @@ const HALL_SCENES: Record<HallId, HallSceneConfig> = {
     },
   },
   zongmiao: {
-    image: hallZongmiaoBg,
+    image: BACKGROUNDS.hallZongmiao,
     imageOpacity: 'opacity-[0.40]',
     veilStyle: {
       background:
@@ -135,7 +127,7 @@ const HALL_SCENES: Record<HallId, HallSceneConfig> = {
     },
   },
   chengwen: {
-    image: hallChengwenBg,
+    image: BACKGROUNDS.hallChengwen,
     imageOpacity: 'opacity-[0.42]',
     veilStyle: {
       background:
@@ -147,7 +139,7 @@ const HALL_SCENES: Record<HallId, HallSceneConfig> = {
     },
   },
   zongzheng: {
-    image: hallZongzhengBg,
+    image: BACKGROUNDS.hallZongzheng,
     imageOpacity: 'opacity-[0.42]',
     veilStyle: {
       background:

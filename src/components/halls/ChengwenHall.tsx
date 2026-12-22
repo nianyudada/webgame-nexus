@@ -139,15 +139,6 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">澄闻殿</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            西列·考问地方 · 一问一答，不设朝会；问出疑点转紫宸殿遣使核查
-          </p>
-        </div>
-      </div>
-
       {/* 功能区：本季述职与宣召问对 */}
       <HallSection
         zone="action"

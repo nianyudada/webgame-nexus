@@ -19,10 +19,10 @@ interface SubNavBadge {
 }
 
 /**
- * 殿阁二级视图左侧上下居中直角占位菜单：
- * - 仅当当前殿存在二级视图（宣政、紫宸、枢密、崇文、宗正）时渲染，彻底取代殿内横排页签
- * - 在文档流左侧实际占位，与右侧正文左右并排；通过 sticky 视口高度容器 + my-auto 在顶栏与底栏之间上下居中
- * - 直角无圆角，选中项以深红实底 + 纯白图标与文字醒目高亮
+ * 殿阁二级视图左侧立轴挂卷菜单：
+ * - 仅当当前殿存在二级视图（宣政、紫宸、枢密、崇文、宗正）时渲染
+ * - 采用淡雅绢宣浅色底与上下紫檀鎏金轴柄（天杆 / 地轴），切殿时微幅上下展卷
+ * - 在文档流左侧实际占位，通过 sticky 视口高度容器 + my-auto 在顶栏与底栏之间上下居中
  * - 实时同步各二级视图的待办 / 在议 / 计数提示
  */
 export const HallSubNav: React.FC<HallSubNavProps> = ({
@@ -79,48 +79,68 @@ export const HallSubNav: React.FC<HallSubNavProps> = ({
   return (
     <aside
       aria-label="殿内二级导航"
-      className="sticky top-[60px] z-10 shrink-0 -mt-4 h-[calc(100vh-160px)] py-2 flex flex-col pointer-events-none"
+      className="sticky top-[74px] z-10 shrink-0 -mt-4 h-[calc(100vh-174px)] py-2 flex flex-col pointer-events-none"
     >
-      <nav className="subnav-shell pointer-events-auto my-auto max-h-full flex flex-col gap-1 overflow-y-auto">
-        {views.map((view) => {
-          const Icon = view.icon;
-          const active = activeView === view.id;
-          const badge = badges[view.id];
-          return (
-            <button
-              key={view.id}
-              type="button"
-              aria-current={active ? 'page' : undefined}
-              onClick={() => onSelectView(activeHall, view.id)}
-              className={`subnav-item group ${active ? 'subnav-item-active' : ''}`}
-            >
-              <Icon
-                className={`w-4 h-4 shrink-0 ${
-                  active
-                    ? 'text-[var(--color-gold-bright)]'
-                    : 'text-[var(--color-gold)]/70 group-hover:text-[var(--color-gold-bright)]'
-                }`}
-              />
-              <span className={`flex-1 truncate font-serif ${active ? 'text-white' : ''}`}>
-                {view.label}
-              </span>
-              {badge && (
-                <span
-                  className={`font-mono tabular-nums text-[11px] leading-none shrink-0 ${
+      <div
+        key={activeHall}
+        className="subnav-scroll-wrap pointer-events-auto my-auto max-h-full"
+      >
+        {/* 上卷轴·天杆与鎏金轴头 */}
+        <div aria-hidden="true" className="subnav-scroll-rod subnav-scroll-rod-top">
+          <span className="subnav-scroll-cap subnav-scroll-cap-left" />
+          <span className="subnav-scroll-rod-bar" />
+          <span className="subnav-scroll-cap subnav-scroll-cap-right" />
+        </div>
+
+        {/* 展开绢宣画心 */}
+        <nav className="subnav-shell flex flex-col gap-1 overflow-y-auto">
+          {views.map((view) => {
+            const Icon = view.icon;
+            const active = activeView === view.id;
+            const badge = badges[view.id];
+            return (
+              <button
+                key={view.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => onSelectView(activeHall, view.id)}
+                className={`subnav-item group ${active ? 'subnav-item-active' : ''}`}
+              >
+                <Icon
+                  className={`w-4 h-4 shrink-0 ${
                     active
-                      ? 'text-[var(--color-gold-bright)] font-semibold'
-                      : badge.urgent
-                      ? 'px-1.5 py-0.5 bg-[var(--color-cinnabar)] text-[#FFF9F0] border border-[rgba(226,194,126,0.4)] font-semibold'
-                      : 'text-[var(--color-ivory-muted)]'
+                      ? 'text-[var(--color-gold-bright)]'
+                      : 'text-[#8C6634] group-hover:text-[var(--color-cinnabar)]'
                   }`}
-                >
-                  {badge.text}
+                />
+                <span className={`flex-1 truncate font-serif ${active ? 'text-[#FFFBF2]' : ''}`}>
+                  {view.label}
                 </span>
-              )}
-            </button>
-          );
-        })}
-      </nav>
+                {badge && (
+                  <span
+                    className={`font-mono tabular-nums text-[11px] leading-none shrink-0 ${
+                      active
+                        ? 'text-[var(--color-gold-bright)] font-semibold'
+                        : badge.urgent
+                        ? 'px-1.5 py-0.5 bg-[var(--color-cinnabar)] text-[#FFF9F0] border border-[rgba(226,194,126,0.45)] font-semibold'
+                        : 'text-[#7A6B56]'
+                    }`}
+                  >
+                    {badge.text}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* 下卷轴·地轴与鎏金轴头 */}
+        <div aria-hidden="true" className="subnav-scroll-rod subnav-scroll-rod-bottom">
+          <span className="subnav-scroll-cap subnav-scroll-cap-left" />
+          <span className="subnav-scroll-rod-bar" />
+          <span className="subnav-scroll-cap subnav-scroll-cap-right" />
+        </div>
+      </div>
     </aside>
   );
 };

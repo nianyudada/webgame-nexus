@@ -31,7 +31,7 @@ export function GrandCourtAssembly({
   const nationalDebate = court.nationalDebate;
 
   return (
-    <div className="border-2 border-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] paper-texture">
+    <div className="border-2 border-[var(--color-cinnabar)] content-paper-brocade">
       <div className="flex items-center justify-between gap-3 px-5 py-4 border-b-2 border-[var(--color-cinnabar)]">
         <div>
           <div className="font-serif text-xl font-bold text-[var(--color-ink)]">大朝会 · 去岁岁政</div>

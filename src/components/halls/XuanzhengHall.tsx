@@ -174,16 +174,6 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 宣政殿抬头（二级视图由左侧居中悬浮菜单承载） */}
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">宣政殿</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            正衙临朝 · 军国大事面议：谥号 · 立后 · 战争 · 灾异，朝臣在侧以备咨询
-          </p>
-        </div>
-      </div>
-
       {subView === 'memorials' && (
         <MemorialDesk
           state={state}

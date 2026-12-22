@@ -286,15 +286,6 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">宗正寺</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            皇家玉牒谱系 · 皇子十六成年立储封王 · 皇女十四及笄赐婚联姻 · 宗室俸禄核定
-          </p>
-        </div>
-      </div>
-
       <HallSection
         zone="display"
         title="本寺主官"

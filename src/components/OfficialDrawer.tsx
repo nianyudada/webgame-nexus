@@ -821,10 +821,9 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     // v2.7 第18批：破格档候选须以 specialPromotion 放行；祖制红线仍禁授。
                     const needsSpecial = curTier === 'special';
                     return (
-                      <>
+                      <React.Fragment key={cand.id}>
                       {header}
                       <div
-                        key={cand.id}
                         className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0">
@@ -890,7 +889,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                           {heirForbidden || consortForbidden ? '祖制禁任' : alreadyAppointedThisTurn ? '本季已授' : needsSpecial ? '破格拔擢' : actingNeeded ? '权署' : '授任'}
                         </button>
                       </div>
-                      </>
+                      </React.Fragment>
                     );
                     });
                   })()}

@@ -425,10 +425,10 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
     : [];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-[calc(100dvh-224px)] lg:min-h-[520px] lg:items-stretch">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-[calc(100dvh-176px)] lg:min-h-[520px] lg:items-stretch">
       {/* 左侧：紫檀奏折匣独立滚动队列 */}
-      <div className="lg:col-span-5 bg-[#EFE6D4]/85 border border-[rgba(138,108,62,0.34)] shadow-[0_6px_20px_rgba(27,22,19,0.08)] flex flex-col lg:h-full lg:min-h-0">
-        <div className="shrink-0 px-4 py-2.5 bg-gradient-to-b from-[#2A221C] to-[#1E1814] border-b border-[rgba(200,162,90,0.42)] flex items-center justify-between gap-2">
+      <div className="lg:col-span-5 content-paper-brocade border border-[rgba(154,122,68,0.34)] shadow-[0_6px_20px_rgba(27,22,19,0.08)] flex flex-col lg:h-full lg:min-h-0">
+        <div className="shrink-0 px-4 py-2.5 lacquer-header-band border-b border-[rgba(200,162,90,0.42)] flex items-center justify-between gap-2">
           <span className="font-serif text-sm font-bold tracking-wider text-[var(--color-gold-bright)]">待批奏折匣</span>
           <span className="text-xs font-mono tabular-nums text-[var(--color-ivory-muted)] flex items-center gap-2.5">
             {urgentCount > 0 && (
@@ -486,7 +486,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
       </div>
 
       {/* 右侧：奏章御览与朱批独立滚动御案卷轴 */}
-      <div className="lg:col-span-7 bg-[var(--color-paper-bright)] border border-[rgba(138,108,62,0.38)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_8px_26px_rgba(27,22,19,0.09),inset_0_1px_0_rgba(255,255,255,0.85)] flex flex-col lg:h-full lg:min-h-0">
+      <div className="lg:col-span-7 content-paper-brocade border border-[rgba(154,122,68,0.38)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_8px_26px_rgba(27,22,19,0.09),inset_0_1px_0_rgba(255,255,255,0.92)] flex flex-col lg:h-full lg:min-h-0">
         {selectedMemorial ? (
           <div
             ref={readingScrollRef}

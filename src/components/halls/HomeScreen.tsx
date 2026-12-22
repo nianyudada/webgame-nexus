@@ -49,20 +49,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ state, onGoHall, tourTar
 
   return (
     <div className="space-y-4">
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold tracking-wide text-[var(--color-ink)]">大内宫城</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            {HALL_META.home.summary}
-          </p>
-        </div>
-        <div className="text-xs text-[var(--color-ochre)] font-serif tracking-wider">
-          {state.emperor.dynastyName} · {state.emperor.eraName} · 宫阙巍巍，八方在望
-        </div>
-      </div>
-
       {/* 宫城俯瞰大图 + 玄漆描金悬匾热点：点击殿宇匾额即前往（窄屏改用下方分组列表） */}
-      <div className="hidden md:block relative w-full overflow-hidden border-2 border-[rgba(154,118,62,0.58)] bg-[#1B1613] shadow-[0_18px_46px_rgba(20,15,10,0.28)]">
+      <div className="hidden md:block relative w-full overflow-hidden border-2 border-[rgba(168,132,74,0.62)] bg-[#2F251E] lacquer-cloud-panel shadow-[0_18px_46px_rgba(24,18,12,0.26)]">
         <img
           src={BACKGROUNDS.palaceMap}
           alt="宫城俯瞰全景，点击殿宇前往"
@@ -91,7 +79,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ state, onGoHall, tourTar
                 className={`relative px-2.5 py-1 border font-serif text-xs font-bold tracking-wider whitespace-nowrap shadow-[0_6px_18px_rgba(12,9,6,0.48)] transition-all duration-200 ${
                   targeted
                     ? 'bg-[var(--color-cinnabar)] border-[var(--color-gold-bright)] text-[#FFF9F0] scale-115 ring-4 ring-[rgba(226,194,126,0.45)] animate-pulse'
-                    : 'bg-[rgba(25,20,17,0.9)] border-[rgba(200,162,90,0.68)] text-[var(--color-ivory)] group-hover:-translate-y-0.5 group-hover:bg-[var(--color-cinnabar-dark)] group-hover:border-[var(--color-gold-bright)] group-hover:text-white group-hover:shadow-[0_10px_24px_rgba(123,29,30,0.45)]'
+                    : 'bg-[rgba(49,39,31,0.92)] border-[rgba(208,172,102,0.72)] text-[var(--color-ivory)] group-hover:-translate-y-0.5 group-hover:bg-[var(--color-cinnabar-dark)] group-hover:border-[var(--color-gold-bright)] group-hover:text-white group-hover:shadow-[0_10px_24px_rgba(123,29,30,0.45)]'
                 }`}
               >
                 {HALL_META[id].name}

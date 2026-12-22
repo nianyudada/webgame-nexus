@@ -43,7 +43,7 @@ export function DebatePanel({ state, debate, onQuestion, onResolve, onReturnToGr
   ];
 
   return (
-    <div className="border-2 border-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] paper-texture">
+    <div className="border-2 border-[var(--color-cinnabar)] content-paper-brocade">
       <div className="flex items-start justify-between gap-3 px-5 py-4 border-b-2 border-[var(--color-cinnabar)]">
         <div>
           <div className="flex items-center gap-2">

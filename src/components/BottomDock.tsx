@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowRight,
   ChevronDown,
   ChevronUp,
   Coins,
-  Map,
   Users,
   Wheat,
 } from 'lucide-react';
@@ -16,6 +14,8 @@ import { getRebellionTier, REBELLION_TIER_LABEL } from '../core/engine/rebellion
 import { imperialAuthorityLabel } from '../core/engine/powerSystem';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { HallDock } from './HallSidebar';
+import { MapEmblem } from './ChineseHallIcons';
+import { ImperialSealButton } from './ImperialSealButton';
 import { playSound } from '../core/utils/sound';
 
 /** 无交互停留 2 秒后向下隐藏 */
@@ -42,10 +42,11 @@ interface BottomDockProps {
 }
 
 /**
- * 底部居中一体化直角悬浮 Dock（统一高度 --dock-height，零圆角）：
- * - 最左：独立「舆图」全局浮层入口（开启态深红实底白字）
+ * 底部居中贴底一体化手卷御案 Dock（统一高度 --dock-height，零圆角）：
+ * - 最左：立体紫檀鎏金立式卷轴轴柄（右端不设轴，呈手卷向右展开之势）
+ * - 左起：独立「舆图」全局浮层入口（开启态深红实底白字）
  * - 中段：宫城十殿一级导航（HallDock）
- * - 右段合并：国库/仓廪/民情政况概览（点击向上展开朝政详情） + 「结束本季」主推进按钮
+ * - 右段合并：国库/仓廪/民情政况概览（点击向上展开朝政详情） + 3D 皇帝玉玺「结束本季」主推进钮
  * - 显示策略：停留 2 秒后自动向下收起，或页面向下滚动时立刻隐藏；视口底缘保留 28px 高度触发区与居中触发檐，移入或点击即浮出
  */
 export const BottomDock: React.FC<BottomDockProps> = ({
@@ -336,13 +337,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
       <motion.div
         initial={false}
-        animate={dockHidden ? { y: 112, scale: 0.985, opacity: 0 } : { y: 0, scale: 1, opacity: 1 }}
+        animate={dockHidden ? { y: 112, scale: 0.99, opacity: 0 } : { y: 0, scale: 1, opacity: 1 }}
         transition={
           dockHidden
             ? { duration: 0.36, ease: [0.4, 0, 0.2, 1] }
             : { duration: 0.42, ease: [0.16, 1, 0.3, 1] }
         }
-        className="fixed bottom-4 inset-x-0 z-30 px-2 sm:px-4 pointer-events-none flex justify-center"
+        className="fixed bottom-0 inset-x-0 z-30 px-2 sm:px-4 pointer-events-none flex justify-center items-end"
         aria-label="底部舆图、殿阁导航、政况与推进栏"
         aria-hidden={dockHidden}
       >
@@ -379,7 +380,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           }}
           className={`dock-shell max-w-full ${dockHidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
         >
-          {/* 最左：独立「舆图」全局浮层入口 */}
+          {/* 最左端：手卷立式紫檀鎏金卷轴轴柄（右端不设轴） */}
+          <div aria-hidden="true" className="dock-scroll-roller">
+            <span className="dock-scroll-cap dock-scroll-cap-top" />
+            <span className="dock-scroll-shaft" />
+            <span className="dock-scroll-cap dock-scroll-cap-bottom" />
+          </div>
+
+          {/* 独立「舆图」全局浮层入口 */}
           <button
             type="button"
             onClick={onOpenMap}
@@ -387,15 +395,15 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             title="九州舆图 · 疆域版籍与边防战守（全局浮层）"
             className={`dock-item group ${mapOpen ? 'dock-item-active' : ''}`}
           >
-            <Map
-              className={`w-[21px] h-[21px] shrink-0 ${
+            <MapEmblem
+              className={`w-[26px] h-[26px] shrink-0 transition-transform duration-150 group-hover:scale-105 ${
                 mapOpen
                   ? 'text-[var(--color-gold-bright)]'
                   : 'text-[var(--color-gold)] group-hover:text-[var(--color-gold-bright)]'
               }`}
             />
             <span
-              className={`font-serif text-[13px] font-semibold leading-none mt-1.5 whitespace-nowrap ${
+              className={`font-serif text-[13px] font-semibold leading-none mt-1 whitespace-nowrap ${
                 mapOpen ? 'text-white' : 'text-[var(--color-ivory)]'
               }`}
             >
@@ -603,16 +611,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           </button>
         </div>
 
-        {/* 右段合并②：「结束本季」朱漆御印主推进按钮 */}
-        <button
-          type="button"
-          onClick={onAdvanceSeason}
-          disabled={advanceDisabled}
-          className="h-full px-4 sm:px-5 bg-gradient-to-b from-[#B53233] via-[#9E2526] to-[#7A1B1C] hover:from-[#C43A3B] hover:to-[#8B1F20] text-[#FFF9F0] border-l border-[rgba(226,194,126,0.45)] shadow-[inset_0_1px_0_rgba(255,232,196,0.28)] flex items-center justify-center gap-1.5 text-sm sm:text-[15px] font-serif font-semibold tracking-wider whitespace-nowrap shrink-0 transition-all disabled:opacity-45 disabled:cursor-not-allowed"
-        >
-          <span>结束本季</span>
-          <ArrowRight className="w-[17px] h-[17px] shrink-0 text-[var(--color-gold-bright)]" />
-        </button>
+        {/* 右段合并②：「结束本季」3D 皇帝玉玺主推进钮 */}
+        <ImperialSealButton disabled={advanceDisabled} onClick={onAdvanceSeason} />
         </div>
       </motion.div>
     </>

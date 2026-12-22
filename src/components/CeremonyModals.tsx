@@ -100,7 +100,7 @@ export function GrandCourtReminderModal({ year, onProceed }: GrandCourtReminderM
   return (
     <div className="modal-backdrop z-[90] p-3 md:p-6">
       <div className="modal-shell max-w-lg paper-texture">
-        <div className="px-5 py-3.5 border-b border-[rgba(200,162,90,0.45)] bg-gradient-to-b from-[#2A221C] to-[#1E1814]">
+        <div className="px-5 py-3.5 border-b border-[rgba(200,162,90,0.45)] lacquer-header-band">
           <div className="font-serif text-base font-bold tracking-wider text-[var(--color-gold-bright)]">入内内侍省都知 · 奏请临朝</div>
           <div className="text-[11px] text-[var(--color-ivory-muted)] mt-0.5">第 {year} 年 · 新春</div>
         </div>
@@ -181,7 +181,7 @@ export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onName
         role="dialog"
         aria-modal="true"
       >
-        <div className="shrink-0 px-5 py-3.5 border-b border-[rgba(200,162,90,0.45)] bg-gradient-to-b from-[#2A221C] to-[#1E1814] flex items-start justify-between gap-3">
+        <div className="shrink-0 px-5 py-3.5 border-b border-[rgba(200,162,90,0.45)] lacquer-header-band flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <CalendarClock className="w-5 h-5 text-[var(--color-gold-bright)] mt-0.5 shrink-0" />
             <div>

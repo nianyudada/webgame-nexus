@@ -658,18 +658,20 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
         const stanceLine = deputyAgree
           ? `${deputyTitle}${deputy.name}谨议：二臣皆堪任，臣无间言。`
           : `${deputyTitle}${deputy.name}谨议：${rng.pick(['二臣军功多冒，边镇宿将未必心服。', '出身偏私，恐令军中派系相倾。', '多历内任，未谙边情，恐难制将。'])}`;
-        if (!deputyAgree && outsidePick) {
-          // 另荐取自名单外，评语只用一句短评，不复述另一候选的整段评价。
-          nominees[0].deputyStance = 'disagree';
-          nominees[0].deputyName = deputy.name;
-          nominees[0].deputyReason = stanceLine;
-          nominees[0].deputyCounterCandidateId = outsidePick.id;
-          nominees[0].deputyCounterName = outsidePick.name;
-          nominees[0].deputyCounterReason = `臣谨另荐待缺候补${outsidePick.name}（${FACTION_META[outsidePick.faction].name}）：${outsidePick.military >= 70 ? '久历行伍，堪任军务' : '军籍文书精熟，资序详铨簿'}，伏乞并择。`;
-        } else {
-          nominees[0].deputyStance = 'agree';
-          nominees[0].deputyName = deputy.name;
-          nominees[0].deputyReason = stanceLine;
+        if (nominees[0]) {
+          if (!deputyAgree && outsidePick) {
+            // 另荐取自名单外，评语只用一句短评，不复述另一候选的整段评价。
+            nominees[0].deputyStance = 'disagree';
+            nominees[0].deputyName = deputy.name;
+            nominees[0].deputyReason = stanceLine;
+            nominees[0].deputyCounterCandidateId = outsidePick.id;
+            nominees[0].deputyCounterName = outsidePick.name;
+            nominees[0].deputyCounterReason = `臣谨另荐待缺候补${outsidePick.name}（${FACTION_META[outsidePick.faction].name}）：${outsidePick.military >= 70 ? '久历行伍，堪任军务' : '军籍文书精熟，资序详铨簿'}，伏乞并择。`;
+          } else {
+            nominees[0].deputyStance = 'agree';
+            nominees[0].deputyName = deputy.name;
+            nominees[0].deputyReason = stanceLine;
+          }
         }
       }
     } else {

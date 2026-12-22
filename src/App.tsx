@@ -872,6 +872,10 @@ export default function App() {
     state.tutorial?.stage !== 'tour' && Boolean(HALL_VIEWS[state.activeHall]?.length);
   const currentSubView =
     activeHallSubViews[state.activeHall] ?? HALL_VIEWS[state.activeHall]?.[0]?.id ?? '';
+  const currentSubViewLabel =
+    hasSubNav
+      ? HALL_VIEWS[state.activeHall]?.find((v) => v.id === currentSubView)?.label
+      : undefined;
 
   return (
     <div data-hall={state.activeHall} className="relative min-h-screen paper-texture flex flex-col">
@@ -879,6 +883,7 @@ export default function App() {
       <TopBar
         state={state}
         activeHall={state.activeHall}
+        activeSubViewLabel={currentSubViewLabel}
         pendingCount={pendingCount}
         onInspectEmperor={() => pushDossier('emperor', 'emperor')}
         onOpenTodos={() => {
@@ -897,7 +902,7 @@ export default function App() {
       />
 
       {/* Main Hall Viewport：宽屏下保证主内容与无侧栏殿阁同宽（max-w-7xl），左侧二级菜单置于最大内容宽度之外；窄屏自动左右并排收缩 */}
-      <main className={`relative z-10 flex-1 min-w-0 px-4 lg:px-8 pb-14 ${state.activeHall === 'home' ? 'pt-2' : 'pt-5'}`}>
+      <main className={`relative z-10 flex-1 min-w-0 px-4 lg:px-8 pb-14 ${state.activeHall === 'home' ? 'pt-4' : 'pt-6'}`}>
         <div
           className={
             hasSubNav

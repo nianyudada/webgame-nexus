@@ -203,15 +203,6 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="hall-header">
-        <div>
-          <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">紫宸殿</h2>
-          <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
-            内廷独断 · 无外臣无起居注：常折密奏 · 密折核查 · 单独召见 · 先帝遗诏
-          </p>
-        </div>
-      </div>
-
       {subTab === 'memorials' && (
         <div className="space-y-3">
           <div className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
