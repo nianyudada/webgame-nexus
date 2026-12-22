@@ -40,7 +40,7 @@ function financeItem(state: GameState): ChecklistItem {
   if (deficit || arrears > 0) {
     tone = '危';
     current = `府库${deficit ? `告罄，亏空${formatSilver(treasuryDeficitAmount(state))}` : '支绌'}${arrears > 0 ? `，宗室欠禄${formatSilver(arrears)}` : ''}。`;
-    forecast = '欠饷一季士卒生怨，三季则哗变。宜往司农寺核账、枢密院核饷。';
+    forecast = '俸饷稍欠则士卒生怨，积欠愈久终至哗变。宜往司农寺核账、枢密院核饷。';
   } else if (state.treasury < 20000) {
     tone = '留意';
     current = '府库支大于收，仓储渐薄。';

@@ -1,5 +1,6 @@
 import {
   GREAT_WALL_PASS_ZONE_TEMPLATE,
+  getShortFortificationLabel,
 } from '../core/data/staticData';
 import {
   hasTerritory,
@@ -2794,7 +2795,7 @@ export function renderStrategicMapCanvas(
         r1Label = '兵';
         r1Val = formatCompactTroops(metrics.garrisonShare);
         r2Label = '防';
-        r2Val = `${metrics.fortification}`;
+        r2Val = getShortFortificationLabel(metrics.fortification);
         row2Alert = metrics.fortification < 55 || metrics.underSiege;
       }
 

@@ -859,9 +859,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                             </div>
                           ) : heirForbidden || consortForbidden ? (
                             <div className="text-xs text-[var(--color-cinnabar)] mt-1">
-                              祖制红线：{heirForbidden
-                                ? '在册皇太子不得任此类实兵权职，破格亦不可授'
-                                : '后族不得掌此职，破格亦不可授'}
+                              祖制所格：不得授此职。
                             </div>
                           ) : isFrontierViolation ? (
                             <div className="text-xs text-[var(--color-cinnabar)] mt-1">
@@ -876,8 +874,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                         <button
                           type="button"
                           disabled={alreadyAppointedThisTurn || heirForbidden || consortForbidden}
-                          title={heirForbidden ? '祖制：储君不得任实兵权职'
-                            : consortForbidden ? '祖制：后族不得掌此职'
+                          title={heirForbidden || consortForbidden ? '祖制所格，不得授此职。'
                             : alreadyAppointedThisTurn ? '此官职本季已下敕命，须待来季方可再换人'
                             : needsSpecial ? '特旨破格任命，将有朝议反弹' : undefined}
                           onClick={() => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Shield, Swords } from 'lucide-react';
-import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeStat } from '../../core/data/staticData';
+import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeStat, getShortFortificationLabel } from '../../core/data/staticData';
 import { ActiveCampaign, DaoId, FrontierFactionId, FrontierZone, GameState, GreatWallSegmentId } from '../../core/types/game';
 import { assessGuardRally, assessRecoverPrefecture, occupiedPrefectures } from '../../core/engine/occupationSystem';
 import { greatWallStatusLabel } from '../../core/engine/greatWallSystem';
@@ -282,7 +282,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
           />
         </div>
         <div className="pt-2.5 border-t border-[rgba(31,28,24,0.1)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-          <span className="text-[var(--color-ink-soft)]" title="皇权仅示档位，不公开内部数值">
+          <span className="text-[var(--color-ink-soft)]" title="朝廷威柄以档位示人">
             朝廷威柄：{imperialAuthorityLabel(state)}
           </span>
           <span className={
@@ -300,7 +300,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
           </span>
           {shumiCollusion.colluded && shumiCollusion.faction && (
             <span className="text-[var(--color-ochre)] font-medium">
-              同派坐大：同知{shumiCollusion.supervisorName}与枢密院武臣{shumiCollusion.colluderName}同出{FACTION_META[shumiCollusion.faction].name}，监督失效——每次军议皇权-3、该派势焰+3
+              同派坐大：同知{shumiCollusion.supervisorName}与枢密院武臣{shumiCollusion.colluderName}同出{FACTION_META[shumiCollusion.faction].name}，军议监督失效，朝廷威柄与派系声势将受影响
             </span>
           )}
         </div>
@@ -477,10 +477,10 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
             <HallSection
               zone="display"
               title={`${selectedDao.name} · ${selectedDao.armyType}防务`}
-              subtitle={`${selectedDao.regionLabel} · ${selectedDao.isFrontier ? '边境道（粮饷朝廷与本道各半）' : selectedDao.armyType === '禁军' ? '京畿禁军（朝廷全额拨付）' : '内地镇军（本道七成、朝廷三成）'}`}
+              subtitle={`${selectedDao.regionLabel} · ${selectedDao.isFrontier ? '边境道（粮饷朝廷与本道分携）' : selectedDao.armyType === '禁军' ? '京畿禁军（朝廷供给）' : '内地镇军（以本道供给为主）'}`}
               right={
                 <span className="text-xs font-mono tabular-nums text-[var(--color-ink-soft)]">
-                  兵额 {selectedDao.troops.toLocaleString()} · 城防 {selectedDao.fortification}
+                  兵额 {selectedDao.troops.toLocaleString()} · 城防 {getShortFortificationLabel(selectedDao.fortification)}
                 </span>
               }
             >
@@ -707,7 +707,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
                               </option>
                             ))}
                             <option value="__guard__">
-                              殿前司禁军（{guardTroops.toLocaleString()}人 · 朝廷全额拨付）[跨道增补给]
+                              殿前司禁军（{guardTroops.toLocaleString()}人 · 朝廷供给）[跨道增补给]
                             </option>
                           </select>
                         </label>
@@ -771,7 +771,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
                       </button>
                       <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
                         {isGuardSource
-                          ? '禁军为皇帝直属，殿前司都指挥使统兵奉诏出征，粮饷由国库全额拨付，不关枢密院签判，亦无枢密封驳。常规据点仍须与我接壤；京兆未失时，禁军可远袭任一失地。'
+                          ? '禁军为皇帝直属，殿前司都指挥使统兵奉诏出征，粮饷由国库支给，不关枢密院签判，亦无枢密封驳。常规据点仍须与我接壤；京兆未失时，禁军可远袭任一失地。'
                           : '依祖制，皇帝不径调兵，须下旨枢密院。枢密使将陈情、问策于在京武将，拟定发兵规模与粮饷，由陛下拍板。枢密使问策主战则奉诏签发，不会封驳；唯其明言持重时，方可能封驳。若封驳后收回成命，本季不得再议同一目标；改议他处或待来季方可。中旨强推有独立的威望、战绩与违制代价。'}
                       </div>
                     </div>

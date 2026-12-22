@@ -360,6 +360,8 @@ export interface Official {
   /** 历任官职履历（含本任），三省长官6季资历门槛据此判定 */
   careerHistory?: CareerRecord[];
   lastAppraisal?: AppraisalGrade;
+  /** 终身标记：曾在三载考课中得下下，供辅臣录入录劣迹判定；旧档缺省 false。 */
+  everLowestAppraisal?: boolean;
   /** v2.3.3：记名待擢——考课优等但无空阙留任者标记，日后有阙时铨选优先。旧档缺省 undefined。实授后清除。 */
   appraisalPending?: AppraisalGrade;
   /** 2026-12-03：澄闻殿问对据实评语，年度考课时纳入分档 */

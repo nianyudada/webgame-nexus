@@ -1965,11 +1965,11 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
         if (tier === 'great' && frontier) {
           frontier.pressure = Math.max(0, frontier.pressure - 10);
           state.factions.xungui.favor = clamp(state.factions.xungui.favor - 6, 0, 100);
-          return { tier, note: '【上佳】密探查实边镇勋贵冒功之情，朝廷按问数人：边患压力−10、勋贵好感−6，边患稍缓而勋贵敛迹。', chronicle: '遣监军密核边镇勋贵，冒功者见黜，边政一清。', notable: true };
+          return { tier, note: '【上佳】密探查实边镇勋贵冒功之情，朝廷按问数人，边患稍缓而勋贵敛迹。', chronicle: '遣监军密核边镇勋贵，冒功者见黜，边政一清。', notable: true };
         }
         if (tier === 'bad') {
           state.factions.xungui.favor = clamp(state.factions.xungui.favor - 8, 0, 100);
-          return { tier, note: '【受挫】密探走漏风声，边镇勋贵汹汹质疑朝廷：勋贵好感−8，反生龃龉。' };
+          return { tier, note: '【受挫】密探走漏风声，边镇勋贵汹汹质疑朝廷，反生龃龉。' };
         }
         return { tier, note: '【平妥】暗核未有实据，边镇勋贵略生戒心而止。' };
       }

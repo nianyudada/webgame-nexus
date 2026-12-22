@@ -333,7 +333,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
               <>
                 在册健在宗室 {livingRoyals.length} 位；远支宗室 {branchCount} 位（宗室力量）。
                 {stipendEffect.note && ` ${stipendEffect.note}。`}
-                {isTreasuryDeficit(state) && ' 国库亏空中，本季暂缓四成禄米、记为欠禄。'}
+                {isTreasuryDeficit(state) && ' 国库亏空中，本季暂缓部分禄米、记为欠禄。'}
               </>
             }
           />

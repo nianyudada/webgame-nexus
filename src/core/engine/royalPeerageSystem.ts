@@ -280,14 +280,14 @@ export function guardCommanderRestrictions(
     if (!royal) {
       return candidate.faction === 'eunuch'
         ? null
-        : '祖制：皇城禁军唯皇室血亲可掌，外臣不得任殿前司都指挥使。';
+        : '祖制所格，不得授此职。';
     }
     if (!canBloodRelativeCommandGuards(state, royalMemberOfOfficial(state, candidate))) {
-      return '祖制：在册储君、圈禁或已故宗室不得掌皇城禁军。';
+      return '祖制所格，不得授此职。';
     }
     return null;
   }
-  if (royal) return '祖制：皇室血亲入仕仅可掌皇城禁军，不得改授他职。';
+  if (royal) return '祖制所格，不得授此职。';
   return null;
 }
 

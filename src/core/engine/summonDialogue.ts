@@ -158,7 +158,7 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
       ? '臣为同知枢密院事，专司纠核枢密院兵籍粮饷，不敢使兵权偏于一隅。'
       : oid === 'shumi_qianshu'
         ? '臣为佥书枢密院事，佐军议、核兵籍军械、汇边情军报；调兵统兵分离，臣不敢越枢密使之权。'
-        : '若陛下有意进兵，请备足三季之储，臣当督率将士。';
+        : '若陛下有意进兵，请备足仓储，臣当督率将士。';
     return `臣${name}谨对：臣掌军政。三军在籍不薄——边军善战而难制，禁军归殿前司统辖、可奉诏出征，镇军最众却易空饷。` +
       `目下${fname}之势最急，边报称「${sharpWord}」，边军粮饷臣已催户部按期拨发。` + roleLine;
   }
@@ -221,8 +221,8 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
     const line = level >= 4 ? '近闻其部蠢蠢欲动，臣已严饬烽火、增哨探。' : level >= 3 ? '对方时有小股袭扰，臣严阵以待。' : '目前边地安堵，互市亦通。';
     const troopWord = (dao?.troops ?? 0) < 18000 ? '本道兵额尚薄' : '本道兵额足支守望';
     return `臣${name}谨对：臣所镇${dao?.name ?? '边镇'}，${line}` +
-      ` ${troopWord}，边军粮饷朝廷与本道对半，军事甲仗臣按季查验。` +
-      ` 若陛下有意进兵，臣请先备足三季之粮，勿使仓促启衅。`;
+      ` ${troopWord}，边军粮饷由朝廷与本道分携，军事甲仗臣按季查验。` +
+      ` 若陛下有意进兵，臣请先备足仓储，勿使仓促启衅。`;
   }
   // —— 其他武官 ——
   if (kind === 'military') {
@@ -281,7 +281,7 @@ function answerAdvice(off: Official, daoId: DaoId | undefined, state: GameState,
     const hot = Object.entries(state.frontiers).sort((a, b) => b[1].threatLevel - a[1].threatLevel)[0];
     const vacant = Object.values(state.localOffices).filter((s) => !s.holderId).length;
     if (treasury < 80000) issue = '府库见绌，宜核隐田、清耗蠹、缓不急之役';
-    else if (hot && hot[1].threatLevel >= 4) issue = '边患孔急，宜预筹三季之储、慎择将帅';
+    else if (hot && hot[1].threatLevel >= 4) issue = '边患孔急，宜预筹仓储、慎择将帅';
     else if (vacant > 8) issue = `各处员阙近${vacant}，宜及时铨补、勿使庶政久悬`;
     else issue = '中外粗安，宜修明法度、劝课农桑，以固邦本';
   }

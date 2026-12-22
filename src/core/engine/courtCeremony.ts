@@ -15,7 +15,7 @@ import { getRitualPolicy, scholarMoodLabel } from './cultureSystem';
 import { populationTrendLine } from './frontierPopulationSystem';
 import { royalPowerScore } from './royalPeerageSystem';
 import { SeededRng } from './rng';
-import { CENTRAL_OFFICES, FACTION_META, getQualitativeRoyalPower } from '../data/staticData';
+import { CENTRAL_OFFICES, FACTION_META, getQualitativeFortification, getQualitativeRoyalPower } from '../data/staticData';
 import { pickDebateEvent, pickDebateEvents, buildEventDebate, DEBATE_EVENTS, getDebateEvent, resolveSeat } from './debateEvents';
 import { buildNationalDebate } from './nationalPolicy';
 import { P2_FLAGS } from './p2Modifiers';
@@ -23,6 +23,15 @@ import { displayOfficialLabel } from './officeLabel';
 import { EXTERNAL_COURT_EXCLUDED_EUNUCH_IDS } from './directAppointmentOffices';
 import { countMeritReserve } from './militaryReserveFallback';
 import type { DebateEventDef } from './debateEvents';
+
+/** 城防分布只给定性大势，不报道数 */
+function strongFortificationLine(state: GameState): string {
+  const strong = Object.values(state.daos).filter((d) => getQualitativeFortification(d.fortification) === '坚厚').length;
+  if (strong >= 5) return '诸道城防多已坚厚';
+  if (strong >= 2) return '数道城防尚称坚厚';
+  if (strong > 0) return '间有城防坚厚之处';
+  return '诸道城防未称坚厚';
+}
 
 /** 确保年度账存在，并写入本季收入/支出（由 advanceSeason 结算后调用） */
 export interface LedgerExpenseParts {
@@ -520,7 +529,7 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   // 兵部只报兵力、军饷与武备，战事归枢密使，避免两份奏报口径重叠
   reports.push(report('bingbu',
     `去岁三军在籍${totalTroops.toLocaleString()}人：边军${frontierTroops.toLocaleString()}、镇军${garrisonTroops.toLocaleString()}、` +
-    `京畿禁军${capitalDaoTroops.toLocaleString()}、殿前司禁军${guardTroops.toLocaleString()}。城防坚厚者${Object.values(state.daos).filter((d) => d.fortification >= 78).length}道，` +
+    `京畿禁军${capitalDaoTroops.toLocaleString()}、殿前司禁军${guardTroops.toLocaleString()}。${strongFortificationLine(state)}，` +
     `军饷${formatSilver((led.expense.find((x) => x.label === '军饷粮饷') ?? led.expense.find((x) => x.label === '军饷与行政'))?.amount ?? 0)}按籍支给。` +
     (bingbu?.faction === 'xungui' ? '臣请益兵备、实边伍。' : '兵贵精不贵多，臣请以训练为先。')
   ));
@@ -622,7 +631,7 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const fortDone = doneDeeds('fortify_border');
   reports.push(report('gongbu',
     `${yearWord}水利屯田告成${waterDone.length}处（${deedSummary(waterDone)}），城防马场修缮告成${fortDone.length}处（${deedSummary(fortDone)}）；` +
-    `今各道城防坚厚者${Object.values(state.daos).filter((d) => d.fortification >= 78).length}道，余道缮治未竟。工费皆由司农寺核发。`
+    `今${strongFortificationLine(state)}，余道缮治未竟。工费皆由司农寺核发。`
   ));
   const sinong = offName('dasinong_qing');
   const surveyDone = doneDeeds('land_survey');

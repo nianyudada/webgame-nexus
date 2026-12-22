@@ -285,7 +285,7 @@ import {
   reportDisasterIntel, buildDisasterUrgentMemorial, buildConcealmentRumor, recordDisasterOccurrence, updateDisasterYearEntry,
   settleDisasterInquiries, dispatchDisasterInquiry, resolveDisasterInquiryMemorial, relieveDisaster, reliefCostFor,
 } from './disasterSystem';
-import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi } from './ministerShiyi';
+import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi, hasHighGradeService, hasCleanRecord, highestOfficeLabel } from './ministerShiyi';
 import { isSanshiEligible, eligibleSanshiTitle, vacantSanshiTitle, vacantSanshiTitles, buildSanshiMemorial, promoteToSanshi, restoreSanshi, sanshiRestoreOptions, returnElderToSanshi, settleSanshiSalaries, isNationalCrisis, SANSHI_QUARTERLY_SALARY } from './sanshiSystem';
 import {
   HONORARY_RANK_BY_NAME, HONORARY_RANKS, eligibleHonoraryRank, buildHonoraryPromotionMemorial,
@@ -1042,7 +1042,7 @@ export function appointToOffice(
   }
   // 祖制红线：在册皇太子不得任实兵权职，破格亦不得绕开（含中旨/卷宗亲授）
   if (isForbiddenHeirAppointment(state, officeId, candidate)) {
-    state.toastMessage = `祖制：在册皇太子不得任${meta.label}，实兵权职须避储君。`;
+    state.toastMessage = '祖制所格，不得授此职。';
     return state;
   }
   // 2026-12-07：禁军祖制——殿前司只由皇室血亲掌（宿卫太监暂署例外），血亲不得改授他职。
@@ -1370,7 +1370,7 @@ export function appointCountyOfficialAction(
     return state;
   }
   if (isForbiddenHeirAppointment(state, officeId, candidate)) {
-    state.toastMessage = `祖制：在册皇太子不得任${meta.label}。`;
+    state.toastMessage = '祖制所格，不得授此职。';
     return state;
   }
   const filled = seat === 'marshal' ? Boolean(county.marshalId) : Boolean(county.magistrateId);
@@ -1539,9 +1539,37 @@ export type PunishmentType =
 /** v2.7：处置性质。依法量刑降低政治连带，越法特旨与其他路径保留旧代价。 */
 export type PunishmentLegitimacy = 'lawful' | 'edict' | 'other';
 
+/** 谥折专用派生 RNG：只用于新增候选补位，不消耗主 RNG。 */
+function shiyiDerivedRng(state: GameState, officialId: string, salt: string): SeededRng {
+  let h = 2166136261;
+  const key = `${officialId}:${state.turn}:${salt}`;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return new SeededRng((state.rngSeed + h) >>> 0);
+}
+
+/** 生成生平档案并入待议谥折：主帅、随军武官、善终重臣、查实刑死共用。 */
+function appendShiyiMemorial(
+  state: GameState,
+  off: Official,
+  label: string,
+  cause: string,
+  rng: SeededRng,
+): void {
+  const dossier = buildMinisterDossier(state, { ...off, officeLabel: label }, cause, rng);
+  if (!state.ministerDossiers) state.ministerDossiers = {};
+  state.ministerDossiers[off.id] = dossier;
+  const libu = Object.values(state.officials).find((o) => o.officeId === 'libu_shangshu' && o.status === 'active')?.name ?? '礼部尚书';
+  const hanlin = Object.values(state.officials).find((o) => o.officeId === 'hanlin_xueshi' && o.status === 'active')?.name ?? '翰林学士';
+  const menxia = state.officials[state.centralOffices.shizhong?.holderId ?? '']?.name ?? '侍中';
+  state.memorials.push(buildMinisterShiyiMemorial(state, dossier, libu, hanlin, menxia));
+}
+
 /**
  * 赐死/株连伏诛后生成恶谥折：《佞臣录》触发链。
- * 死因含"赐死/诛"会使 resolveShiyiTier 判为恶谥，三候选皆恶字，钦定后入佞臣录。
+ * 仅弹劾查实（verified）者入录；特旨赐死、隐案未发与连坐亲属不生成谥折。
  */
 function appendExecutionShiyi(
   state: GameState,
@@ -1549,15 +1577,11 @@ function appendExecutionShiyi(
   oldLabel: string,
   deathCause: string,
   rng: SeededRng,
+  verified: boolean,
 ): void {
   if (off.faction === 'eunuch') return; // 宦官不入臣谥
-  const dossier = buildMinisterDossier(state, { ...off, officeLabel: oldLabel }, deathCause, rng);
-  if (!state.ministerDossiers) state.ministerDossiers = {};
-  state.ministerDossiers[off.id] = dossier;
-  const libu = Object.values(state.officials).find((o) => o.officeId === 'libu_shangshu' && o.status === 'active')?.name ?? '礼部尚书';
-  const hanlin = Object.values(state.officials).find((o) => o.officeId === 'hanlin_xueshi' && o.status === 'active')?.name ?? '翰林学士';
-  const menxia = state.officials[state.centralOffices.shizhong?.holderId ?? '']?.name ?? '侍中';
-  state.memorials.push(buildMinisterShiyiMemorial(state, dossier, libu, hanlin, menxia));
+  if (!verified) return; // 罪未被弹劾查实，史笔不立佞臣之传
+  appendShiyiMemorial(state, off, oldLabel, deathCause, rng);
 }
 
 // v2.2：贬官择阙已抽到 demotionPlacement.ts，弹劾贬官与考课下下共用同一口径，勿在此重写。
@@ -1774,7 +1798,7 @@ export function punishOfficial(
       if (wasSanshi && state.sanshi?.length) {
         state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
       }
-      appendExecutionShiyi(state, off, oldLabel, deathLabel, rng);
+      appendExecutionShiyi(state, off, oldLabel, deathLabel, rng, legitimacy === 'lawful');
       fac.favor = clamp(fac.favor - favorLoss, 0, 100);
       fac.eventModifier -= shock;
       if (!lawful) {
@@ -1822,7 +1846,7 @@ export function punishOfficial(
         state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
       }
       // 恶谥折入《佞臣录》
-      appendExecutionShiyi(state, off, oldLabel, deathLabel, rng);
+      appendExecutionShiyi(state, off, oldLabel, deathLabel, rng, legitimacy === 'lawful');
 
       // ==== 按亲等连坐在朝亲属：子赐死 / 兄弟流放 / 父削爵致仕 ====
       // 只连坐 status=active 的非宦官亲属；与同党连坐去重；每档设人数上限，防一次屠戮过众。
@@ -1849,14 +1873,12 @@ export function punishOfficial(
       };
       const markKin = (k: Official, relation: string, fate: string, deathCause?: string) => {
         handled.add(k.id);
-        const kinOldLabel = k.officeLabel;
         stripKinOffice(k);
         k.status = deathCause ? 'dead' : fate.includes('流放') ? 'exiled' : 'retired';
         if (k.status === 'exiled') k.neverReuse = true; // v2.7：流放永不复用
         k.officeLabel = fate;
-        if (deathCause) {
-          appendExecutionShiyi(state, k, kinOldLabel, deathCause, rng); // 亲属伏诛亦入恶谥折
-        } else {
+        // v2.9 续补十一：族诛连坐者本人无弹劾查实之罪，不入《佞臣录》，只留旧案卷。
+        if (!deathCause) {
           k.honoraryTitle = undefined; // 削爵：夺虚衔
         }
         if (!k.conductLog) k.conductLog = [];
@@ -8612,9 +8634,9 @@ export function advanceSeason(prevState: GameState): GameState {
         d.armyMorale = clamp(d.armyMorale - 12, 5, 100);
       });
       state.rebellionPressure = clamp(state.rebellionPressure + 10, 0, 100);
-      addChronicle(state, '军务', `三军积欠粮饷已届三季，军心哗然，所在骚扰，士气大损。`, true);
-      addRumor(state, '市井清议', '三军连欠三月粮饷，军中怨气沸腾，几至哗变。', 'qingliu');
-      state.toastMessage = '⚠ 三季欠饷，军心哗变：诸道士气重挫、叛乱压力骤升。';
+      addChronicle(state, '军务', `三军积欠粮饷已久，军心哗然，所在骚扰，士气大损。`, true);
+      addRumor(state, '市井清议', '三军粮饷久欠，军中怨气沸腾，几至哗变。', 'qingliu');
+      state.toastMessage = '⚠ 军饷积欠已久，军心哗变：诸道士气重挫、叛乱压力骤升。';
     }
   } else if (state.legacy.deficitSeasons > 0) {
     // 补足库储即视为清欠，重新计数
@@ -8982,18 +9004,11 @@ export function advanceSeason(prevState: GameState): GameState {
           rb.deathCause = '病逝';
         }
       }
-      // 2026-11-21：三省长官/枢密使/三师卒后，生成生平档案与谥议奏章（三选一）
-      const TOP_OFFICE_LABELS = ['尚书令', '中书令', '侍中', '枢密使', '太尉', '司徒', '司空'];
-      const wasTopMinister =
-        off.faction !== 'eunuch' && TOP_OFFICE_LABELS.some((label) => oldLabel.includes(label));
-      if (wasTopMinister) {
-        const dossier = buildMinisterDossier(state, { ...off, officeLabel: oldLabel }, '病逝', rng);
-        if (!state.ministerDossiers) state.ministerDossiers = {};
-        state.ministerDossiers[off.id] = dossier;
-        const libu = Object.values(state.officials).find((o) => o.officeId === 'libu_shangshu' && o.status === 'active')?.name ?? '礼部尚书';
-        const hanlin = Object.values(state.officials).find((o) => o.officeId === 'hanlin_xueshi' && o.status === 'active')?.name ?? '翰林学士';
-        const menxia = state.officials[state.centralOffices.shizhong?.holderId ?? '']?.name ?? '侍中';
-        state.memorials.push(buildMinisterShiyiMemorial(state, dossier, libu, hanlin, menxia));
+      // v2.9 续补十一：曾任正三品以上且终身无过者，在职或致仕后病逝皆议谥入《辅臣录》。
+      const eligibleForShiyi =
+        off.faction !== 'eunuch' && hasHighGradeService(state, off) && hasCleanRecord(state, off);
+      if (eligibleForShiyi) {
+        appendShiyiMemorial(state, off, highestOfficeLabel(state, off), '病逝', rng);
       }
       // 荫子补入候补池
       if (off.hasHeir && off.faction !== 'eunuch' && rng.chance(0.65)) {
@@ -9631,14 +9646,8 @@ export function advanceSeason(prevState: GameState): GameState {
       if (!state.seasonNotices) state.seasonNotices = [];
       state.seasonNotices.push(`【主帅阵亡】${cmd.name}于${cmp.zoneName}力战殉国（${fallenCause}），其职已空出，请赴枢密院/吏部速补主将。`);
       state.toastMessage = `急报：主帅${cmd.name}于${cmp.zoneName}阵亡（${fallenCause}）！`;
-      // 2026-11-21：战死武将不限级别皆入恤谥（通谥"忠"字头）
-      const battleDossier = buildMinisterDossier(state, { ...cmd, officeLabel: fallenOfficeLabel }, '阵亡殉国', rng);
-      if (!state.ministerDossiers) state.ministerDossiers = {};
-      state.ministerDossiers[cmd.id] = battleDossier;
-      const libuB = Object.values(state.officials).find((o) => o.officeId === 'libu_shangshu' && o.status === 'active')?.name ?? '礼部尚书';
-      const hanlinB = Object.values(state.officials).find((o) => o.officeId === 'hanlin_xueshi' && o.status === 'active')?.name ?? '翰林学士';
-      const menxiaB = state.officials[state.centralOffices.shizhong?.holderId ?? '']?.name ?? '侍中';
-      state.memorials.push(buildMinisterShiyiMemorial(state, battleDossier, libuB, hanlinB, menxiaB));
+      // v2.9 续补十一：为国捐躯不限品级、不问贪腐忠诚，主帅与随军武官同入恤谥。
+      appendShiyiMemorial(state, cmd, fallenOfficeLabel, '阵亡殉国', rng);
     } else {
       cmp.logs.push(
         `${state.emperor.eraName}${formatYear(state.year)}${state.season}：第${cmp.elapsedSeasons}/${cmp.totalSeasons}季战报——${delta >= 4 ? '前军节节推进' : delta >= -4 ? '双方相持拉锯' : '敌军反扑我军受挫'}（补给线 ${cmp.supplyHealth}%）。`
@@ -9658,6 +9667,8 @@ export function advanceSeason(prevState: GameState): GameState {
       cmp.logs.push(`${state.emperor.eraName}${formatYear(state.year)}${state.season}：随军武官${sub.name}（原${fallenLabel}）力战阵亡。`);
       if (!state.seasonNotices) state.seasonNotices = [];
       state.seasonNotices.push(`【武官阵亡】随军${fallenLabel}${sub.name}于${cmp.zoneName}殉国，其职已空出。`);
+      // v2.9 续补十一：随军武官虽级别低，同为国捐躯，恤谥折走派生 RNG，主 RNG 零消耗。
+      appendShiyiMemorial(state, sub, fallenLabel, '阵亡殉国', shiyiDerivedRng(state, sub.id, 'sub_shiyi'));
     }
 
     // 补给崩溃提前溃退（禁军出征须扣禁军兵籍，不可误扣京畿道）

@@ -325,7 +325,7 @@ export function tuituiChoices(nomination: CourtNomination): CourtDebate['choices
   const choices: CourtDebate['choices'] = nomination.candidates.map((n, i) => ({
     id: `nom:pick:${n.candidateId}`,
     label: `${i === 0 ? '众望所归' : '参议名单'} · ${n.candidateName}${n.currentOfficeLabel ? `（${n.currentOfficeLabel}）` : ''}`,
-    hint: `得荐 ${n.score} · ${n.voters.slice(0, 2).map((v) => `${v.name}之荐`).join('、')}${n.voters.length > 2 ? '等' : ''}`,
+    hint: `${i === 0 ? '众议推重' : '得荐有人'} · ${n.voters.slice(0, 2).map((v) => `${v.name}之荐`).join('、')}${n.voters.length > 2 ? '等' : ''}`,
     style: i === 0 ? 'primary' : 'secondary',
   }));
   nomination.otherCandidates.forEach((n) => {

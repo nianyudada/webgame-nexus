@@ -481,7 +481,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
                   <div className="space-y-1">
                     <div className="text-xs text-[var(--color-ink-muted)]">朝廷威柄</div>
-                    <div className="font-serif text-base font-semibold text-[var(--color-ink)]" title="皇权仅示档位，不公开内部数值">
+                    <div className="font-serif text-base font-semibold text-[var(--color-ink)]" title="朝廷威柄以档位示人">
                       {imperialAuthorityLabel(state)}
                     </div>
                     <div className="text-xs text-[var(--color-ink-muted)]">仅示档位</div>

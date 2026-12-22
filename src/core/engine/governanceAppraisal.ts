@@ -21,6 +21,7 @@ import {
   getQualitativeMorale,
   getQualitativeSecurity,
   getQualitativeArmyMorale,
+  getQualitativeFortification,
   getQualitativeFrontierPressure,
 } from '../data/staticData';
 import { isNewTerritoryInGrace } from './newTerritorySystem';
@@ -398,6 +399,8 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
   const reserved = new Set<string>();
   for (const { off, military, score, grade } of rated) {
     off.lastAppraisal = grade;
+    // v2.9 续补十一：下下为终身劣迹，勿被后续考等覆盖，供辅臣录判定。
+    if (grade === '下下') off.everLowestAppraisal = true;
     // v2.1 方案B：本届考等为中/中下/下下时，旧「记名待擢」立即失效。
     // 这样 appraisalRank 的 max(lastAppraisal, appraisalPending) 不再让上届优等压本届考等。
     if (grade !== '上上' && grade !== '上中') off.appraisalPending = undefined;
@@ -471,7 +474,7 @@ function entryEvidenceText(e: AppraisalEntry): string {
   if (e.line === 'military') {
     const m = e.militaryEvidence;
     return m
-      ? `（${m.daoName}城防${m.fortification}、军心${getQualitativeArmyMorale(m.armyMorale)}、治安${getQualitativeSecurity(m.security)}、边患${getQualitativeFrontierPressure(m.frontierPressure)}）`
+      ? `（${m.daoName}城防${getQualitativeFortification(m.fortification)}、军心${getQualitativeArmyMorale(m.armyMorale)}、治安${getQualitativeSecurity(m.security)}、边患${getQualitativeFrontierPressure(m.frontierPressure)}）`
       : centralDutyEvidenceText(e.dutyEvidence ?? null) ?? '（京营无辖区，核兵略操守）';
   }
   return e.evidence

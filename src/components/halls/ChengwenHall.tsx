@@ -164,7 +164,7 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
             <Landmark className="w-6 h-6 mx-auto text-[var(--color-ink-muted)] mb-2" />
             <div className="font-serif text-base font-semibold text-[var(--color-ink)]">本季尚无述职官员</div>
             <p className="text-xs text-[var(--color-ink-muted)] mt-1">
-              换季后，道/府/县三级长官将循例回京述职。
+              换季后，道、府州军、县寨堡三级长官将循例回京述职。
             </p>
           </div>
         ) : (

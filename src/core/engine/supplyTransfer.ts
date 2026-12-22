@@ -150,7 +150,7 @@ function freightFor(mode: TransportMode, sent: number): number {
 
 function needLabel(daoId: DaoId, received: number, lossRate: number, freight: number, available: boolean): string {
   const suffix = available ? '' : '（来源不足，此议难行）';
-  return `实到 ${formatGrain(received)}，途耗 ${Math.round(lossRate * 100)}%，脚价 ${formatSilver(freight)}${suffix}`;
+  return `实到 ${formatGrain(received)}，沿途不无耗损，脚价 ${formatSilver(freight)}${suffix}`;
 }
 
 /**
@@ -281,7 +281,7 @@ export function executeTransport(state: GameState, quote: TransportQuote, target
 
   return {
     ok: true,
-    note: `自${fromName}发粮 ${formatGrain(quote.sent)}，途耗 ${Math.round(quote.lossRate * 100)}%，${target.name}实收 ${formatGrain(quote.received)}；脚价 ${formatSilver(quote.freight)}${grainForFreight > 0 ? `以常平仓粮 ${formatGrain(grainForFreight)} 折兑` : '由国库支给'}。`,
+    note: `自${fromName}发粮 ${formatGrain(quote.sent)}，沿途不无耗损，${target.name}实收 ${formatGrain(quote.received)}；脚价 ${formatSilver(quote.freight)}${grainForFreight > 0 ? `以常平仓粮 ${formatGrain(grainForFreight)} 折兑` : '由国库支给'}。`,
   };
 }
 
@@ -289,5 +289,6 @@ export function executeTransport(state: GameState, quote: TransportQuote, target
 export function describeTransportRules(daoId: DaoId): string {
   const d = distanceFromCapital(daoId);
   const rate = centralLossRate(daoId);
-  return `本道距京兆府约 ${d} 里，朝廷调拨粮草途耗约 ${Math.round(rate * 100)}%；邻道协济则视两道远近，另计脚价。`;
+  const lossWord = rate >= 0.18 ? '耗损较剧' : rate >= 0.15 ? '耗损不轻' : rate >= 0.12 ? '略有耗损' : '所耗有限';
+  return `本道距京兆府约 ${d} 里，朝廷调拨粮草${lossWord}；邻道协济则视两道远近，另计脚价。`;
 }

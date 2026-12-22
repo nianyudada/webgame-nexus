@@ -12,6 +12,7 @@ import {
 } from '../types/game';
 import { SeededRng } from './rng';
 import { formatEraYear } from '../utils/chrono';
+import { gradeOfOffice } from './promotionRules';
 
 /** 文臣第二字，由高到低（依《明会典》，参宋制"正忠恭成端恪襄顺"） */
 const WEN_TIERS: { char: string; meaning: string; minScore: number }[] = [
@@ -76,6 +77,40 @@ const E_TIERS: { char: string; meaning: string }[] = [
   { char: '丑', meaning: '怙威肆行、恶德昭彰' },
 ];
 
+/**
+ * 是否曾任正三品及以上：按履历中已任最高品级（数字最小）判定，含从二品半级。
+ * 旧档无履历时按当前职兜底，保证开局预设老臣与老档仍可入录。
+ */
+export function hasHighGradeService(state: GameState, off: Official): boolean {
+  const history = off.careerHistory ?? [];
+  if (!history.length) return off.officeId ? gradeOfOffice(off.officeId, state) <= 3 : false;
+  return history.some((r) => gradeOfOffice(r.officeId, state) <= 3);
+}
+
+/** 取履历中最高品级官职的玩家可见标签，致仕后病逝不把「致仕荣休」写进谥册。 */
+export function highestOfficeLabel(state: GameState, off: Official): string {
+  const history = off.careerHistory ?? [];
+  if (!history.length) return off.officeLabel;
+  const best = history.reduce((a, b) => (
+    gradeOfOffice(b.officeId, state) < gradeOfOffice(a.officeId, state) ? b : a
+  ));
+  return best.officeLabel || off.officeLabel;
+}
+
+/** 是否被弹劾查实：外朝旧案与佞臣录共用同一真相源，隐案未发不算。 */
+export function wasVerifiedConviction(state: GameState, off: Official): boolean {
+  return (state.impeachments ?? []).some(
+    (c) => c.targetOfficialId === off.id && c.result === 'substantiated',
+  );
+}
+
+/** 终身无劣迹：未考下下、未贬官削职、无弹劾查实之罪；隐案未发者按无劣迹论。 */
+export function hasCleanRecord(state: GameState, off: Official): boolean {
+  if (off.everLowestAppraisal || off.lastAppraisal === '下下') return false;
+  if (off.demotedFromGrade !== undefined || off.wasCommoner) return false;
+  return !wasVerifiedConviction(state, off);
+}
+
 /** 根据生平档案定档，返回该档的谥字（首字 + 第二字） */
 function chooseShiyi(d: MinisterDossier, tier: MinisterShiyiTier): { char: string; meaning: string } {
   const score = d.governanceScore;
@@ -96,12 +131,11 @@ function chooseShiyi(d: MinisterDossier, tier: MinisterShiyiTier): { char: strin
 
 /** 判定该官员应入哪一谥类 */
 export function resolveShiyiTier(d: MinisterDossier): MinisterShiyiTier {
-  // 恶谥：贪腐严重 + 忠诚低，或被削职/赐死（由 corruption 与 diedInBattle 之外的 deathCause 暗示）
-  if (d.corruption >= 70 && d.loyalty < 45) return '恶谥';
-  if (d.deathCause.includes('赐死') || d.deathCause.includes('诛') || d.deathCause.includes('削职')) return '恶谥';
-  // 通谥：战死（不限级别）或文武兼备
+  // 为国捐躯者一律从优恤谥，不看贪腐、忠诚，也不限品级。
   if (d.diedInBattle) return '通谥';
-  // 武臣 / 文臣
+  // 恶谥只留给已弹劾查实、因罪伏法者；未按验的特旨刑死不生成谥折。
+  if (d.deathCause.includes('赐死') || d.deathCause.includes('诛')) return '恶谥';
+  // 其余善终者按文武分途。
   return d.isMartial ? '武臣' : '文臣';
 }
 
@@ -120,8 +154,9 @@ export function buildMinisterDossier(
   if (off.admin >= 75) notableDeeds.push('治才精明，考课屡列上等');
   if (off.military >= 75) notableDeeds.push('熟谙兵略，边备修明');
   if (off.prestige >= 75) notableDeeds.push('声望卓著，朝野推重');
-  if (off.loyalty >= 80) notableDeeds.push('忠忱事主，始终不渝');
-  if (off.corruption >= 65) notableDeeds.push('颇涉贪墨，屡遭物议');
+  // 为国捐躯者行状只记战功与才守，不以贪腐/忠诚属性添褒贬。
+  if (off.loyalty >= 80 && !diedInBattle) notableDeeds.push('忠忱事主，始终不渝');
+  if (off.corruption >= 65 && !diedInBattle) notableDeeds.push('颇涉贪墨，屡遭物议');
   if (diedInBattle) notableDeeds.push('临阵力战，死于封疆');
   }
   const governanceScore = Math.round(

@@ -11,7 +11,7 @@ import {
   Swords,
   X,
 } from 'lucide-react';
-import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeMorale, getQualitativeSecurity, getQualitativeArmyMorale, getShortMoraleLabel } from '../core/data/staticData';
+import { FACTION_META, GREAT_WALL_PASS_ZONE_TEMPLATE, getQualitativeMorale, getQualitativeSecurity, getQualitativeArmyMorale, getShortFortificationLabel, getShortMoraleLabel } from '../core/data/staticData';
 import { displayStationedTroops } from '../core/data/prefectureTroops';
 import {
   MapPt,
@@ -1794,7 +1794,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         statRow1Label: pf.isMilitaryZone ? '戍' : '赋',
         statRow1Val: pf.isMilitaryZone ? `${garrisonShare.toLocaleString()}人` : `${taxTotal}`,
         statRow2Label: pf.isMilitaryZone ? '城' : '民',
-        statRow2Val: pf.isMilitaryZone ? `${dao.fortification}` : getShortMoraleLabel(avgMorale),
+        statRow2Val: pf.isMilitaryZone ? getShortFortificationLabel(dao.fortification) : getShortMoraleLabel(avgMorale),
         alertLow: pf.isMilitaryZone ? dao.fortification < 55 || underSiege : avgMorale < 50,
         occupiedBy: pf.occupiedBy ?? null,
         isSeat: (dao.seatPfId ?? dao.originalSeatPfId) === pf.id,
@@ -3250,13 +3250,13 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">城防耐久</div>
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">城防</div>
                             <div
                               className={`font-semibold mt-0.5 ${
                                 inspectedMetrics.fortification < 55 ? 'text-[var(--color-cinnabar)]' : 'text-[#2B5B4E]'
                               }`}
                             >
-                              {inspectedMetrics.fortification}
+                              {getShortFortificationLabel(inspectedMetrics.fortification)}
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
@@ -3293,7 +3293,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
                             <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">
-                              {inspectedMetrics.isMilitaryZone ? '城防耐久' : '在册人丁'}
+                              {inspectedMetrics.isMilitaryZone ? '城防' : '在册人丁'}
                             </div>
                             <div
                               className={`font-semibold mt-0.5 ${
@@ -3303,7 +3303,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                               }`}
                             >
                               {inspectedMetrics.isMilitaryZone
-                                ? inspectedMetrics.fortification
+                                ? getShortFortificationLabel(inspectedMetrics.fortification)
                                 : `${inspectedMetrics.registeredPopTotal.toLocaleString()} 口`}
                             </div>
                           </div>
@@ -3468,7 +3468,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">城防耐久</div>
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">城防</div>
                             <div
                               className={`font-semibold mt-0.5 ${
                                 selectedDaoObj.fortification < 55
@@ -3476,7 +3476,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                                   : 'text-[#2B5B4E]'
                               }`}
                             >
-                              {selectedDaoObj.fortification}
+                              {getShortFortificationLabel(selectedDaoObj.fortification)}
                             </div>
                           </div>
                           <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
@@ -3516,7 +3516,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                               {viewMode === 'census'
                                 ? `${metrics.wealthLabel} · 丁${(metrics.registeredPopTotal / 10000).toFixed(1)}万 · 赋${metrics.taxTotal}`
                                 : viewMode === 'war'
-                                ? `兵${metrics.garrisonShare.toLocaleString()} · 防${metrics.fortification}`
+                                ? `兵${metrics.garrisonShare.toLocaleString()} · 防${getShortFortificationLabel(metrics.fortification)}`
                                 : `${metrics.statRow1Label} ${metrics.statRow1Val} · ${metrics.statRow2Label} ${metrics.statRow2Val}`}
                             </span>
                           </button>
@@ -3826,7 +3826,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                   分驻边军 <strong className="text-[var(--color-ink)]">{inspectedMetrics.garrisonShare.toLocaleString()}</strong>
                 </span>
                 <span>
-                  城防 <strong className={inspectedMetrics.fortification < 55 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}>{inspectedMetrics.fortification}</strong>
+                  城防 <strong className={inspectedMetrics.fortification < 55 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}>{getShortFortificationLabel(inspectedMetrics.fortification)}</strong>
                 </span>
                 <span>
                   士气 <strong className="text-[var(--color-ink)]">{getQualitativeArmyMorale(inspectedMetrics.armyMorale)}</strong>

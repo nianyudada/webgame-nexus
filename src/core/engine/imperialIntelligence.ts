@@ -1069,11 +1069,11 @@ export function processIntelligenceSeason(prev: GameState, rng: SeededRng): Game
   purser.additionalTaxBase = additionalTaxTotal;
   const summerTax = state.season === '夏' ? Math.max(0, state.lastSeasonRevenue) : 0;
   const income: { source: string; amount: number }[] = [
-    { source: '夏税拨付（5%）', amount: Math.round(summerTax * 0.05) },
+    { source: '夏税拨付', amount: Math.round(summerTax * 0.05) },
     { source: '皇庄皇店', amount: rng.int(180, 420) * ECONOMY_SCALE },
-    { source: '罚赎籍没（20%）', amount: Math.round(confDelta * 0.2) + rng.int(0, 160) * ECONOMY_SCALE },
+    { source: '罚赎籍没', amount: Math.round(confDelta * 0.2) + rng.int(0, 160) * ECONOMY_SCALE },
     { source: '地方土贡', amount: rng.int(120, 300) * ECONOMY_SCALE },
-    { source: '捐纳抽成（30%）', amount: Math.round(taxDelta * 0.3) + rng.int(0, 120) * ECONOMY_SCALE },
+    { source: '捐纳抽成', amount: Math.round(taxDelta * 0.3) + rng.int(0, 120) * ECONOMY_SCALE },
   ];
   const totalIncome = income.reduce((s, i) => s + i.amount, 0);
   purser.balance += totalIncome;

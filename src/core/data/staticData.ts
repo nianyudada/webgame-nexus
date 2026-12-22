@@ -1226,7 +1226,7 @@ export function getQualitativeMorale(value: number): string {
  * 隐性状态定性档位（2026-12-09）：民心/治安/军心/民怨这类现实中无从精确统计的
  * "人心向背"，玩家侧一律只给倾向、不露数值。与 getQualitativeMorale 同风格，
  * 供县况台账、战略地图、考课奏报、纪事文案共用，避免各处另造口径。
- * 注意：积欠(两)、流民(人)、银两、城防、兵额等可统计硬数字不在此列，仍照实显示。
+ * 注意：积欠(两)、流民(人)、银两、兵额等可统计硬数字仍照实显示；城防虽可统计，但玩家侧统一按守御态势定性展示，不露确切数值。
  */
 export function getQualitativeSecurity(value: number): string {
   if (value >= 80) return '清靖无盗';
@@ -1252,6 +1252,20 @@ export function getQualitativeArmyMorale(value: number): string {
   if (value >= 46) return '军心思动';
   if (value >= 30) return '军心浮动';
   return '怨咨渐起';
+}
+
+/** 城防定性档位（玩家侧统一只给守御态势，不露确切数值） */
+export function getQualitativeFortification(value: number): string {
+  if (value >= 78) return '坚厚';
+  if (value >= 65) return '完固';
+  if (value >= 55) return '粗完';
+  if (value >= 40) return '薄弱';
+  return '残破';
+}
+
+/** 城防短档（2 字，供战略地图与台账小注共用） */
+export function getShortFortificationLabel(value: number): string {
+  return getQualitativeFortification(value);
 }
 
 /** 民怨/怨恨定性（0-100 越高越怨，只给倾向；用于归流怨等） */

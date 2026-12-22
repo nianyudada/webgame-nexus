@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Shield } from 'lucide-react';
-import { FACTION_META, getQualitativeArmyMorale } from '../../../core/data/staticData';
+import { FACTION_META, getQualitativeArmyMorale, getShortFortificationLabel } from '../../../core/data/staticData';
 import { GUARD_INITIAL_TROOPS, guardMoraleLabel } from '../../../core/engine/imperialGuardSystem';
 import { barrackMoodLabel } from '../../../core/engine/barrackMood';
 import { getRebellionHotspot, getRebellionTier, hasPendingRebellionCrisis, REBELLION_TIER_LABEL } from '../../../core/engine/rebellionResponse';
@@ -199,7 +199,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                     <div className="text-[11px] text-[var(--color-ink-muted)]">{d.armyType}</div>
                   </td>
                   <td className="py-2 pr-3 font-mono tabular-nums text-[var(--color-ink-soft)]">
-                    {d.troops.toLocaleString()} 人 / 城防 {d.fortification}
+                    {d.troops.toLocaleString()} 人 / 城防 {getShortFortificationLabel(d.fortification)}
                   </td>
                   <td className="py-2 pr-3 text-[var(--color-ink-soft)]">
                     {getQualitativeArmyMorale(d.armyMorale)} / {(d.tuntianRatio ?? 0) > 0 ? `屯田 ${Math.round((d.tuntianRatio ?? 0) * 100)}%` : '无屯田'}
@@ -310,7 +310,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
             label={<><Shield className="w-3.5 h-3.5" />殿前司直属禁军</>}
             value={`${guardTroops.toLocaleString()} 人`}
             meta={`军心 ${guardMoraleLabel(guardMorale)} · 营伍 ${barrackMoodLabel(state.imperialGuard?.barrackMood)}`}
-            note="皇帝亲军，国库全额拨付，出征不受枢密封驳。"
+            note="皇帝亲军，国库支给，出征不受枢密封驳。"
           />
           <MetricCard
             label={<><AlertTriangle className="w-3.5 h-3.5 text-[var(--color-ochre)]" />民情戡抚态势</>}
@@ -557,7 +557,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {Object.values(state.daos).map((d) => {
-            const share = d.isFrontier ? '朝廷/本道各半' : d.armyType === '禁军' ? '国库全额' : '本道七成·朝廷三成';
+            const share = d.isFrontier ? '朝廷与本道分携' : d.armyType === '禁军' ? '国库支给' : '以本道供给为主';
             const tuntianRatio = d.tuntianRatio ?? 0;
             const tuntian = tuntianRatio > 0 ? `屯田 ${Math.round(tuntianRatio * 100)}%` : '无屯田';
             const deployments = state.tuntianDeployments ?? [];

@@ -28,9 +28,10 @@ export function eligibleSanshiTitle(state: GameState, off: Official): SanshiTitl
   return pool.find((t) => !held.has(t)) ?? null;
 }
 
-/** 三公每衔只授一人；已起复出册者、已有未决荣养奏章者皆视为不空 */
+/** 三公每衔只授一人；起复者以本衔代摄政事、衔仍不空，已有未决荣养奏章者亦视为不空 */
 function occupiedSanshiTitles(state: GameState): Set<SanshiTitle> {
-  const held = new Set<SanshiTitle>((state.sanshi ?? []).filter((r) => !r.restoredTurn).map((r) => r.title));
+  // 起复记录（带 restoredTurn）依旧占衔：代摄期间本衔不授他人，事毕归老仍居原衔，杜绝同衔双人。
+  const held = new Set<SanshiTitle>((state.sanshi ?? []).map((r) => r.title));
   (state.memorials ?? []).forEach((m) => {
     if (m.kind === 'sanshi_promotion' && !m.resolved && m.sanshiTitle) held.add(m.sanshiTitle);
   });
@@ -94,8 +95,8 @@ export function buildSanshiMemorial(state: GameState, off: Official, title: Sans
 export function promoteToSanshi(state: GameState, officialId: string, title: SanshiTitle, withReward: boolean): boolean {
   const off = state.officials[officialId];
   if (!off) return false;
-  // 同一官衔只能一人担任；已在册者不得重复荣养
-  if ((state.sanshi ?? []).some((r) => !r.restoredTurn && (r.title === title || r.officialId === officialId))) return false;
+  // 同一官衔只能一人担任；起复代摄者本衔未空，归老仍归原衔，故一并不许再授；已在册者不得重复荣养
+  if ((state.sanshi ?? []).some((r) => r.title === title || r.officialId === officialId)) return false;
   const record: SanshiRecord = {
     officialId,
     name: off.name,

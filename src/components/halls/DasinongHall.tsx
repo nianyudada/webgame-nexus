@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Coins, Wheat } from 'lucide-react';
-import { getQualitativeResentment } from '../../core/data/staticData';
+import { getQualitativeResentment, getShortFortificationLabel } from '../../core/data/staticData';
 import { newTerritoryGraceLabel } from '../../core/engine/newTerritorySystem';
 import { FinanceActionType, RecruitOptions } from '../../core/engine/simulation';
 import { DaoId, GameState, SinongOutlineId } from '../../core/types/game';
@@ -279,12 +279,12 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                   )}
                   {(state.stipendArrears ?? 0) > 0 && (
                     <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
-                      宗室欠禄 {formatSilver(state.stipendArrears!)}（亏空时缓发四成，有结余先补发）
+                      宗室欠禄 {formatSilver(state.stipendArrears!)}（亏空时缓发部分，有结余先补发）
                     </div>
                   )}
                   {(state.officialSalaryArrears ?? 0) > 0 && (
                     <div className="font-mono tabular-nums text-[var(--color-cinnabar)]">
-                      官俸积欠 {formatSilver(state.officialSalaryArrears!)}（亏空时缓发三成，有结余先补发）
+                      官俸积欠 {formatSilver(state.officialSalaryArrears!)}（亏空时缓发部分，有结余先补发）
                     </div>
                   )}
                   {(state.lastSeasonOfficialSalarySilver ?? 0) > 0 && (
@@ -294,7 +294,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                   )}
                   {(state.lastSeasonReserveStipend ?? 0) > 0 && (
                     <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
-                      上季候缺廪给 {formatSilver(state.lastSeasonReserveStipend!)}（候补 {state.lastSeasonReserveStipendCount ?? 0} 员 · 县级薄俸三成）
+                      上季候缺廪给 {formatSilver(state.lastSeasonReserveStipend!)}（候补 {state.lastSeasonReserveStipendCount ?? 0} 员 · 按县级薄俸给廪）
                     </div>
                   )}
                   {(state.lastSeasonDockedCount ?? 0) > 0 && (
@@ -515,7 +515,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <strong className="font-serif text-base text-[var(--color-ink)]">{selectedDao.name}</strong>
               <span>· 本道仓储 <strong className="font-mono tabular-nums text-[var(--color-ink)]">{formatGrain(selectedDao.grainStock)}</strong></span>
-              <span>· 城防 <strong className="font-mono tabular-nums text-[var(--color-ink)]">{selectedDao.fortification}</strong></span>
+              <span>· 城防 <strong className="text-[var(--color-ink)]">{getShortFortificationLabel(selectedDao.fortification)}</strong></span>
               {selectedDao.stallSeasons > 0 && (
                 <span className="text-[var(--color-ochre)] font-medium">· 中使巡察震恐中（政务暂滞）</span>
               )}

@@ -664,7 +664,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
           zone="display"
           title="《辅臣录》· 名臣谥议"
           icon={<ScrollText className="w-4 h-4 text-[var(--color-jade)]" />}
-          subtitle="录三省长官、枢密使、三公善终者及战死武将恤谥之行迹。礼部拟谥、翰林驳议、门下复核，三谥御择其一。"
+          subtitle="录曾任正三品以上、终身无过而卒之臣，并为国捐躯之武将，不论品级一并入录。礼部拟谥、翰林驳议、门下复核，三谥御择其一。"
           right={
             onGoHall && (
               <button type="button" onClick={() => onGoHall('xuanzheng')} className="btn-base btn-accent btn-sm">
@@ -675,7 +675,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         >
           {(state.starchives ?? []).length === 0 ? (
             <div className="text-center py-12 text-sm text-[var(--color-ink-muted)]">
-              尚无名臣入录。三省长官、枢密使或三公去世后，礼部将奏请议谥。
+              尚无名臣入录。正三品以上之臣无过而卒，或武将战死疆场，礼部将奏请议谥。
             </div>
           ) : (
             <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
@@ -691,11 +691,11 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
           zone="display"
           title="《佞臣录》· 恶谥别存"
           icon={<Library className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-          subtitle="贪墨败德、忠心沦丧或被诛削职者，得恶谥，别为一编，不入《辅臣录》，所以昭炯戒。"
+          subtitle="因罪伏法、且经弹劾查实者得恶谥，别为一编，不入《辅臣录》，所以昭炯戒。"
         >
           {(state.shameArchives ?? []).length === 0 ? (
             <div className="text-center py-12 text-sm text-[var(--color-ink-muted)]">
-              幸无奸臣入册。若大臣贪酷乱政而卒，礼部将议恶谥，别录于此。
+              幸无奸臣入册。若大臣罪状查实、伏法而卒，礼部将议恶谥，别录于此。
             </div>
           ) : (
             <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
