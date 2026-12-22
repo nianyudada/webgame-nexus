@@ -210,12 +210,12 @@ export const TutorialScenarioModal: React.FC<TutorialScenarioModalProps> = ({
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-3xl max-h-[94vh] flex flex-col bg-[var(--color-paper-bright)] border-2 border-[var(--color-cinnabar)] shadow-2xl paper-texture"
+        className="w-full max-w-3xl max-h-[94vh] flex flex-col bg-[#FFFDF9] border border-[rgba(154,118,62,0.52)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-2xl overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-label="东宫习政新手剧本"
       >
-        <div className="shrink-0 px-5 py-3 border-b-2 border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)] flex items-start justify-between gap-3">
+        <div className="shrink-0 px-5 py-3.5 border-b border-[rgba(154,122,68,0.28)] panel-header-brocade flex items-start justify-between gap-3">
           <div>
             <div className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-widest">{SCENARIO_TITLE}</div>
             <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">

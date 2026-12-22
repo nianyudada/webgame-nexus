@@ -262,9 +262,9 @@ export const LegacyLetterModal: React.FC<{
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-4xl max-h-[88vh] flex flex-col bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.25)] shadow-2xl"
+        className="w-full max-w-4xl max-h-[88vh] flex flex-col bg-[#FFFDF9] border border-[rgba(154,118,62,0.52)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-2xl overflow-hidden"
       >
-        <div className="px-7 pt-6 pb-4 border-b border-[rgba(31,28,24,0.12)] flex items-start justify-between gap-4">
+        <div className="px-7 pt-6 pb-4 border-b border-[rgba(154,122,68,0.28)] panel-header-brocade flex items-start justify-between gap-4">
           <div>
             <div className="text-[11px] tracking-widest text-[var(--color-cinnabar)] mb-1">先帝遗笔 · 御案封存</div>
             <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">先帝遗命</h2>

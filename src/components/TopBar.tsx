@@ -126,6 +126,12 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* 矢量中式宫殿飞檐圆椽与斗拱额枋背景 */}
       <PalaceEavesBackdrop />
 
+      {/* 匾额及前景栏位后方的半透明黑色遮罩，压暗飞檐背景以突出正中御匾与左右文字 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute inset-0 z-[1] bg-black/40"
+      />
+
       <div className="relative z-10 flex flex-wrap lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-x-4 gap-y-2">
         {/* 左（永固）：御衡朱印、朝代年号季名、季次与圣寿脉象 */}
         <div className="order-1 lg:justify-self-start flex items-center gap-2 sm:gap-2.5 min-w-0 whitespace-nowrap drop-shadow-[0_1px_3px_rgba(16,8,6,0.9)]">

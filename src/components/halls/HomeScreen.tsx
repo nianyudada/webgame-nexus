@@ -50,7 +50,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ state, onGoHall, tourTar
   return (
     <div className="space-y-4">
       {/* 宫城俯瞰大图 + 玄漆描金悬匾热点：点击殿宇匾额即前往（窄屏改用下方分组列表） */}
-      <div className="hidden md:block relative w-full overflow-hidden border-2 border-[rgba(168,132,74,0.62)] bg-[#2F251E] lacquer-cloud-panel shadow-[0_18px_46px_rgba(24,18,12,0.26)]">
+      <div className="hidden md:block relative w-full overflow-hidden border-2 border-[rgba(168,132,74,0.62)] bg-[#241C16] shadow-[0_18px_46px_rgba(24,18,12,0.26)]">
         <img
           src={BACKGROUNDS.palaceMap}
           alt="宫城俯瞰全景，点击殿宇前往"

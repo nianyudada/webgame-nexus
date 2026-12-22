@@ -48,9 +48,9 @@ export const TutorialDialogueModal: React.FC<TutorialDialogueModalProps> = ({
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-2xl bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] shadow-2xl"
+        className="w-full max-w-2xl bg-[#FFFDF9] border border-[rgba(154,118,62,0.52)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-2xl overflow-hidden"
       >
-        <div className="px-7 pt-6 pb-4 border-b border-[rgba(31,28,24,0.1)]">
+        <div className="px-7 pt-6 pb-4 border-b border-[rgba(154,122,68,0.28)] panel-header-brocade">
           <div className="flex items-center gap-2 mb-1">
             <span className="w-2 h-2 rounded-full bg-[var(--color-cinnabar)]" />
             <span className="text-[11px] tracking-widest text-[var(--color-ink-muted)]">宫闱密奏</span>

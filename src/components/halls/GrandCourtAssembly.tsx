@@ -32,13 +32,13 @@ export function GrandCourtAssembly({
 
   return (
     <div className="border-2 border-[var(--color-cinnabar)] content-paper-brocade">
-      <div className="flex items-center justify-between gap-3 px-5 py-4 border-b-2 border-[var(--color-cinnabar)]">
+      <div className="flex items-center justify-between gap-3 px-5 py-4 panel-header-brocade border-b border-[rgba(154,122,68,0.28)]">
         <div>
           <div className="font-serif text-xl font-bold text-[var(--color-ink)]">大朝会 · 去岁岁政</div>
           <div className="text-xs text-[var(--color-ink-muted)] mt-0.5">第 {court.year} 年 · 百官朝集于宣政殿 · 六部奏岁政</div>
         </div>
         {court.resolved && (
-          <span className="text-[10px] px-2 py-0.5 border border-[var(--color-jade)] text-[var(--color-jade)]">已定夺</span>
+          <span className="text-[10px] px-2 py-0.5 border border-[var(--color-jade)] bg-[#FFFDF9] text-[var(--color-jade)]">已定夺</span>
         )}
       </div>
 
@@ -78,7 +78,7 @@ export function GrandCourtAssembly({
                     key={pid}
                     type="button"
                     onClick={() => onNationalPolicyChoice(pid)}
-                    className="px-3 py-2 text-xs border border-[rgba(31,28,24,0.25)] bg-[var(--color-paper-bright)] text-[var(--color-ink)] hover:bg-[var(--color-paper-muted)]"
+                    className="btn-base btn-secondary btn-sm"
                   >
                     {NATIONAL_POLICY_TEXT[pid]}
                   </button>
@@ -86,7 +86,7 @@ export function GrandCourtAssembly({
                 <button
                   type="button"
                   onClick={() => onNationalPolicyChoice(null)}
-                  className="px-3 py-2 text-xs border border-[var(--color-ink-muted)] text-[var(--color-ink-soft)] hover:bg-[var(--color-paper-muted)]"
+                  className="btn-base btn-secondary btn-sm text-[var(--color-ink-soft)]"
                 >
                   暂仍其旧
                 </button>

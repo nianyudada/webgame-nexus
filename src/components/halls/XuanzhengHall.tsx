@@ -346,7 +346,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
           subtitle="岁务一年一议：春择二务并可差遣重臣兼领，夏秋奉行可督责，冬终课报。六部一寺各按主官才守与当岁局势成效不同，缺员则铨补、兵籍、刑狱、城防、科场各有实损；大理寺卿掌三法司覆核。"
           right={<span className="text-[11px] text-[var(--color-ink-muted)]">今岁第 {agenda?.year ?? state.year} 岁</span>}
         >
-          <div className="mb-4 rounded border border-[var(--color-paper-deep)] bg-[rgba(255,255,255,0.35)] p-3 sm:p-4 space-y-3">
+          <div className="mb-4 rounded border border-[var(--color-paper-deep)] bg-[#FAF6EC] p-3 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-serif text-sm font-bold text-[var(--color-ink)]">今岁岁务 · 四时之序</div>
               <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -402,7 +402,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
           </div>
 
           {agendaPhase === 'proposal' && agendaProjects.length === 0 && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-paper-deep)] bg-[rgba(255,255,255,0.28)] px-3 py-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-paper-deep)] bg-[#FAF6EC] px-3 py-2">
               <span className="text-[11px] text-[var(--color-ink-muted)]">
                 已择 {selectedAgenda.length}/2 项；于下方堂官卡点「择入岁议」，择满二项方可钦定。
               </span>
@@ -418,7 +418,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
           )}
 
           {agendaProjects.length > 0 && (
-            <div className="mb-4 rounded border border-[var(--color-paper-deep)] bg-[rgba(255,255,255,0.28)] p-3 sm:p-4 space-y-3">
+            <div className="mb-4 rounded border border-[var(--color-paper-deep)] bg-[#FAF6EC] p-3 sm:p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-serif text-sm font-bold text-[var(--color-ink)]">差遣使 · 临时兼领</div>
                 <div className="text-[10px] text-[var(--color-ink-muted)]">

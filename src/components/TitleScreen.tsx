@@ -87,155 +87,154 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#282019] flex flex-col justify-between px-4 sm:px-6 py-6 sm:py-10">
-      {/* 全幅宫阙画卷背景与紫檀金光罩层 */}
+    <div className="relative min-h-screen overflow-hidden bg-[#1B1510] flex flex-col justify-between px-4 sm:px-6 py-6 sm:py-10">
+      {/* 全幅宫阙画卷背景与纯净暗角罩层（图片上不叠加任何底纹） */}
       <img
         src={BACKGROUNDS.palace}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none select-none fixed inset-0 w-full h-full object-cover object-center opacity-55 scale-[1.02]"
+        className="pointer-events-none select-none fixed inset-0 w-full h-full object-cover object-center opacity-65 scale-[1.02]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_90%_75%_at_50%_22%,rgba(54,40,28,0.32)_0%,rgba(36,28,22,0.72)_68%,rgba(28,21,17,0.84)_100%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_90%_75%_at_50%_24%,rgba(22,16,12,0.34)_0%,rgba(18,13,10,0.68)_66%,rgba(14,10,8,0.82)_100%)]"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 lacquer-cloud-overlay opacity-55"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-3 sm:inset-5 border border-[rgba(200,162,90,0.22)]"
+        className="pointer-events-none fixed inset-3 sm:inset-5 border border-[rgba(200,162,90,0.24)]"
       />
 
       <div className="relative z-10 max-w-5xl w-full mx-auto flex-1 flex flex-col justify-center">
         {mode === 'cover' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-            {/* 左侧主匾额：玄漆描金帝王理政主舞台 */}
-            <div className="lg:col-span-7 lacquer-cloud-panel backdrop-blur-md border border-[rgba(200,162,90,0.44)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_28px_68px_rgba(0,0,0,0.58)] p-7 sm:p-9 md:p-11 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center gap-3 text-xs text-[var(--color-gold-bright)] tracking-[0.22em] font-serif mb-6">
+            {/* 左侧主匾额：高反差实心宣纸卷轴主卡（仅标题区带浅金祥云底纹，正文纯净无叠纹） */}
+            <div className="lg:col-span-7 bg-[#FFFDF9] border border-[rgba(186,148,82,0.62)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_28px_68px_rgba(0,0,0,0.52)] flex flex-col justify-between overflow-hidden">
+              <div className="panel-header-brocade border-b border-[rgba(154,122,68,0.28)] px-7 sm:px-9 md:px-10 pt-7 pb-6">
+                <div className="flex items-center gap-3 text-xs text-[var(--color-ochre)] tracking-[0.22em] font-serif font-semibold mb-5">
                   <span>朝堂博弈策略推演</span>
-                  <span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[rgba(200,162,90,0.5)] to-transparent" />
+                  <span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-[rgba(154,122,68,0.48)] to-transparent" />
                 </div>
 
-                <div className="flex items-start gap-5 mb-6">
+                <div className="flex items-start gap-5">
                   <div className="seal-stamp-imperial w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center text-2xl sm:text-[26px] font-bold shrink-0 leading-none select-none">
                     御衡
                   </div>
                   <div>
-                    <h1 className="text-4xl md:text-5xl font-bold tracking-[0.14em] text-[var(--color-ivory)] mb-2.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)]">
+                    <h1 className="text-4xl md:text-5xl font-bold tracking-[0.14em] text-[var(--color-ink)] mb-2">
                       御衡
                     </h1>
-                    <p className="text-sm sm:text-base text-[var(--color-ivory-muted)] leading-relaxed font-serif">
+                    <p className="text-sm sm:text-base text-[var(--color-ink-soft)] leading-relaxed font-serif">
                       官职为棋，派系为势。一纸任免，搅动朝堂沉浮；一纸奏疏，藏尽人心立场。
                     </p>
                   </div>
                 </div>
+              </div>
 
-                <div className="h-px bg-gradient-to-r from-[rgba(200,162,90,0.45)] via-[rgba(200,162,90,0.18)] to-transparent my-6" />
-
+              <div className="px-7 sm:px-9 md:px-10 py-6 sm:py-7 flex-1 flex flex-col justify-between bg-[#FFFDF9]">
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-7 gap-y-5 text-sm">
                   <div>
-                    <dt className="font-serif font-semibold text-[var(--color-gold-bright)] mb-1">五派制衡 · 暗流潜涌</dt>
-                    <dd className="text-xs sm:text-[13px] text-[var(--color-ivory-muted)] leading-relaxed">
+                    <dt className="font-serif font-bold text-[var(--color-ink)] mb-1">五派制衡 · 暗流潜涌</dt>
+                    <dd className="text-xs sm:text-[13px] text-[var(--color-ink-soft)] leading-relaxed">
                       清流、勋贵、世家、豪强、宦官，五股力量相互角力牵制；皇权总揽其上。一派逾矩，危机自生。
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-serif font-semibold text-[var(--color-gold-bright)] mb-1">治及州府 · 双轨巡察</dt>
-                    <dd className="text-xs sm:text-[13px] text-[var(--color-ivory-muted)] leading-relaxed">
+                    <dt className="font-serif font-bold text-[var(--color-ink)] mb-1">治及州府 · 双轨巡察</dt>
+                    <dd className="text-xs sm:text-[13px] text-[var(--color-ink-soft)] leading-relaxed">
                       疆域分七道，统二十五府州军、百余县堡。县政仰仗道府举荐驳查；亦遣御史、中使密访，勘核地方虚实。
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-serif font-semibold text-[var(--color-gold-bright)] mb-1">三军分权 · 边烽长燃</dt>
-                    <dd className="text-xs sm:text-[13px] text-[var(--color-ivory-muted)] leading-relaxed">
+                    <dt className="font-serif font-bold text-[var(--color-ink)] mb-1">三军分权 · 边烽长燃</dt>
+                    <dd className="text-xs sm:text-[13px] text-[var(--color-ink-soft)] leading-relaxed">
                       调兵权、统兵权两相分离，边地文武互制。北狄西戎南蛮寇边，战事历季不休；战后可施以羁縻、改道、改土归流，安靖疆土。
                     </dd>
                   </div>
                   <div>
-                    <dt className="font-serif font-semibold text-[var(--color-gold-bright)] mb-1">七维谥法 · 三议定谥</dt>
-                    <dd className="text-xs sm:text-[13px] text-[var(--color-ivory-muted)] leading-relaxed">
+                    <dt className="font-serif font-bold text-[var(--color-ink)] mb-1">七维谥法 · 三议定谥</dt>
+                    <dd className="text-xs sm:text-[13px] text-[var(--color-ink-soft)] leading-relaxed">
                       自少年登基，至暮年归终。大行之后，礼部初拟、翰林驳议、门下核定，敲定谥号、庙号，载入国史。
                     </dd>
                   </div>
                 </dl>
-              </div>
 
-              <div className="mt-9 pt-6 border-t border-[rgba(200,162,90,0.24)] flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound('page');
-                    setMode('setup');
-                  }}
-                  className="btn-base btn-primary btn-lg"
-                >
-                  新启帝业
-                </button>
-                {quickResume && (
+                <div className="mt-8 pt-6 border-t border-[rgba(154,122,68,0.22)] flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => onLoadState(quickResume.state)}
-                    className="btn-base btn-hud btn-lg border-[rgba(226,194,126,0.62)] text-[var(--color-gold-bright)]"
+                    onClick={() => {
+                      playSound('page');
+                      setMode('setup');
+                    }}
+                    className="btn-base btn-primary btn-lg"
                   >
-                    <FolderOpen className="w-4 h-4 text-[var(--color-gold-bright)]" />
-                    续前朝旧档（{quickResume.summary.dynastyName}·{quickResume.summary.eraName}{formatYear(quickResume.summary.year)}{quickResume.summary.season}）
+                    新启帝业
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound('wood');
-                    onOpenSettings('saves');
-                  }}
-                  className="btn-base btn-hud btn-lg"
-                >
-                  <Settings className="w-4 h-4 text-[var(--color-gold)]" />
-                  存档与设置
-                </button>
+                  {quickResume && (
+                    <button
+                      type="button"
+                      onClick={() => onLoadState(quickResume.state)}
+                      className="btn-base btn-accent btn-lg"
+                    >
+                      <FolderOpen className="w-4 h-4" />
+                      续前朝旧档（{quickResume.summary.dynastyName}·{quickResume.summary.eraName}{formatYear(quickResume.summary.year)}{quickResume.summary.season}）
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('wood');
+                      onOpenSettings('saves');
+                    }}
+                    className="btn-base btn-secondary btn-lg"
+                  >
+                    <Settings className="w-4 h-4 text-[var(--color-ochre)]" />
+                    存档与设置
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* 右侧宫城十殿图录卷 */}
-            <div className="lg:col-span-5 lacquer-cloud-panel backdrop-blur-md border border-[rgba(200,162,90,0.34)] border-t-2 border-t-[var(--color-gold)] shadow-[0_24px_60px_rgba(0,0,0,0.48)] p-7 sm:p-8 flex flex-col justify-between">
-              <div>
-                <h2 className="font-serif text-lg font-bold tracking-wider text-[var(--color-gold-bright)] mb-4 pb-2.5 border-b border-[rgba(200,162,90,0.28)]">
+            {/* 右侧宫城十殿图录卷（实心宣纸卷卡，仅标题栏带浅金底纹） */}
+            <div className="lg:col-span-5 bg-[#FFFDF9] border border-[rgba(186,148,82,0.52)] border-t-[3px] border-t-[var(--color-gold)] shadow-[0_24px_60px_rgba(0,0,0,0.46)] flex flex-col justify-between overflow-hidden">
+              <div className="panel-header-brocade border-b border-[rgba(154,122,68,0.28)] px-7 py-5">
+                <h2 className="font-serif text-lg font-bold tracking-wider text-[var(--color-ink)]">
                   宫城十殿 · 一殿一事
                 </h2>
-                <ul className="space-y-2 text-[13px] text-[var(--color-ivory-muted)]">
-                  <li className="pb-2 border-b border-[rgba(200,162,90,0.14)]"><span className="font-serif font-semibold text-[var(--color-ivory)]">宣政殿</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>正衙临朝：军国大事，廷议朝会</li>
-                  <li className="pb-2 border-b border-[rgba(200,162,90,0.14)]"><span className="font-serif font-semibold text-[var(--color-ivory)]">紫宸殿</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>内廷独断：批阅奏章，臣僚奏对</li>
-                  <li className="pb-2 border-b border-[rgba(200,162,90,0.14)]"><span className="font-serif font-semibold text-[var(--color-ivory)]">清宁殿</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>燕居内闱：诊视安和，教养皇嗣</li>
-                  <li className="pb-2 border-b border-[rgba(200,162,90,0.14)]"><span className="font-serif font-semibold text-[var(--color-ivory)]">崇元庙</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>奉祀先祖：岁时致祭，评定功过</li>
-                  <li className="pb-2 border-b border-[rgba(200,162,90,0.14)]"><span className="font-serif font-semibold text-[var(--color-ivory)]">司农寺</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>东掌钱粮：税漕仓储，稽核簿账</li>
-                  <li className="pb-2 border-b border-[rgba(200,162,90,0.14)]"><span className="font-serif font-semibold text-[var(--color-ivory)]">崇文殿</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>东掌文礼：科举抡才，刊书修史</li>
-                  <li className="pb-2 border-b border-[rgba(200,162,90,0.14)]"><span className="font-serif font-semibold text-[var(--color-ivory)]">宗正寺</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>东掌宗籍：玉牒修谱，册储婚封</li>
-                  <li className="pb-2 border-b border-[rgba(200,162,90,0.14)]"><span className="font-serif font-semibold text-[var(--color-ivory)]">澄闻殿</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>西掌考绩：外官述职，询对考校</li>
-                  <li className="pb-2 border-b border-[rgba(200,162,90,0.14)]"><span className="font-serif font-semibold text-[var(--color-ivory)]">枢密院</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>西掌兵事：调兵核饷，筹策边防</li>
-                  <li><span className="font-serif font-semibold text-[var(--color-ivory)]">皇城司</span><span className="mx-2 text-[var(--color-gold)]/50">｜</span>西掌侦缉：宫禁宿卫，察侦秘情</li>
-                </ul>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-[rgba(200,162,90,0.22)] text-xs text-[var(--color-ivory-muted)] flex flex-wrap items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5">
-                  <Shield className="w-3.5 h-3.5 text-[var(--color-gold)]" />
-                  支持本地多槽自动保存
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <ScrollText className="w-3.5 h-3.5 text-[var(--color-gold)]" />
-                  支持 JSON 文件与存档码互导
-                </span>
+              <div className="px-7 py-5 flex-1 flex flex-col justify-between bg-[#FFFDF9]">
+                <ul className="space-y-2 text-[13px] text-[var(--color-ink-soft)]">
+                  <li className="pb-2 border-b border-[rgba(154,122,68,0.16)]"><span className="font-serif font-bold text-[var(--color-ink)]">宣政殿</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>正衙临朝：军国大事，廷议朝会</li>
+                  <li className="pb-2 border-b border-[rgba(154,122,68,0.16)]"><span className="font-serif font-bold text-[var(--color-ink)]">紫宸殿</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>内廷独断：批阅奏章，臣僚奏对</li>
+                  <li className="pb-2 border-b border-[rgba(154,122,68,0.16)]"><span className="font-serif font-bold text-[var(--color-ink)]">清宁殿</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>燕居内闱：诊视安和，教养皇嗣</li>
+                  <li className="pb-2 border-b border-[rgba(154,122,68,0.16)]"><span className="font-serif font-bold text-[var(--color-ink)]">崇元庙</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>奉祀先祖：岁时致祭，评定功过</li>
+                  <li className="pb-2 border-b border-[rgba(154,122,68,0.16)]"><span className="font-serif font-bold text-[var(--color-ink)]">司农寺</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>东掌钱粮：税漕仓储，稽核簿账</li>
+                  <li className="pb-2 border-b border-[rgba(154,122,68,0.16)]"><span className="font-serif font-bold text-[var(--color-ink)]">崇文殿</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>东掌文礼：科举抡才，刊书修史</li>
+                  <li className="pb-2 border-b border-[rgba(154,122,68,0.16)]"><span className="font-serif font-bold text-[var(--color-ink)]">宗正寺</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>东掌宗籍：玉牒修谱，册储婚封</li>
+                  <li className="pb-2 border-b border-[rgba(154,122,68,0.16)]"><span className="font-serif font-bold text-[var(--color-ink)]">澄闻殿</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>西掌考绩：外官述职，询对考校</li>
+                  <li className="pb-2 border-b border-[rgba(154,122,68,0.16)]"><span className="font-serif font-bold text-[var(--color-ink)]">枢密院</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>西掌兵事：调兵核饷，筹策边防</li>
+                  <li><span className="font-serif font-bold text-[var(--color-ink)]">皇城司</span><span className="mx-2 text-[var(--color-ochre)]/50">｜</span>西掌侦缉：宫禁宿卫，察侦秘情</li>
+                </ul>
+
+                <div className="mt-6 pt-4 border-t border-[rgba(154,122,68,0.2)] text-xs text-[var(--color-ink-muted)] flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5">
+                    <Shield className="w-3.5 h-3.5 text-[var(--color-ochre)]" />
+                    支持本地多槽自动保存
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <ScrollText className="w-3.5 h-3.5 text-[var(--color-ochre)]" />
+                    支持 JSON 文件与存档码互导
+                  </span>
+                </div>
               </div>
             </div>
           </div>
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="max-w-2xl w-full mx-auto bg-[var(--color-paper-bright)] border border-[rgba(200,162,90,0.58)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_28px_72px_rgba(0,0,0,0.58)] overflow-hidden"
+            className="max-w-2xl w-full mx-auto bg-[#FFFDF9] border border-[rgba(200,162,90,0.58)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_28px_72px_rgba(0,0,0,0.58)] overflow-hidden"
           >
-            <div className="flex items-center justify-between px-5 sm:px-8 py-5 border-b border-[rgba(145,114,64,0.28)] bg-gradient-to-b from-[#F5EEDD] to-[#ECE1CB]">
+            <div className="flex items-center justify-between px-5 sm:px-8 py-5 border-b border-[rgba(154,122,68,0.28)] panel-header-brocade">
               <div>
                 <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">登基大典 · 拟定国号年号</h2>
                 <p className="text-xs text-[var(--color-ink-muted)] mt-1">
@@ -254,7 +253,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </button>
             </div>
 
-            <div className="p-5 sm:p-8 md:p-9">
+            <div className="p-5 sm:p-8 md:p-9 bg-[#FFFDF9]">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
                 <label className="block">
                   <span className="block text-sm font-serif font-semibold text-[var(--color-ink)] mb-1.5">国号 <span className="text-[var(--color-cinnabar)]">*</span></span>
@@ -317,8 +316,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                     }}
                     className={`text-left px-4 py-3 border transition-colors ${
                       difficulty === 'normal'
-                        ? 'border-[var(--color-cinnabar)] bg-[rgba(161,42,43,0.06)] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]'
-                        : 'border-[rgba(138,108,62,0.32)] hover:bg-[var(--color-paper-muted)]'
+                        ? 'border-[var(--color-cinnabar)] bg-[#FCF3F0]'
+                        : 'border-[rgba(138,108,62,0.32)] bg-[#FFFFFF] hover:bg-[#F7F1E4]'
                     }`}
                   >
                     <div className="flex items-center gap-2 font-serif font-semibold text-[var(--color-ink)]">
@@ -345,10 +344,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                     }}
                     className={`text-left px-4 py-3 border transition-colors ${
                       !hardUnlocked
-                        ? 'border-[rgba(138,108,62,0.18)] bg-[var(--color-paper-muted)] opacity-60 cursor-not-allowed'
+                        ? 'border-[rgba(138,108,62,0.2)] bg-[#EFEAE0] text-[#8F8576] cursor-not-allowed'
                         : difficulty === 'hard'
-                        ? 'border-[var(--color-cinnabar)] bg-[rgba(161,42,43,0.06)] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]'
-                        : 'border-[rgba(138,108,62,0.32)] hover:bg-[var(--color-paper-muted)]'
+                        ? 'border-[var(--color-cinnabar)] bg-[#FCF3F0]'
+                        : 'border-[rgba(138,108,62,0.32)] bg-[#FFFFFF] hover:bg-[#F7F1E4]'
                     }`}
                   >
                     <div className="flex items-center gap-2 font-serif font-semibold text-[var(--color-ink)]">
@@ -374,8 +373,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   }}
                   className={`w-full text-left px-4 py-3 border transition-colors ${
                     withScenario
-                      ? 'border-[var(--color-cinnabar)] bg-[rgba(161,42,43,0.06)]'
-                      : 'border-[rgba(138,108,62,0.32)] hover:bg-[var(--color-paper-muted)]'
+                      ? 'border-[var(--color-cinnabar)] bg-[#FCF3F0]'
+                      : 'border-[rgba(138,108,62,0.32)] bg-[#FFFFFF] hover:bg-[#F7F1E4]'
                   }`}
                 >
                   <div className="flex items-center gap-2 font-serif font-semibold text-[var(--color-ink)]">

@@ -47,15 +47,14 @@ export const CoronationModal: React.FC<CoronationModalProps> = ({ state, onCompl
       aria-modal="true"
       aria-label="登基过场"
     >
-      {/* 宫廷背景图（暗化衬底） */}
+      {/* 宫廷背景图（纯净暗化衬底，图片上不叠底纹） */}
       <div
-        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.22]"
+        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.28]"
         style={{ backgroundImage: `url(${BACKGROUNDS.palace})` }}
         aria-hidden="true"
       />
-      {/* 玄漆描金祥云与回纹细线暗纹 */}
       <div
-        className="pointer-events-none absolute inset-0 lacquer-cloud-overlay opacity-70"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_85%_75%_at_50%_40%,rgba(28,22,17,0.32)_0%,rgba(24,19,15,0.72)_72%,rgba(20,16,12,0.88)_100%)]"
         aria-hidden="true"
       />
       {/* 雨幕与钟声氛围：纯 CSS 竖线，轻量不遮字 */}

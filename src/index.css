@@ -120,8 +120,13 @@
   }
 
   .btn-base:disabled {
-    opacity: 0.42;
+    opacity: 1;
     cursor: not-allowed;
+    background-image: none;
+    background-color: #EFEAE0;
+    border-color: rgba(96, 84, 68, 0.22);
+    color: #9A8F7E;
+    box-shadow: none;
   }
 
   /* 尺寸规范 */
@@ -205,7 +210,7 @@
       0 2px 5px rgba(27, 22, 19, 0.1);
   }
 
-  /* 四级轻操作：素墨无框 */
+  /* 四级轻操作：素墨无框（悬停落于实心暖宣底，禁用保持文字退淡） */
   .btn-ghost {
     background-color: transparent;
     border-color: transparent;
@@ -213,26 +218,39 @@
   }
 
   .btn-ghost:hover:not(:disabled) {
-    background-color: rgba(220, 208, 184, 0.55);
+    background-color: #EDE4D3;
     color: var(--color-ink);
   }
 
-  /* 警示/峻法操作 */
+  .btn-ghost:disabled {
+    background-color: transparent;
+    border-color: transparent;
+    color: #A89E8E;
+  }
+
+  /* 警示/峻法操作（实心浅朱宣纸底，与常规/强调按钮保持一致不透明度） */
   .btn-danger {
-    background-image: linear-gradient(180deg, rgba(161, 42, 43, 0.08) 0%, rgba(161, 42, 43, 0.14) 100%);
-    border-color: rgba(161, 42, 43, 0.44);
+    background-color: #FCF2F0;
+    background-image: linear-gradient(180deg, #FDF5F3 0%, #F6E4E1 100%);
+    border-color: rgba(161, 42, 43, 0.52);
     color: var(--color-cinnabar);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      0 1px 2px rgba(123, 29, 30, 0.08);
   }
 
   .btn-danger:hover:not(:disabled) {
     background-image: linear-gradient(180deg, #B23233 0%, var(--color-cinnabar) 100%);
     border-color: var(--color-cinnabar-dark);
     color: var(--color-ivory);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 232, 200, 0.24),
+      0 3px 10px rgba(123, 29, 30, 0.22);
   }
 
   /* 紫檀 HUD 专用按钮（顶栏 / 扉页紫檀面板使用） */
   .btn-hud {
-    background-image: linear-gradient(180deg, rgba(72, 58, 47, 0.94) 0%, rgba(52, 41, 33, 0.96) 100%);
+    background-image: linear-gradient(180deg, #483A2F 0%, #342921 100%);
     border-color: rgba(208, 172, 102, 0.42);
     color: var(--color-ivory);
     box-shadow:
@@ -241,20 +259,26 @@
   }
 
   .btn-hud:hover:not(:disabled) {
-    background-image: linear-gradient(180deg, rgba(88, 71, 57, 0.96) 0%, rgba(64, 51, 41, 0.98) 100%);
+    background-image: linear-gradient(180deg, #584739 0%, #403329 100%);
     border-color: rgba(232, 200, 132, 0.7);
     color: #FFFFFF;
   }
 
-  /* 统一分段页签容器与项（古籍牙签样式） */
+  .btn-hud:disabled {
+    background-color: #3A3028;
+    border-color: rgba(168, 146, 112, 0.22);
+    color: #9C8E7A;
+  }
+
+  /* 统一分段页签容器与项（实心古籍牙签槽，不透底纹） */
   .tab-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem;
     padding: 0.25rem;
-    background-color: rgba(233, 224, 206, 0.72);
-    border: 1px solid rgba(138, 108, 62, 0.26);
+    background-color: #EBE3D2;
+    border: 1px solid rgba(138, 108, 62, 0.28);
     box-shadow: inset 0 1px 2px rgba(27, 22, 19, 0.06);
   }
 
@@ -278,7 +302,7 @@
 
   .tab-item:hover:not(.tab-item-active) {
     color: var(--color-ink);
-    background-color: rgba(251, 248, 241, 0.65);
+    background-color: #F6F0E3;
   }
 
   .tab-item-active {
@@ -290,15 +314,15 @@
     box-shadow: 0 1px 3px rgba(27, 22, 19, 0.09);
   }
 
-  /* 就地分段控件：内容区内的二选一/档位开关 */
+  /* 就地分段控件：实心暖宣槽内的二选一/档位开关 */
   .seg-control {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 2px;
     padding: 2px;
-    background-color: rgba(233, 224, 206, 0.78);
-    border: 1px solid rgba(138, 108, 62, 0.26);
+    background-color: #EBE3D2;
+    border: 1px solid rgba(138, 108, 62, 0.28);
     border-radius: 2px;
     box-shadow: inset 0 1px 2px rgba(27, 22, 19, 0.06);
   }
@@ -322,11 +346,11 @@
 
   .seg-option:hover:not(.seg-option-active):not(:disabled) {
     color: var(--color-ink);
-    background-color: rgba(251, 248, 241, 0.72);
+    background-color: #F6F0E3;
   }
 
   .seg-option:disabled {
-    opacity: 0.45;
+    color: #A89E8E;
     cursor: not-allowed;
   }
 
@@ -790,17 +814,25 @@
   }
 
   /* ==========================================================================
-   * 正文区白底浅金满铺底纹原语（全站殿阁正文、奏折阅览、朝会弹窗共用）
+   * 正文区纯净实心宣纸底 + 标题栏专属浅金祥云底纹原语
+   * 铁律：全站仅标题栏（.zone-header / .panel-header-brocade / .modal-header / .drawer-header / .hall-header）
+   *       显示浅金底纹，正文与文字内容区域统一采用不透明纯素宣纸，不叠底纹。
    * ========================================================================== */
   .content-paper-brocade {
-    background-color: rgba(255, 255, 254, 0.96);
+    background-color: #FFFDF9;
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #FDFBF6 100%);
+  }
+
+  .panel-header-brocade {
+    background-color: #F4EBDA;
     background-image:
       var(--pattern-pale-gold-huiwen-band),
       var(--pattern-pale-gold-xiangyun),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(254, 252, 248, 0.96) 100%);
+      linear-gradient(90deg, #EFE3C8 0%, #F7F0E0 55%, #FBF7ED 100%);
     background-repeat: repeat-x, repeat, no-repeat;
-    background-position: bottom 0 left 0, center top, center;
-    background-size: 22px 12px, 560px auto, 100% 100%;
+    background-position: bottom 0 left 0, center, center;
+    background-size: 22px 12px, 480px auto, 100% 100%;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
   }
 
   /* 顶栏正中·四拼华带泥金御匾（上/下/左/右四块斜拼雕云框 + 泥金匾心 + 横排御书大字） */
@@ -931,13 +963,18 @@
     justify-content: space-between;
     gap: 1rem;
     padding: 1rem 1.375rem 0.9375rem 1.5rem;
+    background-color: #F4EBDA;
     background-image:
-      linear-gradient(90deg, rgba(200, 162, 90, 0.16) 0%, rgba(251, 248, 241, 0.88) 30%, rgba(244, 239, 227, 0.78) 100%);
-    backdrop-filter: blur(4px);
+      var(--pattern-pale-gold-huiwen-band),
+      var(--pattern-pale-gold-xiangyun),
+      linear-gradient(90deg, #EFE3C8 0%, #F7F0E0 55%, #FBF7ED 100%);
+    background-repeat: repeat-x, repeat, no-repeat;
+    background-position: bottom 0 left 0, center, center;
+    background-size: 22px 12px, 480px auto, 100% 100%;
     border: 1px solid rgba(145, 114, 64, 0.34);
     border-top: 2px solid var(--color-cinnabar);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.78),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
       0 6px 20px rgba(27, 22, 19, 0.08);
   }
 
@@ -996,14 +1033,8 @@
   }
 
   .modal-shell {
-    background-color: #FFFFFF;
-    background-image:
-      var(--pattern-pale-gold-huiwen-band),
-      var(--pattern-pale-gold-xiangyun),
-      linear-gradient(180deg, #FFFFFF 0%, #FDFBF7 100%);
-    background-repeat: repeat-x, repeat, no-repeat;
-    background-position: bottom 0 left 0, center top, center;
-    background-size: 22px 12px, 560px auto, 100% 100%;
+    background-color: #FFFDF9;
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #FDFBF6 100%);
     border: 1px solid rgba(154, 118, 62, 0.52);
     border-top: 3px solid var(--color-cinnabar);
     box-shadow:
@@ -1023,9 +1054,16 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 1rem 1.5rem;
-    border-bottom: 1px solid rgba(145, 114, 64, 0.28);
-    background-image: linear-gradient(180deg, #F5EEDD 0%, #ECE1CB 100%);
-    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.48);
+    border-bottom: 1px solid rgba(154, 122, 68, 0.28);
+    background-color: #F4EBDA;
+    background-image:
+      var(--pattern-pale-gold-huiwen-band),
+      var(--pattern-pale-gold-xiangyun),
+      linear-gradient(90deg, #EFE3C8 0%, #F7F0E0 55%, #FBF7ED 100%);
+    background-repeat: repeat-x, repeat, no-repeat;
+    background-position: bottom 0 left 0, center, center;
+    background-size: 22px 12px, 480px auto, 100% 100%;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
   }
 
   /* 人物卷宗弹窗左右分栏：左绢本画龛大立绘 + 右宣纸履历操作区 */
@@ -1120,14 +1158,8 @@
     max-height: 88vh;
     display: flex;
     flex-direction: column;
-    background-color: #FFFFFF;
-    background-image:
-      var(--pattern-pale-gold-huiwen-band),
-      var(--pattern-pale-gold-xiangyun),
-      linear-gradient(180deg, #FFFFFF 0%, #FDFBF7 100%);
-    background-repeat: repeat-x, repeat, no-repeat;
-    background-position: bottom 0 left 0, center top, center;
-    background-size: 22px 12px, 560px auto, 100% 100%;
+    background-color: #FFFDF9;
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #FDFBF6 100%);
     border: 1px solid rgba(154, 118, 62, 0.52);
     border-top: 3px solid var(--color-cinnabar);
     box-shadow:
@@ -1142,63 +1174,59 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 1.125rem 1.5rem;
-    border-bottom: 1px solid rgba(145, 114, 64, 0.28);
-    background-image: linear-gradient(180deg, #F5EEDD 0%, #ECE1CB 100%);
-  }
-
-  /* ==========================================================================
-   * 白底浅金祥云卷册 · 殿阁二级/三级语义分区体系
-   * ========================================================================== */
-  .zone-section {
-    position: relative;
-    background-color: rgba(255, 255, 254, 0.96);
+    border-bottom: 1px solid rgba(154, 122, 68, 0.28);
+    background-color: #F4EBDA;
     background-image:
       var(--pattern-pale-gold-huiwen-band),
       var(--pattern-pale-gold-xiangyun),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(253, 251, 247, 0.96) 100%);
+      linear-gradient(90deg, #EFE3C8 0%, #F7F0E0 55%, #FBF7ED 100%);
     background-repeat: repeat-x, repeat, no-repeat;
-    background-position: bottom 0 left 0, center top, center;
-    background-size: 22px 12px, 560px auto, 100% 100%;
-    backdrop-filter: blur(4px);
+    background-position: bottom 0 left 0, center, center;
+    background-size: 22px 12px, 480px auto, 100% 100%;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+
+  /* ==========================================================================
+   * 殿阁二级/三级语义分区体系：标题栏统一铺浅金祥云底纹，正文区统一实心纯净白宣纸
+   * ========================================================================== */
+  .zone-section {
+    position: relative;
+    background-color: #FFFDF9;
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #FDFBF6 100%);
     border-width: 1px;
     border-style: solid;
     border-color: rgba(154, 122, 68, 0.32);
     box-shadow:
       0 4px 16px rgba(27, 22, 19, 0.07),
-      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
   .zone-metrics {
-    background-image:
-      var(--pattern-pale-gold-huiwen-band),
-      var(--pattern-pale-gold-xiangyun),
-      linear-gradient(180deg, rgba(255, 255, 254, 0.96) 0%, rgba(252, 250, 245, 0.95) 100%);
     border-color: rgba(154, 122, 68, 0.34);
   }
 
   .zone-action {
-    border-color: rgba(154, 122, 68, 0.38);
+    border-color: rgba(154, 122, 68, 0.36);
     box-shadow:
-      0 6px 18px rgba(27, 22, 19, 0.09),
+      0 5px 18px rgba(27, 22, 19, 0.08),
       inset 0 1px 0 rgba(255, 255, 255, 0.95);
   }
 
   .zone-display {
-    border-color: rgba(154, 122, 68, 0.3);
+    border-color: rgba(154, 122, 68, 0.32);
   }
 
   .zone-alert {
-    background-image:
-      var(--pattern-pale-gold-huiwen-band),
-      var(--pattern-pale-gold-xiangyun),
-      linear-gradient(180deg, rgba(255, 253, 252, 0.97) 0%, rgba(254, 249, 246, 0.96) 100%);
-    border-color: rgba(161, 42, 43, 0.52);
+    background-color: #FFFDFB;
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #FDF7F4 100%);
+    border-color: rgba(161, 42, 43, 0.5);
     border-top: 2px solid var(--color-cinnabar);
     box-shadow:
       0 6px 18px rgba(123, 29, 30, 0.11),
-      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      inset 0 1px 0 rgba(255, 255, 255, 0.94);
   }
 
+  /* 全局统一分区标题栏：所有分区（metrics / action / display / alert）一律统一铺浅金底纹 */
   .zone-header {
     display: flex;
     flex-wrap: wrap;
@@ -1206,36 +1234,32 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.75rem 1.25rem;
-    border-bottom: 1px solid rgba(154, 122, 68, 0.22);
-  }
-
-  .zone-metrics > .zone-header {
-    background-image: linear-gradient(90deg, rgba(206, 170, 96, 0.13) 0%, rgba(253, 250, 244, 0.72) 100%);
-  }
-
-  .zone-action > .zone-header {
-    background-image: linear-gradient(90deg, rgba(196, 156, 82, 0.14) 0%, rgba(252, 248, 240, 0.78) 55%, rgba(255, 254, 251, 0.68) 100%);
-    border-bottom-color: rgba(154, 122, 68, 0.28);
-  }
-
-  .zone-display > .zone-header {
-    background-image: linear-gradient(180deg, rgba(253, 250, 244, 0.88) 0%, rgba(248, 244, 234, 0.76) 100%);
+    background-color: #F4EBDA;
+    background-image:
+      var(--pattern-pale-gold-huiwen-band),
+      var(--pattern-pale-gold-xiangyun),
+      linear-gradient(90deg, #EFE3C8 0%, #F7F0E0 55%, #FBF7ED 100%);
+    background-repeat: repeat-x, repeat, no-repeat;
+    background-position: bottom 0 left 0, center, center;
+    background-size: 22px 12px, 480px auto, 100% 100%;
+    border-bottom: 1px solid rgba(154, 122, 68, 0.28);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
   }
 
   .zone-alert > .zone-header {
-    background-image: linear-gradient(90deg, rgba(161, 42, 43, 0.1) 0%, rgba(255, 250, 248, 0.72) 100%);
-    border-bottom-color: rgba(161, 42, 43, 0.24);
+    border-bottom-color: rgba(161, 42, 43, 0.28);
   }
 
   .zone-body {
     padding: 1.125rem 1.25rem;
   }
 
-  /* 玉牌 / 算筹指标牌（微透白底，隐现底面浅金祥云） */
+  /* 玉牌 / 算筹指标牌（实心纯净暖白宣纸，与人物卡材质一致） */
   .metric-card {
     position: relative;
     padding: 0.9375rem 1.0625rem;
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(252, 249, 242, 0.84) 100%);
+    background-color: #FCF9F2;
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #F9F4E8 100%);
     border: 1px solid rgba(154, 122, 68, 0.26);
     border-top: 2px solid rgba(182, 144, 76, 0.48);
     box-shadow:
@@ -1246,12 +1270,13 @@
     justify-content: space-between;
   }
 
-  /* 政令案台操作卡 */
+  /* 政令案台操作卡（实心纯净暖白宣纸） */
   .action-card {
     padding: 0.9375rem 1.0625rem;
-    background-image: linear-gradient(180deg, rgba(255, 255, 254, 0.86) 0%, rgba(251, 247, 239, 0.84) 100%);
+    background-color: #FCF9F2;
+    background-image: linear-gradient(180deg, #FFFFFF 0%, #F9F4E8 100%);
     border: 1px solid rgba(154, 122, 68, 0.26);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -1384,7 +1409,7 @@
   .person-card-actions {
     flex-shrink: 0;
     padding: 0.625rem 1rem;
-    background-color: rgba(231, 221, 200, 0.42);
+    background-color: #F3ECE0;
     border-top: 1px solid rgba(138, 108, 62, 0.18);
     display: flex;
     flex-wrap: wrap;

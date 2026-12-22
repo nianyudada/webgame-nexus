@@ -44,7 +44,7 @@ export function DebatePanel({ state, debate, onQuestion, onResolve, onReturnToGr
 
   return (
     <div className="border-2 border-[var(--color-cinnabar)] content-paper-brocade">
-      <div className="flex items-start justify-between gap-3 px-5 py-4 border-b-2 border-[var(--color-cinnabar)]">
+      <div className="flex items-start justify-between gap-3 px-5 py-4 panel-header-brocade border-b border-[rgba(154,122,68,0.28)]">
         <div>
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-[var(--color-cinnabar)]" />
@@ -62,12 +62,12 @@ export function DebatePanel({ state, debate, onQuestion, onResolve, onReturnToGr
             <button
               type="button"
               onClick={onReturnToGrandCourt}
-              className="text-[10px] px-2 py-0.5 border border-[var(--color-ink)] text-[var(--color-ink-soft)] hover:border-[var(--color-cinnabar)] hover:text-[var(--color-cinnabar)]"
+              className="btn-base btn-secondary btn-sm"
             >
               返回大朝会
             </button>
           )}
-          <span className={`text-[10px] px-2 py-0.5 border ${
+          <span className={`text-[10px] px-2 py-0.5 border bg-[#FFFDF9] ${
             debate.resolved ? 'border-[var(--color-jade)] text-[var(--color-jade)]' : 'border-[var(--color-cinnabar)] text-[var(--color-cinnabar)]'
           }`}>
             {debate.resolved ? '已定夺' : '待圣断'}

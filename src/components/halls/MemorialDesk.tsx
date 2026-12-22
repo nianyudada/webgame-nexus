@@ -428,9 +428,9 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-[calc(100dvh-176px)] lg:min-h-[520px] lg:items-stretch">
       {/* 左侧：紫檀奏折匣独立滚动队列 */}
       <div className="lg:col-span-5 content-paper-brocade border border-[rgba(154,122,68,0.34)] shadow-[0_6px_20px_rgba(27,22,19,0.08)] flex flex-col lg:h-full lg:min-h-0">
-        <div className="shrink-0 px-4 py-2.5 lacquer-header-band border-b border-[rgba(200,162,90,0.42)] flex items-center justify-between gap-2">
-          <span className="font-serif text-sm font-bold tracking-wider text-[var(--color-gold-bright)]">待批奏折匣</span>
-          <span className="text-xs font-mono tabular-nums text-[var(--color-ivory-muted)] flex items-center gap-2.5">
+        <div className="shrink-0 px-4 py-3 panel-header-brocade border-b border-[rgba(154,122,68,0.28)] flex items-center justify-between gap-2">
+          <span className="font-serif text-sm font-bold tracking-wider text-[var(--color-ink)]">待批奏折匣</span>
+          <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)] flex items-center gap-2.5">
             {urgentCount > 0 && (
               <span className="px-1.5 py-0.5 bg-[var(--color-cinnabar)] text-[#FFF9F0] border border-[rgba(226,194,126,0.45)] font-semibold leading-none">急递 {urgentCount}</span>
             )}
@@ -462,8 +462,8 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                     isSelected
                       ? 'bg-gradient-to-b from-[#FFFDF7] to-[#F7EEDD] border-[var(--color-cinnabar)] shadow-[0_4px_14px_rgba(123,29,30,0.14),inset_0_2px_0_var(--color-cinnabar)]'
                       : m.urgent
-                      ? 'bg-[var(--color-paper-bright)]/92 border-[rgba(161,42,43,0.34)] hover:border-[var(--color-cinnabar)] hover:shadow-[0_3px_10px_rgba(123,29,30,0.1)]'
-                      : 'bg-[var(--color-paper-bright)]/85 border-[rgba(138,108,62,0.24)] hover:border-[rgba(154,99,36,0.52)] hover:bg-[var(--color-paper-bright)]'
+                      ? 'bg-[#FFFDF9] border-[rgba(161,42,43,0.34)] hover:border-[var(--color-cinnabar)] hover:shadow-[0_3px_10px_rgba(123,29,30,0.1)]'
+                      : 'bg-[#FAF6EC] border-[rgba(138,108,62,0.24)] hover:border-[rgba(154,99,36,0.52)] hover:bg-[#FFFDF9]'
                   }`}
                 >
                   <div className="flex items-center justify-between text-xs text-[var(--color-ink-muted)] mb-1">
@@ -488,29 +488,30 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
       {/* 右侧：奏章御览与朱批独立滚动御案卷轴 */}
       <div className="lg:col-span-7 content-paper-brocade border border-[rgba(154,122,68,0.38)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_8px_26px_rgba(27,22,19,0.09),inset_0_1px_0_rgba(255,255,255,0.92)] flex flex-col lg:h-full lg:min-h-0">
         {selectedMemorial ? (
-          <div
-            ref={readingScrollRef}
-            className="p-6 md:p-7 space-y-5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto overscroll-contain"
-          >
-            <div className="pb-4 border-b border-[rgba(138,108,62,0.26)] space-y-3">
-              <div>
-                <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)] mb-1.5">
-                  <span className={selectedMemorial.urgent ? 'text-[var(--color-cinnabar)] font-serif font-bold' : 'font-serif text-[var(--color-ochre)]'}>
-                    {selectedMemorial.urgent ? '急递 · ' : ''}{getMemorialKindLabel(selectedMemorial.kind)}
-                  </span>
-                  <span className="font-mono tabular-nums">第 {selectedMemorial.turn} 季</span>
-                </div>
-                <h3 className="font-serif text-xl font-bold tracking-wide text-[var(--color-ink)]">
-                  {selectedMemorial.title}
-                </h3>
+          <>
+            <div className="shrink-0 px-6 py-4 panel-header-brocade border-b border-[rgba(154,122,68,0.28)]">
+              <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)] mb-1">
+                <span className={selectedMemorial.urgent ? 'text-[var(--color-cinnabar)] font-serif font-bold' : 'font-serif text-[var(--color-ochre)]'}>
+                  {selectedMemorial.urgent ? '急递 · ' : ''}{getMemorialKindLabel(selectedMemorial.kind)}
+                </span>
+                <span className="font-mono tabular-nums">第 {selectedMemorial.turn} 季</span>
               </div>
-              <MemorialSenderCard
-                state={state}
-                memorial={selectedMemorial}
-                inspectors={inspectors}
-                onInspectOffice={onInspectOffice}
-              />
+              <h3 className="font-serif text-xl font-bold tracking-wide text-[var(--color-ink)]">
+                {selectedMemorial.title}
+              </h3>
             </div>
+            <div
+              ref={readingScrollRef}
+              className="p-6 md:p-7 space-y-5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto overscroll-contain"
+            >
+              <div className="pb-4 border-b border-[rgba(138,108,62,0.22)]">
+                <MemorialSenderCard
+                  state={state}
+                  memorial={selectedMemorial}
+                  inspectors={inspectors}
+                  onInspectOffice={onInspectOffice}
+                />
+              </div>
 
             <FoldableBody text={selectedMemorial.body} />
 
@@ -1153,7 +1154,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                         type="button"
                         disabled={lacksSilver}
                         onClick={() => onResolveMemorial(selectedMemorial.id, ch.id, grantAmount)}
-                        className="w-full text-left p-3.5 border border-[rgba(31,28,24,0.22)] bg-[var(--color-paper)] hover:border-[var(--color-cinnabar)] hover:bg-[var(--color-paper-muted)] text-[var(--color-ink)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2 disabled:opacity-45 disabled:cursor-not-allowed"
+                        className="w-full text-left p-3.5 border border-[rgba(31,28,24,0.22)] bg-[var(--color-paper)] hover:border-[var(--color-cinnabar)] hover:bg-[var(--color-paper-muted)] text-[var(--color-ink)] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2 disabled:bg-[#EFEAE0] disabled:text-[#9A8F7E] disabled:border-[rgba(96,84,68,0.22)] disabled:cursor-not-allowed"
                       >
                         <div>
                           <div className="text-sm font-medium">{ch.label}</div>
@@ -1171,6 +1172,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   })}
                 </div>
               </div>
+            </>
             ) : (
               <div className="p-10 flex-1 flex items-center justify-center text-center text-sm text-[var(--color-ink-muted)]">
                 请于左侧择一奏章御览。
