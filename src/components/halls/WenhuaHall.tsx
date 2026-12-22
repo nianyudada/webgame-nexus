@@ -147,34 +147,96 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
   // v2.9：文举第9季（turn%12===9）放榜，按相位算倒计时，开局首次亦准
   const nextKejuIn = (9 - (state.turn % 12) + 12) % 12 || 12;
 
+  const viewMeta: Record<WenhuaSubView, { heading: string; subtitle: string }> = {
+    rites: { heading: '科举与起居注', subtitle: '取士国策 · 登科恩荫 · 本朝国史 · 先帝追尊' },
+    hanlin: { heading: '翰林院官员池', subtitle: '在册文职候补总名册' },
+    wenjiao: { heading: '刊书修史兴学', subtitle: '文教工程 · 历年实绩' },
+    ritual: { heading: '礼乐典仪', subtitle: '祭祀规格 · 朝会仪轨 · 服色车舆' },
+    starchives: { heading: '辅臣录', subtitle: '名臣善谥 · 忠烈入录' },
+    shame: { heading: '佞臣录', subtitle: '恶谥别存 · 昭兹炯戒' },
+    sanshi: { heading: '三公优礼', subtitle: '太尉 · 司徒 · 司空' },
+    honorary: { heading: '散官荣养录', subtitle: '虚衔优禄 · 有阙起复' },
+    daizhi: { heading: '待制录', subtitle: '候缺待制 · 起补视事' },
+  };
+  const currentMeta = viewMeta[subView];
+
   return (
-    <div className="space-y-6">
-      <HallSection
-        zone="display"
-        title="本殿主官"
-        subtitle="礼部尚书主科举礼乐，翰林院学士司词命修史"
-        right={(
-          <span className="text-xs text-[var(--color-ink-soft)]">
-            士林风向：<strong className="text-[var(--color-ink)]">{scholarMoodLabel(state)}</strong>
-          </span>
-        )}
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <PresidingOfficeCard
-            state={state}
-            officeId="libu_rites"
-            primary
-            onInspectOffice={onInspectOffice}
-            inspectors={inspectors}
-          />
-          <PresidingOfficeCard
-            state={state}
-            officeId="hanlin_xueshi"
-            onInspectOffice={onInspectOffice}
-            inspectors={inspectors}
-          />
+    <div className="space-y-8">
+      {/* ═══ 第一部分：殿署主官 ═══ */}
+      <section aria-labelledby="wenhua-offices-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="wenhua-offices-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              殿署主官
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              礼部尚书 · 翰林院学士
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span className="text-[var(--color-ink-muted)]">
+              士林风向：<strong className="text-[var(--color-ink)]">{scholarMoodLabel(state)}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => document.getElementById('wenhua-view-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
+            >
+              {currentMeta.heading} ↓
+            </button>
+          </div>
         </div>
-      </HallSection>
+
+        <HallSection
+          zone="display"
+          title="本殿主官"
+          subtitle="礼部尚书主科举礼乐，翰林院学士司词命修史"
+          right={(
+            <span className="text-xs text-[var(--color-ink-soft)]">
+              士林风向：<strong className="text-[var(--color-ink)]">{scholarMoodLabel(state)}</strong>
+            </span>
+          )}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <PresidingOfficeCard
+              state={state}
+              officeId="libu_rites"
+              primary
+              onInspectOffice={onInspectOffice}
+              inspectors={inspectors}
+            />
+            <PresidingOfficeCard
+              state={state}
+              officeId="hanlin_xueshi"
+              onInspectOffice={onInspectOffice}
+              inspectors={inspectors}
+            />
+          </div>
+        </HallSection>
+      </section>
+
+      {/* ═══ 第二部分：当前卷册（左侧二级菜单切换） ═══ */}
+      <section
+        id="wenhua-view-section"
+        aria-labelledby="wenhua-view-heading"
+        className="space-y-4 scroll-mt-24"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="wenhua-view-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              {currentMeta.heading}
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              {currentMeta.subtitle}
+            </span>
+          </div>
+        </div>
 
       {subView === 'rites' && (() => {
         const p = state.kejuPolicy ?? { quota: 8 as const, enQuota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
@@ -185,22 +247,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         const sinecure = sinecureAvailability(state);
 
         return (
-          <div className="space-y-5">
-            {/* 展示区：先帝追尊 */}
-            <HallSection
-              zone="display"
-              title="先帝追尊"
-              subtitle="登基首朝礼部拟谥，翰林驳议、门下复核，定谥之后入宗庙大典"
-            >
-              <div className="text-xs text-[var(--color-ink-soft)]">
-                先帝谥号：<strong className="font-serif text-sm text-[var(--color-ink)]">{state.emperor.predecessorPosthumous ?? '未定'}</strong>
-                {state.emperor.predecessorTemple && (
-                  <span className="ml-3">庙号：<strong className="font-serif text-sm text-[var(--color-ink)]">{state.emperor.predecessorTemple}</strong></span>
-                )}
-              </div>
-            </HallSection>
-
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* 左栏：功能区（科举与翰林拔擢） + 展示区（登科录与恩荫台账） */}
               <div className="lg:col-span-5 space-y-5">
                 <HallSection
@@ -412,8 +459,21 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                 )}
               </div>
 
-              {/* 右栏：展示区（本朝起居注） */}
-              <div className="lg:col-span-7">
+              {/* 右栏：展示区（先帝追尊 + 本朝起居注） */}
+              <div className="lg:col-span-7 space-y-5">
+                <HallSection
+                  zone="display"
+                  title="先帝追尊"
+                  subtitle="登基首朝礼部拟谥，翰林驳议、门下复核，定谥之后入宗庙大典"
+                >
+                  <div className="text-xs text-[var(--color-ink-soft)]">
+                    先帝谥号：<strong className="font-serif text-sm text-[var(--color-ink)]">{state.emperor.predecessorPosthumous ?? '未定'}</strong>
+                    {state.emperor.predecessorTemple && (
+                      <span className="ml-3">庙号：<strong className="font-serif text-sm text-[var(--color-ink)]">{state.emperor.predecessorTemple}</strong></span>
+                    )}
+                  </div>
+                </HallSection>
+
                 <HallSection
                   zone="display"
                   title="本朝起居注 · 国史大事记"
@@ -451,7 +511,6 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                   </div>
                 </HallSection>
               </div>
-            </div>
           </div>
         );
       })()}
@@ -999,6 +1058,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
           )}
         </HallSection>
       )}
+      </section>
     </div>
   );
 };

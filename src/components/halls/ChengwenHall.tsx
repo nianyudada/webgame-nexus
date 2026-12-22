@@ -138,9 +138,36 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
   };
 
   return (
-    <div className="space-y-5">
-      {/* 功能区：本季述职与宣召问对 */}
-      <HallSection
+    <div className="space-y-8">
+      {/* ═══ 第一部分：述职问对（本季轮番述职与宣召抵京） ═══ */}
+      <section aria-labelledby="chengwen-audits-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="chengwen-audits-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              述职问对
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              轮番述职 · 宣召抵京 · 当殿问对
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">
+              本季待问 {audits.length} 员
+            </span>
+            <button
+              type="button"
+              onClick={() => document.getElementById('chengwen-rules-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
+            >
+              问对规制 ↓
+            </button>
+          </div>
+        </div>
+
+        <HallSection
         zone="action"
         title="本季地方官述职与宣召抵京 · 澄闻殿问对"
         icon={<Landmark className="w-4 h-4 text-[var(--color-cinnabar)]" />}
@@ -337,19 +364,40 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
           </div>
         )}
       </HallSection>
+      </section>
 
-      {/* 展示区：澄闻殿问对规制说明 */}
-      <HallSection
-        zone="display"
-        title="澄闻殿问对规制"
+      {/* ═══ 第二部分：问对规制 ═══ */}
+      <section
+        id="chengwen-rules-section"
+        aria-labelledby="chengwen-rules-heading"
+        className="space-y-4 scroll-mt-24"
       >
-        <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
-          非京官一律于此殿接见：含本季轮番述职官与降旨宣召抵京者（宣召不占三名名额），中央官与京畿道文武长官在紫宸殿召见。此处不设朝会、无起居注在侧，
-          可问其<strong className="text-[var(--color-ink)]">本职近况</strong>、<strong className="text-[var(--color-ink)]">施政建议</strong>、
-          <strong className="text-[var(--color-ink)]">钱粮／盗贼／民情／边情</strong>诸事，亦可问其对<strong className="text-[var(--color-ink)]">上官、同僚、下属</strong>的据实短评。
-          专题所答依本道真实情势而定，疑点入卷宗可供查考。问答可<strong className="text-[var(--color-ink)]">留中</strong>（皇帝独知）或<strong className="text-[var(--color-ink)]">宣付外朝</strong>（载入朝议、影响派系与声望）；问同僚若涉本季述职者，可<strong className="text-[var(--color-ink)]">传其对质</strong>，两说互异则记疑点入卷宗。问出疑点可转紫宸殿遣御史或中使核查。每季限问四题。
-        </p>
-      </HallSection>
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="chengwen-rules-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              问对规制
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              接见范围 · 留中宣付 · 疑点覆核
+            </span>
+          </div>
+        </div>
+
+        <HallSection
+          zone="display"
+          title="澄闻殿问对规制"
+        >
+          <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
+            非京官一律于此殿接见：含本季轮番述职官与降旨宣召抵京者（宣召不占三名名额），中央官与京畿道文武长官在紫宸殿召见。此处不设朝会、无起居注在侧，
+            可问其<strong className="text-[var(--color-ink)]">本职近况</strong>、<strong className="text-[var(--color-ink)]">施政建议</strong>、
+            <strong className="text-[var(--color-ink)]">钱粮／盗贼／民情／边情</strong>诸事，亦可问其对<strong className="text-[var(--color-ink)]">上官、同僚、下属</strong>的据实短评。
+            专题所答依本道真实情势而定，疑点入卷宗可供查考。问答可<strong className="text-[var(--color-ink)]">留中</strong>（皇帝独知）或<strong className="text-[var(--color-ink)]">宣付外朝</strong>（载入朝议、影响派系与声望）；问同僚若涉本季述职者，可<strong className="text-[var(--color-ink)]">传其对质</strong>，两说互异则记疑点入卷宗。问出疑点可转紫宸殿遣御史或中使核查。每季限问四题。
+          </p>
+        </HallSection>
+      </section>
     </div>
   );
 };

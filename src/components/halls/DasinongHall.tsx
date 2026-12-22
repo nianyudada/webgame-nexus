@@ -109,39 +109,219 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
     .reduce((s, c) => s + (c.greenSproutLoan ?? 0), 0);
 
   return (
-    <div className="space-y-6">
-      <HallSection
-        zone="display"
-        title="本寺主官与协同堂官"
-        subtitle="司农寺卿承办常平仓储与清丈，户部掌财赋调度，工部司水利城防"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <PresidingOfficeCard
-            state={state}
-            officeId="dasinong_qing"
-            layout="card"
-            primary
-            roleLabel="司农寺卿 · 承办"
-            status={<span className="text-[var(--color-cinnabar)] font-medium">{sinongTier}</span>}
-            onInspectOffice={onInspectOffice}
-          />
-          <PresidingOfficeCard
-            state={state}
-            officeId="hubu"
-            layout="card"
-            onInspectOffice={onInspectOffice}
-          />
-          <PresidingOfficeCard
-            state={state}
-            officeId="gongbu"
-            layout="card"
-            onInspectOffice={onInspectOffice}
-          />
+    <div className="space-y-8">
+      {/* ═══ 第一部分：司署与度支（本寺主官与天下度支民情总览） ═══ */}
+      <section aria-labelledby="dasinong-overview-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="dasinong-overview-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              司署与度支
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              本寺主官 · 协同堂官 · 国库仓廪 · 天下民心
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <button
+              type="button"
+              onClick={() => document.getElementById('dasinong-policy-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
+            >
+              岁计与财税 ↓
+            </button>
+            <button
+              type="button"
+              onClick={() => document.getElementById('dasinong-dao-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
+            >
+              分道调度 ↓
+            </button>
+          </div>
         </div>
-      </HallSection>
 
-      {/* v2.6：司农寺岁计纲目——一年一主一协，春夏可立，冬终课报 */}
-      <HallSection
+        <HallSection
+          zone="display"
+          title="本寺主官与协同堂官"
+          subtitle="司农寺卿承办常平仓储与清丈，户部掌财赋调度，工部司水利城防"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <PresidingOfficeCard
+              state={state}
+              officeId="dasinong_qing"
+              layout="card"
+              primary
+              roleLabel="司农寺卿 · 承办"
+              status={<span className="text-[var(--color-cinnabar)] font-medium">{sinongTier}</span>}
+              onInspectOffice={onInspectOffice}
+            />
+            <PresidingOfficeCard
+              state={state}
+              officeId="hubu"
+              layout="card"
+              onInspectOffice={onInspectOffice}
+            />
+            <PresidingOfficeCard
+              state={state}
+              officeId="gongbu"
+              layout="card"
+              onInspectOffice={onInspectOffice}
+            />
+          </div>
+        </HallSection>
+
+        <HallSection
+          zone="metrics"
+          title="天下度支与民情概览"
+          subtitle="国库银粮、常平仓储与海内民心流民实时总览"
+        >
+          <div className="space-y-4">
+            {(policyBrief || clerkBrief) && (
+              <div className="text-xs text-[var(--color-ink-soft)] bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] px-3.5 py-2.5 leading-relaxed">
+                {policyBrief && <div>国是简报：{policyBrief}</div>}
+                {clerkBrief && <div className={policyBrief ? 'mt-1' : ''}>度支简报：{clerkBrief}，账册出入宜令御史覆核。</div>}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <MetricCard
+                label={<><Coins className="w-3.5 h-3.5" />国库现银</>}
+                value={formatSilver(state.treasury)}
+                valueClassName={isTreasuryDeficit(state) ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}
+                meta={
+                  <span className="font-mono tabular-nums">
+                    上季收 {formatSilver(state.lastSeasonRevenue)} / 支 {formatSilver(state.lastSeasonExpense)}
+                  </span>
+                }
+                note={
+                  <div className="space-y-1">
+                    {isTreasuryDeficit(state) && (
+                      <div className="text-[var(--color-cinnabar)] font-mono tabular-nums">
+                        亏空 {formatSilver(treasuryDeficitAmount(state))}
+                        {(state.lastDeficitChange ?? 0) !== 0 &&
+                          `（本季${state.lastDeficitChange! > 0 ? '新增' : '填偿'} ${formatSilver(Math.abs(state.lastDeficitChange!))}）`}
+                      </div>
+                    )}
+                    {(state.stipendArrears ?? 0) > 0 && (
+                      <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
+                        宗室欠禄 {formatSilver(state.stipendArrears!)}（亏空时缓发部分，有结余先补发）
+                      </div>
+                    )}
+                    {(state.officialSalaryArrears ?? 0) > 0 && (
+                      <div className="font-mono tabular-nums text-[var(--color-cinnabar)]">
+                        官俸积欠 {formatSilver(state.officialSalaryArrears!)}（亏空时缓发部分，有结余先补发）
+                      </div>
+                    )}
+                    {(state.lastSeasonOfficialSalarySilver ?? 0) > 0 && (
+                      <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
+                        上季官俸现银 {formatSilver(state.lastSeasonOfficialSalarySilver!)} · 禄米 {formatGrain(state.lastSeasonOfficialSalaryGrain ?? 0)}
+                      </div>
+                    )}
+                    {(state.lastSeasonReserveStipend ?? 0) > 0 && (
+                      <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
+                        上季候缺廪给 {formatSilver(state.lastSeasonReserveStipend!)}（候补 {state.lastSeasonReserveStipendCount ?? 0} 员 · 按县级薄俸给廪）
+                      </div>
+                    )}
+                    {(state.lastSeasonDockedCount ?? 0) > 0 && (
+                      <div className="font-mono tabular-nums text-[var(--color-cinnabar)]">
+                        上季夺俸停发 {state.lastSeasonDockedCount} 员（夺俸期间本俸全停、加俸亦止）
+                      </div>
+                    )}
+                    {(state.legacy?.deficitSeasons ?? 0) >= 3 && (
+                      <div className="text-[var(--color-cinnabar)]">
+                        已连续亏空 {state.legacy.deficitSeasons} 季：军心浮动、转运艰难，宜急筹银粮。
+                      </div>
+                    )}
+                  </div>
+                }
+                footer={
+                  <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
+                    国难权宜：银不足时，脚价与赈济可以常平仓粮折付（3 石 = 1 两）。本季尚可折银 {formatSilver(silverByGrainAvailable(state))}，已折粮 {formatGrain(state.grainUsedForSilver ?? 0)}。折粮抵银系银根告罄时的权宜折算，与下方常平籴粜市价不同，聊备缓急而已。
+                  </div>
+                }
+              />
+
+              <MetricCard
+                label={<><Wheat className="w-3.5 h-3.5" />国家常平仓廪</>}
+                value={formatGrain(state.grain)}
+                meta={
+                  state.season === '秋'
+                    ? '本季秋税征粮入仓（经转运有损耗）'
+                    : state.season === '夏'
+                    ? '本季夏税征银入国库，不产粮'
+                    : '冬春无田赋，靠商税杂课与常平仓'
+                }
+                note="常平官价 3 两/石：丰年谷贱则平籴储粮，灾年谷贵则平粜济民。"
+                footer={
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={knownActiveDisaster || state.treasury < financeCost('buy_grain')}
+                      onClick={() => onFinanceAction('buy_grain', selectedDaoId)}
+                      className="btn-base btn-secondary btn-sm"
+                    >
+                      {knownActiveDisaster
+                        ? '平籴（灾年谷贵，不宜收粮）'
+                        : `平籴（银${formatSilver(financeCost('buy_grain'))}→粮${Math.round(financeCost('buy_grain') / 3).toLocaleString()}石）`}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!knownActiveDisaster || state.grain < financeCost('sell_grain') / 3}
+                      onClick={() => onFinanceAction('sell_grain', selectedDaoId)}
+                      className="btn-base btn-secondary btn-sm"
+                    >
+                      {knownActiveDisaster
+                        ? `平粜（粮${Math.round(financeCost('sell_grain') / 3).toLocaleString()}石→银${formatSilver(financeCost('sell_grain'))}）`
+                        : '平粜（丰年谷贱，待灾开仓）'}
+                    </button>
+                  </div>
+                }
+              />
+
+              <MetricCard
+                label="天下民心与流民"
+                value={`民心 · ${moraleTier.label}`}
+                mono={false}
+                valueClassName={moraleTier.tone}
+                meta={<span className="font-mono tabular-nums">全国流民约 {state.totalRefugees.toLocaleString()} 人</span>}
+                note={<span>{moraleTier.note} {getRefugeeCurrentBrief(state)}</span>}
+              />
+            </div>
+          </div>
+        </HallSection>
+      </section>
+
+      {/* ═══ 第二部分：岁计与财税（年度岁计纲目与全国财税政令） ═══ */}
+      <section
+        id="dasinong-policy-section"
+        aria-labelledby="dasinong-policy-heading"
+        className="space-y-4 scroll-mt-24"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="dasinong-policy-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              岁计与财税
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              年度岁计纲目 · 全国财税政令
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => document.getElementById('dasinong-dao-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="text-xs text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
+          >
+            分道调度 ↓
+          </button>
+        </div>
+
+        {/* v2.6：司农寺岁计纲目——一年一主一协，春夏可立，冬终课报 */}
+        <HallSection
         zone="action"
         title="本寺岁计纲目"
         subtitle="春正订立、夏月补立；一主纲一协纲，全年清丈水利赈济转运青苗依此导向，冬终按实绩课报"
@@ -235,128 +415,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
         </div>
       </HallSection>
 
-      {/* 一、指标区：天下度支与民情概览 */}
-      <HallSection
-        zone="metrics"
-        title="天下度支与民情概览"
-        subtitle="国库银粮、常平仓储与海内民心流民实时总览"
-      >
-        <div className="space-y-4">
-          {(policyBrief || clerkBrief) && (
-            <div className="text-xs text-[var(--color-ink-soft)] bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] px-3.5 py-2.5 leading-relaxed">
-              {policyBrief && <div>国是简报：{policyBrief}</div>}
-              {clerkBrief && <div className={policyBrief ? 'mt-1' : ''}>度支简报：{clerkBrief}，账册出入宜令御史覆核。</div>}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <MetricCard
-              label={<><Coins className="w-3.5 h-3.5" />国库现银</>}
-              value={formatSilver(state.treasury)}
-              valueClassName={isTreasuryDeficit(state) ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}
-              meta={
-                <span className="font-mono tabular-nums">
-                  上季收 {formatSilver(state.lastSeasonRevenue)} / 支 {formatSilver(state.lastSeasonExpense)}
-                </span>
-              }
-              note={
-                <div className="space-y-1">
-                  {isTreasuryDeficit(state) && (
-                    <div className="text-[var(--color-cinnabar)] font-mono tabular-nums">
-                      亏空 {formatSilver(treasuryDeficitAmount(state))}
-                      {(state.lastDeficitChange ?? 0) !== 0 &&
-                        `（本季${state.lastDeficitChange! > 0 ? '新增' : '填偿'} ${formatSilver(Math.abs(state.lastDeficitChange!))}）`}
-                    </div>
-                  )}
-                  {(state.stipendArrears ?? 0) > 0 && (
-                    <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
-                      宗室欠禄 {formatSilver(state.stipendArrears!)}（亏空时缓发部分，有结余先补发）
-                    </div>
-                  )}
-                  {(state.officialSalaryArrears ?? 0) > 0 && (
-                    <div className="font-mono tabular-nums text-[var(--color-cinnabar)]">
-                      官俸积欠 {formatSilver(state.officialSalaryArrears!)}（亏空时缓发部分，有结余先补发）
-                    </div>
-                  )}
-                  {(state.lastSeasonOfficialSalarySilver ?? 0) > 0 && (
-                    <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
-                      上季官俸现银 {formatSilver(state.lastSeasonOfficialSalarySilver!)} · 禄米 {formatGrain(state.lastSeasonOfficialSalaryGrain ?? 0)}
-                    </div>
-                  )}
-                  {(state.lastSeasonReserveStipend ?? 0) > 0 && (
-                    <div className="font-mono tabular-nums text-[var(--color-ink-muted)]">
-                      上季候缺廪给 {formatSilver(state.lastSeasonReserveStipend!)}（候补 {state.lastSeasonReserveStipendCount ?? 0} 员 · 按县级薄俸给廪）
-                    </div>
-                  )}
-                  {(state.lastSeasonDockedCount ?? 0) > 0 && (
-                    <div className="font-mono tabular-nums text-[var(--color-cinnabar)]">
-                      上季夺俸停发 {state.lastSeasonDockedCount} 员（夺俸期间本俸全停、加俸亦止）
-                    </div>
-                  )}
-                  {(state.legacy?.deficitSeasons ?? 0) >= 3 && (
-                    <div className="text-[var(--color-cinnabar)]">
-                      已连续亏空 {state.legacy.deficitSeasons} 季：军心浮动、转运艰难，宜急筹银粮。
-                    </div>
-                  )}
-                </div>
-              }
-              footer={
-                <div className="text-[11px] text-[var(--color-ink-soft)] leading-relaxed">
-                  国难权宜：银不足时，脚价与赈济可以常平仓粮折付（3 石 = 1 两）。本季尚可折银 {formatSilver(silverByGrainAvailable(state))}，已折粮 {formatGrain(state.grainUsedForSilver ?? 0)}。折粮抵银系银根告罄时的权宜折算，与下方常平籴粜市价不同，聊备缓急而已。
-                </div>
-              }
-            />
-
-            <MetricCard
-              label={<><Wheat className="w-3.5 h-3.5" />国家常平仓廪</>}
-              value={formatGrain(state.grain)}
-              meta={
-                state.season === '秋'
-                  ? '本季秋税征粮入仓（经转运有损耗）'
-                  : state.season === '夏'
-                  ? '本季夏税征银入国库，不产粮'
-                  : '冬春无田赋，靠商税杂课与常平仓'
-              }
-              note="常平官价 3 两/石：丰年谷贱则平籴储粮，灾年谷贵则平粜济民。"
-              footer={
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={knownActiveDisaster || state.treasury < financeCost('buy_grain')}
-                    onClick={() => onFinanceAction('buy_grain', selectedDaoId)}
-                    className="btn-base btn-secondary btn-sm"
-                  >
-                    {knownActiveDisaster
-                      ? '平籴（灾年谷贵，不宜收粮）'
-                      : `平籴（银${formatSilver(financeCost('buy_grain'))}→粮${Math.round(financeCost('buy_grain') / 3).toLocaleString()}石）`}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!knownActiveDisaster || state.grain < financeCost('sell_grain') / 3}
-                    onClick={() => onFinanceAction('sell_grain', selectedDaoId)}
-                    className="btn-base btn-secondary btn-sm"
-                  >
-                    {knownActiveDisaster
-                      ? `平粜（粮${Math.round(financeCost('sell_grain') / 3).toLocaleString()}石→银${formatSilver(financeCost('sell_grain'))}）`
-                      : '平粜（丰年谷贱，待灾开仓）'}
-                  </button>
-                </div>
-              }
-            />
-
-            <MetricCard
-              label="天下民心与流民"
-              value={`民心 · ${moraleTier.label}`}
-              mono={false}
-              valueClassName={moraleTier.tone}
-              meta={<span className="font-mono tabular-nums">全国流民约 {state.totalRefugees.toLocaleString()} 人</span>}
-              note={<span>{moraleTier.note} {getRefugeeCurrentBrief(state)}</span>}
-            />
-          </div>
-        </div>
-      </HallSection>
-
-      {/* 二、功能区：全国财税政令 */}
+      {/* 全国财税政令 */}
       <HallSection
         zone="action"
         title="全国财税政令"
@@ -472,9 +531,32 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
           </div>
         </div>
       </HallSection>
+      </section>
 
-      {/* 三、功能区：分道工程与赈灾调度 */}
-      <HallSection
+      {/* ═══ 第三部分：分道调度与账册（工程赈济 / 转运台账 / 县级钱粮账册） ═══ */}
+      <section
+        id="dasinong-dao-section"
+        aria-labelledby="dasinong-dao-heading"
+        className="space-y-4 scroll-mt-24"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="dasinong-dao-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              分道调度与账册
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              分道工程赈济 · 转运台账 · 县级钱粮账册
+            </span>
+          </div>
+          <span className="text-xs text-[var(--color-ink-muted)]">
+            当前选道：{selectedDao.name}
+          </span>
+        </div>
+
+        <HallSection
         zone="action"
         title="分道工程与赈灾调度"
         subtitle="择道查看本道仓储城防，下令清丈、水利、修城、招抚与灾情勘赈"
@@ -789,44 +871,49 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
           </table>
         </div>
       </HallSection>
+      </section>
 
       {zhongshiPreview && (
         <div className="modal-backdrop z-[80]" onClick={() => setZhongshiPreview(null)}>
           <div
-            className="modal-shell max-w-md border-[var(--color-ochre)] p-5"
+            className="modal-shell max-w-md overflow-hidden border-[var(--color-ochre)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="font-serif text-lg font-bold text-[var(--color-ink)] mb-2">遣中使密查 · 请三思</div>
-            <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
-              {zhongshiPreview.kind === 'disaster'
-                ? '拟遣中使密查本道灾情。预计动内帑不赀，当季可望得实据；中使得势、宦官势力渐增，地方豪强闻之多生戒备。'
-                : `拟遣中使覆核${zhongshiPreview.countyName}钱粮。预计动内帑不赀，当季可望回报；该县钱粮稍减、政务暂滞一季，宦官势力渐增，豪强多生戒备，日后查核更难。`}
-            </p>
-            <div className="mt-3 text-[11px] text-[var(--color-ink-muted)]">
-              以上仅为定性预估，实际损益视地方情形与中使本领而定。
+            <div className="modal-header">
+              <div className="font-serif text-base font-bold text-[var(--color-ink)]">遣中使密查 · 请三思</div>
             </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setZhongshiPreview(null)}
-                className="btn-base btn-secondary btn-md"
-              >
-                暂缓
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (zhongshiPreview.kind === 'disaster') {
-                    onDisasterInquiry?.(zhongshiPreview.daoId, 'zhongshi');
-                  } else {
-                    onInvestigateCounty(zhongshiPreview.countyId, 'zhongshi');
-                  }
-                  setZhongshiPreview(null);
-                }}
-                className="btn-base btn-primary btn-md"
-              >
-                仍遣中使
-              </button>
+            <div className="bg-[#FFFDF9] p-5">
+              <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
+                {zhongshiPreview.kind === 'disaster'
+                  ? '拟遣中使密查本道灾情。预计动内帑不赀，当季可望得实据；中使得势、宦官势力渐增，地方豪强闻之多生戒备。'
+                  : `拟遣中使覆核${zhongshiPreview.countyName}钱粮。预计动内帑不赀，当季可望回报；该县钱粮稍减、政务暂滞一季，宦官势力渐增，豪强多生戒备，日后查核更难。`}
+              </p>
+              <div className="mt-3 text-[11px] text-[var(--color-ink-muted)]">
+                以上仅为定性预估，实际损益视地方情形与中使本领而定。
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setZhongshiPreview(null)}
+                  className="btn-base btn-secondary btn-md"
+                >
+                  暂缓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (zhongshiPreview.kind === 'disaster') {
+                      onDisasterInquiry?.(zhongshiPreview.daoId, 'zhongshi');
+                    } else {
+                      onInvestigateCounty(zhongshiPreview.countyId, 'zhongshi');
+                    }
+                    setZhongshiPreview(null);
+                  }}
+                  className="btn-base btn-primary btn-md"
+                >
+                  仍遣中使
+                </button>
+              </div>
             </div>
           </div>
         </div>

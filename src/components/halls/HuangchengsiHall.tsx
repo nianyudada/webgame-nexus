@@ -176,279 +176,444 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
     );
   };
 
+  const intelLevel = intel?.level ?? 0;
+  const purserBalance = state.imperialPurser?.balance ?? 0;
+  const factionReportEntries = Object.entries(intel?.factionReports ?? {});
+  const chiefHolder = intel?.chiefId ? state.officials[intel.chiefId] : null;
+
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-4 space-y-5">
+    <div className="space-y-8">
+      {/* ═══ 第一部分：辑察司务（建置、密档、定向差遣与派系研判） ═══ */}
+      <section aria-labelledby="huangchengsi-intel-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="huangchengsi-intel-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              辑察司务
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              提举建制 · 风闻密档 · 定向差遣 · 派系研判
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span className="text-[var(--color-ink-muted)]">
+              层级：{INTEL_LEVEL_NAMES[intelLevel]}
+            </span>
+            {urgentLogs.length > 0 && (
+              <span className="font-mono tabular-nums text-[var(--color-cinnabar)] font-medium">
+                急递 {urgentLogs.length} 条
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => scrollToSection('huangchengsi-guard-section')}
+              className="text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
+            >
+              宫城宿卫 ↓
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('huangchengsi-purser-section')}
+              className="text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
+            >
+              内帑密赐 ↓
+            </button>
+          </div>
+        </div>
+
+        {/* 1. 提举主官与司务建制 */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           <HallSection
             zone="display"
             title="提举皇城司"
             subtitle="天子耳目 · 隶属皇权"
+            className="lg:col-span-5 flex flex-col"
+            bodyClassName="flex-1 flex flex-col"
           >
-            {(() => {
-              const chiefHolder = intel?.chiefId ? state.officials[intel.chiefId] : null;
+            <PersonCard
+              layout="card"
+              portraitSize="md"
+              tone="accent"
+              className="flex-1"
+              portraitSrc={CHENGHUANGSI_PORTRAIT}
+              portraitAlt="皇城司主官"
+              portraitTitle="皇城司主官 · 内廷缉察服制"
+              name={
+                chiefHolder ? (
+                  <PersonNameLink state={state} name={chiefHolder.name} preferredId={chiefHolder.id} kind="official" inspectors={inspectors} />
+                ) : (
+                  '提举皇城司'
+                )
+              }
+              role={chiefHolder ? '提举皇城司' : '直禀帝王'}
+              status={
+                <span className={intelLevel > 0 ? 'text-[var(--color-jade)] font-medium' : 'text-[var(--color-ink-muted)]'}>
+                  {intelLevel > 0 ? '已设司' : '尚未设司'}
+                </span>
+              }
+              meta={chiefHolder ? `${chiefHolder.age}岁 · 任 ${chiefHolder.tenureSeasons} 季` : '内廷缉察服制'}
+              details={
+                <>
+                  皇城司主官，直禀帝王，掌侦缉密探之事。
+                  {intelLevel > 0
+                    ? `配副手勾当皇城司公事 ${(intel?.gouDangOfficers ?? []).length} 员，专司探查，朝野、边境，百官、外族动向，密奏直达御前。`
+                    : '今尚未设司，须内帑积足、提举奏请方立。'}
+                </>
+              }
+              actions={
+                onInspectOffice ? (
+                  <button
+                    type="button"
+                    onClick={() => onInspectOffice('chenghuangsi')}
+                    className="btn-base btn-secondary btn-sm w-full justify-center"
+                  >
+                    查阅官职卷宗
+                  </button>
+                ) : undefined
+              }
+            />
+          </HallSection>
+
+          <HallSection
+            zone="metrics"
+            title="司务层级与建制"
+            icon={<Shield className="w-4 h-4 text-[var(--color-ink-muted)]" />}
+            className="lg:col-span-7 flex flex-col"
+            bodyClassName="flex-1 flex flex-col justify-between gap-4"
+          >
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <MetricCard
+                  label="情报层级"
+                  value={INTEL_LEVEL_NAMES[intelLevel]}
+                  mono={false}
+                  note={intelLevel === 0 ? '内帑足六万两时，提举将奏请建司' : '层级越高，每季密档越详'}
+                />
+                <MetricCard
+                  label="在档密报"
+                  value={`${logs.length} 条`}
+                  note={urgentLogs.length > 0 ? `内含急递密报 ${urgentLogs.length} 条` : `近三季常备 ${recentLogs.length} 条`}
+                />
+              </div>
+              <div className="text-xs text-[var(--color-ink-soft)] space-y-1 leading-relaxed bg-[var(--color-paper)] p-3.5 border border-[rgba(31,28,24,0.1)]">
+                <div>隶属：直属皇权，天子耳目；密奏直达御前，不经外朝，不受百官猜忌。</div>
+                <div>经费来源：内帑（现存 <span className="font-mono tabular-nums text-[var(--color-ink)]">{formatSilver(purserBalance)}</span>），由内侍都知每季拨付奏报。</div>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--color-paper-deep)] space-y-1.5">
+              <button
+                type="button"
+                disabled={intelLevel === 0 || intelLevel >= 3}
+                onClick={onUpgradeIntel}
+                className="btn-base btn-primary btn-md w-full justify-center"
+              >
+                {intelLevel === 0
+                  ? '未设司 · 待提举奏请'
+                  : intelLevel >= 3
+                    ? '已臻洞察之境'
+                    : `升至${INTEL_LEVEL_NAMES[(intelLevel + 1) as 1 | 2 | 3]} · 耗内帑 ${formatSilver(INTEL_UPGRADE_COST[(intelLevel + 1) as 1 | 2 | 3])}`}
+              </button>
+              {intelLevel === 0 && (
+                <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                  内帑足六万两时，提举皇城司将奏请建司；未准则四季度内不再奏。
+                </div>
+              )}
+            </div>
+          </HallSection>
+        </div>
+
+        {/* 2. 风闻密档 */}
+        <HallSection
+          zone={urgentLogs.length > 0 ? 'alert' : 'display'}
+          title="风闻密档 · 无所不报"
+          subtitle="皇城司常态广域耳目，官员、民情、灾情、边情、派系无所不查，按等级每季呈报。此为内廷密档，与吏部公开履历分开；事前所得未必针对眼前决策。紫宸殿定向密查所得另归核查卷宗。"
+          right={
+            logs.length > 0 ? (
+              <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+                在档 {logs.length} 条{urgentLogs.length > 0 ? ` · 急递 ${urgentLogs.length}` : ''}
+              </span>
+            ) : undefined
+          }
+        >
+          {logs.length === 0 ? (
+            <p className="text-sm text-[var(--color-ink-muted)] py-4 text-center">
+              尚无卷宗奏报。设司之后，此处将逐季填充。
+            </p>
+          ) : (
+            <div className="space-y-3 max-h-[420px] overflow-y-auto">
+              {urgentLogs.length > 0 && (
+                <div>
+                  <div className="text-xs font-semibold text-[var(--color-cinnabar)] mb-1.5">
+                    【急递密报 · {urgentLogs.length} 条】灾情与重大边情，置顶勿遗漏，不随时间归档
+                  </div>
+                  <div className="space-y-2">
+                    {urgentLogs.slice().reverse().map((l, i) => renderLog(l, `u_${l.turn}_${i}`, true))}
+                  </div>
+                </div>
+              )}
+              {recentLogs.length > 0 && (
+                <div>
+                  <div className="text-xs font-semibold text-[var(--color-ink-soft)] mb-1.5">
+                    近三季密档（{recentLogs.length}） · 与眼前决策最相关
+                  </div>
+                  <div className="space-y-2">
+                    {recentLogs.slice().reverse().map((l, i) => renderLog(l, `r_${l.turn}_${i}`, false))}
+                  </div>
+                </div>
+              )}
+              {historyLogs.length > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryLogOpen((v) => !v)}
+                    className="btn-base btn-ghost btn-sm -ml-2 mb-1"
+                  >
+                    <span>{historyLogOpen ? '▾' : '▸'}</span>
+                    <span>历史密档（{historyLogs.length}） · 三季以前，点击{historyLogOpen ? '收起' : '展开'}</span>
+                  </button>
+                  {historyLogOpen && (
+                    <div className="space-y-2">
+                      {historyLogs.slice().reverse().map((l, i) => renderLog(l, `h_${l.turn}_${i}`, false))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </HallSection>
+
+        {/* 3. 定向差遣与派系态势 */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <HallSection
+            zone="action"
+            title="差遣皇城司 · 定向探查"
+            subtitle="主动耳目之外，可专项差遣。刺百官、探派系、监边境须先择目标；同目标反复差遣则线人渐深、可靠度渐高，低可靠度只作风闻，不可据以定罪。按内帑现银百分比扣费，密报下季季末呈报。"
+            className={`${factionReportEntries.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} flex flex-col`}
+            bodyClassName="flex-1 space-y-2"
+          >
+            {([
+              ['observe_court', '察朝局', '遍察五派态势'],
+              ['spy_officials', '刺百官', '密查某臣底细'],
+              ['probe_factions', '探派系', '探某派私下动向'],
+              ['watch_frontier', '监边境', '刺探异族边情'],
+              ['counterintelligence', '反间', '离间敌谍，所费最巨'],
+            ] as const).map(([cmd, label, hint]) => {
+              const kind = INTEL_TARGET_KIND[cmd];
+              const targetId = cmdTargets[cmd] ?? '';
+              const key = intelTargetKey(cmd, targetId);
+              const depth = (key && intel?.informantDepth?.[key]) || 0;
+              const rel = intelReliability(state, cmd, targetId || undefined);
+              const needsTarget = kind !== 'none';
+              return (
+                <div key={cmd} className="flex flex-wrap items-center gap-2 p-2.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                  <span className="font-serif text-xs font-semibold text-[var(--color-ink)] w-[60px] shrink-0">{label}</span>
+                  {needsTarget && (
+                    <select
+                      value={targetId}
+                      onChange={(e) => setCmdTargets({ ...cmdTargets, [cmd]: e.target.value })}
+                      className="px-2 py-1 text-xs border border-[rgba(31,28,24,0.22)] bg-[var(--color-paper-bright)] text-[var(--color-ink)] max-w-[230px]"
+                    >
+                      <option value="">择一定向目标</option>
+                      {kind === 'official' && activeOfficials.map((o) => (
+                        <option key={o.id} value={o.id}>{o.name} · {o.officeLabel}</option>
+                      ))}
+                      {kind === 'faction' && (['qingliu', 'xungui', 'shijia', 'haoqiang', 'eunuch'] as const).map((fid) => (
+                        <option key={fid} value={fid}>{FACTION_META[fid].name}</option>
+                      ))}
+                      {kind === 'frontier' && frontierList.map((f) => (
+                        <option key={f.id} value={f.id}>{f.name}</option>
+                      ))}
+                    </select>
+                  )}
+                  <span className="text-[11px] text-[var(--color-ink-muted)]">
+                    {needsTarget
+                      ? `线人${informantDepthLabel(depth)} · 可靠度${reliabilityLabel(rel)}`
+                      : '广域探查，无须定向'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={intelLevel === 0 || (needsTarget && !targetId)}
+                    onClick={() => { onIntelCommand(cmd, targetId || undefined); }}
+                    title={`${hint} · 按内帑 ${Math.round(({ observe_court: 3, spy_officials: 5, probe_factions: 5, watch_frontier: 7, counterintelligence: 10 } as Record<string, number>)[cmd])}% 抽费`}
+                    className="btn-base btn-accent btn-sm ml-auto"
+                  >
+                    下令 · 约{formatSilver(intelCommandCost(purserBalance, cmd))}
+                  </button>
+                </div>
+              );
+            })}
+          </HallSection>
+
+          {factionReportEntries.length > 0 && (
+            <HallSection
+              zone="display"
+              title="派系态势 · 密报在案"
+              subtitle="察朝局与探派系所得，逐派存档；所述为内廷研判，未必尽实。"
+              className="lg:col-span-5 flex flex-col"
+              bodyClassName="flex-1 space-y-2"
+            >
+              {factionReportEntries.map(([fid, note]) => (
+                <div key={fid} className="p-3 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] text-xs text-[var(--color-ink-soft)] leading-relaxed">
+                  {note}
+                </div>
+              ))}
+            </HallSection>
+          )}
+        </div>
+      </section>
+
+      {/* ═══ 第二部分：宫城宿卫（宿卫三职与禁军防务） ═══ */}
+      <section
+        id="huangchengsi-guard-section"
+        aria-labelledby="huangchengsi-guard-heading"
+        className="space-y-4 scroll-mt-24"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="huangchengsi-guard-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              宫城宿卫
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              宿卫三职 · 宫城防务 · 殿前禁军
+            </span>
+          </div>
+          <span className={`text-xs font-medium ${palaceSecurity < 40 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-muted)]'}`}>
+            宫城防务：{palaceSecurityLabel(palaceSecurity)}
+          </span>
+        </div>
+
+        <HallSection
+          zone="display"
+          title="宫城宿卫 · 轮值查阅"
+          subtitle="祖制分权：殿前司管兵、宿卫太监管门、监军督公监军，是为宿卫三职；本司掌缉察，与三职不得合于一人。宿卫调遣归枢密院，内廷任免在紫宸殿。"
+          bodyClassName="space-y-4"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <MetricCard
+              label="宫城防务"
+              value={palaceSecurityLabel(palaceSecurity)}
+              mono={false}
+              valueClassName={palaceSecurity < 40 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}
+              note={palaceSecurity < 40 ? '宿卫废弛，宫变之虞陡增' : '诸司分权，禁掖晏然'}
+            />
+            <MetricCard
+              label="殿前司禁军"
+              value={`${guardTroops.toLocaleString()} 人`}
+              note="宿卫宫掖之主力"
+            />
+            <MetricCard
+              label="禁军军心"
+              value={guardMoraleLabel(guardMorale)}
+              mono={false}
+              note="调遣归枢密院，任免在紫宸殿"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {GUARD_DUTY_ROLES.map(({ officeId, role }) => {
+              const def = CENTRAL_OFFICES[officeId as keyof typeof CENTRAL_OFFICES];
+              const holderId = officeId === 'chenghuangsi'
+                ? intel?.chiefId
+                : state.centralOffices[officeId as 'dianqiansi']?.holderId;
+              const holder = holderId ? state.officials[holderId] : null;
               return (
                 <PersonCard
-                  layout="card"
-                  portraitSize="md"
-                  tone="accent"
-                  portraitSrc={CHENGHUANGSI_PORTRAIT}
-                  portraitAlt="皇城司主官"
-                  portraitTitle="皇城司主官 · 内廷缉察服制"
+                  key={officeId}
+                  layout="row"
+                  compact
+                  tone={holder ? 'paper' : 'muted'}
+                  portraitSrc={getOfficePortrait(officeId)}
+                  portraitAlt={def?.name ?? '提举皇城司'}
+                  portraitMuted={!holder}
                   name={
-                    chiefHolder ? (
-                      <PersonNameLink state={state} name={chiefHolder.name} preferredId={chiefHolder.id} kind="official" inspectors={inspectors} />
+                    holder ? (
+                      <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
                     ) : (
-                      '提举皇城司'
+                      <span className="text-[var(--color-cinnabar)]">空缺</span>
                     )
                   }
-                  role={chiefHolder ? '提举皇城司' : '直禀帝王'}
-                  status={
-                    <span className={(state.intelligence?.level ?? 0) > 0 ? 'text-[var(--color-jade)] font-medium' : 'text-[var(--color-ink-muted)]'}>
-                      {(state.intelligence?.level ?? 0) > 0 ? '已设司' : '尚未设司'}
-                    </span>
-                  }
-                  meta={chiefHolder ? `${chiefHolder.age}岁 · 任 ${chiefHolder.tenureSeasons} 季` : '内廷缉察服制'}
-                  details={
-                    <>
-                      皇城司主官，直禀帝王，掌侦缉密探之事。
-                      {(state.intelligence?.level ?? 0) > 0
-                        ? `配副手勾当皇城司公事 ${(state.intelligence?.gouDangOfficers ?? []).length} 员，专司探查，朝野、边境，百官、外族动向，密奏直达御前。`
-                        : '今尚未设司，须内帑积足、提举奏请方立。'}
-                    </>
-                  }
+                  role={def?.name ?? '提举皇城司'}
+                  status={<span className="text-[var(--color-cinnabar)] font-medium">{role}</span>}
+                  meta={holder ? `${holder.age}岁 · 任 ${holder.tenureSeasons} 季` : '待简授'}
                   actions={
                     onInspectOffice ? (
                       <button
                         type="button"
-                        onClick={() => onInspectOffice('chenghuangsi')}
+                        onClick={() => onInspectOffice(officeId)}
                         className="btn-base btn-secondary btn-sm"
                       >
-                        查阅官职卷宗
+                        卷宗
                       </button>
                     ) : undefined
                   }
                 />
               );
-            })()}
-          </HallSection>
+            })}
+          </div>
+        </HallSection>
+      </section>
 
-          <HallSection
-            zone="metrics"
-            title="机构现状与内帑"
-            icon={<Shield className="w-3.5 h-3.5 text-[var(--color-ink-muted)]" />}
-            bodyClassName="space-y-3"
-          >
-            <div className="grid grid-cols-2 gap-2.5">
-              <MetricCard
-                label="情报层级"
-                value={INTEL_LEVEL_NAMES[intel?.level ?? 0]}
-                mono={false}
-              />
-              <MetricCard
-                label="内帑存银"
-                value={formatSilver(state.imperialPurser?.balance ?? 0)}
-              />
-            </div>
-            <div className="text-xs text-[var(--color-ink-soft)] space-y-1 leading-relaxed">
-              <div>隶属：直属皇权，天子耳目；密奏直达御前，不经外朝，不受百官猜忌。</div>
-              <div>经费来源：内帑（非国库），由内侍都知每季拨付奏报。</div>
-            </div>
-            <button
-              type="button"
-              disabled={(intel?.level ?? 0) === 0 || (intel?.level ?? 0) >= 3}
-              onClick={onUpgradeIntel}
-              className="btn-base btn-primary btn-md w-full"
+      {/* ═══ 第三部分：内帑密赐（天子私库收支与秘密赏赐） ═══ */}
+      <section
+        id="huangchengsi-purser-section"
+        aria-labelledby="huangchengsi-purser-heading"
+        className="space-y-4 scroll-mt-24"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="huangchengsi-purser-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
             >
-              {(intel?.level ?? 0) === 0
-                ? '未设司 · 待提举奏请'
-                : (intel?.level ?? 0) >= 3
-                  ? '已臻洞察之境'
-                  : `升至${INTEL_LEVEL_NAMES[((intel?.level ?? 0) + 1) as 1 | 2 | 3]} · 耗内帑 ${formatSilver(INTEL_UPGRADE_COST[((intel?.level ?? 0) + 1) as 1 | 2 | 3])}`}
-            </button>
-            {(intel?.level ?? 0) === 0 && (
-              <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
-                内帑足六万两时，提举皇城司将奏请建司；未准则四季度内不再奏。
-              </div>
-            )}
-          </HallSection>
+              内帑密赐
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              天子私库 · 每季奏报 · 秘密赏赐
+            </span>
+          </div>
+          <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+            内帑存银 {formatSilver(purserBalance)}
+          </span>
         </div>
 
-        <div className="lg:col-span-8 space-y-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           <HallSection
             zone="display"
-            title="宫城宿卫 · 轮值查阅"
-            subtitle="祖制分权：殿前司管兵、宿卫太监管门、监军督公监军，是为宿卫三职；本司掌缉察，与三职不得合于一人。宿卫调遣归枢密院，内廷任免在紫宸殿。"
-            bodyClassName="space-y-3"
+            title="内帑 · 内侍都知每季奏报"
+            subtitle="内帑为天子私库，来源有夏税拨付、皇庄皇店、罚赎籍没、地方土贡、捐纳抽成五项；支出用于皇城司经费与秘密赏赐拉拢官员。"
+            className="lg:col-span-6 flex flex-col"
+            bodyClassName="flex-1 flex flex-col justify-between gap-3"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {GUARD_DUTY_ROLES.map(({ officeId, role }) => {
-                const def = CENTRAL_OFFICES[officeId as keyof typeof CENTRAL_OFFICES];
-                const holderId = officeId === 'chenghuangsi'
-                  ? intel?.chiefId
-                  : state.centralOffices[officeId as 'dianqiansi']?.holderId;
-                const holder = holderId ? state.officials[holderId] : null;
-                return (
-                  <PersonCard
-                    key={officeId}
-                    layout="row"
-                    compact
-                    tone={holder ? 'paper' : 'muted'}
-                    portraitSrc={getOfficePortrait(officeId)}
-                    portraitAlt={def?.name ?? '提举皇城司'}
-                    portraitMuted={!holder}
-                    name={
-                      holder ? (
-                        <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
-                      ) : (
-                        <span className="text-[var(--color-cinnabar)]">空缺</span>
-                      )
-                    }
-                    role={def?.name ?? '提举皇城司'}
-                    status={<span className="text-[var(--color-cinnabar)] font-medium">{role}</span>}
-                    meta={holder ? `${holder.age}岁 · 任 ${holder.tenureSeasons} 季` : '待简授'}
-                    actions={
-                      onInspectOffice ? (
-                        <button
-                          type="button"
-                          onClick={() => onInspectOffice(officeId)}
-                          className="btn-base btn-secondary btn-sm"
-                        >
-                          卷宗
-                        </button>
-                      ) : undefined
-                    }
-                  />
-                );
-              })}
-            </div>
-            <div className="pt-2 border-t border-[var(--color-paper-deep)] flex flex-wrap items-baseline justify-between gap-2">
-              <div className="text-xs text-[var(--color-ink)]">
-                宫城防务：<strong className="font-serif">{palaceSecurityLabel(palaceSecurity)}</strong>
-                {palaceSecurity < 40 && <span className="text-[var(--color-cinnabar)]"> · 宿卫废弛，宫变之虞陡增</span>}
-              </div>
-              <div className="text-[11px] text-[var(--color-ink-muted)] font-mono tabular-nums">
-                殿前司禁军 {guardTroops.toLocaleString()} 人 · 军心 {guardMoraleLabel(guardMorale)}
+            <div className="space-y-3">
+              <MetricCard
+                label="内帑存银"
+                value={formatSilver(purserBalance)}
+                meta={`上季经费 -${formatSilver(state.imperialPurser?.lastUpkeep ?? 0)} · 累计密赐 ${formatSilver(state.imperialPurser?.totalBribes ?? 0)}`}
+              />
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] font-mono tabular-nums text-[var(--color-ink-muted)] bg-[var(--color-paper)] p-3 border border-[rgba(31,28,24,0.1)]">
+                {(state.imperialPurser?.lastIncome ?? []).length > 0 ? (
+                  (state.imperialPurser?.lastIncome ?? []).map((inc, i) => (
+                    <div key={i}>{inc.source}：+{formatSilver(inc.amount)}</div>
+                  ))
+                ) : (
+                  <div className="col-span-2">本季尚无入账细目</div>
+                )}
               </div>
             </div>
-          </HallSection>
-
-          <HallSection
-            zone={urgentLogs.length > 0 ? 'alert' : 'display'}
-            title="风闻密档 · 无所不报"
-            subtitle="皇城司常态广域耳目，官员、民情、灾情、边情、派系无所不查，按等级每季呈报。此为内廷密档，与吏部公开履历分开；事前所得未必针对眼前决策。紫宸殿定向密查所得另归核查卷宗。"
-            right={
-              logs.length > 0 ? (
-                <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
-                  在档 {logs.length} 条{urgentLogs.length > 0 ? ` · 急递 ${urgentLogs.length}` : ''}
-                </span>
-              ) : undefined
-            }
-          >
-            {logs.length === 0 ? (
-              <p className="text-sm text-[var(--color-ink-muted)] py-4 text-center">
-                尚无卷宗奏报。设司之后，此处将逐季填充。
-              </p>
-            ) : (
-              <div className="space-y-3 max-h-[380px] overflow-y-auto">
-                {urgentLogs.length > 0 && (
-                  <div>
-                    <div className="text-xs font-semibold text-[var(--color-cinnabar)] mb-1.5">
-                      【急递密报 · {urgentLogs.length} 条】灾情与重大边情，置顶勿遗漏，不随时间归档
-                    </div>
-                    <div className="space-y-2">
-                      {urgentLogs.slice().reverse().map((l, i) => renderLog(l, `u_${l.turn}_${i}`, true))}
-                    </div>
-                  </div>
-                )}
-                {recentLogs.length > 0 && (
-                  <div>
-                    <div className="text-xs font-semibold text-[var(--color-ink-soft)] mb-1.5">
-                      近三季密档（{recentLogs.length}） · 与眼前决策最相关
-                    </div>
-                    <div className="space-y-2">
-                      {recentLogs.slice().reverse().map((l, i) => renderLog(l, `r_${l.turn}_${i}`, false))}
-                    </div>
-                  </div>
-                )}
-                {historyLogs.length > 0 && (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => setHistoryLogOpen((v) => !v)}
-                      className="btn-base btn-ghost btn-sm -ml-2 mb-1"
-                    >
-                      <span>{historyLogOpen ? '▾' : '▸'}</span>
-                      <span>历史密档（{historyLogs.length}） · 三季以前，点击{historyLogOpen ? '收起' : '展开'}</span>
-                    </button>
-                    {historyLogOpen && (
-                      <div className="space-y-2">
-                        {historyLogs.slice().reverse().map((l, i) => renderLog(l, `h_${l.turn}_${i}`, false))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </HallSection>
-
-          <HallSection
-            zone="action"
-            title="差遣皇城司 · 定向探查"
-            subtitle="主动耳目之外，可专项差遣。刺百官、探派系、监边境须先择目标；同目标反复差遣则线人渐深、可靠度渐高，低可靠度只作风闻，不可据以定罪。按内帑现银百分比扣费，密报下季季末呈报。"
-          >
-            <div className="space-y-2">
-              {([
-                ['observe_court', '察朝局', '遍察五派态势'],
-                ['spy_officials', '刺百官', '密查某臣底细'],
-                ['probe_factions', '探派系', '探某派私下动向'],
-                ['watch_frontier', '监边境', '刺探异族边情'],
-                ['counterintelligence', '反间', '离间敌谍，所费最巨'],
-              ] as const).map(([cmd, label, hint]) => {
-                const kind = INTEL_TARGET_KIND[cmd];
-                const targetId = cmdTargets[cmd] ?? '';
-                const key = intelTargetKey(cmd, targetId);
-                const depth = (key && intel?.informantDepth?.[key]) || 0;
-                const rel = intelReliability(state, cmd, targetId || undefined);
-                const needsTarget = kind !== 'none';
-                return (
-                  <div key={cmd} className="flex flex-wrap items-center gap-2 p-2.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                    <span className="font-serif text-xs font-semibold text-[var(--color-ink)] w-[70px] shrink-0">{label}</span>
-                    {needsTarget && (
-                      <select
-                        value={targetId}
-                        onChange={(e) => setCmdTargets({ ...cmdTargets, [cmd]: e.target.value })}
-                        className="px-2 py-1 text-xs border border-[rgba(31,28,24,0.22)] bg-[var(--color-paper-bright)] text-[var(--color-ink)] max-w-[260px]"
-                      >
-                        <option value="">择一定向目标</option>
-                        {kind === 'official' && activeOfficials.map((o) => (
-                          <option key={o.id} value={o.id}>{o.name} · {o.officeLabel}</option>
-                        ))}
-                        {kind === 'faction' && (['qingliu', 'xungui', 'shijia', 'haoqiang', 'eunuch'] as const).map((fid) => (
-                          <option key={fid} value={fid}>{FACTION_META[fid].name}</option>
-                        ))}
-                        {kind === 'frontier' && frontierList.map((f) => (
-                          <option key={f.id} value={f.id}>{f.name}</option>
-                        ))}
-                      </select>
-                    )}
-                    <span className="text-[11px] text-[var(--color-ink-muted)]">
-                      {needsTarget
-                        ? `线人${informantDepthLabel(depth)} · 可靠度${reliabilityLabel(rel)}`
-                        : '广域探查，无须定向'}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={(intel?.level ?? 0) === 0 || (needsTarget && !targetId)}
-                      onClick={() => { onIntelCommand(cmd, targetId || undefined); }}
-                      title={`${hint} · 按内帑 ${Math.round(({ observe_court: 3, spy_officials: 5, probe_factions: 5, watch_frontier: 7, counterintelligence: 10 } as Record<string, number>)[cmd])}% 抽费`}
-                      className="btn-base btn-accent btn-sm ml-auto"
-                    >
-                      下令 · 约{formatSilver(intelCommandCost(state.imperialPurser?.balance ?? 0, cmd))}
-                    </button>
-                  </div>
-                );
-              })}
+            <div className="pt-2.5 border-t border-[var(--color-paper-deep)] text-xs text-[var(--color-ink-muted)] leading-relaxed">
+              {intelLevel === 0
+                ? '皇城司未设，暂无每季经费支出。'
+                : `维护费拖欠季数：${intel?.upkeepSeasons ?? 0}${(intel?.upkeepSeasons ?? 0) > 0 ? '（经费拖欠，当季密档减一条）' : ''}`}
             </div>
           </HallSection>
 
@@ -456,70 +621,45 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
             zone="action"
             title="秘密赏赐 · 拉拢官员"
             subtitle="从内帑拨银密赐在任官员，可增其忠心，不经外朝、然频赐亦招风议。同一人屡赐则恩宠渐腻：首次恩宠最厚，其后屡赐渐薄；花费不变。"
+            className="lg:col-span-6 flex flex-col"
+            bodyClassName="flex-1 flex flex-col justify-between gap-4"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={bribeTarget}
-                onChange={(e) => setBribeTarget(e.target.value)}
-                className="px-2 py-1.5 text-xs border border-[rgba(31,28,24,0.22)] bg-[var(--color-paper)] text-[var(--color-ink)] max-w-[240px]"
-              >
-                <option value="">择一在任官员</option>
-                {activeOfficials.map((o) => (
-                  <option key={o.id} value={o.id}>{o.name} · {o.officeLabel}</option>
-                ))}
-              </select>
-              <span className="text-[11px] text-[var(--color-ink-muted)]">
-                {bribeTarget ? `此前密赐 ${bribePrior} 次 · 本次恩宠${getQualitativeFavorDelta(bribeLoyaltyGain(bribePrior))}` : '择人后可见本次增益'}
+            <div className="space-y-3">
+              <label className="block space-y-1.5">
+                <span className="text-xs text-[var(--color-ink-muted)]">择定密赐对象</span>
+                <select
+                  value={bribeTarget}
+                  onChange={(e) => setBribeTarget(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-[rgba(31,28,24,0.22)] bg-[var(--color-paper)] text-[var(--color-ink)]"
+                >
+                  <option value="">择一在任官员</option>
+                  {activeOfficials.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name} · {o.officeLabel}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="p-3 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] text-xs text-[var(--color-ink-soft)] leading-relaxed">
+                {bribeTarget
+                  ? `此前密赐 ${bribePrior} 次 · 本次恩宠${getQualitativeFavorDelta(bribeLoyaltyGain(bribePrior))}`
+                  : '择人后可见此前密赐次数与本次增益定性。'}
+              </div>
+            </div>
+            <div className="pt-3 border-t border-[var(--color-paper-deep)] flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
+                单次耗内帑 {formatSilver(BRIBE_OFFICIAL_COST)}
               </span>
               <button
                 type="button"
-                disabled={!bribeTarget || (state.imperialPurser?.balance ?? 0) < BRIBE_OFFICIAL_COST}
+                disabled={!bribeTarget || purserBalance < BRIBE_OFFICIAL_COST}
                 onClick={() => { onBribeOfficial(bribeTarget); setBribeTarget(''); }}
-                className="btn-base btn-accent btn-sm ml-auto"
+                className="btn-base btn-accent btn-md"
               >
                 密赐（内帑 {formatSilver(BRIBE_OFFICIAL_COST)}）
               </button>
             </div>
           </HallSection>
-
-          <HallSection
-            zone="display"
-            title="内帑 · 内侍都知每季奏报"
-            subtitle="内帑为天子私库，来源有夏税拨付、皇庄皇店、罚赎籍没、地方土贡、捐纳抽成五项；支出用于皇城司经费与秘密赏赐拉拢官员。"
-            bodyClassName="space-y-2.5"
-          >
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] font-mono tabular-nums text-[var(--color-ink-muted)]">
-              {(state.imperialPurser?.lastIncome ?? []).map((inc, i) => (
-                <div key={i}>{inc.source}：+{formatSilver(inc.amount)}</div>
-              ))}
-              <div className="col-span-2 pt-2 mt-1 border-t border-[var(--color-paper-deep)]">
-                上季皇城司经费：-{formatSilver(state.imperialPurser?.lastUpkeep ?? 0)} · 累计秘密赏赐：{formatSilver(state.imperialPurser?.totalBribes ?? 0)}
-              </div>
-            </div>
-            <div className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-              {(intel?.level ?? 0) === 0
-                ? '皇城司未设，暂无每季经费支出。'
-                : `维护费拖欠季数：${intel?.upkeepSeasons ?? 0}${(intel?.upkeepSeasons ?? 0) > 0 ? '（经费拖欠，当季密档减一条）' : ''}`}
-            </div>
-          </HallSection>
-
-          {Object.keys(intel?.factionReports ?? {}).length > 0 && (
-            <HallSection
-              zone="display"
-              title="派系态势 · 密报在案"
-              subtitle="察朝局与探派系所得，逐派存档；所述为内廷研判，未必尽实。"
-            >
-              <div className="space-y-1.5 text-xs text-[var(--color-ink-soft)] leading-relaxed">
-                {Object.entries(intel!.factionReports!).map(([fid, note]) => (
-                  <div key={fid} className="p-2.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                    {note}
-                  </div>
-                ))}
-              </div>
-            </HallSection>
-          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

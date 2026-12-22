@@ -221,82 +221,137 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
 
   const daoPrefectures = Object.values(state.prefectures).filter((p) => p.daoId === selectedDaoId);
 
+  const tabMeta: Record<ShumiTab, { heading: string; subtitle: string }> = {
+    war: { heading: '作战与防务调度', subtitle: '七道堂官 · 边情据点 · 战事议兵' },
+    affairs: { heading: '军务与禁军', subtitle: '募兵屯田 · 宿卫演练 · 武英院' },
+    diplomacy: { heading: '邦交与盟约', subtitle: '互市离间 · 战和之诏' },
+  };
+  const currentTabMeta = tabMeta[activeTab];
+
   return (
-    <div className="space-y-6">
-      {/* 枢密院抬头（二级视图由左侧居中悬浮菜单承载） */}
-      {/* 枢密院与禁军主官 */}
-      <HallSection
-        zone={shumiCollusion.colluded || (!shumishiHolder && !shumiFushiHolder) ? 'alert' : 'display'}
-        title="本院与禁军主官"
-        subtitle="调兵与统兵分权：枢密使掌调令，同知文官佐议，佥书核兵籍方略，殿前司统禁军"
-        right={(
-          <button
-            type="button"
-            onClick={() => { setActiveTab('war'); setSelectedZoneId('bd_wall_pass'); }}
-            className="btn-base btn-secondary btn-sm text-[var(--color-ochre)] border-[var(--color-ochre)]/60"
-          >
-            玄朔关工程：{wallPassZone?.status === 'hostile' ? '关隘已陷' : greatWallStatusLabel(state)}
-          </button>
-        )}
-        bodyClassName="space-y-3"
-      >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <PresidingOfficeCard
-            state={state}
-            officeId="shumishi"
-            primary
-            roleLabel="枢密使 · 掌调令"
-            onInspectOffice={onInspectOffice}
-            inspectors={inspectors}
-          />
-          <PresidingOfficeCard
-            state={state}
-            officeId="shumi_fushi"
-            roleLabel="同知枢密院事 · 文官佐议"
-            onInspectOffice={onInspectOffice}
-            inspectors={inspectors}
-          />
-          {state.centralOffices.shumi_qianshu && (
+    <div className="space-y-8">
+      {/* ═══ 第一部分：院司主官 ═══ */}
+      <section aria-labelledby="shumi-offices-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="shumi-offices-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              院司主官
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              枢密使 · 同知 · 佥书 · 殿前司都指挥使
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span className="text-[var(--color-ink-muted)]" title="朝廷威柄以档位示人">
+              朝廷威柄：<strong className="text-[var(--color-ink)]">{imperialAuthorityLabel(state)}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => document.getElementById('shumi-view-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
+            >
+              {currentTabMeta.heading} ↓
+            </button>
+          </div>
+        </div>
+
+        {/* 枢密院与禁军主官 */}
+        <HallSection
+          zone={shumiCollusion.colluded || (!shumishiHolder && !shumiFushiHolder) ? 'alert' : 'display'}
+          title="本院与禁军主官"
+          subtitle="调兵与统兵分权：枢密使掌调令，同知文官佐议，佥书核兵籍方略，殿前司统禁军"
+          right={(
+            <button
+              type="button"
+              onClick={() => { setActiveTab('war'); setSelectedZoneId('bd_wall_pass'); }}
+              className="btn-base btn-secondary btn-sm text-[var(--color-ochre)] border-[var(--color-ochre)]/60"
+            >
+              玄朔关工程：{wallPassZone?.status === 'hostile' ? '关隘已陷' : greatWallStatusLabel(state)}
+            </button>
+          )}
+          bodyClassName="space-y-3"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <PresidingOfficeCard
               state={state}
-              officeId="shumi_qianshu"
-              roleLabel="佥书枢密院事 · 兵籍方略"
+              officeId="shumishi"
+              primary
+              roleLabel="枢密使 · 掌调令"
               onInspectOffice={onInspectOffice}
               inspectors={inspectors}
             />
-          )}
-          <PresidingOfficeCard
-            state={state}
-            officeId="dianqiansi"
-            roleLabel="殿前司都指挥使 · 统禁军"
-            onInspectOffice={onInspectOffice}
-            inspectors={inspectors}
-          />
-        </div>
-        <div className="pt-2.5 border-t border-[rgba(31,28,24,0.1)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
-          <span className="text-[var(--color-ink-soft)]" title="朝廷威柄以档位示人">
-            朝廷威柄：{imperialAuthorityLabel(state)}
-          </span>
-          <span className={
-            shumishiHolder
-              ? 'text-[var(--color-ink-soft)]'
-              : shumiFushiHolder
-              ? 'text-[var(--color-ochre)] font-medium'
-              : 'text-[var(--color-cinnabar)] font-medium'
-          }>
-            主事：{shumishiHolder
-              ? <>枢密使 <PersonNameLink state={state} name={shumishiHolder.name} preferredId={shumishiHolder.id} kind="official" inspectors={inspectors} /></>
-              : shumiFushiHolder
-              ? <>同知 <PersonNameLink state={state} name={shumiFushiHolder.name} preferredId={shumiFushiHolder.id} kind="official" inspectors={inspectors} /> 暂代枢密使（至新授枢密使止）</>
-              : '两使并缺 · 枢密院停摆（宣政殿已下军国急递）'}
-          </span>
-          {shumiCollusion.colluded && shumiCollusion.faction && (
-            <span className="text-[var(--color-ochre)] font-medium">
-              同派坐大：同知{shumiCollusion.supervisorName}与枢密院武臣{shumiCollusion.colluderName}同出{FACTION_META[shumiCollusion.faction].name}，军议监督失效，朝廷威柄与派系声势将受影响
+            <PresidingOfficeCard
+              state={state}
+              officeId="shumi_fushi"
+              roleLabel="同知枢密院事 · 文官佐议"
+              onInspectOffice={onInspectOffice}
+              inspectors={inspectors}
+            />
+            {state.centralOffices.shumi_qianshu && (
+              <PresidingOfficeCard
+                state={state}
+                officeId="shumi_qianshu"
+                roleLabel="佥书枢密院事 · 兵籍方略"
+                onInspectOffice={onInspectOffice}
+                inspectors={inspectors}
+              />
+            )}
+            <PresidingOfficeCard
+              state={state}
+              officeId="dianqiansi"
+              roleLabel="殿前司都指挥使 · 统禁军"
+              onInspectOffice={onInspectOffice}
+              inspectors={inspectors}
+            />
+          </div>
+          <div className="pt-2.5 border-t border-[rgba(31,28,24,0.1)] flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+            <span className="text-[var(--color-ink-soft)]" title="朝廷威柄以档位示人">
+              朝廷威柄：{imperialAuthorityLabel(state)}
             </span>
-          )}
+            <span className={
+              shumishiHolder
+                ? 'text-[var(--color-ink-soft)]'
+                : shumiFushiHolder
+                ? 'text-[var(--color-ochre)] font-medium'
+                : 'text-[var(--color-cinnabar)] font-medium'
+            }>
+              主事：{shumishiHolder
+                ? <>枢密使 <PersonNameLink state={state} name={shumishiHolder.name} preferredId={shumishiHolder.id} kind="official" inspectors={inspectors} /></>
+                : shumiFushiHolder
+                ? <>同知 <PersonNameLink state={state} name={shumiFushiHolder.name} preferredId={shumiFushiHolder.id} kind="official" inspectors={inspectors} /> 暂代枢密使（至新授枢密使止）</>
+                : '两使并缺 · 枢密院停摆（宣政殿已下军国急递）'}
+            </span>
+            {shumiCollusion.colluded && shumiCollusion.faction && (
+              <span className="text-[var(--color-ochre)] font-medium">
+                同派坐大：同知{shumiCollusion.supervisorName}与枢密院武臣{shumiCollusion.colluderName}同出{FACTION_META[shumiCollusion.faction].name}，军议监督失效，朝廷威柄与派系声势将受影响
+              </span>
+            )}
+          </div>
+        </HallSection>
+      </section>
+
+      {/* ═══ 第二部分：当前分章（作战 / 军务 / 邦交，左侧二级菜单切换） ═══ */}
+      <section
+        id="shumi-view-section"
+        aria-labelledby="shumi-view-heading"
+        className="space-y-4 scroll-mt-24"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="shumi-view-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              {currentTabMeta.heading}
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              {currentTabMeta.subtitle}
+            </span>
+          </div>
         </div>
-      </HallSection>
 
       {/* 邦交页 */}
       <ShumiDiplomacyTab
@@ -326,6 +381,103 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
 
       {/* 作战页：三面板取代内嵌战守舆图；全局舆图仍由底部 Dock 唤起，可「于舆图查看」 */}
       <div className={activeTab === 'war' ? 'space-y-6' : 'hidden'}>
+        {/* 急报置顶：战后区划裁定 */}
+        {(() => {
+          const pending = state.memorials.filter((m) => !m.resolved && m.kind === 'campaign_settlement');
+          if (pending.length === 0) return null;
+          return (
+            <HallSection
+              zone="alert"
+              title="战后区划裁定 · 待圣裁"
+              subtitle="前线大捷后，羁縻、改土归流、犁庭扫穴等区划处置须于宣政殿批答捷报奏章"
+              right={
+                onGoHall && (
+                  <button
+                    type="button"
+                    onClick={() => onGoHall('xuanzheng')}
+                    className="btn-base btn-accent btn-sm"
+                  >
+                    赴宣政殿批答捷报 ›
+                  </button>
+                )
+              }
+            >
+              <div className="flex flex-wrap gap-2">
+                {pending.map((m) => (
+                  <span key={m.id} className="text-xs px-2.5 py-1 bg-[var(--color-paper)] border border-[rgba(154,99,36,0.35)] text-[var(--color-ink)]">
+                    {m.title}
+                  </span>
+                ))}
+              </div>
+            </HallSection>
+          );
+        })()}
+
+        {/* 急报置顶：失地收复 */}
+        {(() => {
+          const lost = occupiedPrefectures(state);
+          if (lost.length === 0) return null;
+          const ownerName = (fid?: string | null) => fid ? (state.frontiers[fid as FrontierFactionId]?.name ?? '该族') : '敌';
+          const capitalHeld = !state.prefectures.pf_jingzhao?.occupiedBy;
+          return (
+            <HallSection
+              zone="alert"
+              title="失地收复 · 逐府经营"
+              subtitle={
+                capitalHeld
+                  ? '失守州府停税断饷，须自接壤我方州府进兵逐府夺回；京兆尚在，禁军亦可越邻接远袭。'
+                  : '京兆府已失，禁军无从集结，只能自接壤州府逐府打回。'
+              }
+              right={<span className="text-xs font-mono tabular-nums text-[var(--color-cinnabar)]">失守 {lost.length} 州府</span>}
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {lost.map((pfId) => {
+                  const pf = state.prefectures[pfId];
+                  const assess = assessRecoverPrefecture(state, pfId);
+                  const rally = assessGuardRally(state, pfId);
+                  return (
+                    <div key={pfId} className="action-card space-y-2.5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-serif font-bold text-sm text-[var(--color-ink)]">{pf.name}</span>
+                          <span className="text-xs font-medium text-[var(--color-cinnabar)]">
+                            {ownerName(pf.occupiedBy)}据
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[var(--color-ink-muted)] mt-1">
+                          {state.daos[pf.daoId as DaoId]?.name} · 失守第 {Math.max(1, state.turn - (pf.occupiedTurn ?? state.turn) + 1)} 季 ·{' '}
+                          {assess.canAttack
+                            ? `自${assess.baseName}进兵 · 胜算${assess.label}`
+                            : '四面皆敌，须先收复邻近州府'}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={!assess.canAttack}
+                          onClick={() => onOpenRecoverCouncil(pfId, (state.prefectures[assess.basePfId ?? '']?.daoId ?? pf.daoId) as DaoId)}
+                          className="btn-base btn-accent btn-sm"
+                        >
+                          {assess.canAttack ? '开议收复' : '无可进兵之基'}
+                        </button>
+                        {rally.available && (
+                          <button
+                            type="button"
+                            onClick={() => onGuardRally(pfId)}
+                            className="btn-base btn-secondary btn-sm"
+                          >
+                            禁军远袭（银{formatSilver(8000 * ECONOMY_SCALE)} · {rally.label}）
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </HallSection>
+          );
+        })()}
+
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
           {/* 面板一：七道堂官名录（只读总览，点姓名进卷宗） */}
           <HallSection
@@ -777,103 +929,8 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
           </div>
         </div>
 
-        {/* 急报区：战后区划裁定提示 */}
-        {(() => {
-          const pending = state.memorials.filter((m) => !m.resolved && m.kind === 'campaign_settlement');
-          if (pending.length === 0) return null;
-          return (
-            <HallSection
-              zone="alert"
-              title="战后区划裁定 · 待圣裁"
-              subtitle="前线大捷后，羁縻、改土归流、犁庭扫穴等区划处置须于宣政殿批答捷报奏章"
-              right={
-                onGoHall && (
-                  <button
-                    type="button"
-                    onClick={() => onGoHall('xuanzheng')}
-                    className="btn-base btn-accent btn-sm"
-                  >
-                    赴宣政殿批答捷报 ›
-                  </button>
-                )
-              }
-            >
-              <div className="flex flex-wrap gap-2">
-                {pending.map((m) => (
-                  <span key={m.id} className="text-xs px-2.5 py-1 bg-[var(--color-paper)] border border-[rgba(154,99,36,0.35)] text-[var(--color-ink)]">
-                    {m.title}
-                  </span>
-                ))}
-              </div>
-            </HallSection>
-          );
-        })()}
-
-        {/* 急报区：失地收复 */}
-        {(() => {
-          const lost = occupiedPrefectures(state);
-          if (lost.length === 0) return null;
-          const ownerName = (fid?: string | null) => fid ? (state.frontiers[fid as FrontierFactionId]?.name ?? '该族') : '敌';
-          const capitalHeld = !state.prefectures.pf_jingzhao?.occupiedBy;
-          return (
-            <HallSection
-              zone="alert"
-              title="失地收复 · 逐府经营"
-              subtitle={
-                capitalHeld
-                  ? '失守州府停税断饷，须自接壤我方州府进兵逐府夺回；京兆尚在，禁军亦可越邻接远袭。'
-                  : '京兆府已失，禁军无从集结，只能自接壤州府逐府打回。'
-              }
-              right={<span className="text-xs font-mono tabular-nums text-[var(--color-cinnabar)]">失守 {lost.length} 州府</span>}
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {lost.map((pfId) => {
-                  const pf = state.prefectures[pfId];
-                  const assess = assessRecoverPrefecture(state, pfId);
-                  const rally = assessGuardRally(state, pfId);
-                  return (
-                    <div key={pfId} className="action-card space-y-2.5">
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-serif font-bold text-sm text-[var(--color-ink)]">{pf.name}</span>
-                          <span className="text-xs font-medium text-[var(--color-cinnabar)]">
-                            {ownerName(pf.occupiedBy)}据
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-[var(--color-ink-muted)] mt-1">
-                          {state.daos[pf.daoId as DaoId]?.name} · 失守第 {Math.max(1, state.turn - (pf.occupiedTurn ?? state.turn) + 1)} 季 ·{' '}
-                          {assess.canAttack
-                            ? `自${assess.baseName}进兵 · 胜算${assess.label}`
-                            : '四面皆敌，须先收复邻近州府'}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          disabled={!assess.canAttack}
-                          onClick={() => onOpenRecoverCouncil(pfId, (state.prefectures[assess.basePfId ?? '']?.daoId ?? pf.daoId) as DaoId)}
-                          className="btn-base btn-accent btn-sm"
-                        >
-                          {assess.canAttack ? '开议收复' : '无可进兵之基'}
-                        </button>
-                        {rally.available && (
-                          <button
-                            type="button"
-                            onClick={() => onGuardRally(pfId)}
-                            className="btn-base btn-secondary btn-sm"
-                          >
-                            禁军远袭（银{formatSilver(8000 * ECONOMY_SCALE)} · {rally.label}）
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </HallSection>
-          );
-        })()}
       </div>
+      </section>
 
       {/* 作战议事弹窗（按目标与兵源 key 挂载，每次开议表单状态自动复位） */}
       {state.warCouncil && (

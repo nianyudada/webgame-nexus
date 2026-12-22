@@ -172,8 +172,46 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
     [state.memorials],
   );
 
+  const subViewMeta: Record<XuanzhengSubView, { heading: string; subtitle: string }> = {
+    memorials: { heading: '面议军国', subtitle: '军国急事 · 须面议之奏章' },
+    impeachments: { heading: '刑狱·会审', subtitle: '三法司按验 · 定罪圣裁' },
+    debate: { heading: '常朝廷议', subtitle: '百官集议 · 追问诘实 · 圣裁决断' },
+    activeConvening: { heading: '诏开廷议', subtitle: '特召廷议 · 廷推驳罢 · 财税大议' },
+    grandCourt: { heading: '大朝会·岁计', subtitle: '岁政总评 · 往年岁计总录' },
+    offices: { heading: '朝班诸司', subtitle: '三省六部 · 诸寺翰臣 · 三法司 · 观风参议' },
+    ministries: { heading: '部寺岁务', subtitle: '四时之序 · 差遣使 · 岁课缺政' },
+    vacancies: { heading: '铨政·缺阙台', subtitle: '内外空阙 · 久缺总览' },
+    archive: { heading: '已批卷宗', subtitle: '宣政殿已裁军国奏章存照' },
+  };
+  const currentMeta = subViewMeta[subView];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      <section aria-labelledby="xuanzheng-view-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="xuanzheng-view-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              {currentMeta.heading}
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              {currentMeta.subtitle}
+            </span>
+          </div>
+          {subView === 'archive' && (
+            <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+              共 {resolvedMemorials.length} 卷
+            </span>
+          )}
+          {subView === 'ministries' && (
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              今岁第 {agenda?.year ?? state.year} 岁
+            </span>
+          )}
+        </div>
+
       {subView === 'memorials' && (
         <MemorialDesk
           state={state}
@@ -346,7 +384,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
           subtitle="岁务一年一议：春择二务并可差遣重臣兼领，夏秋奉行可督责，冬终课报。六部一寺各按主官才守与当岁局势成效不同，缺员则铨补、兵籍、刑狱、城防、科场各有实损；大理寺卿掌三法司覆核。"
           right={<span className="text-[11px] text-[var(--color-ink-muted)]">今岁第 {agenda?.year ?? state.year} 岁</span>}
         >
-          <div className="mb-4 rounded border border-[var(--color-paper-deep)] bg-[#FAF6EC] p-3 sm:p-4 space-y-3">
+          <div className="mb-4 border border-[var(--color-paper-deep)] bg-[var(--color-paper)] p-3 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-serif text-sm font-bold text-[var(--color-ink)]">今岁岁务 · 四时之序</div>
               <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
@@ -360,9 +398,9 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
                   return (
                     <span
                       key={step.label}
-                      className={`rounded border px-2 py-0.5 ${active
-                        ? 'border-[var(--color-cinnabar)] bg-[rgba(158,42,43,0.08)] text-[var(--color-cinnabar)]'
-                        : 'border-[var(--color-paper-deep)] text-[var(--color-ink-muted)]'}`}
+                      className={`border px-2 py-0.5 ${active
+                        ? 'border-[var(--color-cinnabar)] bg-[var(--color-paper-bright)] text-[var(--color-cinnabar)] font-semibold'
+                        : 'border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)] text-[var(--color-ink-muted)]'}`}
                     >
                       {step.label}
                     </span>
@@ -402,7 +440,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
           </div>
 
           {agendaPhase === 'proposal' && agendaProjects.length === 0 && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded border border-[var(--color-paper-deep)] bg-[#FAF6EC] px-3 py-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border border-[var(--color-paper-deep)] bg-[var(--color-paper)] px-3 py-2">
               <span className="text-[11px] text-[var(--color-ink-muted)]">
                 已择 {selectedAgenda.length}/2 项；于下方堂官卡点「择入岁议」，择满二项方可钦定。
               </span>
@@ -418,7 +456,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
           )}
 
           {agendaProjects.length > 0 && (
-            <div className="mb-4 rounded border border-[var(--color-paper-deep)] bg-[#FAF6EC] p-3 sm:p-4 space-y-3">
+            <div className="mb-4 border border-[var(--color-paper-deep)] bg-[var(--color-paper)] p-3 sm:p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-serif text-sm font-bold text-[var(--color-ink)]">差遣使 · 临时兼领</div>
                 <div className="text-[10px] text-[var(--color-ink-muted)]">
@@ -656,6 +694,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
           </div>
         </HallSection>
       )}
+      </section>
     </div>
   );
 };

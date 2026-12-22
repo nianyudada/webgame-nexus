@@ -284,66 +284,154 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
     );
   };
 
+  const registryMeta = registryTab === 'tree'
+    ? {
+        heading: '宗室谱牒',
+        subtitle: `国姓：${state.emperor.surname}氏 · 可在此立储、封王、就藩、监国、择师、圈禁与赐婚`,
+        countLabel: `在册健在 ${livingRoyals.length} 位`,
+      }
+    : registryTab === 'deceased'
+    ? {
+        heading: '已故皇嗣',
+        subtitle: '已薨逝皇子皇女名录，附薨逝缘由与生母供玉牒存照',
+        countLabel: `已故 ${deceasedChildren.list.length} 人`,
+      }
+    : {
+        heading: '外戚另册',
+        subtitle: '赐婚公主所出随驸马之姓，属外戚，另册登记以别宗支',
+        countLabel: `外戚 ${(state.externalRelatives ?? []).length} 人`,
+      };
+
+  const scrollToRegistry = () => {
+    document.getElementById('zongzheng-registry-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div className="space-y-6">
-      <HallSection
-        zone="display"
-        title="本寺主官"
-        subtitle="宗正寺卿掌皇族玉牒、封爵赐婚与宗室禄米核定"
-      >
-        <PresidingOfficeCard
-          state={state}
-          officeId="zongzheng_qing"
-          primary
-          onInspectOffice={onInspectOffice}
-        />
-      </HallSection>
-
-      {/* 一、指标区：东宫、子嗣、宗俸与宗室势力 */}
-      <HallSection zone="metrics" title="宗室与东宫概览" subtitle="储君定分、皇嗣规模、季度宗俸与诸王食邑一览">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <MetricCard
-            label={<><Crown className="w-3.5 h-3.5" />东宫储君状态</>}
-            mono={false}
-            value={
-              crownPrince
-                ? <>皇太子 · <PersonNameLink state={state} name={crownPrince.name} preferredId={crownPrince.id} kind="personage" inspectors={inspectors} />（{crownPrince.age}岁）</>
-                : '储位尚虚'
-            }
-            note="皇子年满十六岁成年方可立储，早定储君可固宗室稳定与庙号资格。"
-          />
-          <MetricCard
-            label={<><Users className="w-3.5 h-3.5" />皇嗣子嗣规模</>}
-            value={`已诞育 ${childrenCount} 人`}
-            note="子嗣稀少则国本不固，过多增宗俸负担。"
-          />
-          <MetricCard
-            label="每季宗室俸禄支出"
-            value={`${formatSilver(stipendCost)} / 季`}
-            note={
-              <>
-                在册健在宗室 {livingRoyals.length} 位；远支宗室 {branchCount} 位（宗室力量）。
-                {stipendEffect.note && ` ${stipendEffect.note}。`}
-                {isTreasuryDeficit(state) && ' 国库亏空中，本季暂缓部分禄米、记为欠禄。'}
-              </>
-            }
-          />
-          <MetricCard
-            label="宗室势力 · 王府岁入"
-            mono={false}
-            value={`${getQualitativeRoyalPower(royalPower.total)} · 食邑若干`}
-            note={`亲王 ${royalPower.princes} · 掌禁军 ${royalPower.guards} · 圈禁 ${royalPower.confined}；本季王府得 ${formatSilver(royalPower.fiefIncome)}。`}
-          />
+    <div className="space-y-8">
+      {/* ═══ 第一部分：寺署与宗制（主官职守与宗室/东宫总览） ═══ */}
+      <section aria-labelledby="zongzheng-overview-heading" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="zongzheng-overview-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              寺署与宗制
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              本寺主官 · 储君定分 · 宗俸岁入
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">
+              在册健在宗室 {livingRoyals.length} 位
+            </span>
+            <button
+              type="button"
+              onClick={scrollToRegistry}
+              className="text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
+            >
+              {registryMeta.heading} ↓
+            </button>
+          </div>
         </div>
-      </HallSection>
 
-      {/* 二、功能/展示区：皇家玉牒谱系与宗室处置（二级切换由左侧悬浮菜单承载） */}
-      <HallSection
-        zone={registryTab === 'tree' ? 'action' : 'display'}
-        title={`${state.emperor.dynastyName}皇家玉牒`}
-        subtitle={`国姓：${state.emperor.surname}氏 · 可在此立储、封王、就藩、监国、择师、圈禁与赐婚`}
-        flush
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <HallSection
+            zone="display"
+            title="本寺主官"
+            subtitle="宗正寺卿掌皇族玉牒、封爵赐婚与宗室禄米核定"
+            className="lg:col-span-5 flex flex-col"
+            bodyClassName="flex-1 flex flex-col"
+          >
+            <PresidingOfficeCard
+              state={state}
+              officeId="zongzheng_qing"
+              layout="card"
+              primary
+              onInspectOffice={onInspectOffice}
+            />
+          </HallSection>
+
+          <HallSection
+            zone="metrics"
+            title="宗室与东宫概览"
+            subtitle="国本储位、皇嗣规模、季度宗俸与诸王食邑一览"
+            className="lg:col-span-7 flex flex-col"
+            bodyClassName="flex-1 flex flex-col justify-center"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <MetricCard
+                label={<><Crown className="w-3.5 h-3.5" />东宫储君状态</>}
+                mono={false}
+                value={
+                  crownPrince
+                    ? <>皇太子 · <PersonNameLink state={state} name={crownPrince.name} preferredId={crownPrince.id} kind="personage" inspectors={inspectors} />（{crownPrince.age}岁）</>
+                    : '储位尚虚'
+                }
+                note="皇子年满十六岁成年方可立储，早定储君可固宗室稳定与庙号资格。"
+              />
+              <MetricCard
+                label={<><Users className="w-3.5 h-3.5" />皇嗣子嗣规模</>}
+                value={`已诞育 ${childrenCount} 人`}
+                note="子嗣稀少则国本不固，过多增宗俸负担。"
+              />
+              <MetricCard
+                label="每季宗室俸禄支出"
+                value={`${formatSilver(stipendCost)} / 季`}
+                note={
+                  <>
+                    远支宗室 {branchCount} 位（宗室力量）。
+                    {stipendEffect.note && ` ${stipendEffect.note}。`}
+                    {isTreasuryDeficit(state) && ' 国库亏空中，本季暂缓部分禄米、记为欠禄。'}
+                  </>
+                }
+              />
+              <MetricCard
+                label="宗室势力 · 王府岁入"
+                mono={false}
+                value={`${getQualitativeRoyalPower(royalPower.total)} · 食邑若干`}
+                note={`亲王 ${royalPower.princes} · 掌禁军 ${royalPower.guards} · 圈禁 ${royalPower.confined}；本季王府得 ${formatSilver(royalPower.fiefIncome)}。`}
+              />
+            </div>
+          </HallSection>
+        </div>
+      </section>
+
+      {/* ═══ 第二部分：皇家玉牒（谱系处置 / 已故皇嗣 / 外戚另册，左侧菜单切换） ═══ */}
+      <section
+        id="zongzheng-registry-section"
+        aria-labelledby="zongzheng-registry-heading"
+        className="space-y-4 scroll-mt-24"
       >
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="zongzheng-registry-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              {state.emperor.dynastyName}皇家玉牒
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              当前卷册：{registryMeta.heading}
+            </span>
+          </div>
+          <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+            {registryMeta.countLabel}
+          </span>
+        </div>
+
+        <HallSection
+          zone={registryTab === 'tree' ? 'action' : 'display'}
+          title={registryMeta.heading}
+          subtitle={registryMeta.subtitle}
+          right={
+            <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+              {registryMeta.countLabel}
+            </span>
+          }
+          flush
+        >
         {registryTab === 'tree' ? (
           <div>
             <div className="p-3 border-b border-[rgba(31,28,24,0.12)] bg-[var(--color-paper)]">
@@ -518,6 +606,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
           </div>
         )}
       </HallSection>
+      </section>
     </div>
   );
 };

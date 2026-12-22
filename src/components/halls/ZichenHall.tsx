@@ -202,9 +202,19 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
   const hasReadyCase = activeCases.some((inv) => inv.status !== 'in_progress');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {subTab === 'memorials' && (
-        <div className="space-y-3">
+        <section aria-labelledby="zichen-memorials-heading" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <h2 id="zichen-memorials-heading" className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide">
+                内廷批折
+              </h2>
+              <span className="text-xs text-[var(--color-ink-muted)]">
+                常折密折 · 内廷私事 · 御笔直裁
+              </span>
+            </div>
+          </div>
           <div className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
             人不在殿，只递折子：该准该驳、该赏该罚，不必再议，于此直接落笔。军国急事与须面议的奏事（谥号、立后、战争、灾异等）在宣政殿；此处只接常折、密折与内廷私事。
           </div>
@@ -220,11 +230,25 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
             onReferCouncil={onReferCouncil}
             onConveneTuitui={onConveneTuitui}
           />
-        </div>
+        </section>
       )}
 
       {subTab === 'cases' && (
-        <div className="space-y-5">
+        <section aria-labelledby="zichen-cases-heading" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <h2 id="zichen-cases-heading" className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide">
+                核查事务
+              </h2>
+              <span className="text-xs text-[var(--color-ink-muted)]">
+                举荐核查 · 密查覆核 · 御前裁断
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+              <span>在办 {activeCases.length} 案</span>
+              {closedCases.length > 0 && <span>已结 {closedCases.length} 案</span>}
+            </div>
+          </div>
           <HallSection
             zone={hasReadyCase ? 'alert' : 'action'}
             title="在办核查案"
@@ -314,11 +338,25 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
               </div>
             </HallSection>
           )}
-        </div>
+        </section>
       )}
 
       {subTab === 'winds' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <section aria-labelledby="zichen-winds-heading" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <h2 id="zichen-winds-heading" className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide">
+                派系风闻
+              </h2>
+              <span className="text-xs text-[var(--color-ink-muted)]">
+                五派态势 · 朝野密奏
+              </span>
+            </div>
+            <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+              密奏 {state.rumors.length} 条
+            </span>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-6">
             <HallSection
               zone="display"
@@ -397,11 +435,26 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
               </div>
             </HallSection>
           </div>
-        </div>
+          </div>
+        </section>
       )}
 
       {subTab === 'summon' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <section aria-labelledby="zichen-summon-heading" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <h2 id="zichen-summon-heading" className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide">
+                单独召见
+              </h2>
+              <span className="text-xs text-[var(--color-ink-muted)]">
+                中央官与京畿道长官 · 无外臣无起居注
+              </span>
+            </div>
+            <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+              可召 {activeOfficials.length} 员
+            </span>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5">
             <HallSection
               zone="display"
@@ -610,7 +663,8 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
               )}
             </HallSection>
           </div>
-        </div>
+          </div>
+        </section>
       )}
 
       {subTab === 'audience' && (() => {
@@ -631,7 +685,22 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
           <button key={key} type="button" onClick={onClick} className={`btn-base btn-sm ${active ? 'btn-accent' : 'btn-secondary'}`}>{label}</button>
         );
         return (
-          <div className="space-y-5">
+          <section aria-labelledby="zichen-audience-heading" className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <h2 id="zichen-audience-heading" className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide">
+                  宣召面圣
+                </h2>
+                <span className="text-xs text-[var(--color-ink-muted)]">
+                  本季降旨 · 下季抵京 · 澄闻殿接见
+                </span>
+              </div>
+              {arrivedKeys.size > 0 && (
+                <span className="text-xs font-mono tabular-nums text-[var(--color-cinnabar)]">
+                  已抵京待召 {arrivedKeys.size} 员
+                </span>
+              )}
+            </div>
             {arrivedKeys.size > 0 && (
               <HallSection zone="alert" title="本季已抵京待召" subtitle="宣召地方官已抵京，请往澄闻殿召见问对，不占每季三名名额">
                 <div className="text-xs text-[var(--color-ink)] leading-relaxed">
@@ -719,79 +788,102 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                 )}
               </div>
             </HallSection>
-          </div>
+          </section>
         );
       })()}
 
       {subTab === 'letter' && (
-        <HallSection
-          zone="display"
-          title="先帝遗笔"
-          icon={<ScrollText className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-          subtitle="御案旧档 · 可反复展阅 · 紫宸殿内廷，无外臣无史官"
-          className="paper-texture"
-          bodyClassName="space-y-6 p-6 md:p-8"
-        >
-          {LETTER_SECTIONS.map((sec) => (
-            <div key={sec.id} className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-5 border-b border-[rgba(31,28,24,0.1)] pb-5 last:border-b-0 last:pb-0">
-              <div>
-                <h4 className="font-serif text-base font-bold text-[var(--color-ink)] mb-2">{sec.title}</h4>
-                <div className="space-y-2 font-serif text-sm text-[var(--color-ink)] leading-loose">
-                  {sec.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+        <section aria-labelledby="zichen-letter-heading" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <h2 id="zichen-letter-heading" className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide">
+                先帝遗笔
+              </h2>
+              <span className="text-xs text-[var(--color-ink-muted)]">
+                御案旧档 · 可反复展阅
+              </span>
+            </div>
+          </div>
+          <HallSection
+            zone="display"
+            title="先帝遗笔"
+            icon={<ScrollText className="w-4 h-4 text-[var(--color-cinnabar)]" />}
+            subtitle="御案旧档 · 可反复展阅 · 紫宸殿内廷，无外臣无史官"
+            bodyClassName="space-y-6 p-6 md:p-8"
+          >
+            {LETTER_SECTIONS.map((sec) => (
+              <div key={sec.id} className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-5 border-b border-[rgba(31,28,24,0.1)] pb-5 last:border-b-0 last:pb-0">
+                <div>
+                  <h4 className="font-serif text-base font-bold text-[var(--color-ink)] mb-2">{sec.title}</h4>
+                  <div className="space-y-2 font-serif text-sm text-[var(--color-ink)] leading-loose">
+                    {sec.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+                  </div>
+                </div>
+                <div className="text-xs text-[var(--color-ink-soft)] leading-relaxed bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] p-3 self-start">
+                  {sec.note ? <><div className="font-serif font-semibold text-[var(--color-ochre)] mb-1">御案注解</div>{sec.note}</> : <span className="text-[var(--color-ink-muted)]">（无注）</span>}
                 </div>
               </div>
-              <div className="text-xs text-[var(--color-ink-soft)] leading-relaxed bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] p-3 self-start">
-                {sec.note ? <><div className="font-serif font-semibold text-[var(--color-ochre)] mb-1">御案注解</div>{sec.note}</> : <span className="text-[var(--color-ink-muted)]">（无注）</span>}
-              </div>
-            </div>
-          ))}
-        </HallSection>
+            ))}
+          </HallSection>
+        </section>
       )}
 
       {subTab === 'eunuchs' && (
-        <HallSection
-          zone="action"
-          title="内廷宦官官职任免"
-          subtitle="秉笔、监军、宿卫与巡察中使俱为皇帝近侍，权柄过重则外朝怨望，宜随时检视撤换"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {EUNUCH_OFFICES.map((oid) => {
-              const def = CENTRAL_OFFICES[oid];
-              const slot = state.centralOffices[oid];
-              const holder = slot.holderId ? state.officials[slot.holderId] : null;
-              return (
-                <PersonCard
-                  key={oid}
-                  layout="card"
-                  portraitSize="md"
-                  tone={holder ? 'paper' : 'muted'}
-                  portraitSrc={getOfficePortrait(oid)}
-                  portraitAlt={holder ? holder.name : def.name}
-                  portraitMuted={!holder}
-                  name={holder ? (
-                    <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
-                  ) : (
-                    <span className="text-[var(--color-cinnabar)]">空缺</span>
-                  )}
-                  role={def.name}
-                  status={<span className="text-[var(--color-ink-muted)]">{def.department}</span>}
-                  meta={holder ? `${holder.age}岁 · 任${holder.tenureSeasons}季` : '待简授'}
-                  details={(
-                    <>
-                      <div>{def.summary}</div>
-                      <div className="text-[var(--color-ochre)] mt-1">{def.riskNote}</div>
-                    </>
-                  )}
-                  actions={(
-                    <button type="button" onClick={() => onInspectOffice(oid)} className="btn-base btn-accent btn-sm">
-                      卷宗 / 撤换
-                    </button>
-                  )}
-                />
-              );
-            })}
+        <section aria-labelledby="zichen-eunuchs-heading" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+              <h2 id="zichen-eunuchs-heading" className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide">
+                内廷宦官
+              </h2>
+              <span className="text-xs text-[var(--color-ink-muted)]">
+                近侍四职 · 检视撤换
+              </span>
+            </div>
           </div>
-        </HallSection>
+          <HallSection
+            zone="action"
+            title="内廷宦官官职任免"
+            subtitle="秉笔、监军、宿卫与巡察中使俱为皇帝近侍，权柄过重则外朝怨望，宜随时检视撤换"
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {EUNUCH_OFFICES.map((oid) => {
+                const def = CENTRAL_OFFICES[oid];
+                const slot = state.centralOffices[oid];
+                const holder = slot.holderId ? state.officials[slot.holderId] : null;
+                return (
+                  <PersonCard
+                    key={oid}
+                    layout="card"
+                    portraitSize="md"
+                    tone={holder ? 'paper' : 'muted'}
+                    portraitSrc={getOfficePortrait(oid)}
+                    portraitAlt={holder ? holder.name : def.name}
+                    portraitMuted={!holder}
+                    name={holder ? (
+                      <PersonNameLink state={state} name={holder.name} preferredId={holder.id} kind="official" inspectors={inspectors} />
+                    ) : (
+                      <span className="text-[var(--color-cinnabar)]">空缺</span>
+                    )}
+                    role={def.name}
+                    status={<span className="text-[var(--color-ink-muted)]">{def.department}</span>}
+                    meta={holder ? `${holder.age}岁 · 任${holder.tenureSeasons}季` : '待简授'}
+                    details={(
+                      <>
+                        <div>{def.summary}</div>
+                        <div className="text-[var(--color-ochre)] mt-1">{def.riskNote}</div>
+                      </>
+                    )}
+                    actions={(
+                      <button type="button" onClick={() => onInspectOffice(oid)} className="btn-base btn-accent btn-sm">
+                        卷宗 / 撤换
+                      </button>
+                    )}
+                  />
+                );
+              })}
+            </div>
+          </HallSection>
+        </section>
       )}
     </div>
   );
