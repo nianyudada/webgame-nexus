@@ -73,7 +73,8 @@ export const HALL_VIEWS: Partial<Record<HallId, HallViewDef[]>> = {
     { id: 'diplomacy', label: '邦交·盟约', icon: Handshake },
   ],
   wenhua: [
-    { id: 'rites', label: '科举与起居注', icon: GraduationCap },
+    { id: 'rites', label: '科举取士', icon: GraduationCap },
+    { id: 'chronicle', label: '起居注', icon: ScrollText },
     { id: 'hanlin', label: '翰林院官员池', icon: Users },
     { id: 'wenjiao', label: '刊书修史兴学', icon: BookOpen },
     { id: 'ritual', label: '礼乐典仪', icon: Landmark },

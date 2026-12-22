@@ -12,11 +12,12 @@ import { honoraryRosterActive, honoraryRestoreVacancies } from '../../core/engin
 import { sinecureAvailability } from '../../core/engine/sinecureSystem';
 import { ECONOMY_SCALE } from '../../core/engine/economyScale';
 import { PersonNameLink } from '../PersonNameLink';
-import { HallSection } from '../HallSection';
+import { HallSection, MetricCard } from '../HallSection';
 import {
   cultureProjectPlan, getRitualPolicy, scholarMoodLabel, wenhuaOfficeLabel,
 } from '../../core/engine/cultureSystem';
-import { teachingRequiredFor, originDetailLabel, officialOrigin, clerkTrackOf, getCandidatePinLabel, OfficialOrigin } from '../../core/engine/officialOrigin';
+import { hasCompletedTeaching, teachingRequiredFor, originDetailLabel, officialOrigin, clerkTrackOf, getCandidatePinLabel, OfficialOrigin } from '../../core/engine/officialOrigin';
+import { playSound } from '../../core/utils/sound';
 
 interface WenhuaHallProps {
   state: GameState;
@@ -41,7 +42,7 @@ interface WenhuaHallProps {
   onSubViewChange?: (view: string) => void;
 }
 
-type WenhuaSubView = 'rites' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'honorary' | 'daizhi' | 'hanlin';
+type WenhuaSubView = 'rites' | 'chronicle' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'honorary' | 'daizhi' | 'hanlin';
 
 /** 卒年取自死亡当季；旧档缺 deathTurn 时退回入录季，避免把入录年误作卒年。 */
 const archiveDeathTurn = (entry: MinisterShiyiEntry): number => (
@@ -140,15 +141,21 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
     if (focusView) setSubViewState(focusView as WenhuaSubView);
   }, [focusView, focusToken]);
   const [selectedDaizhiOffice, setSelectedDaizhiOffice] = useState<Record<string, string>>({});
+  const [chronicleFilter, setChronicleFilter] = useState<string>('all');
+  const [chronicleExpanded, setChronicleExpanded] = useState(false);
   const libuHolder = state.centralOffices.libu_rites.holderId
     ? state.officials[state.centralOffices.libu_rites.holderId]
+    : null;
+  const hanlinHolder = state.centralOffices.hanlin_xueshi?.holderId
+    ? state.officials[state.centralOffices.hanlin_xueshi.holderId]
     : null;
 
   // v2.9：文举第9季（turn%12===9）放榜，按相位算倒计时，开局首次亦准
   const nextKejuIn = (9 - (state.turn % 12) + 12) % 12 || 12;
 
   const viewMeta: Record<WenhuaSubView, { heading: string; subtitle: string }> = {
-    rites: { heading: '科举与起居注', subtitle: '取士国策 · 登科恩荫 · 本朝国史 · 先帝追尊' },
+    rites: { heading: '科举取士', subtitle: '科场概要 · 取士国策 · 特开恩科 · 翰林待诏 · 登科恩荫' },
+    chronicle: { heading: '起居注', subtitle: '先帝追尊 · 要事笔削 · 本朝国史大事记' },
     hanlin: { heading: '翰林院官员池', subtitle: '在册文职候补总名册' },
     wenjiao: { heading: '刊书修史兴学', subtitle: '文教工程 · 历年实绩' },
     ritual: { heading: '礼乐典仪', subtitle: '祭祀规格 · 朝会仪轨 · 服色车舆' },
@@ -243,265 +250,542 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         const records = [...(state.kejuRecords ?? [])].reverse();
         const waiting = (state.talentPool ?? []).filter((t) => t.inHanlinWaiting)
           .sort((a, b) => (a.kejuRank ?? 999) - (b.kejuRank ?? 999));
+        const readyToGraduate = waiting.filter((t) => {
+          const off = state.officials[t.id];
+          return off ? hasCompletedTeaching(off) : false;
+        }).length;
+        const needTeaching = waiting.length - readyToGraduate;
         const yinLedger = (state.yinLedger ?? []).filter((r) => r.lifetimeUsed < r.lifetimeCap);
         const sinecure = sinecureAvailability(state);
+        const enkeUsed = turnActionUsed(state, 'expand_keju');
+        const hanlinActive = Boolean(hanlinHolder && hanlinHolder.status === 'active');
 
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* 左栏：功能区（科举与翰林拔擢） + 展示区（登科录与恩荫台账） */}
-              <div className="lg:col-span-5 space-y-5">
-                <HallSection
-                  zone="action"
-                  title="科举取士与入仕格局"
-                  icon={<GraduationCap className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-                  right={
-                    <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
-                      距下科 {nextKejuIn} 季
-                    </span>
+          <div className="space-y-5">
+            {/* 一、指标区：科场概要 */}
+            <HallSection
+              zone="metrics"
+              title="科场概要"
+              subtitle="崇文殿按制三年一试（每十二季自动放榜），主试派系与馆内待诏实时一览"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                <MetricCard
+                  label={<><GraduationCap className="w-3.5 h-3.5" />距下科正试</>}
+                  value={`${nextKejuIn} 季`}
+                  note={`正科额 ${p.quota} 人 · 恩科额 ${p.enQuota ?? 4} 人 · 以${p.examFocus}取士`}
+                />
+                <MetricCard
+                  label="主试格局（礼部）"
+                  mono={false}
+                  value={libuHolder ? FACTION_META[libuHolder.faction].name : '尚书空缺'}
+                  valueClassName={libuHolder?.faction === 'shijia' ? 'text-[var(--color-ochre)]' : 'text-[var(--color-jade)]'}
+                  note={
+                    libuHolder?.faction === 'shijia'
+                      ? '世家掌礼部，科举与荫补多向门阀子弟倾斜。'
+                      : '清流掌礼部，寒门正途畅通，可逐年稀释门阀垄断。'
                   }
-                >
-                  <div className="space-y-4">
-                    <div className="text-xs text-[var(--color-ink-soft)] space-y-1.5 leading-relaxed">
-                      <p>崇文殿按制三年一试（每十二回合自动开科）。</p>
-                      <p>
-                        当前礼部尚书出身 <strong>{libuHolder ? FACTION_META[libuHolder.faction].name : '空缺'}</strong>：
-                        {libuHolder?.faction === 'shijia'
-                          ? '世家掌礼部，科举与荫补多向门阀子弟倾斜。'
-                          : '清流掌礼部，寒门正途畅通，可逐年稀释世家仕途垄断。'}
-                      </p>
-                    </div>
-
-                    <div className="action-card space-y-2">
-                      <div className="text-xs font-semibold text-[var(--color-ink)]">取士国策（下一科生效）</div>
-                      <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <label className="flex items-center gap-1.5 text-[var(--color-ink-soft)]">
-                          正科
-                          <select
-                            value={p.quota}
-                            onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { quota: Number(e.target.value) as 6 | 8 | 10 })}
-                            className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)] px-1.5 py-0.5 text-[var(--color-ink)]"
-                          >
-                            <option value={6}>6 · 从严</option>
-                            <option value={8}>8 · 旧制</option>
-                            <option value={10}>10 · 扩招</option>
-                          </select>
-                        </label>
-                        <label className="flex items-center gap-1.5 text-[var(--color-ink-soft)]">
-                          恩科
-                          <select
-                            value={p.enQuota ?? 4}
-                            onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { enQuota: Number(e.target.value) as 3 | 4 | 6 })}
-                            className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)] px-1.5 py-0.5 text-[var(--color-ink)]"
-                          >
-                            <option value={3}>3 · 精简</option>
-                            <option value={4}>4 · 常额</option>
-                            <option value={6}>6 · 广取</option>
-                          </select>
-                        </label>
-                        <label className="flex items-center gap-1.5 text-[var(--color-ink-soft)]">
-                          科目
-                          <select
-                            value={p.examFocus}
-                            onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { examFocus: e.target.value as '经义' | '策论' | '实务' })}
-                            className="border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)] px-1.5 py-0.5 text-[var(--color-ink)]"
-                          >
-                            <option value="经义">经义</option>
-                            <option value="策论">策论</option>
-                            <option value="实务">实务</option>
-                          </select>
-                        </label>
-                        <label className="flex items-center gap-1.5 text-[var(--color-ink-soft)] cursor-pointer">
-                          <input type="checkbox" checked={p.restrictYin} onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { restrictYin: e.target.checked })} className="accent-[var(--color-cinnabar)]" />
-                          限荫补
-                        </label>
-                        <label className="flex items-center gap-1.5 text-[var(--color-ink-soft)] cursor-pointer">
-                          <input type="checkbox" checked={p.regionalQuota} onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { regionalQuota: e.target.checked })} className="accent-[var(--color-cinnabar)]" />
-                          分道定额
-                        </label>
-                      </div>
-                      <div className="text-[10px] text-[var(--color-ink-muted)]">每变更一项耗银 16,000两，并引起相应派系好感波动。</div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={state.treasury < 60000 || turnActionUsed(state, 'expand_keju')}
-                      onClick={() => onCultureAction('expand_keju')}
-                      className="btn-base btn-primary btn-md w-full"
-                    >
-                      {turnActionUsed(state, 'expand_keju') ? '特开恩科（本季已开）' : '特开恩科广取寒门进士（60,000两）'}
-                    </button>
-
-                    {waiting.length > 0 && (
-                      <div className="pt-3 border-t border-[rgba(31,28,24,0.12)]">
-                        <div className="text-xs font-medium text-[var(--color-ink)] mb-2">
-                          翰林院庶吉士待诏（{waiting.length}人 · 二甲教习一次、三甲两次，散馆后方入翰林院官员池）
-                        </div>
-                        <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
-                          {waiting.map((t) => {
-                            const off = state.officials[t.id];
-                            const need = off ? teachingRequiredFor(off) : 2;
-                            const taught = off?.hanlinTeachCount ?? 0;
-                            const tier = off?.kejuTier ?? t.kejuTier;
-                            return (
-                              <PersonCard
-                                key={t.id}
-                                layout="row"
-                                compact
-                                tone="paper"
-                                portraitSrc={getUnassignedPortrait(off, 'hanlin_xueshi', '翰林院')}
-                                portraitAlt={t.name}
-                                name={t.name}
-                                role={tier === '一甲' ? '翰林院翰林' : '翰林院庶吉士'}
-                                meta={`${tier ? `${tier}·第${t.kejuRank}名 · ` : ''}${off ? originDetailLabel(off) : t.source}${off ? ` · ${getCandidatePinLabel(off, state)}` : ''} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
-                                actions={
-                                  <>
-                                    {need > 0 && taught < need && (
-                                      <button
-                                        type="button"
-                                        onClick={() => onCultureAction('teach_hanlin', undefined, t.id)}
-                                        className="btn-base btn-secondary btn-sm"
-                                        title="10,000两，提才具与忠诚"
-                                      >
-                                        教习{taught ? ` ${taught}/${need}` : ` 0/${need}`}
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() => onCultureAction('promote_hanlin', undefined, t.id)}
-                                      className="btn-base btn-accent btn-sm"
-                                      title={need === 0 ? '鼎甲免教习，可径行散馆' : taught >= need ? '教习已满，可散馆授官' : `须教习满${need}次`}
-                                    >
-                                      {need === 0 ? '散馆' : taught >= need ? '散馆' : '拔擢'}
-                                    </button>
-                                  </>
-                                }
-                              />
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="pt-3 border-t border-[rgba(31,28,24,0.12)]">
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <div className="text-xs font-medium text-[var(--color-ink)]">
-                          冗员外放 · 久候无缺者赴县佐候缺
-                        </div>
-                        <div className="text-[10px] text-[var(--color-ink-muted)]">
-                          可放 {sinecure.eligible} 人 · 余额 {sinecure.capacity} 县
-                        </div>
-                      </div>
-                      <div className="text-[10px] text-[var(--color-ink-muted)] mb-2">
-                        候补逾五年无缺者（鼎甲八年）可外放；每县仅一员，系统随机分派，不支俸、不占缺。鼎甲日后可特旨起复，一生一次。
-                      </div>
-                      <button
-                        type="button"
-                        disabled={sinecure.eligible <= 0 || sinecure.capacity <= 0}
-                        onClick={() => onCultureAction('settle_sinecure')}
-                        className="btn-base btn-secondary btn-sm w-full"
-                      >
-                        {sinecure.capacity <= 0
-                          ? '各县佐贰额已满'
-                          : sinecure.eligible <= 0
-                          ? '暂无久候无缺的候补'
-                          : '办理冗员外放（每次至多四人）'}
-                      </button>
-                    </div>
-                  </div>
-                </HallSection>
-
-                {(records.length > 0 || yinLedger.length > 0) && (
-                  <HallSection
-                    zone="display"
-                    title="历科登科录与恩荫台账"
-                    subtitle="常驻榜单与按官阶核定的年度恩荫资格"
-                  >
-                    <div className="space-y-4">
-                      {records.length > 0 && (
-                        <div>
-                          <div className="text-xs font-semibold text-[var(--color-ink)] mb-1.5">历科登科录（{records.length}科）</div>
-                          <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                            {records.slice(0, 8).map((r) => (
-                              <div key={r.id} className="text-[11px] text-[var(--color-ink-soft)] bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] p-2">
-                                <div className="font-medium text-[var(--color-ink)]">
-                                  {r.year}年{r.kind} · 录{r.quota}人 · {r.commonerRatio >= 0.6 ? '寒门居多' : r.commonerRatio <= 0.2 ? '世胄为主' : '寒门与世胄相参'}
-                                </div>
-                                <div>{r.factionSummary} · {r.moodNote}</div>
-                                <div className="text-[10px] text-[var(--color-ink-muted)]">登第：{r.admitted.map((a) => a.rank && a.tier ? `${a.tier}·${a.name}` : a.name).join('、')}</div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {yinLedger.length > 0 && (
-                        <div className={records.length > 0 ? 'pt-3 border-t border-[rgba(31,28,24,0.12)]' : ''}>
-                          <div className="text-xs font-semibold text-[var(--color-ink)] mb-1.5">
-                            恩荫名额台账（{yinLedger.length}员有资格 · 每年结算 · 不可自选人选）
-                          </div>
-                          <div className="space-y-1 max-h-32 overflow-y-auto text-[11px] text-[var(--color-ink-soft)]">
-                            {yinLedger.slice(0, 12).map((r) => (
-                              <div key={r.officialId + r.officeId} className="flex justify-between gap-2">
-                                <span className="truncate">{r.officialName}·{r.officeLabel}</span>
-                                <span className="shrink-0 font-mono tabular-nums text-[var(--color-ink-muted)]">
-                                  年{r.usedThisYear}/{r.annualQuota} · 终身{r.lifetimeUsed}/{r.lifetimeCap}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="text-[10px] text-[var(--color-ink-muted)] mt-1.5 leading-relaxed">
-                            文职恩荫出身止于道级文主官，不得径升中央；连两考列上上者，由吏部另奏特旨拔擢。武职恩荫出身止于府州军武职，立有战功者可特旨升道级；不合常格暂署者加“权”字。
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </HallSection>
-                )}
+                />
+                <MetricCard
+                  label="翰林待诏"
+                  value={`${waiting.length} 人`}
+                  valueClassName={readyToGraduate > 0 ? 'text-[var(--color-cinnabar)]' : undefined}
+                  note={
+                    waiting.length === 0
+                      ? '馆中无待诏庶吉士；放榜后二三甲入馆教习散馆。'
+                      : `可散馆 ${readyToGraduate} 人 · 待教习 ${needTeaching} 人`
+                  }
+                />
+                <MetricCard
+                  label="冗员外放"
+                  value={`可放 ${sinecure.eligible} 人`}
+                  note={`各县佐贰余额 ${sinecure.capacity} 县 · 候补逾五年可外放`}
+                />
               </div>
+            </HallSection>
 
-              {/* 右栏：展示区（先帝追尊 + 本朝起居注） */}
-              <div className="lg:col-span-7 space-y-5">
-                <HallSection
-                  zone="display"
-                  title="先帝追尊"
-                  subtitle="登基首朝礼部拟谥，翰林驳议、门下复核，定谥之后入宗庙大典"
-                >
-                  <div className="text-xs text-[var(--color-ink-soft)]">
-                    先帝谥号：<strong className="font-serif text-sm text-[var(--color-ink)]">{state.emperor.predecessorPosthumous ?? '未定'}</strong>
-                    {state.emperor.predecessorTemple && (
-                      <span className="ml-3">庙号：<strong className="font-serif text-sm text-[var(--color-ink)]">{state.emperor.predecessorTemple}</strong></span>
-                    )}
-                  </div>
-                </HallSection>
+            {/* 二、功能区：取士国策与特开恩科 */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              <HallSection
+                zone="action"
+                title="取士国策"
+                subtitle="更定后于下一科生效；每变更一项耗银 16,000 两，并引起相应派系好感波动"
+                className="lg:col-span-8 flex flex-col"
+                bodyClassName="flex-1 flex flex-col justify-between gap-4"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <label className="action-card space-y-2">
+                    <span className="font-serif font-semibold text-[var(--color-ink)]">正科名额</span>
+                    <select
+                      value={p.quota}
+                      onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { quota: Number(e.target.value) as 6 | 8 | 10 })}
+                      className="w-full border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)] px-2 py-1.5 text-[var(--color-ink)]"
+                    >
+                      <option value={6}>6 人 · 从严</option>
+                      <option value={8}>8 人 · 旧制</option>
+                      <option value={10}>10 人 · 扩招</option>
+                    </select>
+                    <span className="text-[11px] text-[var(--color-ink-muted)] leading-snug">控制三年一试常科录取人数</span>
+                  </label>
 
-                <HallSection
-                  zone="display"
-                  title="本朝起居注 · 国史大事记"
-                  icon={<Scroll className="w-4 h-4 text-[var(--color-ink-muted)]" />}
-                  right={
-                    <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
-                      最近 {Math.min(25, state.chronicle.length)} 条
+                  <label className="action-card space-y-2">
+                    <span className="font-serif font-semibold text-[var(--color-ink)]">恩科名额</span>
+                    <select
+                      value={p.enQuota ?? 4}
+                      onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { enQuota: Number(e.target.value) as 3 | 4 | 6 })}
+                      className="w-full border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)] px-2 py-1.5 text-[var(--color-ink)]"
+                    >
+                      <option value={3}>3 人 · 精简</option>
+                      <option value={4}>4 人 · 常额</option>
+                      <option value={6}>6 人 · 广取</option>
+                    </select>
+                    <span className="text-[11px] text-[var(--color-ink-muted)] leading-snug">特开恩科单次录取寒门人数</span>
+                  </label>
+
+                  <label className="action-card space-y-2">
+                    <span className="font-serif font-semibold text-[var(--color-ink)]">试士科目</span>
+                    <select
+                      value={p.examFocus}
+                      onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { examFocus: e.target.value as '经义' | '策论' | '实务' })}
+                      className="w-full border border-[var(--color-paper-deep)] bg-[var(--color-paper-bright)] px-2 py-1.5 text-[var(--color-ink)]"
+                    >
+                      <option value="经义">经义</option>
+                      <option value="策论">策论</option>
+                      <option value="实务">实务</option>
+                    </select>
+                    <span className="text-[11px] text-[var(--color-ink-muted)] leading-snug">影响取士倾向与相关派系观感</span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <label className="action-card flex-row items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={p.restrictYin}
+                      onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { restrictYin: e.target.checked })}
+                      className="mt-0.5 accent-[var(--color-cinnabar)]"
+                    />
+                    <span className="space-y-0.5">
+                      <span className="block font-serif font-semibold text-[var(--color-ink)]">限荫补</span>
+                      <span className="block text-[11px] text-[var(--color-ink-muted)] leading-snug">收紧门阀荫补通道，抑豪强而扶正途</span>
                     </span>
-                  }
+                  </label>
+
+                  <label className="action-card flex-row items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={p.regionalQuota}
+                      onChange={(e) => onCultureAction('keju_policy', undefined, undefined, { regionalQuota: e.target.checked })}
+                      className="mt-0.5 accent-[var(--color-cinnabar)]"
+                    />
+                    <span className="space-y-0.5">
+                      <span className="block font-serif font-semibold text-[var(--color-ink)]">分道定额</span>
+                      <span className="block text-[11px] text-[var(--color-ink-muted)] leading-snug">按道配额取士，均衡南北及边远士气</span>
+                    </span>
+                  </label>
+                </div>
+              </HallSection>
+
+              <HallSection
+                zone="action"
+                title="特开恩科"
+                subtitle="正科之外急补寒门才俊"
+                className="lg:col-span-4 flex flex-col"
+                bodyClassName="flex-1 flex flex-col justify-between gap-4"
+              >
+                <div className="space-y-2.5 text-xs text-[var(--color-ink-soft)] leading-relaxed">
+                  <div className="flex items-center justify-between border-b border-[rgba(31,28,24,0.1)] pb-2">
+                    <span className="text-[var(--color-ink-muted)]">本次录取</span>
+                    <span className="font-mono tabular-nums font-semibold text-[var(--color-ink)]">{p.enQuota ?? 4} 名寒门进士</span>
+                  </div>
+                  <div className="flex items-center justify-between border-b border-[rgba(31,28,24,0.1)] pb-2">
+                    <span className="text-[var(--color-ink-muted)]">开科耗银</span>
+                    <span className="font-mono tabular-nums font-semibold text-[var(--color-ink)]">60,000 两</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--color-ink-muted)]">
+                    一甲鼎甲免教习直入翰林院官员池候缺；二三甲入庶吉士待诏。每季限开一次，清流欢欣而世家微词。
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={state.treasury < 60000 || enkeUsed}
+                  onClick={() => onCultureAction('expand_keju')}
+                  className="btn-base btn-primary btn-md w-full"
                 >
-                  <div className="divide-y divide-[rgba(31,28,24,0.08)] max-h-[420px] overflow-y-auto text-xs">
-                    {state.chronicle.slice(0, 25).map((item, idx) => (
-                      <div key={idx} className="py-2.5 flex items-start gap-3">
+                  {enkeUsed ? '特开恩科（本季已开）' : '特开恩科广取寒门进士'}
+                </button>
+              </HallSection>
+            </div>
+
+            {/* 三、功能区：翰林待诏教习散馆 & 冗员外放 */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <HallSection
+                zone="action"
+                title="翰林院庶吉士待诏"
+                subtitle={`二甲教习一次、三甲两次，教习每次 10,000 两；${hanlinActive ? `当前翰林学士 ${hanlinHolder!.name} 在任指授` : '当前翰林学士空缺，教习成效减损'}`}
+                right={
+                  <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+                    待诏 {waiting.length} 人
+                  </span>
+                }
+                className="lg:col-span-8"
+              >
+                {waiting.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-[var(--color-ink-muted)] border border-dashed border-[rgba(31,28,24,0.18)]">
+                    馆中暂无待诏庶吉士。正科放榜或特开恩科后，二三甲进士将先入此待诏教习，散馆后方转入翰林院官员池。
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+                    {waiting.map((t) => {
+                      const off = state.officials[t.id];
+                      const need = off ? teachingRequiredFor(off) : 2;
+                      const taught = off?.hanlinTeachCount ?? 0;
+                      const tier = off?.kejuTier ?? t.kejuTier;
+                      const canGraduate = need === 0 || taught >= need;
+                      return (
+                        <PersonCard
+                          key={t.id}
+                          layout="row"
+                          compact
+                          tone={canGraduate ? 'accent' : 'paper'}
+                          portraitSrc={getUnassignedPortrait(off, 'hanlin_xueshi', '翰林院')}
+                          portraitAlt={t.name}
+                          name={
+                            off ? (
+                              <PersonNameLink state={state} name={t.name} preferredId={off.id} kind="official" inspectors={inspectors} />
+                            ) : (
+                              t.name
+                            )
+                          }
+                          role={tier === '一甲' ? '翰林院翰林' : '翰林院庶吉士'}
+                          status={
+                            <span className={canGraduate ? 'text-[var(--color-jade)] font-semibold' : 'text-[var(--color-ochre)]'}>
+                              {need === 0 ? '鼎甲免教习' : canGraduate ? '教习已满·可散馆' : `教习 ${taught}/${need}`}
+                            </span>
+                          }
+                          meta={`${tier ? `${tier}·第${t.kejuRank}名 · ` : ''}${off ? originDetailLabel(off) : t.source}${off ? ` · ${getCandidatePinLabel(off, state)}` : ''} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
+                          actions={
+                            <>
+                              {need > 0 && taught < need && (
+                                <button
+                                  type="button"
+                                  onClick={() => onCultureAction('teach_hanlin', undefined, t.id)}
+                                  className="btn-base btn-secondary btn-sm"
+                                  title="10,000两，提才具与忠诚"
+                                >
+                                  教习 {taught}/{need}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onCultureAction('promote_hanlin', undefined, t.id)}
+                                className={`btn-base btn-sm ${canGraduate ? 'btn-primary' : 'btn-accent'}`}
+                                title={need === 0 ? '鼎甲免教习，可径行散馆' : taught >= need ? '教习已满，可散馆授官' : `须教习满${need}次`}
+                              >
+                                {canGraduate ? '散馆' : '拔擢'}
+                              </button>
+                            </>
+                          }
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </HallSection>
+
+              <HallSection
+                zone="action"
+                title="冗员外放 · 县佐候缺"
+                subtitle="疏通久候无缺的候补官僚"
+                className="lg:col-span-4"
+                bodyClassName="space-y-4"
+              >
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between border-b border-[rgba(31,28,24,0.1)] pb-2">
+                    <span className="text-[var(--color-ink-muted)]">可外放人数</span>
+                    <span className="font-mono tabular-nums font-semibold text-[var(--color-ink)]">{sinecure.eligible} 人</span>
+                  </div>
+                  <div className="flex items-center justify-between border-b border-[rgba(31,28,24,0.1)] pb-2">
+                    <span className="text-[var(--color-ink-muted)]">县佐余额</span>
+                    <span className="font-mono tabular-nums font-semibold text-[var(--color-ink)]">{sinecure.capacity} 县</span>
+                  </div>
+                  <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                    候补逾五年无缺者（鼎甲八年）可外放赴各县佐贰挂名；每县仅一员，系统随机分派，不支俸、不占缺。鼎甲日后可特旨起复，一生一次。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={sinecure.eligible <= 0 || sinecure.capacity <= 0}
+                  onClick={() => onCultureAction('settle_sinecure')}
+                  className="btn-base btn-secondary btn-md w-full"
+                >
+                  {sinecure.capacity <= 0
+                    ? '各县佐贰额已满'
+                    : sinecure.eligible <= 0
+                    ? '暂无久候无缺的候补'
+                    : '办理冗员外放（每次至多四人）'}
+                </button>
+              </HallSection>
+            </div>
+
+            {/* 四、展示区：历科登科录与恩荫台账 */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <HallSection
+                zone="display"
+                title="历科登科录"
+                subtitle="历次正科与恩科榜单存照"
+                right={
+                  <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+                    共 {records.length} 科
+                  </span>
+                }
+                className="lg:col-span-8"
+              >
+                {records.length === 0 ? (
+                  <p className="text-xs text-[var(--color-ink-muted)] py-6 text-center">
+                    尚无登科录。待首次正科放榜或特开恩科后，历科榜单将载录于此。
+                  </p>
+                ) : (
+                  <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+                    {records.map((r) => (
+                      <div key={r.id} className="text-xs text-[var(--color-ink-soft)] bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] p-3 space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-serif font-semibold text-[var(--color-ink)]">
+                            {r.year}年{r.kind} · 录 {r.quota} 人
+                          </span>
+                          <span className="text-[11px] text-[var(--color-ink-muted)]">
+                            {r.commonerRatio >= 0.6 ? '寒门居多' : r.commonerRatio <= 0.2 ? '世胄为主' : '寒门与世胄相参'}
+                          </span>
+                        </div>
+                        <div className="text-[11px]">{r.factionSummary} · {r.moodNote}</div>
+                        <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                          登第：{r.admitted.map((a) => a.rank && a.tier ? `${a.tier}·${a.name}` : a.name).join('、')}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </HallSection>
+
+              <HallSection
+                zone="display"
+                title="恩荫名额台账"
+                subtitle="按官阶核定年度资格，每年结算、不可自选人选"
+                right={
+                  <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
+                    {yinLedger.length} 员
+                  </span>
+                }
+                className="lg:col-span-4"
+              >
+                {yinLedger.length === 0 ? (
+                  <p className="text-xs text-[var(--color-ink-muted)] py-6 text-center">
+                    当前暂无在册未尽的恩荫资格。
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="divide-y divide-[rgba(31,28,24,0.08)] max-h-[240px] overflow-y-auto text-xs pr-1">
+                      {yinLedger.slice(0, 16).map((r) => (
+                        <div key={r.officialId + r.officeId} className="py-2 flex items-center justify-between gap-2 text-[var(--color-ink-soft)]">
+                          <span className="truncate">{r.officialName} · {r.officeLabel}</span>
+                          <span className="shrink-0 font-mono tabular-nums text-[11px] text-[var(--color-ink-muted)]">
+                            年{r.usedThisYear}/{r.annualQuota} · 终身{r.lifetimeUsed}/{r.lifetimeCap}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-[var(--color-ink-muted)] pt-2 border-t border-[rgba(31,28,24,0.1)] leading-relaxed">
+                      文职恩荫出身止于道级文主官，不得径升中央；连两考列上上者，由吏部另奏特旨拔擢。武职恩荫出身止于府州军武职，立有战功者可特旨升道级；不合常格暂署者加“权”字。
+                    </p>
+                  </div>
+                )}
+              </HallSection>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ===== 起居注（自「科举与起居注」独立拆出作为第二项二级菜单） ===== */}
+      {subView === 'chronicle' && (() => {
+        const categories = Array.from(new Set(state.chronicle.map((c) => c.category)));
+        const pendingByTurn = new Map<number, (typeof state.chronicle)[number]>();
+        state.chronicle.forEach((item) => {
+          if (item.notable && !state.chronicleAnnals?.[item.turn] && !pendingByTurn.has(item.turn)) {
+            pendingByTurn.set(item.turn, item);
+          }
+        });
+        const pendingNotable = [...pendingByTurn.values()];
+        const filteredChronicle = state.chronicle.filter((item) => {
+          if (chronicleFilter === 'all') return true;
+          if (chronicleFilter === 'notable') return Boolean(item.notable);
+          if (chronicleFilter === 'pending') return Boolean(item.notable && !state.chronicleAnnals?.[item.turn]);
+          return item.category === chronicleFilter;
+        });
+        const visibleChronicle = chronicleExpanded || chronicleFilter !== 'all'
+          ? filteredChronicle
+          : filteredChronicle.slice(0, 25);
+
+        return (
+          <div className="space-y-5">
+            {/* 一、指标区：史馆概要 */}
+            <HallSection
+              zone="metrics"
+              title="史馆概要"
+              subtitle="先帝追尊庙谥与本朝起居注修撰概况"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <MetricCard
+                  label="先帝追尊"
+                  mono={false}
+                  value={state.emperor.predecessorPosthumous ? `谥「${state.emperor.predecessorPosthumous}」` : '尚未定谥'}
+                  note={
+                    state.emperor.predecessorTemple
+                      ? `庙号：${state.emperor.predecessorTemple}（登基首朝礼部拟谥，翰林驳议、门下复核后入宗庙大典）`
+                      : '登基首朝礼部拟谥，翰林驳议、门下复核，定谥之后入宗庙大典。'
+                  }
+                />
+                <MetricCard
+                  label={<><Scroll className="w-3.5 h-3.5" />在册记事</>}
+                  value={`${state.chronicle.length} 条`}
+                  note={`涵盖 ${categories.length || 0} 类朝廷典章与军政大事。`}
+                />
+                <MetricCard
+                  label="待定笔削"
+                  value={`${pendingNotable.length} 条`}
+                  valueClassName={pendingNotable.length > 0 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}
+                  note={
+                    pendingNotable.length > 0
+                      ? '重大记事可命史官「直书」或「讳书」，每回合条目仅可定一次。'
+                      : '当前在册要事均已定笔削。'
+                  }
+                />
+              </div>
+            </HallSection>
+
+            {/* 二、急报区：待笔削要事（仅在有待定笔削时置顶） */}
+            {pendingNotable.length > 0 && (
+              <HallSection
+                zone="alert"
+                title="待定笔削要事"
+                subtitle="直书：士林称许、清流好感升、后世史评加分（世家不悦）；讳书：当事者得全、士林窃议、史笔有亏"
+                right={
+                  <span className="text-xs font-mono tabular-nums text-[var(--color-cinnabar)]">
+                    待裁 {pendingNotable.length} 条
+                  </span>
+                }
+              >
+                <div className="divide-y divide-[rgba(31,28,24,0.1)] text-xs">
+                  {pendingNotable.map((item) => (
+                    <div key={`pending-${item.turn}-${item.category}`} className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
+                          <span className="font-mono tabular-nums">
+                            {state.emperor.eraName}{formatYear(item.year)}{item.season}
+                          </span>
+                          <span>[{item.category}]</span>
+                        </div>
+                        <p className="text-[var(--color-ink)] font-medium leading-relaxed">{item.summary}</p>
+                      </div>
+                      <div className="shrink-0 flex items-center gap-2">
+                        <button
+                          type="button"
+                          title="直书：士林称许、清流好感升、后世史评加分"
+                          onClick={() => onCultureAction('chronicle_censure', '直书', String(item.turn))}
+                          className="btn-base btn-secondary btn-sm border-[var(--color-jade)] text-[var(--color-jade)]"
+                        >
+                          直书
+                        </button>
+                        <button
+                          type="button"
+                          title="讳书：当事者得全、士林窃议、史笔有亏"
+                          onClick={() => onCultureAction('chronicle_censure', '讳书', String(item.turn))}
+                          className="btn-base btn-secondary btn-sm"
+                        >
+                          讳书
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </HallSection>
+            )}
+
+            {/* 三、展示区：本朝起居注 · 国史大事记 */}
+            <HallSection
+              zone="display"
+              title="本朝起居注 · 国史大事记"
+              icon={<Scroll className="w-4 h-4 text-[var(--color-ink-muted)]" />}
+              subtitle="按年号时序备录朝政、人事、军情与谥议；可按门类筛选检阅"
+              right={
+                <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
+                  显示 {visibleChronicle.length} / {filteredChronicle.length} 条
+                </span>
+              }
+            >
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[rgba(31,28,24,0.1)]">
+                  {[
+                    { key: 'all', label: '全部' },
+                    { key: 'notable', label: '仅看要事' },
+                    ...(pendingNotable.length > 0 ? [{ key: 'pending', label: `待笔削 (${pendingNotable.length})` }] : []),
+                    ...categories.map((cat) => ({ key: cat, label: cat })),
+                  ].map((tab) => {
+                    const active = chronicleFilter === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => {
+                          if (!active) playSound('wood');
+                          setChronicleFilter(tab.key);
+                        }}
+                        className={`btn-base btn-sm ${active ? 'btn-accent' : 'btn-secondary'}`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {visibleChronicle.length === 0 ? (
+                  <p className="text-xs text-[var(--color-ink-muted)] py-8 text-center">
+                    当前筛选下暂无起居注记录。
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[rgba(31,28,24,0.08)] max-h-[560px] overflow-y-auto text-xs pr-1">
+                    {visibleChronicle.map((item, idx) => (
+                      <div key={`${item.turn}-${idx}`} className="py-2.5 flex items-start gap-3">
                         <span className="font-mono tabular-nums text-[var(--color-ink-muted)] whitespace-nowrap shrink-0">
                           {state.emperor.eraName}{formatYear(item.year)}{item.season}
                         </span>
                         <span className="text-[var(--color-ink-muted)] shrink-0">[{item.category}]</span>
-                        <span className={item.notable ? 'text-[var(--color-ink)] font-medium' : 'text-[var(--color-ink-soft)]'}>
+                        <span className={item.notable ? 'text-[var(--color-ink)] font-medium leading-relaxed' : 'text-[var(--color-ink-soft)] leading-relaxed'}>
                           {item.summary}
                         </span>
                         {item.notable && (
-                          <span className="ml-auto shrink-0 flex gap-1">
+                          <span className="ml-auto shrink-0 flex gap-1.5">
                             {state.chronicleAnnals?.[item.turn] ? (
-                              <span className="text-[10px] text-[var(--color-ink-muted)]">{state.chronicleAnnals[item.turn]}</span>
+                              <span className="text-[11px] font-medium text-[var(--color-ink-muted)]">
+                                {state.chronicleAnnals[item.turn]}
+                              </span>
                             ) : (
                               <>
-                                <button type="button" title="直书：士林称许、清流好感升、后世史评加分" onClick={() => onCultureAction('chronicle_censure', '直书', String(item.turn))} className="btn-base btn-secondary btn-sm border-[var(--color-jade)] text-[var(--color-jade)]">直书</button>
-                                <button type="button" title="讳书：当事者得全、士林窃议、史笔有亏" onClick={() => onCultureAction('chronicle_censure', '讳书', String(item.turn))} className="btn-base btn-secondary btn-sm">讳书</button>
+                                <button
+                                  type="button"
+                                  title="直书：士林称许、清流好感升、后世史评加分"
+                                  onClick={() => onCultureAction('chronicle_censure', '直书', String(item.turn))}
+                                  className="btn-base btn-secondary btn-sm border-[var(--color-jade)] text-[var(--color-jade)]"
+                                >
+                                  直书
+                                </button>
+                                <button
+                                  type="button"
+                                  title="讳书：当事者得全、士林窃议、史笔有亏"
+                                  onClick={() => onCultureAction('chronicle_censure', '讳书', String(item.turn))}
+                                  className="btn-base btn-secondary btn-sm"
+                                >
+                                  讳书
+                                </button>
                               </>
                             )}
                           </span>
@@ -509,8 +793,21 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                       </div>
                     ))}
                   </div>
-                </HallSection>
+                )}
+
+                {chronicleFilter === 'all' && filteredChronicle.length > 25 && (
+                  <div className="pt-2 border-t border-[rgba(31,28,24,0.08)] text-center">
+                    <button
+                      type="button"
+                      onClick={() => setChronicleExpanded((v) => !v)}
+                      className="btn-base btn-ghost btn-sm"
+                    >
+                      {chronicleExpanded ? '收起至最近 25 条' : `展开全部 ${filteredChronicle.length} 条记事`}
+                    </button>
+                  </div>
+                )}
               </div>
+            </HallSection>
           </div>
         );
       })()}

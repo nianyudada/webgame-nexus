@@ -57,6 +57,14 @@ export const HallSubNav: React.FC<HallSubNavProps> = ({
         out.cases = { text: String(activeCases.length), urgent: hasReady };
       }
     } else if (activeHall === 'wenhua') {
+      const waitingCount = (state.talentPool ?? []).filter((t) => t.inHanlinWaiting).length;
+      if (waitingCount > 0) out.rites = { text: String(waitingCount) };
+      const pendingTurns = new Set(
+        state.chronicle
+          .filter((item) => item.notable && !state.chronicleAnnals?.[item.turn])
+          .map((item) => item.turn),
+      );
+      if (pendingTurns.size > 0) out.chronicle = { text: String(pendingTurns.size), urgent: true };
       const starCount = (state.starchives ?? []).length;
       const shameCount = (state.shameArchives ?? []).length;
       const dzCount = daizhiList(state).length;

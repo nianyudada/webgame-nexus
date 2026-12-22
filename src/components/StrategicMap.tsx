@@ -35,6 +35,7 @@ import { enemyTroopsEstimate, enemyPopulationEstimate, difficultyLabelOf } from 
 import { computeTacticalSelection, TacticalNodeRef } from '../core/data/mapTacticalAdjacency';
 import { MemoBadge } from './MemoBadge';
 import {
+  CensusActivityKind,
   clampCamera,
   computeCameraTransform,
   DaoOutlineSpec,
@@ -135,8 +136,8 @@ const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
     { label: '江河湖海', kind: 'wave' },
     { label: '已筑长城', kind: 'line', color: '#4E3E2E' },
     { label: '峻岭山脉', kind: 'mountain' },
+    { label: '正在行军', kind: 'arrow', color: '#B57414' },
     { label: '敌境 / 新附', kind: 'swatch', color: 'rgba(152,102,62,0.24)' },
-    { label: '诸道底色 · 只辨疆域', kind: 'swatch', color: 'rgba(224,208,178,0.45)' },
   ],
   census: [
     { label: '殷富之地', kind: 'swatch', color: '#B6D8BE' },
@@ -146,6 +147,11 @@ const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
     { label: '流民过多', kind: 'refugee' },
     { label: '赋税偏重', kind: 'high_tax' },
     { label: '已知灾情', kind: 'disaster' },
+    { label: '巡查按验', kind: 'inspection' },
+    { label: '兴工营造', kind: 'project' },
+    { label: '弹劾会审', kind: 'impeachment' },
+    { label: '蠲免恤民', kind: 'remission' },
+    { label: '兵燹警讯', kind: 'unrest' },
     { label: '县级政区界', kind: 'line', color: '#36604C' },
   ],
   war: [
@@ -154,8 +160,9 @@ const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
     { label: '受围 / 失陷', kind: 'swatch', color: '#CFA39E' },
     { label: '已筑长城', kind: 'line', color: '#224438' },
     { label: '关城 / 首府', kind: 'citadel', color: '#2C5347' },
-    { label: '我方接壤可攻', kind: 'line', color: '#B5261E' },
-    { label: '敌方接壤可犯', kind: 'line', color: '#C8471E' },
+    { label: '我方接壤可攻', kind: 'arrow', color: '#246A52' },
+    { label: '敌方接壤可犯', kind: 'arrow', color: '#B82924' },
+    { label: '正在行军', kind: 'arrow', color: '#B57414' },
   ],
 };
 
@@ -1707,6 +1714,132 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   const inspectedPfId = overlayMode ? activePfId : (hoveredPfId ?? activePfId);
 
   // 计算 25 个二级地块（府 / 州 / 军）的实时行政与军事指标
+  // 统计版籍视图进行中事项：县/府精准落到府州圆徽，道级事项落到道牌下方小徽章，零重复铺陈
+  const regionalActivities = useMemo(() => {
+    const daoKinds: Partial<Record<DaoId, CensusActivityKind[]>> = {};
+    const daoLabels: Partial<Record<DaoId, string[]>> = {};
+    const pfKinds: Record<string, CensusActivityKind[]> = {};
+    const pfLabels: Record<string, string[]> = {};
+
+    const pushDao = (daoId: DaoId | undefined, kind: CensusActivityKind, label: string) => {
+      if (!daoId) return;
+      const ks = (daoKinds[daoId] ??= []);
+      if (!ks.includes(kind)) ks.push(kind);
+      const ls = (daoLabels[daoId] ??= []);
+      if (!ls.includes(label)) ls.push(label);
+    };
+    const pushPf = (pfId: string | undefined, kind: CensusActivityKind, label: string) => {
+      if (!pfId || !state.prefectures[pfId]) return;
+      const ks = (pfKinds[pfId] ??= []);
+      if (!ks.includes(kind)) ks.push(kind);
+      const ls = (pfLabels[pfId] ??= []);
+      if (!ls.includes(label)) ls.push(label);
+    };
+
+    // 1. 巡按御史 / 巡察中使
+    for (const inv of state.investigations ?? []) {
+      if (inv.status !== 'in_progress') continue;
+      const tag = inv.type === 'zhongshi' ? '中使巡察中' : '御史巡按中';
+      if (inv.countyId && state.counties[inv.countyId]?.prefectureId) {
+        pushPf(state.counties[inv.countyId].prefectureId, 'inspection', tag);
+      } else if (inv.daoId) {
+        pushDao(inv.daoId, 'inspection', tag);
+      }
+    }
+
+    // 2. 勘灾核查差遣
+    for (const q of state.disasterInquiries ?? []) {
+      if (q.status !== 'in_progress') continue;
+      pushDao(q.daoId, 'inspection', q.method === 'zhongshi' ? '中使勘灾中' : '御史勘灾中');
+    }
+
+    // 3. 在办清丈 / 编审 / 水利 / 修城 / 文教工程
+    const projLabelMap: Record<string, string> = {
+      land_survey: '清丈隐田中',
+      register_population: '编审人丁中',
+      water_works: '兴修水利中',
+      fortify_border: '修筑城防中',
+      publish_classics: '刊经史颁学',
+      compile_history: '修国史实录',
+      found_school: '兴建州县学',
+    };
+    for (const prj of state.pendingProjects ?? []) {
+      if (prj.status === 'done') continue;
+      pushDao(prj.daoId, 'project', projLabelMap[prj.type] ?? '兴工营造中');
+    }
+
+    // 4. 在办弹劾会审（按官员现任官职精确落到府州或道）
+    const prefList = Object.values(state.prefectures);
+    const countyList = Object.values(state.counties);
+    for (const imp of state.impeachments ?? []) {
+      if (imp.status !== 'in_progress') continue;
+      const off = state.officials[imp.targetOfficialId];
+      if (!off) continue;
+      const oid = String(off.officeId ?? '');
+      const daoMatch = oid.match(/^dao:([^:]+):/);
+      if (daoMatch) {
+        pushDao(daoMatch[1] as DaoId, 'impeachment', '弹劾会审中');
+        continue;
+      }
+      const pref = prefList.find((p) => p.governorOfficeId === oid || p.militaryOfficeId === oid);
+      if (pref) {
+        pushPf(pref.id, 'impeachment', '弹劾会审中');
+        continue;
+      }
+      const cty = countyList.find(
+        (c) =>
+          c.magistrateOfficialId === off.id ||
+          c.magistrateId === off.id ||
+          c.marshalOfficialId === off.id ||
+          c.marshalId === off.id
+      );
+      if (cty?.prefectureId) {
+        pushPf(cty.prefectureId, 'impeachment', '弹劾会审中');
+      } else if (cty?.daoId && cty.daoId in state.daos) {
+        pushDao(cty.daoId as DaoId, 'impeachment', '弹劾会审中');
+      }
+    }
+
+    // 5. 兵燹警讯：受围、近 2 季民变预警、近 2 季南蛮劫掠
+    for (const sg of state.sieges ?? []) {
+      if (sg.prefId) pushPf(sg.prefId, 'unrest', '正受围攻');
+      else pushDao(sg.daoId, 'unrest', '边警受围');
+    }
+    if (state.rebellionAlert && state.turn - state.rebellionAlert.turn <= 2) {
+      const rCty = state.rebellionAlert.countyId ? state.counties[state.rebellionAlert.countyId] : undefined;
+      if (rCty?.prefectureId) pushPf(rCty.prefectureId, 'unrest', '民变警讯');
+      else pushDao(state.rebellionAlert.daoId, 'unrest', '民变警讯');
+    }
+    if (state.nanmanRaidAlert && state.turn - state.nanmanRaidAlert.turn <= 2) {
+      if (state.nanmanRaidAlert.prefId) pushPf(state.nanmanRaidAlert.prefId, 'unrest', '南蛮劫掠');
+      else pushDao(state.nanmanRaidAlert.daoId, 'unrest', '南蛮劫掠');
+    }
+
+    // 6. 蠲免恤民生效中
+    (Object.keys(state.daos) as DaoId[]).forEach((daoId) => {
+      if (isDaoRemitted(state, daoId)) {
+        pushDao(daoId, 'remission', '蠲免恤民中');
+      }
+    });
+
+    return { daoKinds, daoLabels, pfKinds, pfLabels };
+  }, [
+    state,
+    state.investigations,
+    state.disasterInquiries,
+    state.pendingProjects,
+    state.impeachments,
+    state.officials,
+    state.prefectures,
+    state.counties,
+    state.sieges,
+    state.rebellionAlert,
+    state.nanmanRaidAlert,
+    state.taxRemissions,
+    state.daos,
+    state.turn,
+  ]);
+
   const prefectureMetrics = useMemo(() => {
     const map: Record<string, PrefectureMetrics> = {};
     const counties = Object.values(state.counties);
@@ -1764,6 +1897,14 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       const underSiege = activeSieges.some((sg) => sg.prefId === pf.id);
       const daoUnderSiege = activeSieges.some((sg) => sg.daoId === pf.daoId);
 
+      const pfAct = regionalActivities.pfKinds[pf.id] ?? [];
+      const mergedLabels = Array.from(
+        new Set([
+          ...(regionalActivities.pfLabels[pf.id] ?? []),
+          ...(regionalActivities.daoLabels[pf.daoId as DaoId] ?? []),
+        ])
+      );
+
       map[pf.id] = {
         id: pf.id,
         name: pf.name,
@@ -1798,6 +1939,8 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         alertLow: pf.isMilitaryZone ? dao.fortification < 55 || underSiege : avgMorale < 50,
         occupiedBy: pf.occupiedBy ?? null,
         isSeat: (dao.seatPfId ?? dao.originalSeatPfId) === pf.id,
+        activities: pfAct.length > 0 ? pfAct : undefined,
+        activityLabels: mergedLabels.length > 0 ? mergedLabels : undefined,
       };
     });
     return map;
@@ -1810,6 +1953,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     state.activeAdditionalTaxes,
     state.taxRemissions,
     state.turn,
+    regionalActivities,
   ]);
 
   const compiled = useMemo(
@@ -1907,6 +2051,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     viewModeLabel,
     tacticalArrows,
     wallBlockedSegments,
+    daoActivities: regionalActivities.daoKinds,
     animTime: tacticalAnimTimeRef.current,
   });
 
@@ -1935,6 +2080,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     viewModeLabel,
     tacticalArrows,
     wallBlockedSegments,
+    daoActivities: regionalActivities.daoKinds,
     animTime: tacticalAnimTimeRef.current,
   };
 
@@ -2043,9 +2189,12 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     paintNow,
   ]);
 
-  // 战守视图动态方向箭头与长城阻断高亮时钟：仅在存在接壤箭头或长城阻断段时运行轻量 rAF，其余时刻零 CPU 占用
+  // 动态流光箭头时钟：在总览/战守存在在途行军，或战守存在接壤可攻/可犯箭头、长城阻断段时运行轻量 rAF
   useEffect(() => {
-    if (viewMode !== 'war' || (tacticalArrows.length === 0 && wallBlockedSegments.length === 0)) {
+    const hasActiveCampaigns = viewMode !== 'census' && state.campaigns.length > 0;
+    const shouldAnimate =
+      hasActiveCampaigns || (viewMode === 'war' && (tacticalArrows.length > 0 || wallBlockedSegments.length > 0));
+    if (!shouldAnimate) {
       if (tacticalAnimRafRef.current !== null) {
         cancelAnimationFrame(tacticalAnimRafRef.current);
         tacticalAnimRafRef.current = null;
@@ -2068,7 +2217,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         tacticalAnimRafRef.current = null;
       }
     };
-  }, [viewMode, tacticalArrows.length, wallBlockedSegments.length, paintNow]);
+  }, [viewMode, state.campaigns.length, tacticalArrows.length, wallBlockedSegments.length, paintNow]);
 
   // 监听容器尺寸变化，自动同步高 DPI 画布分辨率并重绘
   useEffect(() => {
@@ -3231,6 +3380,14 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                               {inspectedMetrics.knownDisaster && <span>灾情（{inspectedMetrics.knownDisaster}）</span>}
                             </div>
                           )}
+                          {inspectedMetrics.activityLabels && inspectedMetrics.activityLabels.length > 0 && (
+                            <div className="col-span-2 px-2.5 py-1.5 bg-[#EEF4F0] border border-[rgba(43,91,78,0.22)] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-sans text-[var(--color-jade)]">
+                              <span className="font-semibold">正在办理：</span>
+                              {inspectedMetrics.activityLabels.map((lbl) => (
+                                <span key={lbl}>{lbl}</span>
+                              ))}
+                            </div>
+                          )}
                           {inspectedMetrics.totalArrears > 0 && (
                             <div className="col-span-2 px-2.5 py-1.5 bg-[#F6ECE9] border border-[rgba(158,42,43,0.22)] flex items-center justify-between">
                               <span className="text-[10px] font-sans text-[var(--color-cinnabar)]">田赋积欠</span>
@@ -3651,11 +3808,55 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                                 <polygon points="10.2,4.8 11.9,2.6 13.2,4.8" fill="#9E2A2B" stroke="#FDF4E3" strokeWidth="0.4" />
                               </g>
                             )}
+                            {item.kind === 'arrow' && (
+                              <g>
+                                <line x1="1" y1="6" x2="12.5" y2="6" stroke={item.color ?? '#246A52'} strokeWidth="1.8" strokeDasharray="3.2 1.8" />
+                                <polygon points="17.5,6 11.2,2.6 12.6,6 11.2,9.4" fill={item.color ?? '#246A52'} />
+                              </g>
+                            )}
                             {item.kind === 'disaster' && (
                               <g>
                                 <circle cx="9" cy="6" r="5.3" fill="#FDEEEB" stroke="#9E2A2B" strokeWidth="1.05" />
                                 <path d="M 9 2.4 Q 11.6 5.0 11.4 7.2 Q 11.0 9.1 9 9.1 Q 7.0 9.1 6.6 7.2 Q 6.4 5.0 9 2.4 Z" fill="#C62E24" stroke="#6E1612" strokeWidth="0.5" />
                                 <path d="M 9 4.8 Q 10.2 6.5 9.9 7.9 Q 9 8.5 8.1 7.9 Q 7.8 6.5 9 4.8 Z" fill="#F0A432" />
+                              </g>
+                            )}
+                            {item.kind === 'inspection' && (
+                              <g>
+                                <circle cx="9" cy="6" r="5.3" fill="#E6F3EE" stroke="#2B5B4E" strokeWidth="1.0" />
+                                <circle cx="8.2" cy="5.1" r="2.3" fill="#FAF8F2" stroke="#1E463A" strokeWidth="1.0" />
+                                <line x1="9.9" y1="6.8" x2="12.2" y2="9.1" stroke="#6E4B24" strokeWidth="1.25" strokeLinecap="round" />
+                              </g>
+                            )}
+                            {item.kind === 'project' && (
+                              <g>
+                                <circle cx="9" cy="6" r="5.3" fill="#FBF2E3" stroke="#9A6324" strokeWidth="1.0" />
+                                <line x1="6.4" y1="8.8" x2="11.1" y2="4.1" stroke="#6D4318" strokeWidth="1.15" strokeLinecap="round" />
+                                <rect x="8.8" y="2.8" width="4.6" height="2.3" transform="rotate(45 10.8 4.2)" fill="#C4812B" stroke="#5A340E" strokeWidth="0.55" />
+                              </g>
+                            )}
+                            {item.kind === 'impeachment' && (
+                              <g>
+                                <circle cx="9" cy="6" r="5.3" fill="#F7EBEC" stroke="#7A282E" strokeWidth="1.0" />
+                                <rect x="7" y="2.8" width="4" height="6.4" fill="#9E2A2B" stroke="#4A1518" strokeWidth="0.6" />
+                                <line x1="9" y1="4.2" x2="9" y2="6.6" stroke="#F9ECE2" strokeWidth="0.75" />
+                                <circle cx="9" cy="7.9" r="0.45" fill="#F9ECE2" />
+                              </g>
+                            )}
+                            {item.kind === 'remission' && (
+                              <g>
+                                <circle cx="9" cy="6" r="5.3" fill="#ECF6F0" stroke="#2E6A56" strokeWidth="1.0" />
+                                <path d="M 9 9.2 L 9 3.2 M 9 6.8 Q 6.9 5.6 6.6 4.0 M 9 6.2 Q 11.1 5.1 11.4 3.6" fill="none" stroke="#2E6A56" strokeWidth="0.95" strokeLinecap="round" />
+                                <circle cx="6.7" cy="4.0" r="0.85" fill="#6FB08C" />
+                                <circle cx="11.3" cy="3.6" r="0.85" fill="#6FB08C" />
+                                <circle cx="9" cy="3.0" r="0.85" fill="#6FB08C" />
+                              </g>
+                            )}
+                            {item.kind === 'unrest' && (
+                              <g>
+                                <circle cx="9" cy="6" r="5.3" fill="#FDECEB" stroke="#A82422" strokeWidth="1.0" />
+                                <line x1="7.0" y1="9.2" x2="7.0" y2="2.9" stroke="#5C1916" strokeWidth="0.9" strokeLinecap="round" />
+                                <polygon points="7.2,3.0 12.2,4.8 7.2,6.7" fill="#C82C26" stroke="#6E1612" strokeWidth="0.55" />
                               </g>
                             )}
                           </svg>
