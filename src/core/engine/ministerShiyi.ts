@@ -13,6 +13,7 @@ import {
 import { SeededRng } from './rng';
 import { formatEraYear } from '../utils/chrono';
 import { gradeOfOffice } from './promotionRules';
+import { isMartialOfficeHint } from '../data/portraits';
 
 /** 文臣第二字，由高到低（依《明会典》，参宋制"正忠恭成端恪襄顺"） */
 const WEN_TIERS: { char: string; meaning: string; minScore: number }[] = [
@@ -97,6 +98,34 @@ export function highestOfficeLabel(state: GameState, off: Official): string {
   return best.officeLabel || off.officeLabel;
 }
 
+/**
+ * 卒年用词对应品级：在任死亡取现任官职品级，致仕/削职等无实任者取履历最后一条实职品级。
+ * 与入录门槛（履历最高品级）不同——「薨/终/卒」按最终品级定，不是一生最高品。旧档缺省 undefined 由展示层兜底。
+ */
+export function finalOfficeGrade(state: GameState, off: Official): number | undefined {
+  if (off.officeId) return gradeOfOffice(off.officeId, state);
+  const history = off.careerHistory ?? [];
+  if (!history.length) return undefined;
+  const last = history[history.length - 1];
+  return last?.officeId ? gradeOfOffice(last.officeId, state) : undefined;
+}
+
+/**
+ * 文武归属取最后官职：在任取现任、致仕取履历最后一条实职，复用立绘层文武真源。
+ * 游戏文武分治，不存在文臣转武官/武官转文臣，故最后官职即其一生文武归属。
+ */
+function finalOfficeMartial(off: Official): boolean {
+  if (off.officeId) return isMartialOfficeHint(off.officeId, off.officeLabel);
+  const history = off.careerHistory ?? [];
+  if (history.length) {
+    const last = history[history.length - 1];
+    if (last?.officeId || last?.officeLabel) {
+      return isMartialOfficeHint(last.officeId, last.officeLabel);
+    }
+  }
+  return isMartialOfficeHint(off.officeId, off.officeLabel);
+}
+
 /** 是否被弹劾查实：外朝旧案与佞臣录共用同一真相源，隐案未发不算。 */
 export function wasVerifiedConviction(state: GameState, off: Official): boolean {
   return (state.impeachments ?? []).some(
@@ -134,7 +163,8 @@ export function resolveShiyiTier(d: MinisterDossier): MinisterShiyiTier {
   // 为国捐躯者一律从优恤谥，不看贪腐、忠诚，也不限品级。
   if (d.diedInBattle) return '通谥';
   // 恶谥只留给已弹劾查实、因罪伏法者；未按验的特旨刑死不生成谥折。
-  if (d.deathCause.includes('赐死') || d.deathCause.includes('诛')) return '恶谥';
+  // 犯罪削职者死后亦入恶谥：其死因由削职待谥链写成「削职后病逝」，仅该路径会带「削职」字样。
+  if (d.deathCause.includes('赐死') || d.deathCause.includes('诛') || d.deathCause.includes('削职')) return '恶谥';
   // 其余善终者按文武分途。
   return d.isMartial ? '武臣' : '文臣';
 }
@@ -145,6 +175,7 @@ export function buildMinisterDossier(
   off: Official,
   deathCause: string,
   rng: SeededRng,
+  extra?: { deathCampaignLabel?: string; finalGrade?: number; finalMartial?: boolean },
 ): MinisterDossier {
   const diedInBattle = deathCause.includes('阵亡') || deathCause.includes('殉国');
   // 开局预设的先帝老臣：用随机生成的褒迹作生平，保证叙事与好谥相称
@@ -167,7 +198,8 @@ export function buildMinisterDossier(
     name: off.name,
     peakOfficeLabel: off.officeLabel,
     faction: off.faction,
-    isMartial: off.military >= 70 || off.officeLabel.includes('使') && off.officeLabel.includes('防御'),
+    // v3.0 续补十二：文武归属看最后官职（复用立绘真源），不再按武略属性/防御使标签粗判。
+    isMartial: extra?.finalMartial ?? finalOfficeMartial(off),
     diedInBattle,
     deathTurn: state.turn,
     deathCause,
@@ -176,6 +208,8 @@ export function buildMinisterDossier(
     loyalty: off.loyalty,
     corruption: off.corruption,
     notableDeeds: notableDeeds.length ? notableDeeds : ['生平谨守职分，无甚显迹'],
+    shiyiGrade: extra?.finalGrade ?? finalOfficeGrade(state, off),
+    deathCampaignLabel: extra?.deathCampaignLabel,
   };
   const tier = resolveShiyiTier(dossier);
   // 行状须与谥类一致：恶谥者不列褒迹，只陈其真实败德，避免"恶谥配褒义行状"自相矛盾。

@@ -391,6 +391,8 @@ export interface Official {
   salaryBonusTimes?: number;     // 0~2
   /** v2.0 曾削职为民：即便起复也只能从县级重新起；卷宗原官经历已取出，此标记保留 */
   wasCommoner?: boolean;
+  /** v3.0 续补十二：犯罪削职待入佞臣录标记（削职前官职+罪名），死后立恶谥折用；旧档缺省无 */
+  pendingShame?: { officeLabel: string; crime: string; officeId?: string | null; martial?: boolean; grade?: number };
   /** v2.0 贬官前原品级（1~6，含半级），供"荐折只授原职降1~2级"限定 */
   demotedFromGrade?: number;
   /** v2.1 秩满轮转战事暂缓截止回合（≤3季），旧档缺省按 0；到期后下一考课周期补判 */
@@ -975,6 +977,8 @@ export interface FrontierSiege {
   wear?: SiegeWear;
   /** 2026-12-11：本城守御裁决对损耗的修正系数；旧档缺省按 1 */
   wearFactor?: number;
+  /** 守城战殁累积风险：官员ID→逐季累加的风险分，越围越险；旧档缺省。 */
+  casualtyRisk?: Record<string, number>;
   logs: string[];
 }
 
@@ -2373,6 +2377,12 @@ export interface MinisterDossier {
   corruption: number;
   /** 重大事迹（传记正文条目） */
   notableDeeds: string[];
+  /** 卒年用词对应的品级（在任取现任官职、致仕取最后实职；死亡当场写入）。旧档缺省按卒年用词兜底。 */
+  shiyiGrade?: number;
+  /** 战事名（出征「征X之役」用敌方据点、守城「守X之役」用我方府州军），供薨终卒/战殁后用。 */
+  deathCampaignLabel?: string;
+  /** 削职待入佞臣录标记：犯罪削职当刻存削职前官职，死后立恶谥折入录。旧档缺省无。 */
+  pendingShame?: { officeLabel: string; crime: string; officeId?: string | null; martial?: boolean; grade?: number };
   /** 拟谥三候选 */
   shiyiCandidates?: { char: string; meaning: string; tier: MinisterShiyiTier }[];
   /** 玩家选定的谥号 */
@@ -2666,6 +2676,8 @@ export interface GameState {
   capitalSiegeWear?: SiegeWear;
   /** 2026-12-11：京兆围城守御裁决损耗修正系数；旧档缺省按 1 */
   capitalSiegeWearFactor?: number;
+  /** v3.0 续补十二：京兆守城战殁累积风险台账（官员ID→分）；旧档缺省 */
+  capitalCasualtyRisk?: Record<string, number>;
   /** 2026-12-08 难度曲线A档：每道最近一次州府失守的季度，用于失守冷却（同道3季内最多失守一府）；旧档缺省视为无冷却 */
   lastPrefectureFallTurnByDao?: Record<string, number>;
   /** V1.2：本季已用粮折银的石数（每季重置，上限为当季支出的40%） */

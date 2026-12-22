@@ -1,5 +1,5 @@
 import { formatYear, formatEraYear } from '../utils/chrono';
-import { CONSORT_PORTRAITS, pickPortrait, ROYAL_PORTRAITS } from '../data/portraits';
+import { CONSORT_PORTRAITS, isMartialOfficeHint, pickPortrait, ROYAL_PORTRAITS } from '../data/portraits';
 import {
   CENTRAL_OFFICES,
   FACTION_META,
@@ -285,7 +285,7 @@ import {
   reportDisasterIntel, buildDisasterUrgentMemorial, buildConcealmentRumor, recordDisasterOccurrence, updateDisasterYearEntry,
   settleDisasterInquiries, dispatchDisasterInquiry, resolveDisasterInquiryMemorial, relieveDisaster, reliefCostFor,
 } from './disasterSystem';
-import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi, hasHighGradeService, hasCleanRecord, highestOfficeLabel } from './ministerShiyi';
+import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi, hasHighGradeService, hasCleanRecord, highestOfficeLabel, wasVerifiedConviction } from './ministerShiyi';
 import { isSanshiEligible, eligibleSanshiTitle, vacantSanshiTitle, vacantSanshiTitles, buildSanshiMemorial, promoteToSanshi, restoreSanshi, sanshiRestoreOptions, returnElderToSanshi, settleSanshiSalaries, isNationalCrisis, SANSHI_QUARTERLY_SALARY } from './sanshiSystem';
 import {
   HONORARY_RANK_BY_NAME, HONORARY_RANKS, eligibleHonoraryRank, buildHonoraryPromotionMemorial,
@@ -1557,8 +1557,9 @@ function appendShiyiMemorial(
   label: string,
   cause: string,
   rng: SeededRng,
+  extra?: { deathCampaignLabel?: string; finalGrade?: number; finalMartial?: boolean },
 ): void {
-  const dossier = buildMinisterDossier(state, { ...off, officeLabel: label }, cause, rng);
+  const dossier = buildMinisterDossier(state, { ...off, officeLabel: label }, cause, rng, extra);
   if (!state.ministerDossiers) state.ministerDossiers = {};
   state.ministerDossiers[off.id] = dossier;
   const libu = Object.values(state.officials).find((o) => o.officeId === 'libu_shangshu' && o.status === 'active')?.name ?? '礼部尚书';
@@ -1704,7 +1705,19 @@ export function punishOfficial(
       }
       break;
     }
-    case 'dismiss':
+    case 'dismiss': {
+      // v3.0 续补十二：犯罪削职（弹劾查实、依法）留待入佞臣录标记，死后立恶谥折；
+      // 考课下下削职走 dismissAppraisalOfficial，不设此标记，故只收犯罪削职。
+      const shameLabel = off.officeLabel;
+      if (lawful && off.faction !== 'eunuch' && wasVerifiedConviction(state, off)) {
+        off.pendingShame = {
+          officeLabel: shameLabel,
+          crime: '因罪削职',
+          officeId: off.officeId,
+          martial: isMartialOfficeHint(off.officeId, off.officeLabel),
+          grade: off.officeId ? gradeOfOffice(off.officeId, state) : undefined,
+        };
+      }
       clearSlot();
       off.status = 'dismissed';
       off.dismissedCooldown = 12;
@@ -1719,6 +1732,7 @@ export function punishOfficial(
       addChronicle(state, '人事', `夺${off.name}一切官身，削职为民、勒令回籍；昔日官阶尽去，起复须自县职始。`);
       state.toastMessage = `已将${off.name}削职为民。`;
       break;
+    }
     case 'suspend':
       clearSlot();
       off.status = 'suspended';
@@ -9009,6 +9023,13 @@ export function advanceSeason(prevState: GameState): GameState {
         off.faction !== 'eunuch' && hasHighGradeService(state, off) && hasCleanRecord(state, off);
       if (eligibleForShiyi) {
         appendShiyiMemorial(state, off, highestOfficeLabel(state, off), '病逝', rng);
+      } else if (off.pendingShame && off.faction !== 'eunuch') {
+        // v3.0 续补十二：犯罪削职者死后立恶谥折入《佞臣录》，用削职前官职与「削职」死因。
+        // 削职时已清履历，文武与品级须从标记回填，否则会被误判为文臣。
+        appendShiyiMemorial(state, off, off.pendingShame.officeLabel, '削职后病逝', rng, {
+          finalGrade: off.pendingShame.grade,
+          finalMartial: off.pendingShame.martial,
+        });
       }
       // 荫子补入候补池
       if (off.hasHeir && off.faction !== 'eunuch' && rng.chance(0.65)) {
@@ -9647,7 +9668,8 @@ export function advanceSeason(prevState: GameState): GameState {
       state.seasonNotices.push(`【主帅阵亡】${cmd.name}于${cmp.zoneName}力战殉国（${fallenCause}），其职已空出，请赴枢密院/吏部速补主将。`);
       state.toastMessage = `急报：主帅${cmd.name}于${cmp.zoneName}阵亡（${fallenCause}）！`;
       // v2.9 续补十一：为国捐躯不限品级、不问贪腐忠诚，主帅与随军武官同入恤谥。
-      appendShiyiMemorial(state, cmd, fallenOfficeLabel, '阵亡殉国', rng);
+      // v3.0 续补十二：zoneName 为敌方据点（如白草原/黑水峒），非我方兵源道，绝不可写「征朔方」。
+      appendShiyiMemorial(state, cmd, fallenOfficeLabel, '阵亡殉国', rng, { deathCampaignLabel: `征${cmp.zoneName}之役` });
     } else {
       cmp.logs.push(
         `${state.emperor.eraName}${formatYear(state.year)}${state.season}：第${cmp.elapsedSeasons}/${cmp.totalSeasons}季战报——${delta >= 4 ? '前军节节推进' : delta >= -4 ? '双方相持拉锯' : '敌军反扑我军受挫'}（补给线 ${cmp.supplyHealth}%）。`
@@ -9668,7 +9690,7 @@ export function advanceSeason(prevState: GameState): GameState {
       if (!state.seasonNotices) state.seasonNotices = [];
       state.seasonNotices.push(`【武官阵亡】随军${fallenLabel}${sub.name}于${cmp.zoneName}殉国，其职已空出。`);
       // v2.9 续补十一：随军武官虽级别低，同为国捐躯，恤谥折走派生 RNG，主 RNG 零消耗。
-      appendShiyiMemorial(state, sub, fallenLabel, '阵亡殉国', shiyiDerivedRng(state, sub.id, 'sub_shiyi'));
+      appendShiyiMemorial(state, sub, fallenLabel, '阵亡殉国', shiyiDerivedRng(state, sub.id, 'sub_shiyi'), { deathCampaignLabel: `征${cmp.zoneName}之役` });
     }
 
     // 补给崩溃提前溃退（禁军出征须扣禁军兵籍，不可误扣京畿道）

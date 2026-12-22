@@ -35,6 +35,7 @@ import {
   fortWardenDaoBonus, prefectureMilitaryDaoFactor,
 } from './officeDutySystem';
 import { registerVacancy } from './nominationSystem';
+import { applySiegeCasualty } from './siegeCasualty';
 import {
   isGreatWallGateOpen,
   isGreatWallPassHeld,
@@ -146,6 +147,12 @@ export function advanceCapitalSiege(state: GameState, fid: FrontierFactionId | n
     tier,
     factor: state.capitalSiegeWearFactor,
     wear: state.capitalSiegeWear ?? (state.capitalSiegeWear = emptySiegeWear()),
+  });
+  // v3.0 续补十二：京兆围城同样累积守城战殁风险；京兆无 FrontierSiege 对象，用 state 专用台账。
+  applySiegeCasualty(state, {
+    prefId: 'pf_jingzhao', prefName: '京兆府', tier,
+    ledger: state.capitalCasualtyRisk ?? (state.capitalCasualtyRisk = {}),
+    siegeId: 'capital_jingzhao',
   });
   if (before === 0) {
     pushChronicle(state, '军务', `${state.frontiers[fid]?.name ?? '敌'}进逼京兆府，京师戒严，围城开始；本季战乱：${formatSiegeWear(wearDelta)}。`, true);
@@ -903,7 +910,13 @@ function advanceSiegeSeason(state: GameState, siege: FrontierSiege): { tier: str
     wear: siege.wear ?? (siege.wear = emptySiegeWear()),
     reinforcements: siege.reinforcements,
   });
-  const note = `${siege.prefName}围城第 ${siege.elapsedSeasons} 季：${tier}，攻防分 ${Math.round(siege.progressScore)}/100；本季战乱：${formatSiegeWear(wearDelta)}。`;
+  // v3.0 续补十二：守城文武逐季累积战殁风险（派生 RNG，主 RNG 零消耗）。
+  const fallen = applySiegeCasualty(state, {
+    prefId: siege.prefId, prefName: siege.prefName, tier,
+    ledger: siege.casualtyRisk ?? (siege.casualtyRisk = {}),
+    siegeId: siege.id,
+  });
+  const note = `${siege.prefName}围城第 ${siege.elapsedSeasons} 季：${tier}，攻防分 ${Math.round(siege.progressScore)}/100；本季战乱：${formatSiegeWear(wearDelta)}${fallen.length ? `；${fallen.join('、')}守城殉国` : ''}。`;
   siege.logs.push(note);
   // 危急折：攻防分≥70 且未发过，再发一封（同样三选一，措辞更急）
   if (siege.progressScore >= 70 && !siege.criticalMemorialIssued) {
@@ -928,12 +941,19 @@ function settleSiege(
       siege.criticalMemorialIssued = true;
       return { fell: false, routed: false, note: `${siege.prefName}围城已满，然京兆凭宗庙之重死守未下，攻势暂挫。` };
     }
+    // v3.0 续补十二：城破当季终判——在 fallPrefecture 清职前对尚在任者再判一次守城殉国。
+    const finalFallen = applySiegeCasualty(state, {
+      prefId: siege.prefId, prefName: siege.prefName, tier: '猛攻',
+      ledger: siege.casualtyRisk ?? (siege.casualtyRisk = {}),
+      siegeId: siege.id, final: true,
+    });
     if (idx >= 0) state.sieges!.splice(idx, 1);
     fallPrefecture(state, siege.prefId, fid);
     // 协防援兵：城破时随守军溃散折损（不退还兵源道）
     const aid = (siege.reinforcements ?? []).reduce((s, r) => s + r.troops, 0);
     const wearLine = siege.wear ? `；累计${formatSiegeWear(siege.wear)}` : '';
-    return { fell: true, routed: false, note: `${siege.prefName}围城 ${siege.elapsedSeasons} 季后陷落${aid > 0 ? `，赴援 ${aid.toLocaleString()} 人散佚` : ''}${wearLine}。` };
+    const fallenLine = finalFallen.length ? `；${finalFallen.join('、')}城破殉国` : '';
+    return { fell: true, routed: false, note: `${siege.prefName}围城 ${siege.elapsedSeasons} 季后陷落${aid > 0 ? `，赴援 ${aid.toLocaleString()} 人散佚` : ''}${wearLine}${fallenLine}。` };
   }
   if (siege.progressScore <= SIEGE_ROUTE_SCORE) {
     if (idx >= 0) state.sieges!.splice(idx, 1);
@@ -1377,6 +1397,12 @@ export function advanceOccupation(state: GameState, rng: SeededRng): OccupationS
         report.notes.push(`${front.name}猛攻京兆府，城中死守未下（围城第 ${(state.doomTurns ?? 0) + 1} 季）。`);
       } else if (target.id === 'pf_jingzhao') {
         // 倒计时已满：京兆走旧制直接陷落，触发亡国判定
+        // v3.0 续补十二：城破前终判京兆守城殉国。
+        applySiegeCasualty(state, {
+          prefId: 'pf_jingzhao', prefName: '京兆府', tier: '猛攻',
+          ledger: state.capitalCasualtyRisk ?? (state.capitalCasualtyRisk = {}),
+          siegeId: 'capital_jingzhao', final: true,
+        });
         fallPrefecture(state, target.id, fid);
         report.fell.push(target.id);
         report.notes.push(`${front.name}攻陷京兆府！`);

@@ -1,7 +1,7 @@
 import { formatYear } from '../../core/utils/chrono';
 import React, { useEffect, useState } from 'react';
 import { GraduationCap, Scroll, Library, ScrollText, Crown, BookOpen, Landmark, UserRound } from 'lucide-react';
-import { FACTION_META, getQualitativeLoyalty, getQualitativeStat } from '../../core/data/staticData';
+import { FACTION_META, SEASONS, getQualitativeLoyalty, getQualitativeStat } from '../../core/data/staticData';
 import { getSanshiPortrait, getOfficePortrait, getOfficialDossierPortrait, getUnassignedPortrait, getHonoraryPortrait, getDaizhiPortrait } from '../../core/data/portraits';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { GameState, MinisterShiyiEntry, Official } from '../../core/types/game';
@@ -43,8 +43,44 @@ interface WenhuaHallProps {
 
 type WenhuaSubView = 'rites' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'honorary' | 'daizhi' | 'hanlin';
 
+/** 卒年取自死亡当季；旧档缺 deathTurn 时退回入录季，避免把入录年误作卒年。 */
+const archiveDeathTurn = (entry: MinisterShiyiEntry): number => (
+  Number.isFinite(entry.deathTurn) && entry.deathTurn > 0 ? entry.deathTurn : entry.recordedTurn
+);
+
+const archiveDeathLabel = (state: GameState, entry: MinisterShiyiEntry): string => {
+  const turn = Math.max(1, archiveDeathTurn(entry));
+  const year = Math.floor((turn - 1) / 4) + 1;
+  const season = SEASONS[(turn - 1) % 4] ?? '春';
+  return `${state.emperor.eraName}${formatYear(year)}${season}`;
+};
+
+/** 卒年用词：战殁不分品级；善终按死亡当场品级分薨/终/卒；佞臣按定罪伏诛或普通死亡分列。 */
+const archiveDeathPhrase = (state: GameState, entry: MinisterShiyiEntry, shame?: boolean): string => {
+  const label = archiveDeathLabel(state, entry);
+  if (entry.diedInBattle || entry.finalTier === '通谥') {
+    return `战殁于${label}${entry.deathCampaignLabel ? `，${entry.deathCampaignLabel}` : ''}`;
+  }
+  if (shame) {
+    const cause = entry.deathCause ?? '';
+    return cause.includes('伏诛') || cause.includes('依律') ? `伏诛于${label}` : `死于${label}`;
+  }
+  const grade = entry.shiyiGrade;
+  const tier = grade === undefined ? 3 : Math.ceil(grade);
+  const verb = tier <= 1 ? '薨' : tier <= 2 ? '终' : '卒';
+  return `${verb}于${label}`;
+};
+
+const sortArchivesByDeath = (entries: MinisterShiyiEntry[]): MinisterShiyiEntry[] => (
+  [...entries].sort((a, b) => (
+    archiveDeathTurn(a) - archiveDeathTurn(b)
+    || a.recordedTurn - b.recordedTurn
+    || a.name.localeCompare(b.name)
+  ))
+);
+
 /** 单条谥号档案卡片（辅臣录/佞臣录共用） */
-const ArchiveCard: React.FC<{ entry: MinisterShiyiEntry; shame?: boolean }> = ({ entry, shame }) => {
+const ArchiveCard: React.FC<{ entry: MinisterShiyiEntry; shame?: boolean; state: GameState }> = ({ entry, shame, state }) => {
   const portrait = getOfficePortrait(
     entry.isMartial ? 'shumishi' : 'shangshuling',
   );
@@ -64,8 +100,7 @@ const ArchiveCard: React.FC<{ entry: MinisterShiyiEntry; shame?: boolean }> = ({
       status={entry.finalTier ? <span className="text-[var(--color-ink-muted)]">{entry.finalTier}</span> : undefined}
       meta={
         <>
-          原任 {entry.peakOfficeLabel} · {entry.eraYearLabel}入录
-          {entry.diedInBattle && <span className="text-[var(--color-cinnabar)]"> · 死于王事</span>}
+          原任 {entry.peakOfficeLabel} · {archiveDeathPhrase(state, entry, shame)}
         </>
       }
       details={
@@ -673,15 +708,40 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
             )
           }
         >
-          {(state.starchives ?? []).length === 0 ? (
-            <div className="text-center py-12 text-sm text-[var(--color-ink-muted)]">
-              尚无名臣入录。正三品以上之臣无过而卒，或武将战死疆场，礼部将奏请议谥。
-            </div>
-          ) : (
-            <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
-              {(state.starchives ?? []).map((entry, i) => <ArchiveCard key={i} entry={entry} />)}
-            </div>
-          )}
+          {(() => {
+            const entries = state.starchives ?? [];
+            if (entries.length === 0) {
+              return (
+                <div className="text-center py-12 text-sm text-[var(--color-ink-muted)]">
+                  尚无名臣入录。正三品以上之臣无过而卒，或武将战死疆场，礼部将奏请议谥。
+                </div>
+              );
+            }
+            const martyrs = sortArchivesByDeath(entries.filter((e) => e.diedInBattle || e.finalTier === '通谥'));
+            const civil = sortArchivesByDeath(entries.filter((e) => !(e.diedInBattle || e.finalTier === '通谥') && !e.isMartial));
+            const martial = sortArchivesByDeath(entries.filter((e) => !(e.diedInBattle || e.finalTier === '通谥') && e.isMartial));
+            const groups = [
+              { label: '文臣', entries: civil },
+              { label: '武臣', entries: martial },
+              { label: '忠烈', entries: martyrs },
+            ];
+            return (
+              <div className="space-y-5 max-h-[600px] overflow-y-auto pr-1">
+                {groups.map((g) => g.entries.length > 0 && (
+                  <div key={g.label}>
+                    <div className="text-xs font-semibold text-[var(--color-ink)] mb-2">
+                      {g.label}（{g.entries.length}人）
+                    </div>
+                    <div className="space-y-2">
+                      {g.entries.map((entry) => (
+                        <ArchiveCard key={`${entry.officialId}-${archiveDeathTurn(entry)}`} state={state} entry={entry} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
         </HallSection>
       )}
 
@@ -691,17 +751,38 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
           zone="display"
           title="《佞臣录》· 恶谥别存"
           icon={<Library className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-          subtitle="因罪伏法、且经弹劾查实者得恶谥，别为一编，不入《辅臣录》，所以昭炯戒。"
+          subtitle="因罪伏法、或犯罪削职后身死，且经弹劾查实者得恶谥，别为一编，不入《辅臣录》，所以昭炯戒。"
         >
-          {(state.shameArchives ?? []).length === 0 ? (
-            <div className="text-center py-12 text-sm text-[var(--color-ink-muted)]">
-              幸无奸臣入册。若大臣罪状查实、伏法而卒，礼部将议恶谥，别录于此。
-            </div>
-          ) : (
-            <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
-              {(state.shameArchives ?? []).map((entry, i) => <ArchiveCard key={i} entry={entry} shame />)}
-            </div>
-          )}
+          {(() => {
+            const entries = state.shameArchives ?? [];
+            if (entries.length === 0) {
+              return (
+                <div className="text-center py-12 text-sm text-[var(--color-ink-muted)]">
+                  幸无奸臣入册。若大臣罪状查实、伏法或削职后身死，礼部将议恶谥，别录于此。
+                </div>
+              );
+            }
+            const groups = [
+              { label: '文臣', entries: sortArchivesByDeath(entries.filter((e) => !e.isMartial)) },
+              { label: '武臣', entries: sortArchivesByDeath(entries.filter((e) => e.isMartial)) },
+            ];
+            return (
+              <div className="space-y-5 max-h-[600px] overflow-y-auto pr-1">
+                {groups.map((g) => g.entries.length > 0 && (
+                  <div key={g.label}>
+                    <div className="text-xs font-semibold text-[var(--color-cinnabar)] mb-2">
+                      {g.label}（{g.entries.length}人）
+                    </div>
+                    <div className="space-y-2">
+                      {g.entries.map((entry) => (
+                        <ArchiveCard key={`${entry.officialId}-${archiveDeathTurn(entry)}`} state={state} entry={entry} shame />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
         </HallSection>
       )}
 
