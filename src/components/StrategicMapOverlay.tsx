@@ -116,20 +116,20 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
       aria-label="九州舆图"
       className="fixed inset-0 z-40 bg-black/75 backdrop-blur-[2px] overflow-hidden"
     >
-      {/* 左上角悬浮关闭按钮：不独立占据行高，舆图画布直抵顶部与底部 */}
+      {/* 左上角悬浮关闭按钮：玄漆描金样式，不独立占据行高 */}
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
           onClose();
         }}
-        className="fixed top-3.5 left-3 sm:left-5 z-30 inline-flex items-center gap-1.5 h-10 px-4 bg-[var(--color-paper-bright)]/95 hover:bg-[var(--color-cinnabar-dark)] text-[var(--color-ink)] hover:text-white border border-[rgba(31,28,24,0.32)] hover:border-[var(--color-cinnabar-dark)] shadow-[0_8px_24px_rgba(0,0,0,0.35)] text-xs sm:text-[13px] font-serif font-semibold rounded-none transition-colors shrink-0"
+        className="fixed top-3.5 left-3 sm:left-5 z-30 btn-base btn-hud h-10 px-4 hover:bg-[var(--color-cinnabar-dark)] hover:border-[var(--color-gold-bright)] shadow-[0_10px_28px_rgba(0,0,0,0.45)] text-xs sm:text-[13px] font-serif font-semibold rounded-none shrink-0"
       >
-        <X className="w-4 h-4 shrink-0" />
+        <X className="w-4 h-4 shrink-0 text-[var(--color-gold-bright)]" />
         <span>关闭舆图</span>
       </button>
 
-      {/* 左侧悬浮三类舆图切换菜单（与殿内左侧二级菜单保持完全一致的直角深红白字样式） */}
+      {/* 左侧悬浮三类舆图切换菜单（与殿内左侧玄漆描金二级菜单保持一致） */}
       <aside
         aria-label="舆图类型切换"
         onClick={(e) => e.stopPropagation()}
@@ -138,7 +138,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
         <nav
           role="tablist"
           aria-label="舆图类型切换"
-          className="subnav-shell flex flex-col gap-1 shadow-[0_14px_36px_rgba(0,0,0,0.42)]"
+          className="subnav-shell flex flex-col gap-1 shadow-[0_14px_36px_rgba(0,0,0,0.48)]"
         >
           {MAP_VIEW_MODES.map((m) => {
             const Icon = VIEW_MODE_ICONS[m.id];
@@ -158,8 +158,8 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
                 <Icon
                   className={`w-4 h-4 shrink-0 ${
                     active
-                      ? 'text-white'
-                      : 'text-[var(--color-ink-muted)] group-hover:text-[var(--color-ink)]'
+                      ? 'text-[var(--color-gold-bright)]'
+                      : 'text-[var(--color-gold)]/70 group-hover:text-[var(--color-gold-bright)]'
                   }`}
                 />
                 <span className={`flex-1 truncate font-serif ${active ? 'text-white' : ''}`}>

@@ -261,6 +261,14 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       : rebellionTier === 'unrest'
       ? 'text-[var(--color-ink)]'
       : 'text-[var(--color-jade)]';
+  const rebellionHudTone =
+    rebellionTier === 'critical'
+      ? 'text-[#F2797A]'
+      : rebellionTier === 'boiling'
+      ? 'text-[#E5B869]'
+      : rebellionTier === 'unrest'
+      ? 'text-[var(--color-ivory)]'
+      : 'text-[#7FD1B2]';
 
   return (
     <>
@@ -302,23 +310,23 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             <>
               <span
                 aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full bg-[var(--color-cinnabar)] shrink-0"
+                className="w-1.5 h-1.5 rounded-full bg-[#F2797A] shrink-0"
               />
-              <span className="font-serif text-[11px] font-semibold tracking-wider leading-none text-[var(--color-cinnabar)]">
+              <span className="font-serif text-[11px] font-semibold tracking-wider leading-none text-[#F9C6C6]">
                 {pendingNoticeCount} 项待办
               </span>
-              <ChevronUp className="w-3 h-3 text-[var(--color-cinnabar)] shrink-0" />
+              <ChevronUp className="w-3 h-3 text-[var(--color-gold-bright)] shrink-0" />
             </>
           ) : (
             <>
-              <ChevronUp className="w-3.5 h-3.5 text-[var(--color-cinnabar)] shrink-0" />
-              <span className="font-serif text-[11px] font-semibold tracking-wider leading-none">
+              <ChevronUp className="w-3.5 h-3.5 text-[var(--color-gold-bright)] shrink-0" />
+              <span className="font-serif text-[11px] font-semibold tracking-wider leading-none text-[var(--color-ivory)]">
                 殿阁 · 政况
               </span>
               {hasPendingNotice && (
                 <span
                   aria-hidden="true"
-                  className="w-2 h-2 rounded-full bg-[var(--color-cinnabar)] shrink-0"
+                  className="w-2 h-2 rounded-full bg-[#F2797A] shrink-0"
                 />
               )}
             </>
@@ -382,13 +390,13 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             <Map
               className={`w-[21px] h-[21px] shrink-0 ${
                 mapOpen
-                  ? 'text-white'
-                  : 'text-[var(--color-cinnabar)] group-hover:text-[var(--color-cinnabar-dark)]'
+                  ? 'text-[var(--color-gold-bright)]'
+                  : 'text-[var(--color-gold)] group-hover:text-[var(--color-gold-bright)]'
               }`}
             />
             <span
               className={`font-serif text-[13px] font-semibold leading-none mt-1.5 whitespace-nowrap ${
-                mapOpen ? 'text-white' : ''
+                mapOpen ? 'text-white' : 'text-[var(--color-ivory)]'
               }`}
             >
               舆图
@@ -397,7 +405,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
         <span
           aria-hidden="true"
-          className="w-px self-center h-10 bg-[rgba(31,28,24,0.18)] mx-1 shrink-0"
+          className="w-px self-center h-10 bg-[rgba(200,162,90,0.28)] mx-1 shrink-0"
         />
 
         {/* 中段：宫城十殿一级导航 */}
@@ -413,7 +421,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
         <span
           aria-hidden="true"
-          className="w-px self-center h-10 bg-[rgba(31,28,24,0.18)] mx-1 shrink-0"
+          className="w-px self-center h-10 bg-[rgba(200,162,90,0.28)] mx-1 shrink-0"
         />
 
         {/* 右段合并①：国库/仓廪/民情政况概览（点击向上展开朝政详情） */}
@@ -426,9 +434,9 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 exit={{ opacity: 0, y: 10, scale: 0.985 }}
                 transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                 aria-label="朝政数值详情"
-                className="absolute right-0 bottom-full mb-3 w-[min(92vw,440px)] bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.22)] shadow-[0_20px_48px_rgba(24,21,18,0.18)] overflow-hidden"
+                className="absolute right-0 bottom-full mb-3 w-[min(92vw,440px)] bg-[var(--color-paper-bright)] border border-[rgba(154,118,62,0.52)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_24px_52px_rgba(12,9,6,0.4)] overflow-hidden"
               >
-                <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[rgba(31,28,24,0.1)] bg-[var(--color-paper)]/75">
+                <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[rgba(145,114,64,0.26)] bg-gradient-to-b from-[#F5EEDD] to-[#ECE1CB]">
                   <div className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
                     <span className="font-serif font-bold text-base">朝政实况</span>
                     <span aria-hidden="true" className="text-[var(--color-ink-muted)]">·</span>
@@ -503,7 +511,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             className={`h-full px-3 sm:px-3.5 flex items-center gap-2.5 transition-colors ${
               expanded
                 ? 'bg-[var(--color-cinnabar-dark)] text-white'
-                : 'bg-transparent text-[var(--color-ink)] hover:bg-[rgba(235,228,214,0.85)]'
+                : 'bg-transparent text-[var(--color-ivory)] hover:bg-[rgba(200,162,90,0.12)]'
             }`}
           >
             {/* 左侧两行：现银与仓粮；右侧两行：民情档位 */}
@@ -516,10 +524,10 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                   <Coins
                     className={`w-[15px] h-[15px] shrink-0 ${
                       expanded
-                        ? 'text-white'
+                        ? 'text-[var(--color-gold-bright)]'
                         : deficit
-                        ? 'text-[var(--color-cinnabar)]'
-                        : 'text-[var(--color-ochre)]'
+                        ? 'text-[#F2797A]'
+                        : 'text-[var(--color-gold-bright)]'
                     }`}
                   />
                   <span
@@ -527,8 +535,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                       expanded
                         ? 'text-white'
                         : deficit
-                        ? 'text-[var(--color-cinnabar)]'
-                        : 'text-[var(--color-ink)]'
+                        ? 'text-[#F2797A]'
+                        : 'text-[var(--color-ivory)]'
                     }`}
                   >
                     {formatSilver(state.treasury)}
@@ -541,12 +549,12 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 >
                   <Wheat
                     className={`w-[15px] h-[15px] shrink-0 ${
-                      expanded ? 'text-white' : 'text-[var(--color-jade)]'
+                      expanded ? 'text-white' : 'text-[#7FD1B2]'
                     }`}
                   />
                   <span
                     className={`font-mono tabular-nums text-[13px] font-semibold leading-none ${
-                      expanded ? 'text-white' : 'text-[var(--color-ink)]'
+                      expanded ? 'text-white' : 'text-[var(--color-ivory)]'
                     }`}
                   >
                     {formatGrain(state.grain)}
@@ -557,7 +565,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <span
                 aria-hidden="true"
                 className={`w-px h-8 shrink-0 ${
-                  expanded ? 'bg-white/25' : 'bg-[rgba(31,28,24,0.12)]'
+                  expanded ? 'bg-white/25' : 'bg-[rgba(200,162,90,0.24)]'
                 }`}
               />
 
@@ -567,18 +575,18 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               >
                 <span
                   className={`text-[11px] leading-none ${
-                    expanded ? 'text-white/80' : 'text-[var(--color-ink-muted)]'
+                    expanded ? 'text-white/80' : 'text-[var(--color-ivory-muted)]'
                   }`}
                 >
                   民情
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Users
-                    className={`w-[14px] h-[14px] shrink-0 ${expanded ? 'text-white' : rebellionTone}`}
+                    className={`w-[14px] h-[14px] shrink-0 ${expanded ? 'text-white' : rebellionHudTone}`}
                   />
                   <span
                     className={`font-serif text-[13px] font-semibold leading-none ${
-                      expanded ? 'text-white' : rebellionTone
+                      expanded ? 'text-white' : rebellionHudTone
                     }`}
                   >
                     {REBELLION_TIER_LABEL[rebellionTier]}
@@ -589,21 +597,21 @@ export const BottomDock: React.FC<BottomDockProps> = ({
 
             <ChevronUp
               className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
-                expanded ? 'rotate-180 text-white' : 'text-[var(--color-ink-muted)]'
+                expanded ? 'rotate-180 text-white' : 'text-[var(--color-gold)]'
               }`}
             />
           </button>
         </div>
 
-        {/* 右段合并②：「结束本季」主推进按钮（直角无圆角，与 Dock 严格等高合并） */}
+        {/* 右段合并②：「结束本季」朱漆御印主推进按钮 */}
         <button
           type="button"
           onClick={onAdvanceSeason}
           disabled={advanceDisabled}
-          className="h-full px-4 sm:px-5 bg-[var(--color-cinnabar)] hover:bg-[var(--color-cinnabar-dark)] text-white border-l border-[rgba(31,28,24,0.18)] flex items-center justify-center gap-1.5 text-sm sm:text-[15px] font-serif font-semibold tracking-wide whitespace-nowrap shrink-0 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+          className="h-full px-4 sm:px-5 bg-gradient-to-b from-[#B53233] via-[#9E2526] to-[#7A1B1C] hover:from-[#C43A3B] hover:to-[#8B1F20] text-[#FFF9F0] border-l border-[rgba(226,194,126,0.45)] shadow-[inset_0_1px_0_rgba(255,232,196,0.28)] flex items-center justify-center gap-1.5 text-sm sm:text-[15px] font-serif font-semibold tracking-wider whitespace-nowrap shrink-0 transition-all disabled:opacity-45 disabled:cursor-not-allowed"
         >
           <span>结束本季</span>
-          <ArrowRight className="w-[17px] h-[17px] shrink-0" />
+          <ArrowRight className="w-[17px] h-[17px] shrink-0 text-[var(--color-gold-bright)]" />
         </button>
         </div>
       </motion.div>

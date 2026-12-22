@@ -87,7 +87,7 @@ export const HallDock: React.FC<HallDockProps> = ({
             {gi > 0 && (
               <span
                 aria-hidden="true"
-                className="w-px self-center h-9 bg-[rgba(31,28,24,0.14)] mx-1 shrink-0"
+                className="w-px self-center h-9 bg-[rgba(200,162,90,0.22)] mx-1 shrink-0"
               />
             )}
             {group.halls.map((hid) => {
@@ -106,13 +106,13 @@ export const HallDock: React.FC<HallDockProps> = ({
                     <Icon
                       className={`w-[21px] h-[21px] shrink-0 ${
                         active
-                          ? 'text-white'
-                          : 'text-[var(--color-ink-soft)] group-hover:text-[var(--color-ink)]'
+                          ? 'text-[var(--color-gold-bright)]'
+                          : 'text-[var(--color-ivory-muted)] group-hover:text-[var(--color-gold-bright)]'
                       }`}
                     />
                     <span
                       className={`font-serif text-[13px] font-semibold leading-none mt-1.5 whitespace-nowrap ${
-                        active ? 'text-white' : ''
+                        active ? 'text-white' : 'text-[var(--color-ivory)]/90 group-hover:text-white'
                       }`}
                     >
                       {HALL_META[hid].name}
@@ -123,10 +123,10 @@ export const HallDock: React.FC<HallDockProps> = ({
                   {badgeText && (
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none absolute top-1 right-1 min-w-[16px] h-[16px] px-1 text-[10px] font-mono tabular-nums font-semibold leading-[16px] text-center ${
+                      className={`pointer-events-none absolute top-1 right-1 min-w-[16px] h-[16px] px-1 text-[10px] font-mono tabular-nums font-semibold leading-[15px] text-center border ${
                         active
-                          ? 'bg-[var(--color-paper-bright)] text-[var(--color-cinnabar-dark)]'
-                          : 'bg-[var(--color-cinnabar)] text-white'
+                          ? 'bg-[var(--color-ivory)] text-[var(--color-cinnabar-dark)] border-[var(--color-gold-bright)]'
+                          : 'bg-[#B53132] text-[#FFF9F0] border-[rgba(226,194,126,0.45)]'
                       }`}
                     >
                       {badgeText}
@@ -143,10 +143,10 @@ export const HallDock: React.FC<HallDockProps> = ({
                         e.stopPropagation();
                         onOpenVacancies();
                       }}
-                      className={`absolute top-1 left-1 min-w-[16px] h-[16px] px-1 text-[10px] font-mono tabular-nums font-bold leading-[16px] text-center hover:brightness-110 ${
+                      className={`absolute top-1 left-1 min-w-[16px] h-[16px] px-1 text-[10px] font-mono tabular-nums font-bold leading-[15px] text-center border hover:brightness-110 ${
                         active
-                          ? 'bg-[var(--color-paper-bright)] text-[var(--color-ochre)]'
-                          : 'bg-[var(--color-ochre)] text-white'
+                          ? 'bg-[var(--color-ivory)] text-[var(--color-ochre)] border-[var(--color-gold-bright)]'
+                          : 'bg-[#B67A2E] text-[#FFF9F0] border-[rgba(226,194,126,0.5)]'
                       }`}
                     >
                       缺{longVacancies}

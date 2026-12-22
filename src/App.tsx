@@ -99,6 +99,7 @@ import { SCENARIO_SEASONS } from './core/data/tutorialScenario';
 import { TopBar } from './components/TopBar';
 import { BottomDock } from './components/BottomDock';
 import { HallSubNav } from './components/HallSubNav';
+import { HallBackdrop } from './components/HallBackdrop';
 import { HALL_VIEWS, HallViewFocus } from './components/hallViews';
 import { MapJumpFocus } from './components/StrategicMap';
 import { StrategicMapOverlay } from './components/StrategicMapOverlay';
@@ -873,7 +874,8 @@ export default function App() {
     activeHallSubViews[state.activeHall] ?? HALL_VIEWS[state.activeHall]?.[0]?.id ?? '';
 
   return (
-    <div className="min-h-screen paper-texture flex flex-col">
+    <div data-hall={state.activeHall} className="relative min-h-screen paper-texture flex flex-col">
+      <HallBackdrop activeHall={state.activeHall} />
       <TopBar
         state={state}
         activeHall={state.activeHall}
@@ -895,7 +897,7 @@ export default function App() {
       />
 
       {/* Main Hall Viewport：宽屏下保证主内容与无侧栏殿阁同宽（max-w-7xl），左侧二级菜单置于最大内容宽度之外；窄屏自动左右并排收缩 */}
-      <main className={`flex-1 min-w-0 px-4 lg:px-8 pb-14 ${state.activeHall === 'home' ? 'pt-2' : 'pt-5'}`}>
+      <main className={`relative z-10 flex-1 min-w-0 px-4 lg:px-8 pb-14 ${state.activeHall === 'home' ? 'pt-2' : 'pt-5'}`}>
         <div
           className={
             hasSubNav

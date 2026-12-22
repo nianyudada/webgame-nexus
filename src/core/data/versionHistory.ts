@@ -6,17 +6,31 @@ export interface VersionEntry {
   changes: string[];
 }
 
-export const CURRENT_VERSION = 'v3.0';
+export const CURRENT_VERSION = 'v0.31';
 
 /**
  * 《御衡》版本演进记录（按时间倒序排列）
+ * 版本号规则：采用 v0.XX 两位次版本号（当前 v0.31，后续每次迭代按 +0.01 递增：v0.32、v0.33……）。
  * 同一自然日内的所有改动合并为一条版本记录、只升一次版本号；跨日的新改动才追加新条目并更新 CURRENT_VERSION。
  * 每条改动只写一句玩家可见的现状概括，不写实现细节，也不强调「由什么改成什么」；纯文案修改在每个版本合并为一条。
  * 实现细节与历史对比留在 AGENTS.md §7 与工作日志。
  */
 export const VERSION_HISTORY: VersionEntry[] = [
   {
-    version: 'v3.0',
+    version: 'v0.31',
+    date: '2026-12-22',
+    title: '宫廷理政视觉体系升级与十殿氛围底图',
+    summary: '全站界面升级为玄漆描金御案与宣纸卷轴并置的古风策略游戏视效，并为宫城十殿逐一配设互不重复的场景氛围底图，所有玩法规则与数值保持不变。',
+    changes: [
+      '顶部御栏、底部殿阁政况栏、殿内二级侧栏与九州舆图菜单统一采用玄漆描金宫廷边框与朱漆印章高亮。',
+      '扉页以全幅宫阙画卷铺底并配玄漆描金主匾与十殿图录，登基诏书页同步精修。',
+      '大内宫城总览图采用紫檀描金画框与玄漆悬匾热点，待办角标以朱印金边标示。',
+      '十殿抬头、古籍卷册分区、玉牌指标卡、绢本画龛人物卡、待批奏折匣及季末/临朝等仪轨弹窗全面重绘。',
+      '宣政、紫宸、枢密、司农、崇文、宗正、澄闻、皇城司、清宁、崇元十殿各配专属古风场景氛围底图，切殿平滑过渡且宣纸正文清晰易读。',
+    ],
+  },
+  {
+    version: 'v0.30',
     date: '2026-12-22',
     title: '辅臣录与佞臣录重订、玩家可见文案厘定与城防档位展示',
     summary: '重订辅臣录与佞臣录的入录口径，厘定玩家可见文案、去除后台数值与机制表述，城防态势统一按档位展示。',
@@ -27,7 +41,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.9',
+    version: 'v0.29',
     date: '2026-12-21',
     title: '版本说明整理、品级措辞统一、内廷选补、武科举、周期错峰、流民流向账与人物立绘',
     summary: '按现行规则重写版本说明，统一散官荣养的玩家可见品级措辞，增设内廷选补与三年一科的武科举，将科举、祭祀、考课等周期事项分季错峰，由礼部汇报文武取士、武科登科录由礼部尚书与枢密使联署，增设流民流向账，并为候选、散官、待制按文武分设对应立绘。',
@@ -47,7 +61,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.8',
+    version: 'v0.28',
     date: '2026-12-20',
     title: '开局配平、门第治所、待制遴选、随军武官与人物立绘统一',
     summary: '对齐开局缺额与荐举口径，整理家族籍贯、门第郡望与治所附郭，完善待制遴选、转运督饷与随军武官，并统一人物立绘朝向。',
@@ -76,7 +90,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.7',
+    version: 'v0.27',
     date: '2026-12-19',
     title: '州县叙事、荐举述职、散官荣养、转运督饷、量刑统一、品级任地与履历补全',
     summary: '对齐州县叙事与荐举述职，新增散官荣养与转运督饷，统一犯罪量刑，整理品级任地与开局履历等多处口径。',
@@ -111,7 +125,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.6',
+    version: 'v0.26',
     date: '2026-12-18',
     title: '大理寺实缺、部寺岁务、司农岁计、战守舆图、规则配平与官员身份铨选重构',
     summary: '大理寺卿成实缺并接入复核与廷议；部寺岁务与司农岁计落地；战守舆图分工明确；配平修复多处闭环；官员出身与铨选链重构。',
@@ -155,7 +169,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.5',
+    version: 'v0.25',
     date: '2026-12-17',
     title: '半俸入账、贬官修偏与宗藩预警',
     summary: '实装致仕半俸与宫变预警，修复贬官误补，并补齐多处系统联动断链。',
@@ -183,7 +197,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.4',
+    version: 'v0.24',
     date: '2026-12-16',
     title: '季末结算分栏、底栏自动收起与全站拟声音效优化',
     summary: '优化季末结算与底栏交互，统一刑狱人物卡，并全面升级古风宫廷拟声与音量调节。',
@@ -198,7 +212,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.3',
+    version: 'v0.23',
     date: '2026-12-15',
     title: '长城阻隔、奏报修正、佥书入枢、廷议三公',
     summary: '长城筑成后敌我均不可越界；奏报瑕疵得到修复；佥书入枢问策，重刑须有在案凭据，三公优礼限二品，廷议加入劝改其议与局势博弈。',
@@ -241,7 +255,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.2',
+    version: 'v0.22',
     date: '2026-12-14',
     title: '派系坐大、佥书入枢与大朝会深化',
     summary: '派系越线久而不已将引发实祸，可断然削夺自救；新增三品佥书完善武官晋升；大朝会与中枢要职在岗实效同步校准。',
@@ -259,7 +273,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.1',
+    version: 'v0.21',
     date: '2026-12-13',
     title: '界面扁平化、五等考课后果与全员轮转',
     summary: '简化导航层级与卷宗下钻，重构五等考课黜陟后果，地方官轮转升级为全员整组调配。',
@@ -272,7 +286,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v2.0',
+    version: 'v0.20',
     date: '2026-12-12',
     title: '官制品级、五等考课与九州舆图重构',
     summary: '全面重构一至六品官制、考课铨选与俸禄轮转，舆图升级为三视图连片领地与完整县界。',
@@ -288,7 +302,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.9',
+    version: 'v0.19',
     date: '2026-12-11',
     title: '项目目录分层整理',
     summary: '非页面核心代码与文档独立归集，隔离视图层与引擎层，减少迭代检索耗时。',
@@ -299,7 +313,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.8',
+    version: 'v0.18',
     date: '2026-12-11',
     title: '页签位置与图标统一、精简分区抬头',
     summary: '统一各殿二级页签位置与图标，去掉分区抬头前缀文字，界面更简洁。',
@@ -310,7 +324,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.7',
+    version: 'v0.17',
     date: '2026-12-11',
     title: '左侧竖向图标栏导航',
     summary: '一级殿阁页签移至左侧竖栏，宫城与十殿配置专属语义图标。',
@@ -321,7 +335,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.6',
+    version: 'v0.16',
     date: '2026-12-11',
     title: '各殿二级与三级语义区块统一',
     summary: '九殿及其子区域统一按指标、功能、展示与急报四类区块梳理。',
@@ -333,7 +347,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.5',
+    version: 'v0.15',
     date: '2026-12-11',
     title: '交互样式统一、版本历史精简与架构备忘',
     summary: '统一按钮层级与弹窗交互，精简版本历史面板，建立架构变更规范。',
@@ -346,7 +360,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.4',
+    version: 'v0.14',
     date: '2026-12-11',
     title: '设置中心统一与核心页面重构',
     summary: '顶栏杂项收拢至设置入口，宣政、紫宸、枢密等殿阁页面逻辑重构。',
@@ -359,7 +373,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.3',
+    version: 'v0.13',
     date: '2026-12-11',
     title: '玄朔关长城工程与东宫习政演练',
     summary: '新增北境长城分段修筑与十季储君演练剧本，完善前朝理政引导。',
@@ -371,7 +385,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.2',
+    version: 'v0.12',
     date: '2026-12-09',
     title: '述职深化与南疆悉平',
     summary: '丰富述职与召见问对层次，完善县级官实名与荒政折支。',
@@ -383,7 +397,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.1',
+    version: 'v0.11',
     date: '2026-12-05',
     title: '情报互证、御览备忘与谥法平衡',
     summary: '新增手账备忘与情报可信度互证，校准终局七维谥法评分。',
@@ -395,7 +409,7 @@ export const VERSION_HISTORY: VersionEntry[] = [
     ],
   },
   {
-    version: 'v1.0',
+    version: 'v0.10',
     date: '2026-12-03',
     title: '宫城十殿格局与古风拟声初成',
     summary: '确立宫城十殿核心玩法、官员性格谱系、宫廷拟声与跨设备存档。',

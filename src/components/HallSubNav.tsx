@@ -97,8 +97,8 @@ export const HallSubNav: React.FC<HallSubNavProps> = ({
               <Icon
                 className={`w-4 h-4 shrink-0 ${
                   active
-                    ? 'text-white'
-                    : 'text-[var(--color-ink-muted)] group-hover:text-[var(--color-ink)]'
+                    ? 'text-[var(--color-gold-bright)]'
+                    : 'text-[var(--color-gold)]/70 group-hover:text-[var(--color-gold-bright)]'
                 }`}
               />
               <span className={`flex-1 truncate font-serif ${active ? 'text-white' : ''}`}>
@@ -108,10 +108,10 @@ export const HallSubNav: React.FC<HallSubNavProps> = ({
                 <span
                   className={`font-mono tabular-nums text-[11px] leading-none shrink-0 ${
                     active
-                      ? 'text-white/95 font-semibold'
+                      ? 'text-[var(--color-gold-bright)] font-semibold'
                       : badge.urgent
-                      ? 'text-[var(--color-cinnabar)] font-semibold'
-                      : 'text-[var(--color-ink-muted)]'
+                      ? 'px-1.5 py-0.5 bg-[var(--color-cinnabar)] text-[#FFF9F0] border border-[rgba(226,194,126,0.4)] font-semibold'
+                      : 'text-[var(--color-ivory-muted)]'
                   }`}
                 >
                   {badge.text}

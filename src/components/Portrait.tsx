@@ -62,13 +62,17 @@ export const Portrait: React.FC<PortraitProps> = ({
   }
   return (
     <div
-      className={`${boxClassName ?? SIZE_BOX[size]} relative overflow-hidden shrink-0 border border-[rgba(31,28,24,0.22)] bg-[var(--color-paper-muted)] ${className}`}
+      className={`${boxClassName ?? SIZE_BOX[size]} relative overflow-hidden shrink-0 border border-[rgba(122,92,50,0.45)] bg-[#DED2BC] shadow-[0_3px_10px_rgba(24,18,12,0.14)] ${className}`}
       title={title}
     >
       <img
         src={src}
         alt={alt}
         className={`absolute inset-0 w-full h-full object-cover object-top origin-top ${scaleClassName ?? SIZE_SCALE[size]} ${grayscale ? 'grayscale' : ''}`}
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 shadow-[inset_0_0_12px_rgba(24,18,12,0.2)] ring-1 ring-inset ring-[rgba(226,194,126,0.28)]"
       />
     </div>
   );

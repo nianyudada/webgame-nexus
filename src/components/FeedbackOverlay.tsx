@@ -82,12 +82,12 @@ export const ToastStack: React.FC<ToastStackProps> = ({ toasts, onDismiss }) => 
               exit={{ opacity: 0, x: -16, scale: 0.98 }}
               transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
               role="status"
-              className={`pointer-events-auto bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] border-t-2 ${accent.topBorder} shadow-[0_8px_24px_rgba(31,28,24,0.14)] px-3.5 py-3 space-y-2`}
+              className={`pointer-events-auto bg-gradient-to-b from-[#FCF9F2] to-[#F4ECDC] border border-[rgba(145,114,64,0.44)] border-t-[3px] ${accent.topBorder} shadow-[0_12px_30px_rgba(16,12,8,0.28)] px-3.5 py-3 space-y-2`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className={`shrink-0 px-1.5 py-0.5 text-[10px] leading-none font-serif font-semibold border ${accent.stampClass}`}
+                    className={`shrink-0 px-1.5 py-0.5 text-[10px] leading-none font-serif font-bold border bg-[var(--color-paper-bright)] ${accent.stampClass}`}
                   >
                     {item.stamp}
                   </span>
@@ -112,7 +112,7 @@ export const ToastStack: React.FC<ToastStackProps> = ({ toasts, onDismiss }) => 
               )}
 
               {item.deltas.length > 0 && (
-                <div className="pt-1.5 border-t border-[rgba(31,28,24,0.1)] flex flex-wrap gap-x-3 gap-y-1 text-xs font-mono tabular-nums">
+                <div className="pt-1.5 border-t border-[rgba(138,108,62,0.2)] flex flex-wrap gap-x-3 gap-y-1 text-xs font-mono tabular-nums">
                   {item.deltas.slice(0, 8).map((d, idx) => (
                     <span key={`${d.label}_${idx}`} className="inline-flex items-baseline gap-1 whitespace-nowrap">
                       <span className="text-[var(--color-ink-muted)] font-sans">{d.label}</span>
@@ -165,19 +165,19 @@ export const EventOutcomeModal: React.FC<EventOutcomeModalProps> = ({ feedback, 
       onClick={onClose}
     >
       <div
-        className={`modal-shell max-w-xl max-h-[90vh] sm:max-h-[85vh] border border-[rgba(31,28,24,0.28)] border-t-2 ${accent.topBorder}`}
+        className={`modal-shell max-w-xl max-h-[90vh] sm:max-h-[85vh] ${accent.topBorder}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 顶栏印鉴与标题 */}
-        <div className="px-4 sm:px-6 py-4 border-b border-[rgba(31,28,24,0.12)] flex items-start justify-between gap-4">
+        <div className="modal-header items-start">
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
               <span
-                className={`px-1.5 py-0.5 text-[11px] leading-none font-serif font-bold border ${accent.stampClass}`}
+                className={`px-1.5 py-0.5 text-[11px] leading-none font-serif font-bold border bg-[var(--color-paper-bright)] ${accent.stampClass}`}
               >
                 {feedback.stamp}
               </span>
-              <span className="text-xs text-[var(--color-ink-muted)] font-serif">
+              <span className="text-xs text-[var(--color-ochre)] font-serif">
                 重大政事结报
               </span>
             </div>
@@ -191,7 +191,7 @@ export const EventOutcomeModal: React.FC<EventOutcomeModalProps> = ({ feedback, 
           <button
             type="button"
             onClick={onClose}
-            className="text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] p-1 shrink-0"
+            className="btn-base btn-ghost p-1 shrink-0"
             aria-label="关闭弹窗"
           >
             <X className="w-4 h-4" />

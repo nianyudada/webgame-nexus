@@ -99,25 +99,25 @@ export function GrandCourtReminderModal({ year, onProceed }: GrandCourtReminderM
 
   return (
     <div className="modal-backdrop z-[90] p-3 md:p-6">
-      <div className="modal-shell max-w-lg border-2 border-[var(--color-cinnabar)] paper-texture">
-        <div className="px-5 py-3 border-b-2 border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)]">
-          <div className="font-serif text-base font-bold text-[var(--color-ink)]">入内内侍省都知 · 奏请临朝</div>
-          <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">第 {year} 年 · 新春</div>
+      <div className="modal-shell max-w-lg paper-texture">
+        <div className="px-5 py-3.5 border-b border-[rgba(200,162,90,0.45)] bg-gradient-to-b from-[#2A221C] to-[#1E1814]">
+          <div className="font-serif text-base font-bold tracking-wider text-[var(--color-gold-bright)]">入内内侍省都知 · 奏请临朝</div>
+          <div className="text-[11px] text-[var(--color-ivory-muted)] mt-0.5">第 {year} 年 · 新春</div>
         </div>
         <div className="p-6 flex gap-4 items-start">
           <Portrait src={getOfficePortrait('bingbi_taijian')} alt="内侍都知" size="lg" />
           <div className="flex-1">
-            <div className="text-xs text-[var(--color-ochre)] mb-2">入内内侍省都知 跪奏：</div>
+            <div className="text-xs text-[var(--color-ochre)] font-serif font-semibold mb-2">入内内侍省都知 跪奏：</div>
             <p className="font-serif text-sm text-[var(--color-ink)] leading-loose">
               「陛下，新岁肇启，去岁岁政已毕。百官齐集宣政殿，恭请陛下移驾临朝，听六部述职、议定新岁大计。」
             </p>
           </div>
         </div>
-        <div className="flex justify-end px-5 py-4 border-t border-[var(--color-paper-deep)]">
+        <div className="flex justify-end px-5 py-3.5 border-t border-[rgba(138,108,62,0.24)] bg-[var(--color-paper)]/65">
           <button
             type="button"
             onClick={onProceed}
-            className="px-6 py-2 text-xs bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)] hover:opacity-90"
+            className="btn-base btn-primary btn-md"
           >
             移驾宣政殿 · 临朝
           </button>
@@ -177,22 +177,22 @@ export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onName
   return (
     <div className="modal-backdrop z-[95] p-3 md:p-6">
       <div
-        className="modal-shell max-w-5xl max-h-[90vh] border-2 border-[var(--color-cinnabar)] paper-texture"
+        className="modal-shell max-w-5xl max-h-[90vh] paper-texture"
         role="dialog"
         aria-modal="true"
       >
-        <div className="shrink-0 px-5 py-3 border-b-2 border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)] flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2">
-            <CalendarClock className="w-5 h-5 text-[var(--color-cinnabar)] mt-0.5 shrink-0" />
+        <div className="shrink-0 px-5 py-3.5 border-b border-[rgba(200,162,90,0.45)] bg-gradient-to-b from-[#2A221C] to-[#1E1814] flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <CalendarClock className="w-5 h-5 text-[var(--color-gold-bright)] mt-0.5 shrink-0" />
             <div>
-              <div className="font-serif text-base font-bold text-[var(--color-ink)]">季末结算 · 请御览</div>
-              <div className="text-[11px] text-[var(--color-ink-muted)] mt-0.5">
+              <div className="font-serif text-base font-bold tracking-wider text-[var(--color-ivory)]">季末结算 · 请御览</div>
+              <div className="text-[11px] text-[var(--color-ivory-muted)] mt-0.5">
                 {state.emperor.eraName}{formatYear(state.year)}{state.season}之政已毕 · 确认后转入
                 {next.emperor.eraName}{formatYear(next.year)}{next.season}（第{next.turn}季）
               </div>
             </div>
           </div>
-          <button type="button" onClick={onCancel} aria-label="暂不换季" className="btn-base btn-ghost p-1.5 shrink-0">
+          <button type="button" onClick={onCancel} aria-label="暂不换季" className="p-1.5 text-[var(--color-ivory-muted)] hover:text-[var(--color-gold-bright)] transition-colors shrink-0">
             <X className="w-5 h-5" />
           </button>
         </div>

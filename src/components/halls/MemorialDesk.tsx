@@ -426,21 +426,21 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:h-[calc(100dvh-224px)] lg:min-h-[520px] lg:items-stretch">
-      {/* 左侧：待批奏折独立滚动队列 */}
-      <div className="lg:col-span-5 bg-[var(--color-paper)]/70 border border-[rgba(31,28,24,0.14)] flex flex-col lg:h-full lg:min-h-0">
-        <div className="shrink-0 px-4 py-2.5 bg-[var(--color-paper-muted)]/60 border-b border-[rgba(31,28,24,0.1)] flex items-center justify-between gap-2">
-          <span className="font-serif text-sm font-bold text-[var(--color-ink)]">待批奏折</span>
-          <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)] flex items-center gap-2.5">
+      {/* 左侧：紫檀奏折匣独立滚动队列 */}
+      <div className="lg:col-span-5 bg-[#EFE6D4]/85 border border-[rgba(138,108,62,0.34)] shadow-[0_6px_20px_rgba(27,22,19,0.08)] flex flex-col lg:h-full lg:min-h-0">
+        <div className="shrink-0 px-4 py-2.5 bg-gradient-to-b from-[#2A221C] to-[#1E1814] border-b border-[rgba(200,162,90,0.42)] flex items-center justify-between gap-2">
+          <span className="font-serif text-sm font-bold tracking-wider text-[var(--color-gold-bright)]">待批奏折匣</span>
+          <span className="text-xs font-mono tabular-nums text-[var(--color-ivory-muted)] flex items-center gap-2.5">
             {urgentCount > 0 && (
-              <span className="text-[var(--color-cinnabar)] font-semibold">急递 {urgentCount}</span>
+              <span className="px-1.5 py-0.5 bg-[var(--color-cinnabar)] text-[#FFF9F0] border border-[rgba(226,194,126,0.45)] font-semibold leading-none">急递 {urgentCount}</span>
             )}
             <span>共 {pendingMemorials.length} 件</span>
           </span>
         </div>
         <div className="p-2.5 space-y-2 lg:flex-1 lg:min-h-0 lg:overflow-y-auto overscroll-contain">
           {pendingMemorials.length === 0 ? (
-            <div className="p-8 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] text-center">
-              <ScrollText className="w-6 h-6 mx-auto text-[var(--color-ink-muted)] mb-2" />
+            <div className="p-8 bg-[var(--color-paper-bright)] border border-[rgba(138,108,62,0.24)] text-center">
+              <ScrollText className="w-6 h-6 mx-auto text-[var(--color-ochre)]/70 mb-2" />
               <div className="font-serif text-base font-semibold text-[var(--color-ink)]">御案已清</div>
               <p className="text-xs text-[var(--color-ink-muted)] mt-1">
                 {emptyHint}
@@ -458,19 +458,21 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                     if (selectedMemorial?.id !== m.id) playSound('page');
                     setSelectedId(m.id);
                   }}
-                  className={`w-full text-left p-3.5 border transition-colors ${
+                  className={`w-full text-left p-3.5 border transition-all ${
                     isSelected
-                      ? 'bg-[var(--color-paper-bright)] border-[var(--color-cinnabar)]'
-                      : 'bg-[var(--color-paper-bright)]/75 border-[rgba(31,28,24,0.12)] hover:border-[rgba(31,28,24,0.3)]'
+                      ? 'bg-gradient-to-b from-[#FFFDF7] to-[#F7EEDD] border-[var(--color-cinnabar)] shadow-[0_4px_14px_rgba(123,29,30,0.14),inset_0_2px_0_var(--color-cinnabar)]'
+                      : m.urgent
+                      ? 'bg-[var(--color-paper-bright)]/92 border-[rgba(161,42,43,0.34)] hover:border-[var(--color-cinnabar)] hover:shadow-[0_3px_10px_rgba(123,29,30,0.1)]'
+                      : 'bg-[var(--color-paper-bright)]/85 border-[rgba(138,108,62,0.24)] hover:border-[rgba(154,99,36,0.52)] hover:bg-[var(--color-paper-bright)]'
                   }`}
                 >
                   <div className="flex items-center justify-between text-xs text-[var(--color-ink-muted)] mb-1">
-                    <span className={m.urgent ? 'text-[var(--color-cinnabar)] font-semibold' : ''}>
+                    <span className={m.urgent ? 'text-[var(--color-cinnabar)] font-serif font-semibold' : 'font-serif'}>
                       {m.urgent ? '急递 · ' : ''}{kindLabel}
                     </span>
                     <span className="font-mono tabular-nums">第 {m.turn} 季</span>
                   </div>
-                  <div className="font-serif font-semibold text-sm text-[var(--color-ink)] mb-1">
+                  <div className="font-serif font-bold text-sm text-[var(--color-ink)] mb-1">
                     {m.title}
                   </div>
                   <div className="text-xs text-[var(--color-ink-soft)]">
@@ -483,22 +485,22 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
         </div>
       </div>
 
-      {/* 右侧：奏章御览与朱批独立滚动案台 */}
-      <div className="lg:col-span-7 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.16)] flex flex-col lg:h-full lg:min-h-0">
+      {/* 右侧：奏章御览与朱批独立滚动御案卷轴 */}
+      <div className="lg:col-span-7 bg-[var(--color-paper-bright)] border border-[rgba(138,108,62,0.38)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_8px_26px_rgba(27,22,19,0.09),inset_0_1px_0_rgba(255,255,255,0.85)] flex flex-col lg:h-full lg:min-h-0">
         {selectedMemorial ? (
           <div
             ref={readingScrollRef}
             className="p-6 md:p-7 space-y-5 lg:flex-1 lg:min-h-0 lg:overflow-y-auto overscroll-contain"
           >
-            <div className="pb-4 border-b border-[rgba(31,28,24,0.12)] space-y-3">
+            <div className="pb-4 border-b border-[rgba(138,108,62,0.26)] space-y-3">
               <div>
-                <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)] mb-1">
-                  <span className={selectedMemorial.urgent ? 'text-[var(--color-cinnabar)] font-semibold' : ''}>
+                <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-ink-muted)] mb-1.5">
+                  <span className={selectedMemorial.urgent ? 'text-[var(--color-cinnabar)] font-serif font-bold' : 'font-serif text-[var(--color-ochre)]'}>
                     {selectedMemorial.urgent ? '急递 · ' : ''}{getMemorialKindLabel(selectedMemorial.kind)}
                   </span>
                   <span className="font-mono tabular-nums">第 {selectedMemorial.turn} 季</span>
                 </div>
-                <h3 className="font-serif text-xl font-bold text-[var(--color-ink)]">
+                <h3 className="font-serif text-xl font-bold tracking-wide text-[var(--color-ink)]">
                   {selectedMemorial.title}
                 </h3>
               </div>
