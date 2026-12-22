@@ -181,7 +181,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                 <th className="text-left py-1.5 pr-3 font-normal">士气 / 屯田</th>
                 <th className="text-left py-1.5 pr-3 font-normal">粮储 / 季担</th>
                 <th className="text-left py-1.5 pr-3 font-normal">民政 / 军政</th>
-                <th className="text-left py-1.5 pr-3 font-normal">经略 / 转运</th>
+                <th className="text-left py-1.5 pr-3 font-normal">经略 / 转运 / 监察</th>
                 <th className="text-left py-1.5 font-normal">舆图</th>
               </tr>
             </thead>
@@ -212,6 +212,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                   </td>
                   <td className="py-2 pr-3 text-[var(--color-ink-soft)]">
                     经略：{d.expeditionOfficeId ? officeHolderLink(d.expeditionOfficeId) : '—'} · 转运：{d.transportOfficeId ? officeHolderLink(d.transportOfficeId) : '—'}
+                    <div>监察：{d.censorOfficeId ? officeHolderLink(d.censorOfficeId) : '—'}</div>
                   </td>
                   <td className="py-2">
                     <button

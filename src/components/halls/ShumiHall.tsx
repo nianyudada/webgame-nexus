@@ -212,10 +212,11 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   const isWinterSpring = state.season === '冬' || state.season === '春';
 
   const daoOfficeRows = [
-    { id: selectedDao.civilOfficeId, label: selectedDao.isFrontier ? '安抚使（边道民政粮饷）' : '观察使（内地民政节制镇军）' },
+    { id: selectedDao.civilOfficeId, label: selectedDao.isFrontier ? '安抚使（边道民政粮饷）' : '观察使（内地民政）' },
     ...(selectedDao.expeditionOfficeId ? [{ id: selectedDao.expeditionOfficeId, label: '经略使（边军出征主帅·限勋贵）' }] : []),
     { id: selectedDao.militaryOfficeId, label: selectedDao.isFrontier ? '防御使（日常戍守·限勋贵）' : '防御使（统领镇军·不限勋贵）' },
     ...(selectedDao.transportOfficeId ? [{ id: selectedDao.transportOfficeId, label: '转运使（户部差遣·专司粮草转运与协济）' }] : []),
+    ...(selectedDao.censorOfficeId ? [{ id: selectedDao.censorOfficeId, label: '监察御史（御史中丞属官·监察本道）' }] : []),
   ];
 
   const daoPrefectures = Object.values(state.prefectures).filter((p) => p.daoId === selectedDaoId);
@@ -335,11 +336,11 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
       {/* 作战页：三面板取代内嵌战守舆图；全局舆图仍由底部 Dock 唤起，可「于舆图查看」 */}
       <div className={activeTab === 'war' ? 'space-y-6' : 'hidden'}>
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
-          {/* 面板一：七道武官名录（只读总览，点姓名进卷宗） */}
+          {/* 面板一：七道堂官名录（只读总览，点姓名进卷宗） */}
           <HallSection
             zone="display"
-            title="七道武官名录"
-            subtitle="各道军政、民政、经略与转运堂官一览；点姓名可阅卷宗"
+            title="七道堂官名录"
+            subtitle="各道军政、民政、经略、转运与监察堂官一览；点姓名可阅卷宗"
             right={<span className="text-xs text-[var(--color-ink-muted)]">共 {Object.values(state.daos).length} 道</span>}
           >
             <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
@@ -369,6 +370,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
                       <div>军政：{officeHolderLink(d.militaryOfficeId)}</div>
                       {d.expeditionOfficeId && <div>经略：{officeHolderLink(d.expeditionOfficeId)}</div>}
                       {d.transportOfficeId && <div>转运：{officeHolderLink(d.transportOfficeId)}</div>}
+                      {d.censorOfficeId && <div>监察：{officeHolderLink(d.censorOfficeId)}</div>}
                     </div>
                     <div className="mt-1.5 text-right">
                       <button
