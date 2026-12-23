@@ -138,11 +138,15 @@ import {
   buildPeerageMemorial,
   guardCommanderRestrictions,
   GUARD_COMMANDER_OFFICE_ID,
+  isClanKinOfficial,
+  isConsortKinOfficial,
   isForbiddenHeirAppointment,
   isGuardBloodExemptFromDismissal,
+  applyDynasticKinStats,
   royalPowerScore,
   royalStipendUnits,
 } from './royalPeerageSystem';
+import { directAppointKinPool, ensureZongzhengReserve, runDynasticKinExam } from './dynasticKinExamSystem';
 import { eligibleGuardPrinces, installGuardCommander } from './guardCommanderRules';
 import {
   buildResidenceMemorial,
@@ -286,6 +290,7 @@ import {
   settleDisasterInquiries, dispatchDisasterInquiry, resolveDisasterInquiryMemorial, relieveDisaster, reliefCostFor,
 } from './disasterSystem';
 import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi, hasHighGradeService, hasCleanRecord, highestOfficeLabel, wasVerifiedConviction } from './ministerShiyi';
+import { namedOfficeSender } from './officeLabel';
 import { isSanshiEligible, eligibleSanshiTitle, vacantSanshiTitle, vacantSanshiTitles, buildSanshiMemorial, promoteToSanshi, restoreSanshi, sanshiRestoreOptions, returnElderToSanshi, settleSanshiSalaries, isNationalCrisis, SANSHI_QUARTERLY_SALARY } from './sanshiSystem';
 import {
   HONORARY_RANK_BY_NAME, HONORARY_RANKS, eligibleHonoraryRank, buildHonoraryPromotionMemorial,
@@ -1102,8 +1107,8 @@ export function appointToOffice(
     actingReason = '破格擢用而考等未及上中，权署以俟后效。';
   }
 
-  // Hard rule check: Frontier military requires xungui unless forced (违制)
-  if (meta.isFrontierMilitary && candidate.faction !== 'xungui') {
+  // Hard rule check: Frontier military requires xungui unless forced (违制)；远支宗室视同勋贵放行
+  if (meta.isFrontierMilitary && candidate.faction !== 'xungui' && !isClanKinOfficial(candidate)) {
     if (!forceViolation) {
       state.toastMessage = '朔方、瀚宁边境武职按制须由勋贵出身充任。';
       return state;
@@ -1115,7 +1120,8 @@ export function appointToOffice(
     addChronicle(state, '人事', `帝破例以非勋贵出身的${candidate.name}出任${meta.label}，违背边军旧制，勋贵哗然，边军士气骤跌。`, true);
     tagRecentChronicle(state, 'indiscretion', '违背边军旧制');
     state.legacy.notableFaults.push(`${state.emperor.eraName}${formatYear(state.year)}违制以非勋贵任${meta.label}`);
-  } else if (meta.lockedFaction && candidate.faction !== meta.lockedFaction) {
+  } else if (meta.lockedFaction && candidate.faction !== meta.lockedFaction
+    && !(isClanKinOfficial(candidate) && meta.lockedFaction === 'xungui')) {
     state.toastMessage = `该专属官职按制仅限${FACTION_META[meta.lockedFaction].name}出任。`;
     return state;
   }
@@ -1302,6 +1308,35 @@ export function appointToOffice(
 }
 
 /**
+ * 玉牒宗支直任（2026-12-23）：宗正寺卿（限成年远支）与提举皇城司（限成年远支/外戚）
+ * 系皇帝直授、不参与选拔，可于未任官宗支中免品级/出身门槛径行钦点。
+ * 先以派生 RNG 将玉牒成员物化为官员实体，再走 appointToOffice 统一授职写回；主 RNG 零漂移。
+ */
+export function appointKinToDirectOffice(
+  prevState: GameState,
+  officeId: 'zongzheng_qing' | 'chenghuangsi',
+  royalMemberId: string,
+): GameState {
+  const pool = directAppointKinPool(prevState, officeId);
+  const member = pool.find((r) => r.id === royalMemberId);
+  if (!member) return prevState;
+  const state = cloneState(prevState);
+  const kinClass: 'clan' | 'consort' = member.relation === '外戚' ? 'consort' : 'clan';
+  const derive = new SeededRng((state.rngSeed + state.turn * 7919 + 440083) | 0);
+  const id = `off_kin_${officeId}_${member.id}`;
+  const off = createOfficial(derive, id, 'imperial', collectUsedNames(state), state.emperor.surname, {
+    entryPath: '宗室授爵',
+    age: member.age,
+    overrideName: member.name,
+    royalMemberId: member.id,
+  });
+  off.kinClass = kinClass;
+  applyDynasticKinStats(off);
+  state.officials[id] = off;
+  return appointToOffice(state, officeId, id);
+}
+
+/**
  * v2.7 县席违议轻档：同席有未决县荐折而皇帝自择名单外之人时累加；
  * 择用折上人、或折已自然结案则不计数并清零。连三次：主荐派系好感 -8、该派在任官忠诚 -5、
  * 记一次 notableFault（轻于高层档 -12/-8），计数归零重新起算。不挡任命、零 RNG。
@@ -1365,7 +1400,9 @@ export function appointCountyOfficialAction(
     state.toastMessage = '该员非候补、致仕或贬后复起之身，不能简授县职。';
     return state;
   }
-  if (candidate.faction === 'eunuch' || candidate.faction === 'imperial') {
+  // 皇权势力：远支（视同勋贵）与外戚（按正常选拔）可任县职；血亲与旧档 imperial 亲信仍不任外县亲民之职
+  if (candidate.faction === 'eunuch'
+    || (candidate.faction === 'imperial' && !isClanKinOfficial(candidate) && !isConsortKinOfficial(candidate))) {
     state.toastMessage = '内廷与宗室不任外县亲民之职。';
     return state;
   }
@@ -1385,7 +1422,8 @@ export function appointCountyOfficialAction(
 
   const needXungui = seat === 'marshal' || Boolean(county.isFrontierFort);
   const candidateIsMilitary = (candidate.military ?? 0) >= 55;
-  if (needXungui && candidate.faction !== 'xungui' && !forceViolation) {
+  // 远支宗室视同勋贵，县尉/边地寨堡武职放行
+  if (needXungui && candidate.faction !== 'xungui' && !isClanKinOfficial(candidate) && !forceViolation) {
     state.toastMessage = '县尉及边地寨堡按旧制须勋贵武官充任；若强行破例，须明示违制。';
     return state;
   }
@@ -1393,7 +1431,7 @@ export function appointCountyOfficialAction(
     state.toastMessage = '知县为亲民文职，不宜以武人简授；边地寨堡另走武职通道。';
     return state;
   }
-  if (forceViolation && needXungui && candidate.faction !== 'xungui') {
+  if (forceViolation && needXungui && candidate.faction !== 'xungui' && !isClanKinOfficial(candidate)) {
     state.factions.xungui.favor = clamp(state.factions.xungui.favor - 12, 0, 100);
     state.legacy.notableFaults.push(`${state.emperor.eraName}${formatYear(state.year)}违制以非勋贵任${meta.label}`);
     addChronicle(state, '人事', `帝破例以${candidate.name}出任${meta.label}，勋贵哗然。`, true);
@@ -6042,6 +6080,8 @@ function runWukejuExam(state: GameState, usedNames: Set<string>): void {
   })));
   addChronicle(state, '军务',
     `枢密院武英院三年一科放榜，录武进士${WUKE_ZHENG_QUOTA}名：武一甲入武英院候缺，二三甲入武英院待诏，教习散馆后补官。`);
+  // 2026-12-23：宗支应试——武举届全员参加武举，按武略排名至多取2名，派生 RNG、零主漂移
+  runDynasticKinExam(state, usedNames, '武');
 }
 
 export type FinanceActionType =
@@ -7626,7 +7666,7 @@ function buildYinSpecialPromotionMemorial(state: GameState): Memorial | null {
       const def = oid in CENTRAL_OFFICES ? CENTRAL_OFFICES[oid as CentralOfficeId] : undefined;
       if (def?.nominationRoute === 'none') return false;
       if (def?.lockedFaction && def.lockedFaction !== off.faction) return false;
-      if (isFrontierCommandOffice(state, oid) && off.faction !== 'xungui') return false;
+      if (isFrontierCommandOffice(state, oid) && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
       if (yinMilitary !== isMilitaryTrackOffice(oid)) return false;
       return hasGradeCredential(off, oid, state)
         && originAppointmentCheck(off, oid, state, { specialPromotion: true }).allowed;
@@ -8843,9 +8883,9 @@ export function advanceSeason(prevState: GameState): GameState {
         turn: state.turn,
         kind: 'crisis_event',
         title: `贪腐案回报：${chain.targetName}（${resultLabel}）`,
-        senderName: '御史台',
-        senderOffice: '御史台',
-        senderFaction: 'qingliu',
+        ...namedOfficeSender(state, 'yushi_zhongcheng', {
+          senderName: '御史台', senderOffice: '御史台', senderFaction: 'qingliu',
+        }),
         body: `臣奉旨核查${chain.targetName}贪腐一案，今有回报：${bodyMap[result]} 此事关系派系体面，伏候圣裁。`,
         resolved: false,
         urgent: result === 'substantiated',
@@ -9248,6 +9288,8 @@ export function advanceSeason(prevState: GameState): GameState {
   if (isNewYear) {
     advanceLineageBirths(state, rng);
     generateWeddingRequests(state);
+    // 2026-12-23：宗正寺卿缺员且宗支暂乏时寻访宗支补员，杜绝无人可任
+    ensureZongzhengReserve(state);
   }
 
   // === STEP E: 定期科举与考课（三载一举，错峰举行） ===
@@ -9268,16 +9310,17 @@ export function advanceSeason(prevState: GameState): GameState {
       // 2026-11-21：世家、勋贵、豪强也可科举，但中第比例低于清流（清流正途占多数）
       // 2026-11-24：国策影响构成——限荫则寒门清流比例上升，实务/策论偏清流，分道定额则杂派增多
       // 2026-12-03：士林风向真实参与科场——风向归心则寒门多取，怨望则世家把持
-      const commonerBias = (policy.restrictYin ? 0.10 : 0) + (policy.examFocus === '实务' ? 0.04 : 0) + scholarMoodCommonerBias(state);
+      const commonerBias = (policy.restrictYin ? 0.10 : 0) + (policy.examFocus === '实务' ? 0.04 : policy.examFocus === '策论' ? 0.02 : 0) + scholarMoodCommonerBias(state);
       const shijiaPush = libuOff?.faction === 'shijia' && i < 2 && !policy.restrictYin;
       const fid: FactionId = shijiaPush
         ? 'shijia'
         : r.chance(0.82 + commonerBias)
         ? 'qingliu'
-        // v2.6 第13批：除宦官外诸派皆可应举；宗室也入旁额，pick 仍只耗一次 RNG，主 RNG 零漂移。
+        // 2026-12-23：皇权势力（宗室/外戚）改由宗支应试链按才录取，抽签池不再设 imperial 名额；
+        // 仍保留原数组长度与 r.pick 一次调用，主 RNG 零漂移。
         : r.pick<FactionId>(policy.regionalQuota
-          ? ['shijia', 'xungui', 'haoqiang', 'qingliu', 'imperial']
-          : ['shijia', 'xungui', 'haoqiang', 'imperial']);
+          ? ['shijia', 'xungui', 'haoqiang', 'qingliu', 'shijia']
+          : ['shijia', 'xungui', 'haoqiang', 'haoqiang']);
       const id = `off_kj_${state.turn}_${i}`;
       const jinshi = createOfficial(r, id, fid, usedNames, state.emperor.surname, {
         entryPath: '科举',
@@ -9331,10 +9374,9 @@ export function advanceSeason(prevState: GameState): GameState {
           turn: state.turn,
           kind: 'court_event',
           title: '科场舞弊风闻折',
-          senderName: '御史中丞',
-          senderOffice: '御史台',
-          senderFaction: 'qingliu',
-          senderId: undefined,
+          ...namedOfficeSender(state, 'yushi_zhongcheng', {
+            senderName: '御史中丞', senderOffice: '御史台', senderFaction: 'qingliu',
+          }),
           eventTemplateId: fraudId,
           body: `臣闻今科场中，有考官暗通关节、私取世家子弟之说。风闻虽未可尽信，然取士为国之公器，若科场不公，寒门之心尽失。伏请陛下严查、复试，或勒令有司掩盖以全体面，惟圣裁。`,
           resolved: false,
@@ -9347,6 +9389,8 @@ export function advanceSeason(prevState: GameState): GameState {
         });
       }
     }
+    // 2026-12-23：宗支应试——文举届全员参加文举，按治才排名至多取2名，派生 RNG、零主漂移
+    runDynasticKinExam(state, usedNames, '文');
   }
 
   if (state.turn - state.lastAppraisalTurn >= 12) {
@@ -10312,11 +10356,15 @@ export function advanceSeason(prevState: GameState): GameState {
     if (state.debateNeglectTurns >= 2 && state.debateNeglectTurns === 2
         && !state.memorials.some((m) => !m.resolved && m.kind === 'lazy_governance')) {
       state.imperialAuthority = clamp((state.imperialAuthority ?? 50) - 6, 0, 100);
+      const lazySender = namedOfficeSender(state, 'yushi_zhongcheng', {
+        senderName: '御史中丞', senderOffice: '御史台', senderFaction: 'qingliu',
+      });
       state.memorials.unshift({
         id: `mem_lazy_${state.turn}`, turn: state.turn, kind: 'lazy_governance',
-        title: '御史弹劾 · 陛下怠政', senderName: '御史中丞', senderOffice: '御史台',
-        senderFaction: 'qingliu', urgent: true, resolved: false,
-        body: '御史中丞上疏：廷议积压两季不决，百司观望，政事壅滞。此陛下怠于听政之征也，臣请陛下即日裁决，以肃朝纲。',
+        title: '御史弹劾 · 陛下怠政',
+        ...lazySender,
+        urgent: true, resolved: false,
+        body: `${lazySender.senderName}上疏：廷议积压两季不决，百司观望，政事壅滞。此陛下怠于听政之征也，臣请陛下即日裁决，以肃朝纲。`,
         choices: [
           { id: 'accept', label: '引咎即断廷议', costEnergy: 1, hint: '清流满意，皇权稍复', style: 'secondary' },
           { id: 'defend', label: '下诏自辩', costEnergy: 1, hint: '皇权或不复，清流怨望', style: 'secondary' },
@@ -10562,9 +10610,9 @@ export function advanceSeason(prevState: GameState): GameState {
           kind: 'sanshi_restore',
           turn: state.turn,
           title: `危难起复：起用${candidate.name}`,
-          senderName: '吏部尚书',
-          senderOffice: '吏部',
-          senderFaction: 'qingliu',
+          ...namedOfficeSender(state, 'libu_personnel', {
+            senderName: '吏部尚书', senderOffice: '吏部', senderFaction: 'qingliu',
+          }),
           body: `今国势阽危，(${candidate.title})${candidate.name}虽居虚衔，然素有声望。吏部奏请起复实职以济时艰，起复后致仕之年依三师例再延二载；然一生只得起复一次，伏请陛下钦定所授之职。`,
           resolved: false,
           urgent: true,

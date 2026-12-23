@@ -9,7 +9,7 @@ import {
   getQualitativeStat,
 } from '../core/data/staticData';
 import { getOfficeMeta, isCountySeatOfficeId, PunishmentType } from '../core/engine/simulation';
-import { isForbiddenHeirAppointment } from '../core/engine/royalPeerageSystem';
+import { isClanKinOfficial, isForbiddenHeirAppointment } from '../core/engine/royalPeerageSystem';
 import {
   eligibleCandidatesForOffice,
   hasSeniorExperience,
@@ -41,13 +41,14 @@ import { isHeavyPunishment, checkHeavyPunishmentEvidence } from '../core/engine/
 import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
 import { useEscapeClose } from '../hooks/useEscapeClose';
-import { isRotationEligible, ROTATION_BASE_SEASONS } from '../core/engine/rotationSystem';
+import { isRotationEligible, ROTATION_BASE_SEASONS, staggerOffset } from '../core/engine/rotationSystem';
 import { isDeputyShumishiTransferForbidden } from '../core/engine/promotionRules';
 import {
   originDetailLabel, originAppointmentCheck, magistrateModeFor, teachingRequiredFor, getCandidatePinLabel,
 } from '../core/engine/officialOrigin';
 import { FORBIDDEN_EUNUCH_OFFICES } from '../core/engine/v12Systems';
 import { isDaizhi } from '../core/engine/daizhiSystem';
+import { directAppointKinPool } from '../core/engine/dynasticKinExamSystem';
 
 interface OfficialDrawerProps {
   state: GameState;
@@ -55,6 +56,8 @@ interface OfficialDrawerProps {
   officialId?: string | null;
   onClose: () => void;
   onAppoint: (officeId: string, candidateId: string, forceViolation?: boolean, specialPromotion?: boolean) => void;
+  /** 2026-12-23 玉牒宗支直任：宗正寺卿/提举皇城司免品级于未任官宗支中钦点 */
+  onAppointKin?: (officeId: 'zongzheng_qing' | 'chenghuangsi', royalMemberId: string) => void;
   onPunish: (officialId: string, action: PunishmentType) => void;
   /** 付御史台纠劾：开三法司会审案 */
   onImpeach?: (officialId: string) => void;
@@ -87,6 +90,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   officialId,
   onClose,
   onAppoint,
+  onAppointKin,
   onPunish,
   onImpeach,
   onSummon,
@@ -182,9 +186,10 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       if (o.neverReuse) return false;
       if (officeId && isDeputyShumishiTransferForbidden(o, officeId, state)) return false; // 同知禁转武职
       if (officeMeta.isFrontierMilitary) {
-        if (!showNonXunguiOverride && o.faction !== 'xungui') return false;
+        if (!showNonXunguiOverride && o.faction !== 'xungui' && !isClanKinOfficial(o)) return false;
       } else if (officeMeta.lockedFaction && o.faction !== officeMeta.lockedFaction) {
-        return false;
+        // 提举皇城司锁 imperial，远支/外戚同属皇权势力，天然满足；其余锁派仍按原口径
+        if (!(officeMeta.lockedFaction === 'imperial' && o.faction === 'imperial')) return false;
       }
       return true;
     });
@@ -432,13 +437,13 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                       <span className="font-mono tabular-nums">
                         {(targetOfficial.rotationExemptUntil ?? 0) > state.turn
                           ? `战事暂缓至第${targetOfficial.rotationExemptUntil}季`
-                          : `${Math.min(targetOfficial.tenureSeasons, ROTATION_BASE_SEASONS)}/${ROTATION_BASE_SEASONS} 季${targetOfficial.rotationRetainedOnce ? ' · 已留任再考' : ''}`}
+                          : `${Math.min(targetOfficial.tenureSeasons, ROTATION_BASE_SEASONS + staggerOffset(targetOfficial.officeId ?? ''))}/${ROTATION_BASE_SEASONS + staggerOffset(targetOfficial.officeId ?? '')} 季${targetOfficial.rotationRetainedOnce ? ' · 已留任再考' : ''}`}
                       </span>
                     </div>
                     <div className="h-1.5 w-full bg-[rgba(31,28,24,0.08)] rounded-sm overflow-hidden">
                       <div
                         className="h-full bg-[var(--color-cinnabar)]"
-                        style={{ width: `${Math.min(100, (targetOfficial.tenureSeasons / ROTATION_BASE_SEASONS) * 100)}%` }}
+                        style={{ width: `${Math.min(100, (targetOfficial.tenureSeasons / (ROTATION_BASE_SEASONS + staggerOffset(targetOfficial.officeId ?? ''))) * 100)}%` }}
                       />
                     </div>
                   </div>
@@ -803,7 +808,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                         ) : null;
                       lastTier = curTier;
                       const isBreakRule = !officeMeta.preferredFactions.includes(cand.faction);
-                    const isFrontierViolation = officeMeta.isFrontierMilitary && cand.faction !== 'xungui';
+                    // 远支宗室视同勋贵，边镇武职不算违制
+                    const isFrontierViolation = officeMeta.isFrontierMilitary && cand.faction !== 'xungui' && !isClanKinOfficial(cand);
                     const heirForbidden = officeId ? isForbiddenHeirAppointment(state, officeId, cand) : false;
                     const consortForbidden = Boolean(officeId &&
                       FORBIDDEN_EUNUCH_OFFICES.includes(officeId) && isConsortClanMember(state, cand));
@@ -895,6 +901,45 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   })()}
                 </div>
               )}
+              {(officeId === 'zongzheng_qing' || officeId === 'chenghuangsi') && onAppointKin && (() => {
+                const kinPool = directAppointKinPool(state, officeId);
+                if (kinPool.length === 0) return null;
+                return (
+                  <div className="p-3.5 bg-[rgba(154,99,36,0.06)] border border-[rgba(154,99,36,0.3)] space-y-2">
+                    <div className="text-xs font-serif font-bold text-[var(--color-ochre)]">
+                      玉牒宗支直任 · 免品级出身，钦点未任官{officeId === 'zongzheng_qing' ? '成年远支' : '成年远支／外戚'}
+                    </div>
+                    <div className="text-[11px] text-[var(--color-ink-muted)]">
+                      {officeId === 'zongzheng_qing'
+                        ? '宗正寺卿祖制宗室专任，于玉牒成年远支中径行钦点，不预文官升迁之序。'
+                        : '提举皇城司为皇帝直授，于玉牒成年远支或外戚中径行钦点。'}
+                    </div>
+                    <div className="space-y-1.5">
+                      {kinPool.map((r) => (
+                        <div key={r.id} className="flex items-center justify-between gap-3 px-2.5 py-2 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)]">
+                          <div className="text-xs text-[var(--color-ink)]">
+                            {r.name}
+                            <span className="text-[var(--color-ink-muted)] ml-2">
+                              {r.relation === '外戚' ? '外戚' : '宗室远支'} · {r.age}岁
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={alreadyAppointedThisTurn}
+                            onClick={() => {
+                              onAppointKin(officeId, r.id);
+                              onClose();
+                            }}
+                            className="px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 bg-[var(--color-ink)] hover:bg-[var(--color-cinnabar)] text-[var(--color-paper-bright)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            {alreadyAppointedThisTurn ? '本季已授' : '钦点直任'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

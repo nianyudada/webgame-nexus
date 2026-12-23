@@ -463,7 +463,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                               {need === 0 ? '鼎甲免教习' : canGraduate ? '教习已满·可散馆' : `教习 ${taught}/${need}`}
                             </span>
                           }
-                          meta={`${tier ? `${tier}·第${t.kejuRank}名 · ` : ''}${off ? originDetailLabel(off) : t.source}${off ? ` · ${getCandidatePinLabel(off, state)}` : ''} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
+                          meta={`${tier && t.kejuRank ? `${tier}·第${t.kejuRank}名 · ` : ''}${off ? originDetailLabel(off) : t.source}${off ? ` · ${getCandidatePinLabel(off, state)}` : ''} · ${FACTION_META[t.faction].name} · ${t.entryYear}年入馆`}
                           actions={
                             <>
                               {need > 0 && taught < need && (

@@ -4,6 +4,7 @@ import { SeededRng } from './rng';
 import { createOfficial } from './initGame';
 import { registerVacancy } from './nominationSystem';
 import { deriveNewTerritoryProfile, newTerritoryProfileNote, resolveAnnexDaoId } from './newTerritorySystem';
+import { namedOfficeSender } from './officeLabel';
 
 /** 编年记录（与 simulation.addChronicle 同构，避免循环依赖） */
 function addChronicle(state: GameState, category: HistoricalRecord['category'], summary: string, notable = false): void {
@@ -281,9 +282,9 @@ export function buildNewTerritoryOfficialMemorial(
     kind: 'new_territory_officials',
     turn: state.turn,
     title: `新附${chosenName}请铨首任${pf.type === '府' ? '知府' : '知州'}`,
-    senderName: '吏部尚书',
-    senderOffice: '吏部',
-    senderFaction: 'qingliu',
+    ...namedOfficeSender(state, 'libu_personnel', {
+      senderName: '吏部尚书', senderOffice: '吏部', senderFaction: 'qingliu',
+    }),
     body:
       `吏部奏：新置${chosenName}隶${state.daos[daoId]?.name ?? '该道'}，` +
       `文官、兵官二缺俱未除授。新附之地民情未洽，须择晓畅边务、宽猛相济之臣前往镇抚。` +

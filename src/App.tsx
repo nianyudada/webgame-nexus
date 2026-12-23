@@ -10,6 +10,7 @@ import {
   advanceSeason,
   appointCountyOfficialAction,
   appointDaizhi,
+  appointKinToDirectOffice,
   appointToOffice,
   askGrandCourtAction,
   bribeOfficial,
@@ -1492,6 +1493,10 @@ export default function App() {
               // v2.7 第18批：第7参传特旨破格，放行遴选界面「破格拔擢」档（出身天花板候选）。
               : appointToOffice(state, oid, candId, forceViolation, false, true, specialPromotion);
             applyTransition(state, next, { kind: 'appoint', forceViolation }, 'seal');
+          }}
+          onAppointKin={(oid, royalMemberId) => {
+            const next = appointKinToDirectOffice(state, oid, royalMemberId);
+            applyTransition(state, next, { kind: 'appoint' }, 'seal');
           }}
           onPunish={(offId, action: PunishmentType) =>
             applyTransition(

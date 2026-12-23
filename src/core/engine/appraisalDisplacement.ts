@@ -37,11 +37,11 @@ export function findDisplacementTarget(
   canAppoint?: DisplacementAppointCheck,
 ): Official | null {
   if (!merit.officeId || merit.status !== 'active') return null;
-  const meritMilitary = isMilitaryOffice(merit.officeId, state);
+  const meritMilitary = isMilitaryOffice(merit.officeId, state, merit);
   const targets = Object.values(state.officials).filter((off) => {
     if (off.status !== 'active' || !off.officeId || off.id === merit.id) return false;
     if (!isNextCareerStepOffice(merit.officeId, off.officeId, state)) return false;
-    if (isMilitaryOffice(off.officeId, state) !== meritMilitary) return false;
+    if (isMilitaryOffice(off.officeId, state, off) !== meritMilitary) return false;
     if (appraisalRank(off) > 2) return false; // 中（2）/中下（1）/下下（0）才可腾
     if (isStationInWar(state, off)) return false;
     if (isGuardBloodExemptFromDismissal(state, off)) return false;

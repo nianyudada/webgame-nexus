@@ -18,6 +18,7 @@ import { censorVerificationBonus } from './officeDutySystem';
 import { isRoyalBloodOfficial } from './royalPeerageSystem';
 import { buildOffenseEvidence, crimeForOffense } from './offenseSystem';
 import { SENTENCE_LABEL, recommendSentence, sentenceChoiceHint } from './punishmentSystem';
+import { namedOfficeSender } from './officeLabel';
 
 /**
  * 2026-12-15：是否为「宗室世掌禁军」的殿前司都指挥使。
@@ -515,9 +516,9 @@ export function buildImpeachmentReportMemorial(state: GameState, c: ImpeachmentC
     turn: state.turn,
     kind: 'official_impeachment',
     title: `三法司回报：${c.targetName}（${reportLabel}）`,
-    senderName: '刑部尚书',
-    senderOffice: '三法司',
-    senderFaction: 'qingliu',
+    ...namedOfficeSender(state, 'xingbu', {
+      senderName: '刑部尚书', senderOffice: '三法司', senderFaction: 'qingliu',
+    }),
     targetOfficialId: c.targetOfficialId,
     impeachmentCaseId: c.id,
     body:

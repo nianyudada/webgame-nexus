@@ -16,8 +16,19 @@ import { addChronicle } from './simulation';
 import { recordPersonageEvent } from './personageArchive';
 import { generateBranchRoyalName } from './royalNaming';
 import { collectAllUsedNames, generateExternalName } from './namePool';
+import { CLAN_KIN_PORTRAITS, CONSORT_KIN_PORTRAITS, pickPortraitDistinct } from '../data/portraits';
 
 const WEDDING_FACTIONS: FactionId[] = ['imperial', 'qingliu', 'xungui', 'shijia', 'haoqiang'];
+
+/** 男性宗支/外戚取专属立绘池并避开同组已用；女性不任官、无实际作用，不分配立绘。独立于主 RNG。 */
+function kinBirthPortrait(state: GameState, relation: '远支宗室' | '外戚', gender: '男' | '女'): string | undefined {
+  if (gender !== '男') return undefined;
+  const pool = relation === '远支宗室' ? CLAN_KIN_PORTRAITS : CONSORT_KIN_PORTRAITS;
+  const used = relation === '远支宗室'
+    ? (state.royals ?? []).filter((r) => r.relation === '远支宗室' && r.portrait).map((r) => r.portrait as string)
+    : (state.externalRelatives ?? []).filter((r) => r.portrait).map((r) => r.portrait as string);
+  return pickPortraitDistinct(pool, used);
+}
 
 /** 先帝虚拟根标题：议谥后显示"先帝（庙号+谥号皇帝）"，未议谥显示占位 */
 export function getPredecessorRootLabel(state: GameState): string {
@@ -169,6 +180,7 @@ export function advanceLineageBirths(state: GameState, rng: SeededRng): void {
       surname: emperorSurname,
       spouseSurname: r.spouseSurname,
       birthTurn: state.turn,
+      portrait: kinBirthPortrait(state, '远支宗室', isBoy ? '男' : '女'),
     };
     state.royals.push(child);
     r.childrenCount = (r.childrenCount ?? 0) + 1;
@@ -210,6 +222,7 @@ export function advanceLineageBirths(state: GameState, rng: SeededRng): void {
       surname,
       birthTurn: state.turn,
       isExternal: true,
+      portrait: kinBirthPortrait(state, '外戚', isBoy ? '男' : '女'),
     };
     if (!state.externalRelatives) state.externalRelatives = [];
     state.externalRelatives.push(child);

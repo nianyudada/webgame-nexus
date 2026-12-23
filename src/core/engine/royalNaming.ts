@@ -4,6 +4,7 @@ import { GIVEN_NAMES } from '../data/staticData';
 import { GameState, Memorial, RoyalMember } from '../types/game';
 import { SeededRng } from './rng';
 import { recordPersonageEvent } from './personageArchive';
+import { namedOfficeSender } from './officeLabel';
 
 /** 新人名的候选字库（独立于官员名，突出宗室气质） */
 const PRINCE_SECOND_CHARS = [
@@ -123,9 +124,9 @@ export function buildNamingMemorial(state: GameState, royal: RoyalMember, candid
     kind: 'royal_naming',
     turn: state.turn,
     title: `宗正奏请：为新生${isPrince ? '皇子' : '皇女'}赐名`,
-    senderName: '宗正寺卿',
-    senderOffice: '宗正寺',
-    senderFaction: 'imperial',
+    ...namedOfficeSender(state, 'zongzheng_qing', {
+      senderName: '宗正寺卿', senderOffice: '宗正寺', senderFaction: 'imperial',
+    }, true),
     body:
       `宗正寺奏：陛下${isPrince ? '皇子' : '皇女'}诞生，宗牒待名。礼不可无名，名以正体。` +
       `${generationNote}谨拟三名，伏请陛下钦定其一，录入玉牒，昭告崇元庙。`,

@@ -12,6 +12,7 @@ import { registerVacancy } from './nominationSystem';
 import { isRoyalBloodOfficial } from './royalPeerageSystem';
 import { gradeOfOffice } from './promotionRules';
 import { CENTRAL_OFFICES } from '../data/staticData';
+import { namedOfficeSender } from './officeLabel';
 
 /** 散官定义：档位、文武系、虚衔名、名额、固定季俸、荣养恩礼 */
 export interface HonoraryRankDef {
@@ -105,9 +106,9 @@ export function buildHonoraryPromotionMemorial(state: GameState, off: Official, 
     kind: 'honorary_promotion',
     turn: state.turn,
     title: `荣养重臣：升${off.name}为${def.rank}`,
-    senderName: '吏部尚书',
-    senderOffice: '吏部',
-    senderFaction: 'qingliu',
+    ...namedOfficeSender(state, 'libu_personnel', {
+      senderName: '吏部尚书', senderOffice: '吏部', senderFaction: 'qingliu',
+    }),
     body:
       `吏部奏：${factionName}${vacated}${off.name}，政见与圣意多违，去之恐伤国体，留之则掣肘庶政。` +
       `臣等议：宜授${def.rank}虚衔——位望愈尊、禄秩优厚，而不预军国实政；所遗职事，另择贤能。` +

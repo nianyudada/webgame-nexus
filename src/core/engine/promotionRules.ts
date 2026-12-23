@@ -108,18 +108,26 @@ export function gradeOfOffice(officeId: string, state: GameState): number {
   return 3;
 }
 
-/** 目标官职是否武职轨（供同知转官红线与铨选文武分轨共用）。 */
-export function isMilitaryOffice(officeId: string, state?: GameState): boolean {
+/**
+ * 目标官职是否武职轨（供同知转官红线与铨选文武分轨共用）。
+ * 实体化后知县与县尉共用 officeId=county:<id>，须借 off.countyRole 区分：
+ * 传入具体官员时县尉（marshal）判武，未传时仅按 county.type 兜底（与旧调用兼容）。
+ */
+export function isMilitaryOffice(
+  officeId: string,
+  state?: GameState,
+  off?: Pick<Official, 'countyRole'>,
+): boolean {
   if (officeId in CENTRAL_OFFICES) return Boolean(CENTRAL_OFFICES[officeId as CentralOfficeId]?.isMilitary);
   if (/^dao:[^:]+:(defense|expedition)$/.test(officeId)) return true;
   if (/^pf:[^:]+:mil$/.test(officeId)) return true;
-  if (/^county:[^:]+:marshal$/.test(officeId)) return true; // 县尉为武职
-  // 县级主官 officeId 形如 county:ct_xxx，寨主/堡监押为武职、知县为文职，
-  // 须按 county.type 判定（旧式 county:寨/堡 前缀一并兼容）。
+  if (/^county:[^:]+:marshal$/.test(officeId)) return true; // 县尉席位 ID 为武职
+  // 县级主官 officeId 形如 county:ct_xxx：寨主/堡监押、县尉为武职，知县为文职；
+  // 须按 countyRole（县尉）与 county.type（寨/堡）判定（旧式 county:寨/堡 前缀一并兼容）。
   const cm = /^county:([^:]+)$/.exec(officeId);
   if (cm && state) {
     const c = state.counties[cm[1]];
-    if (c) return c.type !== '县';
+    if (c) return off?.countyRole === 'marshal' || c.type !== '县';
   }
   if (/^county:(寨|堡)/.test(officeId)) return true;
   return officeId === 'dianqiansi' || officeId === 'chenghuangsi';
@@ -239,9 +247,15 @@ function isHeaviestPrefecturePost(officeId: string, state: GameState): boolean {
 
 /**
  * 开局履历逆推：返回到达某官职前依次担任的"阶梯"职位。
- * 仅用于三品以上高官的开局卷宗补全，不改引擎链路；用占位 officeId 表达层级，标签据实生成。
+ * 用于开局卷宗补全，不改引擎链路；用占位 officeId 表达层级，标签据实生成。
+ * frontier=true 时武官前资改走边地军寨线（寨主/堡监押、知军），与内地县尉/都监线区分；
+ *   由 initGame.fortLadderEligible 传入，仅当本任道实际设有军/寨/堡区划且本官为勋贵时为真（泰宁道无军寨堡，不适用）。
  */
-export function careerLadderFor(officeId: string, state: GameState): Array<{ officeId: string; officeLabel: string }> {
+export function careerLadderFor(
+  officeId: string,
+  state: GameState,
+  frontier?: boolean,
+): Array<{ officeId: string; officeLabel: string }> {
   const chain: Array<{ officeId: string; officeLabel: string }> = [];
   const grade = gradeOfOffice(officeId, state);
   // 监察线：知县→知州→知府→监察御史→御史中丞/大理寺卿
@@ -255,12 +269,17 @@ export function careerLadderFor(officeId: string, state: GameState): Array<{ off
     if (officeId === 'yushi_zhongcheng' || officeId === 'dali_qing') chain.push({ officeId: 'ladder:censor', officeLabel: '监察御史' });
     return chain;
   }
-  // 武官线：县尉/寨堡→都监(州)/知军(军)→钤辖(府)→防御→经略→佥书→枢密
+  // 武官线：内地 县尉→都监→钤辖→防御→经略→佥书→枢密；
+  //   边地武官起于军寨（寨主/堡监押）→知军→钤辖→防御→经略，与边地军管体制相合。
   const isMilitary = /defense|expedition|shumi_qianshu|shumishi|dianqiansi|pf:.*:mil$/.test(officeId);
   if (isMilitary) {
+    // 边地第一阶按 officeId 整串确定性择「寨主」或「堡监押」，不消费 RNG。
+    let fortHash = 0;
+    for (let i = 0; i < officeId.length; i++) fortHash = (fortHash * 31 + officeId.charCodeAt(i)) >>> 0;
+    const fortLabel = frontier ? (fortHash % 2 === 0 ? '寨主' : '堡监押') : '县尉';
     chain.push(
-      { officeId: 'ladder:county', officeLabel: '县尉' },
-      { officeId: 'pf:ladder:mil', officeLabel: '兵马都监' },
+      { officeId: 'ladder:county', officeLabel: fortLabel },
+      { officeId: 'pf:ladder:mil', officeLabel: frontier ? '知军' : '兵马都监' },
       { officeId: 'pf:ladder:mil', officeLabel: '兵马钤辖' },
     );
     if (grade <= 4) chain.push({ officeId: 'ladder:defense', officeLabel: '防御使' });

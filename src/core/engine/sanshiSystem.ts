@@ -4,6 +4,7 @@ import { GameState, Memorial, Official, SanshiRecord, SanshiTitle } from '../typ
 import { SeededRng } from './rng';
 import { FACTION_META, CENTRAL_OFFICES } from '../data/staticData';
 import { ECONOMY_SCALE, formatSilver } from './economyScale';
+import { namedOfficeSender } from './officeLabel';
 import { registerVacancy } from './nominationSystem';
 
 export const SANSHI_TITLES: SanshiTitle[] = ['太尉', '司徒', '司空'];
@@ -71,9 +72,9 @@ export function buildSanshiMemorial(state: GameState, off: Official, title: Sans
     kind: 'sanshi_promotion',
     turn: state.turn,
     title: `荣养重臣：升${off.name}为${title}`,
-    senderName: '吏部尚书',
-    senderOffice: '吏部',
-    senderFaction: 'qingliu',
+    ...namedOfficeSender(state, 'libu_personnel', {
+      senderName: '吏部尚书', senderOffice: '吏部', senderFaction: 'qingliu',
+    }),
     body:
       `吏部奏：${factionName}${vacated}${off.name}，久居要津，政见与圣意多违，去之则牵动朝局，留之则掣肘庶政。` +
       `臣等议：宜升为${title}，位极人臣而虚其权——优其禄秩，使得从容议政；军国实权，则归三省枢密。` +

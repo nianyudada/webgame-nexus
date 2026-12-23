@@ -11,7 +11,7 @@
  * - displayOfficialLabel(state, off)：渲染兜底，脏 officeLabel 自动译回中文。
  * - migrateOfficeLabels(state)：读档时批量清洗存量脏数据（不消费 rng、不升 schemaVersion）。
  */
-import type { GameState, Official } from '../types/game';
+import type { CentralOfficeId, FactionId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
 
 /** 槽位内部 ID 形如 `pf:xxx:gov` / `dao:xxx:civil` / `county:xxx` */
@@ -156,6 +156,30 @@ export function isRedundantSenderName(
   // 人名与官衔同串，或命中通用官名兜底集合 → 判定为重复官名
   const office = displayOfficeText(state, senderOffice).trim();
   return name === office || GENERIC_SENDER_OFFICE_NAMES.has(name);
+}
+
+/**
+ * 官署级具奏折改实名上奏（2026-12-23）：按中央槽位取在任官员，补 senderId 及真实姓名/官名/派系，
+ * 使奏折卡片关联到具体人物卷宗；槽位空缺或该官不在任时回退到传入的官署级兜底。
+ * 纯读表、零 RNG、不改主流程与旧档；派系随在任官员，令卡片与好感结算口径一致。
+ */
+export function namedOfficeSender(
+  state: GameState,
+  officeId: CentralOfficeId,
+  fallback: { senderName: string; senderOffice: string; senderFaction: FactionId },
+  keepFaction?: boolean,
+): { senderName: string; senderOffice: string; senderFaction: FactionId; senderId?: string } {
+  const holderId = state.centralOffices?.[officeId]?.holderId;
+  const off = holderId ? state.officials?.[holderId] : undefined;
+  if (off && off.status === 'active') {
+    return {
+      senderName: off.name,
+      senderId: off.id,
+      senderOffice: displaySenderOffice(state, off) || fallback.senderOffice,
+      senderFaction: keepFaction ? fallback.senderFaction : off.faction,
+    };
+  }
+  return fallback;
 }
 
 /**

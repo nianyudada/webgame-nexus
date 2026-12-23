@@ -4,12 +4,12 @@ import { PersonNameLink } from '../PersonNameLink';
 import { PersonCard } from '../PersonCard';
 import {
   CONSORT_PORTRAITS,
-  ROYAL_PORTRAITS,
   fallbackPortrait,
   getLocalOfficePortrait,
   getOfficePortrait,
   getOfficialDossierPortrait,
   getUnassignedPortrait,
+  resolveKinPortrait,
   resolvePersonagePortrait,
 } from '../../core/data/portraits';
 import {
@@ -270,14 +270,7 @@ const MemorialSenderCard: React.FC<{
     if (consort) {
       portraitSrc = resolvePersonagePortrait('女', consort.age, consort.portrait, CONSORT_PORTRAITS[consort.rank] ?? CONSORT_PORTRAITS['贵妃'], consort.id);
     } else if (royal) {
-      const poolKey = royal.isCrownPrince ? '太子' : royal.relation;
-      portraitSrc = resolvePersonagePortrait(
-        royal.gender,
-        royal.age,
-        royal.portrait,
-        ROYAL_PORTRAITS[poolKey] ?? ROYAL_PORTRAITS[royal.gender === '男' ? '皇子' : '皇女'],
-        royal.id,
-      );
+      portraitSrc = resolveKinPortrait(royal);
     }
     return (
       <PersonCard

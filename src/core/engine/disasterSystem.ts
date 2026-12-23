@@ -21,6 +21,7 @@ import { createImpeachmentCase, buildImpeachmentMemorial } from './impeachmentSy
 import { disasterCrimeForConcealment } from './offenseSystem';
 import { noteJuannaEarmark } from './juannaEarmark';
 import { noteDutyDeed } from './dutyDeeds';
+import { namedOfficeSender } from './officeLabel';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -312,9 +313,9 @@ export function buildConcealmentRumor(state: GameState, daoId: DaoId): Memorial 
     turn: state.turn,
     kind: 'disaster_concealment',
     title: `御史台风闻 · ${dao.name}奏报不实折`,
-    senderName: '御史中丞',
-    senderOffice: '御史台',
-    senderFaction: 'qingliu',
+    ...namedOfficeSender(state, 'yushi_zhongcheng', {
+      senderName: '御史中丞', senderOffice: '御史台', senderFaction: 'qingliu',
+    }),
     body:
       `臣闻${dao.name}乡间流民渐众，田禾多损，而本道奏报犹称"地方安堵"，前后抵牾。` +
       `若地方官隐匿灾情、妄报丰稔，则朝廷赈济失时，民怨所积，恐生大患。` +

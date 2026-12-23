@@ -197,14 +197,33 @@ export function royalPowerScore(state: GameState): {
   };
 }
 
-/** 宗室岁禄计口：留京亲王加支，食邑郡王半自给 */
+/**
+ * 宗室岁禄计口：按亲疏分档（血亲 1.0、远支 0.5），留京亲王加支、食邑郡王半自给。
+ * 外戚另册不入宗室禄米；宗室官员仍在玉牒计口内，故官俸与宗禄天然双领。
+ */
 export function royalStipendUnits(state: GameState): number {
-  const living = (state.royals ?? []).filter((r) => r.alive).length;
+  const base = (state.royals ?? []).reduce((sum, r) => {
+    if (!r.alive) return sum;
+    return sum + (r.relation === '远支宗室' ? 0.5 : 1);
+  }, 0);
   const extra = (state.royals ?? []).reduce((sum, r) => {
     if (!r.alive || !r.peerage) return sum;
     return sum + (r.peerage.rank === '亲王' ? 1 : 0.5) - (r.peerage.fiefCountyId ? 0.5 : 0);
   }, 0);
-  return Math.max(0, living + extra);
+  return Math.max(0, base + extra);
+}
+
+/**
+ * 宗室属性口径（2026-12-23 用户定版）：宗室有额外禄米、自幼受教，故贪腐偏低、
+ * 吏治与武略下限抬高、上限照常。仅作用于宗室（血亲/远支），外戚沿用常格；
+ * 纯函数、就地修正给定官员对象，不消费 RNG，旧档不追溯重判。
+ */
+export function applyDynasticKinStats(off: Official): void {
+  const kin = off.kinClass;
+  if (kin !== 'clan' && kin !== 'blood') return;
+  off.corruption = Math.min(off.corruption, 28);
+  off.admin = Math.max(off.admin, 58);
+  off.military = Math.max(off.military, 55);
 }
 
 /** 储君禁任：殿前司、枢密使、兵部尚书、边镇/州府实兵权职 */
@@ -236,9 +255,55 @@ export function isForbiddenHeirAppointment(state: GameState, officeId: string, c
 /** 殿前司都指挥使职位 ID（禁军祖制的唯一适用槽位） */
 export const GUARD_COMMANDER_OFFICE_ID = 'dianqiansi';
 
-/** 官员是否在册皇室血亲（royalMemberId 为权威映射，旧档皇弟用 id 兜底） */
+/** 官员是否在册皇室血亲（仅皇子/皇弟/皇妹/皇女；远支/外戚另立身份，不受禁军祖制牵连）
+ *  显式 kinClass 为权威；旧档无 kinClass 者沿用 royalMemberId / 皇弟 id 兜底（旧档血亲不追溯重判）。 */
 export function isRoyalBloodOfficial(off: Official | undefined): boolean {
-  return Boolean(off && (off.royalMemberId || off.id === 'off_royal_brother'));
+  if (!off) return false;
+  if (off.kinClass) return off.kinClass === 'blood';
+  return Boolean(off.royalMemberId || off.id === 'off_royal_brother');
+}
+
+/** 官员是否为宗室远支（视同勋贵放行边镇武职、不加勋贵势力、中央仅宗正寺卿与提举皇城司） */
+export function isClanKinOfficial(off: Official | undefined): boolean {
+  return Boolean(off && off.kinClass === 'clan');
+}
+
+/** 官员是否为外戚（皇权势力，按正常选拔任地方官、可直授提举皇城司，禁中央官与宗正寺卿） */
+export function isConsortKinOfficial(off: Official | undefined): boolean {
+  return Boolean(off && off.kinClass === 'consort');
+}
+
+/**
+ * 皇权势力身份（血亲/远支/外戚）任官权限总闸门（2026-12-23 用户定版）。
+ * 候选池与任命链共用，返回拒绝理由，null 表示本闸门放行；纯函数、不消费 RNG。
+ * 血亲的禁军祖制由 guardCommanderRestrictions 既有逻辑处理，此处不重复。
+ */
+export function isDynasticKinAllowed(
+  state: GameState,
+  officeId: string,
+  candidate: Official | undefined,
+): string | null {
+  if (!candidate) return null;
+  const kin = candidate.kinClass;
+  if (!kin) return null;
+  const isZongzheng = officeId === 'zongzheng_qing';
+  const isChenghuangsi = officeId === 'chenghuangsi';
+  const isCentral = officeId in OFFICE_DEFS;
+  const isExpedition = officeId.startsWith('dao:') && officeId.split(':')[2] === 'expedition';
+
+  if (kin === 'clan') {
+    if (isZongzheng || isChenghuangsi) return null; // 中央仅此二职，皇帝直授
+    if (isCentral) return '祖制所格，宗室远支不预外朝中央官。';
+    if (isExpedition) return '祖制所格，宗室不得任经略使。';
+    return null; // 地方道级及以下（含边镇锁勋贵岗，视同勋贵放行）
+  }
+  if (kin === 'consort') {
+    if (isChenghuangsi) return null; // 外戚可直授提举皇城司
+    if (isZongzheng) return '祖制所格，宗正寺卿限宗室远支担任。';
+    if (isCentral) return '祖制所格，外戚不预中央官。';
+    return null; // 地方按正常选拔；经略使与边镇锁勋贵岗由既有 xungui 锁拦
+  }
+  return null;
 }
 
 /** 官员对应的玉牒血亲成员 */
@@ -274,6 +339,9 @@ export function guardCommanderRestrictions(
   candidate: Official | undefined,
 ): string | null {
   if (!candidate) return null;
+  // 皇权身份任官权限总闸门（远支/外戚分流；血亲交下方禁军祖制处理）
+  const kinGate = isDynasticKinAllowed(state, officeId, candidate);
+  if (kinGate) return kinGate;
   const royal = isRoyalBloodOfficial(candidate);
   if (officeId === GUARD_COMMANDER_OFFICE_ID) {
     // 宿卫太监暂署是外臣唯一例外：仅当无血亲可用时由兜底路径直接安置，不走常规荐举。

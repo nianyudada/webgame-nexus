@@ -10,6 +10,7 @@ import {
 } from '../types/game';
 import { FACTION_META } from '../data/staticData';
 import { SeededRng } from './rng';
+import { namedOfficeSender } from './officeLabel';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -483,7 +484,9 @@ export function resolveHaremEvent(
         state.memorials.unshift({
           id: `mem_harem_leak_${state.turn}`, turn: state.turn, kind: 'court_event',
           eventTemplateId: 'harem_leak', title: '宫闱流言入外朝',
-          senderName: '御史台', senderOffice: '御史台', senderFaction: 'qingliu',
+          ...namedOfficeSender(state, 'yushi_zhongcheng', {
+            senderName: '御史台', senderOffice: '御史台', senderFaction: 'qingliu',
+          }),
           body: '宫中后宫失德之谣传入外朝，御史具本论列，请陛下正宫闱、禳灾异。',
           resolved: false, urgent: false,
           choices: [

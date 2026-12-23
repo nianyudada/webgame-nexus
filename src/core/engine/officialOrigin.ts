@@ -42,8 +42,11 @@ export function clerkTrackOf(off: Pick<Official, 'military' | 'clerkTrack'>): '�
 }
 
 /** 玩家可见的出身称谓（不暴露内部字段） */
-export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string }): string {
-  // v2.7 第17批：皇室宗亲非臣僚，不写荫补/科举等出身，只标「皇室宗亲」（不改 officialOrigin 内部归类，避免牵动铨选）。
+export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string; kinClass?: Official['kinClass'] }): string {
+  // v2.7 第17批：皇室宗亲非臣僚，不写荫补/科举等出身，只标身份（不改 officialOrigin 内部归类，避免牵动铨选）。
+  if (off.kinClass === 'blood') return '皇室宗亲';
+  if (off.kinClass === 'clan') return '宗室远支';
+  if (off.kinClass === 'consort') return '外戚';
   if (off.royalMemberId || off.id === 'off_royal_brother') return '皇室宗亲';
   const origin = officialOrigin(off);
   switch (origin) {
@@ -61,7 +64,10 @@ export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuT
 }
 
 /** 军功候选在展示层保留的功绩档位后缀；旧档无固化档位时不显示，由滚动榜派生。 */
-export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string }): string {
+export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string; kinClass?: Official['kinClass'] }): string {
+  if (off.kinClass === 'blood') return '皇室宗亲';
+  if (off.kinClass === 'clan') return '宗室远支';
+  if (off.kinClass === 'consort') return '外戚';
   if (off.royalMemberId || off.id === 'off_royal_brother') return '皇室宗亲';
   const base = originLabel(off);
   // v2.9：武科称谓（翊麾郞/宣节郞）已按甲第区分，不再另缀甲第，避免与军功后缀口径冲突。
@@ -138,10 +144,11 @@ export type MagistrateMode = 'forbidden' | 'waiting' | 'teaching' | 'direct' | '
 
 /** 知县席位的出身口径：翰林/散馆庶吉士/荫补正授；吏员权署；军功与内廷不补文县。 */
 export function magistrateModeFor(
-  off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'hanlinWaiting' | 'hanlinTeachCount' | 'clerkTrack' | 'convertedFromClerk'>,
+  off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'hanlinWaiting' | 'hanlinTeachCount' | 'clerkTrack' | 'convertedFromClerk' | 'kinClass'>,
 ): MagistrateMode {
   const origin = officialOrigin(off);
-  if (off.faction === 'eunuch' || off.faction === 'imperial') return 'forbidden';
+  // 皇权势力：血亲与旧档 imperial 亲信不任文县；远支/外戚按正常出身口径参选
+  if (off.faction === 'eunuch' || (off.faction === 'imperial' && (!off.kinClass || off.kinClass === 'blood'))) return 'forbidden';
   if (origin === '翰林' || origin === '荫补') return 'direct';
   if (origin === '庶吉士') {
     if (off.hanlinWaiting) return 'waiting';
@@ -160,7 +167,7 @@ export function magistrateModeFor(
  * 吏员虽不能正授，仍以「权署」入县席候选，故单独由 magistrateModeFor 处理。
  */
 export function canBeMagistrateByOrigin(
-  off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'hanlinWaiting' | 'hanlinTeachCount' | 'clerkTrack' | 'convertedFromClerk'>,
+  off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'hanlinWaiting' | 'hanlinTeachCount' | 'clerkTrack' | 'convertedFromClerk' | 'kinClass'>,
 ): boolean {
   return magistrateModeFor(off) === 'direct';
 }
@@ -223,6 +230,11 @@ export function originAppointmentCheck(
   const grade = gradeOfOffice(officeId, state);
   const countyMagistrate = Boolean(opts?.isCountySeat) && Boolean(countyMatch)
     && !officeId.endsWith(':marshal') && !countySeatIsMartial;
+
+  // 皇权势力直授特例：宗正寺卿限远支、提举皇城司限远支/外戚，均系皇帝直授、免文荫补升中央官天花板。
+  // 身份与岗位权限仍由 royalPeerageSystem.isDynasticKinAllowed 统一把关；此处仅豁免出身天花板。
+  if (officeId === 'zongzheng_qing' && off.kinClass === 'clan') return ALLOWED;
+  if (officeId === 'chenghuangsi' && (off.kinClass === 'clan' || off.kinClass === 'consort')) return ALLOWED;
 
   if (origin === '内廷') {
     // 提举皇城司是虚拟内廷槽位，不在 CENTRAL_OFFICES，单独放行。

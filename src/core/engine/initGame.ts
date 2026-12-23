@@ -10,7 +10,7 @@ import {
 import { inferSeatPrefectureId } from '../data/prefectureAdjacency';
 import { PREFECTURE_STATIONED_TROOPS } from '../data/prefectureTroops';
 import { chooseGenerationChar } from './royalNaming';
-import { pickPortraitDistinct, ROYAL_PORTRAITS } from '../data/portraits';
+import { CLAN_KIN_PORTRAITS, CONSORT_KIN_PORTRAITS, pickPortraitDistinct, ROYAL_PORTRAITS } from '../data/portraits';
 import { initializePersonageArchives } from './personageArchive';
 import { buildClans } from './clanSystem';
 import { generatePersonality } from './personalitySystem';
@@ -53,6 +53,10 @@ import {
 } from '../types/game';
 import { SeededRng } from './rng';
 import { CURRENT_SCHEMA_VERSION } from './saveSystem';
+import { applyDynasticKinStats } from './royalPeerageSystem';
+import { generateBranchRoyalName } from './royalNaming';
+import { generateExternalName } from './namePool';
+import { formatYear } from '../utils/chrono';
 import { buildStandingDebates } from './courtCeremony';
 import { generateHighOfficeRecommendation } from './nominationSystem';
 import { deriveCounterIntelTrait, deriveHiddenTrait, deriveHiddenSecrets } from './evidenceIntegrity';
@@ -140,8 +144,8 @@ function openingAgeRange(officeId?: string | null): [number, number] {
  * 此处按标签归位，仅用于四级及以下截断前资（纯只读、零 RNG）。
  */
 const LADDER_GRADE_BY_LABEL: Record<string, number> = {
-  知县: 6, 县尉: 6,
-  知州: 5, 知府: 5, 兵马都监: 5, 兵马钤辖: 5,
+  知县: 6, 县尉: 6, 寨主: 6, 堡监押: 6,
+  知州: 5, 知府: 5, 兵马都监: 5, 兵马钤辖: 5, 知军: 5,
   转运使: 4.5,
   观察使: 4, 防御使: 4, 经略使: 4, 监察御史: 4,
   六部尚书: 3, 佥书枢密院事: 3,
@@ -149,6 +153,33 @@ const LADDER_GRADE_BY_LABEL: Record<string, number> = {
 
 function ladderStepGrade(step: { officeLabel: string }): number {
   return LADDER_GRADE_BY_LABEL[step.officeLabel] ?? 3;
+}
+
+/** 道内是否实际设有军/寨/堡区划——军寨堡前资的真相源。泰宁道虽为南蛮入口，但内部无军寨堡，故不在此列。 */
+function daoHasFortDivisions(daoId: string): boolean {
+  const dao = RAW_GEO_TABLE.find((d) => d.id === daoId);
+  if (!dao) return false;
+  return dao.prefectures.some(
+    (pf) => pf.type === '军' || pf.counties.some((c) => c.type === '寨' || c.type === '堡'),
+  );
+}
+
+/**
+ * 开局本任是否具备「军寨堡前资」资格（用于武官前资改走寨主/堡监押、知军线）。
+ * 严格条件：本任系道级/府州武职 + 所属道实际设有军/寨/堡区划 + 本官为勋贵。
+ * 边境道武官限勋贵，非勋贵内地武官绝不会得到军寨堡履历；边境道武官改任内地者，
+ * 其真实边地任职由引擎逐季 push 进 careerHistory 保留，不受本开局逆推影响。
+ */
+function fortLadderEligible(officeId: string | null, faction: FactionId): boolean {
+  if (!officeId || faction !== 'xungui') return false;
+  if (!/defense|expedition|shumi_qianshu|shumishi|dianqiansi|pf:.*:mil$/.test(officeId)) return false;
+  const dm = /^dao:([^:]+):/.exec(officeId);
+  if (dm) return daoHasFortDivisions(dm[1]);
+  const pm = /^pf:([^:]+):/.exec(officeId);
+  if (pm) {
+    return RAW_GEO_TABLE.some((d) => daoHasFortDivisions(d.id) && d.prefectures.some((p) => p.id === pm[1]));
+  }
+  return false;
 }
 
 export function createOfficial(
@@ -308,8 +339,8 @@ export function createOfficial(
     cliqueTag: rng.pick(['同乡故旧', '座师门生', '世姻联宗', '旧部同袍']),
   };
   // v2.0（2026-12-12）：三品以上高官按升迁路线逆推完整履历，使开局卷宗与升迁设定自洽。
-  // v2.7 第15批：四级及以下同样补齐前资，但按升迁阶梯顺序截断，只留品级低于本任的档位；
-  //   六级知县本任即起授，截断后无前资，仅一条本任履历（出身栏已说明其来路）。
+  // v2.7 第15批：四级及以下同样补齐前资，按升迁阶梯顺序截断，只留低于本任及同秩迁重前一阶的档位；
+  //   六级知县/县尉本任即起授，截断后无前资，仅一条本任履历（出身栏已说明其来路）。
   // 用 id 派生每级任职季数（确定性、不消费 RNG，避免影响历史 AB 基线），末级年龄与季数相符。
   // 此处只需按 officeId 的前缀/正则判品级，不依赖具体 state，故传最小空壳。
   const gradeProbe = {} as import('../types/game').GameState;
@@ -320,12 +351,21 @@ export function createOfficial(
   const isRoyalMember = Boolean(official.royalMemberId) || official.id === 'off_royal_brother';
   if (official.officeId && !isGuanfengSeat && !isRoyalMember) {
     const postGrade = gradeOfOffice(official.officeId, gradeProbe);
-    const fullLadder = careerLadderFor(official.officeId, gradeProbe);
-    // 三品以上维持原完整链；四级及以下只保留低于本任品级的阶梯项，
-    // 避免知县履历里冒出转运使、观察使，也避免府州官前资高过本任。
-    const ladder = postGrade <= 3
-      ? fullLadder
-      : fullLadder.filter((step) => ladderStepGrade(step) > postGrade);
+    const fullLadder = careerLadderFor(official.officeId, gradeProbe, fortLadderEligible(official.officeId, official.faction));
+    // 三品以上维持原完整链；六级本任即起授、无前资；
+    // 四五级截断到「本任在阶梯中的对应项」之前（剔除本任及同秩后续台阶），
+    // 再只保留品级不低于本任的档位，使防御使→经略使、观察使→安抚使、知州→知府、
+    // 都监/知军→钤辖等同秩迁重前一阶不断档，且不把知府误带进知州履历。
+    let ladder: typeof fullLadder;
+    if (postGrade <= 3) {
+      ladder = fullLadder;
+    } else if (postGrade >= 6) {
+      ladder = [];
+    } else {
+      const selfIdx = fullLadder.findIndex((step) => official.officeLabel.endsWith(step.officeLabel));
+      const prefix = selfIdx >= 0 ? fullLadder.slice(0, selfIdx) : fullLadder;
+      ladder = prefix.filter((step) => ladderStepGrade(step) >= postGrade);
+    }
     if (ladder.length) {
       // 依年龄把履历季数分摊到各级：从最初任官（约 age-总季数/4）至今。
       const totalSeasons = Math.max(4, Math.floor((official.age - 20) * 4));
@@ -448,6 +488,8 @@ export function calculateAllFactionPowers(state: GameState): void {
     if (slot.holderId) {
       const off = state.officials[slot.holderId];
       if (off && off.status === 'active') {
+        // 皇权势力（血亲/远支/外戚）不计入任何派系势力值，避免宗室做实顶高皇权警戒线
+        if (off.kinClass) return;
         if (lockedFactionOfOffice(oid, state)) return;
         const def = CENTRAL_OFFICES[oid];
         totals[off.faction] += def.weight;
@@ -461,6 +503,7 @@ export function calculateAllFactionPowers(state: GameState): void {
     if (!slot.holderId) return;
     const off = state.officials[slot.holderId];
     if (!off || off.status !== 'active') return;
+    if (off.kinClass) return; // 皇权势力不计任何派系势力
     if (lockedFactionOfOffice(oid, state)) return;
     const isDao = oid.startsWith('dao:');
     const weight = isDao ? 4.5 : 1.8;
@@ -472,6 +515,8 @@ export function calculateAllFactionPowers(state: GameState): void {
   // 边境堡寨知县/县尉锁勋贵，不计势力；内地知县为可竞争职位照旧计入。
   Object.values(state.counties).forEach((c) => {
     if (c.magistrateFaction && c.magistrateName) {
+      // 皇权势力任知县亦不计任何派系势力
+      if (c.magistrateOfficialId && state.officials[c.magistrateOfficialId]?.kinClass) return;
       if (lockedFactionOfOffice(`county:${c.id}`, state)) return;
       totals[c.magistrateFaction] += c.isFrontierFort ? 0.95 : 0.75;
     }
@@ -991,8 +1036,11 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   const openingKeju = (Object.values(officials) as Official[])
     .filter((o) => o.status === 'reserve' && o.entryPath === '科举')
     .sort((a, b) => b.admin - a.admin || a.id.localeCompare(b.id));
+  // v0.31：开局分甲第时同步记当榜名次，透传进人才库，避免登科录显示「第undefined名」。
+  const openingKejuRank = new Map<string, number>();
   openingKeju.forEach((o, idx) => {
     o.kejuTier = kejuTierForRank(idx + 1, openingKeju.length);
+    openingKejuRank.set(o.id, idx + 1);
   });
 
   // 5. Frontier Threats & Zones（难制三族初始威胁阶 +1，上限5）
@@ -1352,6 +1400,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
         personality: o.personality,
         entryYear: 1,
         kejuTier: o.kejuTier,
+        kejuRank: openingKejuRank.get(o.id),
         // v2.6 第14批：吏员分轨透传到人才库——武英院武吏（clerkTrack='武'）据此入武备名录。
         clerkTrack: o.entryPath === '吏员迁转' ? (o.clerkTrack ?? ((o.military ?? 0) >= 55 ? '武' : '文')) : undefined,
       } as import('../types/game').TalentPoolEntry;
@@ -1583,7 +1632,142 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   }
   // 回写 rng：使首季廷议（及此前的 buildClans）消耗的随机推进反映到存档种子，保证读档后续可复现
   state.rngSeed = rng.seed;
+  // 2026-12-23 皇权势力做实：开局远支长辈/先帝外戚/州府宗室官预置。
+  // 放在全部主 RNG 消耗之后，全程派生 RNG，主序列零漂移；旧档不追溯。
+  installOpeningDynasticKin(state, usedNames, seed);
   return state;
+}
+
+/**
+ * 开局预置皇权势力（2026-12-23 用户定版，主 RNG 零漂移）：
+ * - 玉牒新增 1 位成年远支长辈（任宗正寺卿，玩家远房长辈）＋2~3 名成年远支（未任官，参加科举）；
+ * - 外戚册新增 2~3 名先帝时期外戚（未任官，其中 1 位任提举皇城司）；
+ * - 另择一内地府州，将该知府/知州改为远支宗室（开局州府级宗室地方官）；
+ * - 仅改身份标签与玉牒挂载，不新增主 RNG 消耗；改造后重算势力值，旧档无感。
+ */
+function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, seed: number): void {
+  const derive = new SeededRng((seed ^ 0x4b494e53) | 0); // 'KINS' 派生盐，独立序列
+  const localUsed = new Set<string>(usedNames);
+  const eraLabel = `${state.emperor.eraName}${formatYear(state.year)}`;
+  const surnameOf = (name: string) => name.slice(0, 1);
+
+  const distinctRoyalName = (): string => {
+    for (let i = 0; i < 12; i++) {
+      const n = generateBranchRoyalName(state, derive, true);
+      if (!localUsed.has(n)) { localUsed.add(n); return n; }
+    }
+    const fallback = `${state.emperor.surname}承宗${derive.int(100, 999)}`;
+    localUsed.add(fallback);
+    return fallback;
+  };
+
+  const consortSurnames = ['崔', '王', '裴', '谢', '卢', '郑', '柳'];
+  const distinctExternalName = (): { name: string; surname: string } => {
+    for (let i = 0; i < 12; i++) {
+      const surname = derive.pick(consortSurnames);
+      const n = generateExternalName(derive, surname, true, localUsed);
+      if (!localUsed.has(n)) { localUsed.add(n); return { name: n, surname }; }
+    }
+    const surname = '崔';
+    const n = `${surname}承恩${derive.int(100, 999)}`;
+    localUsed.add(n);
+    return { name: n, surname };
+  };
+
+  const addArchive = (id: string, text: string) => {
+    state.personageArchives = state.personageArchives ?? {};
+    const list = state.personageArchives[id] ?? (state.personageArchives[id] = []);
+    list.unshift({ season: 1, year: state.year, seasonName: '春', kind: '册封', text });
+  };
+  const retag = (off: Official, name: string, kinClass: 'clan' | 'consort', royalMemberId: string) => {
+    off.name = name;
+    off.faction = 'imperial';
+    off.kinClass = kinClass;
+    off.royalMemberId = royalMemberId;
+    off.entryPath = '宗室授爵';
+    off.bio = `${kinClass === 'clan' ? '宗室远支' : '先帝外戚'}，直授${off.officeLabel}。`;
+    off.clanId = `clan_${surnameOf(name)}`;
+    applyDynasticKinStats(off);
+  };
+
+  // 1. 远房长辈：任宗正寺卿，玩家远房长辈
+  const elderName = distinctRoyalName();
+  const elder: RoyalMember = {
+    id: 'royal_clan_elder', name: elderName, relation: '远支宗室', gender: '男',
+    age: derive.int(54, 62), health: derive.int(68, 86), talent: derive.int(58, 78),
+    title: '宗室子', isCrownPrince: false, childrenCount: 0, alive: true,
+    parentId: 'predecessor', surname: state.emperor.surname, birthTurn: 0,
+  };
+  state.royals = state.royals ?? [];
+  state.royals.push(elder);
+  addArchive(elder.id, `${eraLabel}玉牒在册：远支宗室·${elder.title}，年${elder.age}岁，奉旨掌宗正寺。`);
+  const zzqId = state.centralOffices.zongzheng_qing?.holderId;
+  const zzqOff = zzqId ? state.officials[zzqId] : undefined;
+  if (zzqOff) retag(zzqOff, elderName, 'clan', elder.id);
+
+  // 2. 成年远支（未任官，参加科举）＋其中一位任开局州府级宗室地方官
+  const clanAdults: RoyalMember[] = [];
+  const clanCount = derive.int(2, 3);
+  for (let i = 0; i < clanCount; i++) {
+    const name = distinctRoyalName();
+    const member: RoyalMember = {
+      id: `royal_clan_open_${i + 1}`, name, relation: '远支宗室', gender: '男',
+      age: derive.int(18, 36), health: derive.int(72, 92), talent: derive.int(48, 82),
+      title: '宗室子', isCrownPrince: false, childrenCount: 0, alive: true,
+      parentId: 'predecessor', surname: state.emperor.surname, birthTurn: 0,
+    };
+    state.royals.push(member);
+    addArchive(member.id, `${eraLabel}玉牒在册：远支宗室·${member.title}，年${member.age}岁。`);
+    clanAdults.push(member);
+  }
+
+  // 3. 先帝时期外戚（未任官，参加科举；其中一位任提举皇城司）
+  state.externalRelatives = state.externalRelatives ?? [];
+  const externalCount = derive.int(2, 3);
+  for (let i = 0; i < externalCount; i++) {
+    const { name, surname } = distinctExternalName();
+    const member: RoyalMember = {
+      id: `external_pred_${i + 1}`, name, relation: '外戚', gender: '男',
+      age: derive.int(20, 42), health: derive.int(70, 90), talent: derive.int(46, 80),
+      title: '外戚', isCrownPrince: false, childrenCount: 0, alive: true,
+      parentName: '先帝外戚', surname, isExternal: true, birthTurn: 0,
+    };
+    state.externalRelatives.push(member);
+    addArchive(member.id, `${eraLabel}外戚另册：先帝外戚·${name}，年${member.age}岁。`);
+  }
+  const hcsOff = state.officials['off_c_chenghuangsi'];
+  if (hcsOff && state.externalRelatives[0]) {
+    retag(hcsOff, state.externalRelatives[0].name, 'consort', state.externalRelatives[0].id);
+  }
+
+  // 4. 宗室远支／外戚男性立绘：按专属池分配，同组不撞脸；女性不设置立绘（无实际作用）。
+  //    独立派生抽取，不影响主 RNG 序列；存档后固定。
+  const usedClanPortraits: string[] = [];
+  [elder, ...clanAdults].forEach((m) => {
+    const p = pickPortraitDistinct(CLAN_KIN_PORTRAITS, usedClanPortraits);
+    if (p) { m.portrait = p; usedClanPortraits.push(p); }
+  });
+  const usedConsortPortraits: string[] = [];
+  state.externalRelatives.forEach((m) => {
+    if (m.gender !== '男') return;
+    const p = pickPortraitDistinct(CONSORT_KIN_PORTRAITS, usedConsortPortraits);
+    if (p) { m.portrait = p; usedConsortPortraits.push(p); }
+  });
+
+  // 5. 开局州府级宗室地方官：择一内地府州知府/知州，改为远支宗室
+  const pfSeat = Object.values(state.prefectures).find((p) => {
+    if (p.isMilitaryZone || !p.governorOfficeId) return false;
+    const dao = state.daos[p.daoId as DaoId];
+    return dao && !dao.isFrontier;
+  });
+  const pfHolderId = pfSeat?.governorOfficeId ? state.localOffices[pfSeat.governorOfficeId]?.holderId : undefined;
+  const pfOff = pfHolderId ? state.officials[pfHolderId] : undefined;
+  if (pfOff && clanAdults[0]) {
+    retag(pfOff, clanAdults[0].name, 'clan', clanAdults[0].id);
+  }
+
+  // 6. 宗正寺卿/皇城司/州府官改身份后重算势力（纯函数、零 RNG），带 kinClass 者不计派系势力
+  calculateAllFactionPowers(state);
 }
 
 /**

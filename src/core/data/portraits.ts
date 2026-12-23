@@ -80,6 +80,25 @@ export const ROYAL_PORTRAITS: Record<string, string[]> = {
   ],
 };
 
+/**
+ * 宗室远支 / 外戚男性立绘池（v0.32 续补二十一）
+ * 参照皇子立绘风格，华贵度按「宗室远支 > 外戚」且整体低于皇子：
+ * - 宗室远支：绛紫暗花袍＋黑梁冠银饰＋银带，无团龙纹；
+ * - 外戚：绯／青素袍＋软脚幞头，无补子无龙纹。
+ * 女性远支宗室与外戚不任官、无实际作用，不制作立绘（一律不示人像）。
+ * 路径须写成完整字面量，单文件打包脚本按字符串匹配内联。
+ */
+export const CLAN_KIN_PORTRAITS: string[] = [
+  '/portraits/m_clan_kin_01.webp',
+  '/portraits/m_clan_kin_02.webp',
+  '/portraits/m_clan_kin_03.webp',
+];
+export const CONSORT_KIN_PORTRAITS: string[] = [
+  '/portraits/m_consort_kin_01.webp',
+  '/portraits/m_consort_kin_02.webp',
+  '/portraits/m_consort_kin_03.webp',
+];
+
 /** 从立绘池随机取一帧（独立于游戏 rng，不影响数值可复现性） */
 export function pickPortrait(pool: string[] | undefined): string | undefined {
   if (!pool || pool.length === 0) return undefined;
@@ -132,6 +151,35 @@ export function resolvePersonagePortrait(
 ): string | undefined {
   if (!hasAdultPortrait(gender, age)) return undefined;
   return stored ?? fallbackPortrait(pool, id, usedPortraits);
+}
+
+/** 宗室远支／外戚取像池：仅男性有立绘；女性不任官、无实际作用，返回 undefined 不示人像。 */
+export function getKinPortraitPool(relation: string, gender: '男' | '女'): string[] | undefined {
+  if (relation === '远支宗室') return gender === '男' ? CLAN_KIN_PORTRAITS : undefined;
+  if (relation === '外戚') return gender === '男' ? CONSORT_KIN_PORTRAITS : undefined;
+  return undefined;
+}
+
+/**
+ * 人物（后妃／宗室／外戚）统一取像：
+ * - 远支宗室、外戚女性一律不显示立绘（无实际作用，不制作女性像）；
+ * - 远支宗室、外戚男性分别走宗室远支池／外戚池；
+ * - 其余皇室血亲（太子／皇子／皇弟／皇女／皇妹）沿用 ROYAL_PORTRAITS。
+ * 纯展示函数，零 RNG、旧档无感（old stored 仍优先）。
+ */
+export function resolveKinPortrait(
+  r: { id: string; relation: string; gender: '男' | '女'; age: number; portrait?: string; isCrownPrince?: boolean },
+  usedPortraits: string[] = []
+): string | undefined {
+  // 远支宗室／外戚：走专属池，女性不任官、无实际作用，一律不示人像
+  if (r.relation === '远支宗室' || r.relation === '外戚') {
+    const pool = getKinPortraitPool(r.relation, r.gender);
+    if (!pool) return undefined;
+    return resolvePersonagePortrait(r.gender, r.age, r.portrait, pool, r.id, usedPortraits);
+  }
+  const pool = ROYAL_PORTRAITS[r.isCrownPrince ? '太子' : r.relation]
+    ?? (r.gender === '女' ? ROYAL_PORTRAITS['皇女'] : ROYAL_PORTRAITS['皇子']);
+  return resolvePersonagePortrait(r.gender, r.age, r.portrait, pool, r.id, usedPortraits);
 }
 
 
@@ -405,7 +453,7 @@ export function getUnassignedPortrait(
 /** 廷议席位取像的宽松结构（后妃/宗室/三师按人物身份，不按官职） */
 interface DebatePortraitState {
   consorts?: { id: string; rank: string; age: number; portrait?: string }[];
-  royals?: { id: string; title: string; gender: '男' | '女'; age: number; portrait?: string }[];
+  royals?: { id: string; title: string; gender: '男' | '女'; age: number; portrait?: string; relation?: string; isCrownPrince?: boolean }[];
   sanshi?: { officialId: string; title: string; restoredTurn?: number }[];
 }
 
@@ -434,8 +482,14 @@ export function getDebateOpinionPortrait(state: DebatePortraitState, op: {
   if (op.officialId.startsWith('royal_')) {
     const r = (state.royals ?? []).find((x) => x.id === op.officialId.slice('royal_'.length));
     if (r) {
-      const pool = ROYAL_PORTRAITS[r.title] ?? (r.gender === '女' ? ROYAL_PORTRAITS['皇女'] : ROYAL_PORTRAITS['皇子']);
-      return resolvePersonagePortrait(r.gender, r.age, r.portrait, pool, r.id);
+      return resolveKinPortrait({
+        id: r.id,
+        relation: r.relation ?? r.title,
+        gender: r.gender,
+        age: r.age,
+        portrait: r.portrait,
+        isCrownPrince: r.isCrownPrince,
+      });
     }
   }
   return getOfficePortrait(op.officeId ?? '');

@@ -11,6 +11,7 @@
 import { GameState, Memorial, TalentPoolEntry } from '../types/game';
 import { isDaizhi } from './daizhiSystem';
 import { SeededRng } from './rng';
+import { namedOfficeSender } from './officeLabel';
 
 const ORDINARY_WAIT_YEARS = 5;
 const FIRST_CLASS_WAIT_YEARS = 8;
@@ -113,9 +114,9 @@ export function generateSinecureRecallMemorial(state: GameState): Memorial | nul
     turn: state.turn,
     kind: 'sinecure_recall',
     title: '鼎甲沉沦请旨起复折',
-    senderName: '吏部尚书',
-    senderOffice: '吏部',
-    senderFaction: 'qingliu',
+    ...namedOfficeSender(state, 'libu_personnel', {
+      senderName: '吏部尚书', senderOffice: '吏部', senderFaction: 'qingliu',
+    }),
     body: `臣吏部谨奏：向者铨选不继，鼎甲之士久无缺额，权外放各县佐贰候缺。今${names}诸人尚在，才名未坠，久沉下僚，与朝廷求才之意未合。伏乞特旨起复，发回候选池听铨；其或终老外县，亦请明断，臣等谨遵。`,
     resolved: false,
     choices: [

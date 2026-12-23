@@ -25,7 +25,7 @@ import {
   VacancyRecord,
 } from '../types/game';
 import { CENTRAL_OFFICES, FACTION_META } from '../data/staticData';
-import { guardCommanderRestrictions, isForbiddenHeirAppointment } from './royalPeerageSystem';
+import { guardCommanderRestrictions, isClanKinOfficial, isForbiddenHeirAppointment } from './royalPeerageSystem';
 import { isConsortClanMember } from './clanSystem';
 import { isConsortBarredFromOffice, isFrontierCommandOffice } from './appointmentRedlines';
 import { SeededRng } from './rng';
@@ -33,7 +33,7 @@ import { daizhiPriorityBonus } from './daizhiSystem';
 import { appraisalScoreBonus, appraisalFirstSort, appraisalRank } from './governanceAppraisal';
 import { formatYear } from '../utils/chrono';
 import { tuituiCandidates, tuituiOfficeLabel } from './courtNominationSystem';
-import { displaySenderOffice } from './officeLabel';
+import { displaySenderOffice, namedOfficeSender } from './officeLabel';
 import {
   hasGradeCredential,
   isDeputyShumishiTransferForbidden,
@@ -241,7 +241,7 @@ function eligiblePool(state: GameState, officeId: string): { pool: Official[]; r
 function isMilitaryOfficeId(officeId: string): boolean {
   const def = isCentral(officeId) ? CENTRAL_OFFICES[officeId as CentralOfficeId] : undefined;
   if (def?.isFrontierMilitary) return true;
-  return /military|defense|expedition|shumishi|dianqiansi|^dao:[^:]+:defense$/.test(officeId);
+  return /military|defense|expedition|shumishi|dianqiansi|^dao:[^:]+:defense$|:mil$/.test(officeId);
 }
 
 /**
@@ -283,9 +283,12 @@ export function eligibleCandidatesForOffice(
       if (!isEligiblePoolStatus(off, includeActiveMerit, state)) return false;
       if (includeActiveMerit && off.id === currentHolder) return false;
       if (off.hanlinWaiting || off.wukeWaiting || off.neverReuse) return false;
-      if (off.faction === 'eunuch' || off.faction === 'imperial') return false;
+      // 皇权势力：旧档无 kinClass 的 imperial 亲信仍排除；远支/外戚按身份放行入县席门槛
+      if (off.faction === 'eunuch' || (off.faction === 'imperial' && !off.kinClass)) return false;
       const candidateIsMilitary = (off.military ?? 0) >= 55;
-      if (needXungui && (off.faction !== 'xungui' || !candidateIsMilitary)) return false;
+      // 远支宗室视同勋贵，边镇堡寨/县尉放行（仍须武略达标）
+      if (needXungui && !isClanKinOfficial(off) && (off.faction !== 'xungui' || !candidateIsMilitary)) return false;
+      if (needXungui && isClanKinOfficial(off) && !candidateIsMilitary) return false;
       if (!needXungui && candidateIsMilitary) return false;
       // v2.6 第13批：县席出身口径——文县只取翰林/散馆庶吉士/荫补正授，吏员权署；
       // 待诏、教习未满、军功与内廷不补文县。县尉仍走武轨，由下方文武门槛另判。
@@ -337,7 +340,8 @@ export function eligibleCandidatesForOffice(
     // 2026-12-15 统一真相源：边镇兵权岗位（含道级经略使 dao:*:expedition）一律须勋贵专任。
     // 此前仅 def?.isFrontierMilitary 判定，对非中央的经略使无效，清流武官得以混入候选、
     // 选后又被任命链打回；现与任命链共用 isFrontierCommandOffice，折中所列必定授得成。
-    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui') return false;
+    // 远支宗室视同勋贵，边镇兵权岗位放行（经略使另由 isDynasticKinAllowed 禁宗室）
+    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
     // 宦官只可任内廷官职（lockedFaction==='eunuch' 的职位）；外朝与外任官职一律不得推荐宦官。
     if (off.faction === 'eunuch' && def?.lockedFaction !== 'eunuch') return false;
     // 内廷职位也只能由宦官出任，避免清流/勋贵占据入内内侍省等内廷要职。
@@ -419,7 +423,7 @@ export function nextLowerGradeCandidates(state: GameState, officeId: string, mer
     : state.localOffices[officeId]?.holderId;
   const def = isCentral(officeId) ? CENTRAL_OFFICES[officeId as CentralOfficeId] : undefined;
   const targetMil = Boolean(def?.isMilitary || def?.isFrontierMilitary
-    || /military|defense|expedition|shumishi|dianqiansi/.test(officeId));
+    || /military|defense|expedition|shumishi|dianqiansi|:mil$/.test(officeId));
   const pool = Object.values(state.officials).filter((off) => {
     if (off.status !== 'active' || !off.officeId || off.id === holderId) return false;
     if (off.hanlinWaiting || off.neverReuse) return false;
@@ -433,8 +437,8 @@ export function nextLowerGradeCandidates(state: GameState, officeId: string, mer
     const candMil = (off.military ?? 0) >= 55;
     if (targetMil !== candMil) return false;
     if (def?.lockedFaction && off.faction !== def.lockedFaction) return false;
-    // 2026-12-15 统一真相源：边镇兵权须勋贵、后族不得典兵（含道级经略使）
-    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui') return false;
+    // 2026-12-15 统一真相源：边镇兵权须勋贵、后族不得典兵（含道级经略使）；远支视同勋贵放行
+    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
     if (off.faction === 'eunuch' && def?.lockedFaction !== 'eunuch') return false;
     if (isForbiddenHeirAppointment(state, officeId, off)) return false;
     if (guardCommanderRestrictions(state, officeId, off)) return false;
@@ -1082,9 +1086,9 @@ export function generateActingReview(state: GameState, rng: SeededRng): Memorial
     turn: state.turn,
     kind: 'acting_review',
     title: `${title}权署复奏·铨选合例折`,
-    senderName: '吏部尚书',
-    senderOffice: '吏部',
-    senderFaction: 'qingliu',
+    ...namedOfficeSender(state, 'libu_personnel', {
+      senderName: '吏部尚书', senderOffice: '吏部', senderFaction: 'qingliu',
+    }),
     body: `臣谨奏：今${title}由${actingOff.name}权署，前以一时无合例之人故也。今铨簿之中已有资深可任者，谨列名如左：\n${nominees.map((n, i) => `${i + 1}. ${n.note}`).join('\n')}${coText}\n伏乞陛下裁断：或改授新人，或留任${actingOff.name}而去其权字。`,
     resolved: false,
     targetOfficeId: oid,
@@ -1219,9 +1223,9 @@ export function generatePairedVacancyEmergency(state: GameState): Memorial | nul
     kind: 'paired_vacancy_emergency',
     turn: state.turn,
     title: `${placeName}文武主官并缺急递`,
-    senderName: '吏部尚书',
-    senderOffice: '吏部',
-    senderFaction: 'qingliu',
+    ...namedOfficeSender(state, 'libu_personnel', {
+      senderName: '吏部尚书', senderOffice: '吏部', senderFaction: 'qingliu',
+    }),
     body: `臣闻${placeName}文武主官同时悬缺：${offices.map((v) => `${officeName(v.officeId, state)}（${reasonText[v.reason]}）`).join('、')}。文无坐镇之臣，武无统兵之帅，恐生窥伺。谨各具二人，伏请陛下逐职钦点，以安地方。`,
     resolved: false,
     urgent: true,

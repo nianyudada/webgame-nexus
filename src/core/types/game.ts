@@ -442,6 +442,8 @@ export interface Official {
   familyNote?: string;
   /** 对应玉牒宗室ID（皇弟等宗室官员专属，用于储君禁任实兵权职判定） */
   royalMemberId?: string;
+  /** 皇权势力身份分层（血亲/远支/外戚）；旧档缺省者非宗室身份，不追溯重判。远支/外戚亦复用 royalMemberId 关联玉牒 */
+  kinClass?: 'blood' | 'clan' | 'consort';
   // ==== 2026-11-21：家族图谱（按姓氏建族；父子/兄弟关系据实登记，不随机生成） ====
   /** 所属家族ID（对应 GameState.clans） */
   clanId?: string;

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Crown, Users, ScrollText, ChevronDown, ChevronRight } from 'lucide-react';
 import { FACTION_META, getQualitativeRoyalPower } from '../../core/data/staticData';
-import { getEmperorPortrait, resolvePersonagePortrait, ROYAL_PORTRAITS } from '../../core/data/portraits';
+import { getEmperorPortrait, resolveKinPortrait } from '../../core/data/portraits';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { RoyalActionType } from '../../core/engine/simulation';
 import { turnActionUsed } from '../../core/engine/turnScope';
@@ -60,7 +60,11 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
 
   const childrenOf = (parentKey: string): RoyalMember[] => {
     if (parentKey === 'predecessor') {
-      return state.royals.filter((r) => r.relation === '皇弟' || r.relation === '皇妹');
+      // 先帝所出（皇弟/皇妹）与先帝旁支远支宗室（开局远房长辈、寻访宗支）并列于根下
+      return state.royals.filter(
+        (r) => r.relation === '皇弟' || r.relation === '皇妹'
+          || (r.relation === '远支宗室' && r.parentId === 'predecessor'),
+      );
     }
     if (parentKey === 'emperor') {
       return state.royals
@@ -104,11 +108,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
     const usedPortraits = state.royals
       .filter((o) => o.id !== r.id && (o.isCrownPrince ? '太子' : o.relation) === groupKey && o.portrait)
       .map((o) => o.portrait as string);
-    const portraitSrc = resolvePersonagePortrait(
-      r.gender, r.age, r.portrait,
-      ROYAL_PORTRAITS[groupKey] ?? ROYAL_PORTRAITS['皇子'],
-      r.id, usedPortraits,
-    );
+    const portraitSrc = resolveKinPortrait(r, usedPortraits);
     const houseText = princelyHouseDisplay(state, r);
     const residenceText = residenceDisplay(r, state);
     const isUnderage = r.gender === '女' ? r.age < 14 : r.age < 16;
@@ -497,13 +497,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
                   <div className="p-3 space-y-2">
                     {items.map((item) => {
                       const r = item.royal;
-                      const portraitSrc = resolvePersonagePortrait(
-                        r.gender,
-                        r.age,
-                        r.portrait,
-                        ROYAL_PORTRAITS[r.relation] ?? ROYAL_PORTRAITS['皇子'],
-                        r.id,
-                      );
+                      const portraitSrc = resolveKinPortrait(r);
                       return (
                         <PersonCard
                           key={r.id}
@@ -555,13 +549,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
               <div className="p-3 space-y-2">
                 {(state.externalRelatives ?? []).map((r) => {
                   const surname = r.surname ?? r.name.slice(0, 1);
-                  const portraitSrc = resolvePersonagePortrait(
-                    r.gender,
-                    r.age,
-                    r.portrait,
-                    ROYAL_PORTRAITS[r.gender === '男' ? '皇子' : '皇女'],
-                    r.id,
-                  );
+                  const portraitSrc = resolveKinPortrait(r);
                   return (
                     <PersonCard
                       key={r.id}

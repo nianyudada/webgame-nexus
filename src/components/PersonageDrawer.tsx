@@ -5,7 +5,7 @@ import { FACTION_META } from '../core/data/staticData';
 import {
   CONSORT_PORTRAITS,
   resolvePersonagePortrait,
-  ROYAL_PORTRAITS,
+  resolveKinPortrait,
 } from '../core/data/portraits';
 import { getPersonageArchive } from '../core/engine/personageArchive';
 import { princelyHouseDisplay } from '../core/engine/princelyHouse';
@@ -52,9 +52,6 @@ export const PersonageDrawer: React.FC<PersonageDrawerProps> = ({ state, personI
   const archive = getPersonageArchive(state, personId);
   const name = consort?.name ?? royal?.name ?? '';
   const source = (consort ?? royal)!;
-  const portraitPool = consort
-    ? CONSORT_PORTRAITS[consort.rank]
-    : ROYAL_PORTRAITS[royal!.isCrownPrince ? '太子' : royal!.relation];
   // 同身份他人已用立绘：老存档缺字段时兜底也避开，避免两名皇妹卷宗撞脸
   const groupKey = royal ? (royal.isCrownPrince ? '太子' : royal.relation) : '';
   const usedPortraits = royal
@@ -62,14 +59,9 @@ export const PersonageDrawer: React.FC<PersonageDrawerProps> = ({ state, personI
         .filter((o) => o.id !== personId && (o.isCrownPrince ? '太子' : o.relation) === groupKey && o.portrait)
         .map((o) => o.portrait as string)
     : [];
-  const portraitSrc = resolvePersonagePortrait(
-    consort ? '女' : royal!.gender,
-    source.age,
-    source.portrait,
-    portraitPool,
-    personId,
-    usedPortraits
-  );
+  const portraitSrc = consort
+    ? resolvePersonagePortrait('女', consort.age, consort.portrait, CONSORT_PORTRAITS[consort.rank], consort.id)
+    : resolveKinPortrait(royal!, usedPortraits);
   const detailed = Boolean(royal && (royal.relation === '皇弟' || royal.relation === '皇子' || royal.title.includes('亲王') || royal.title.includes('太子')));
 
   return (

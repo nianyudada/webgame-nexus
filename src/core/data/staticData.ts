@@ -236,7 +236,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     tier: 'central',
     preferredFactions: ['qingliu'],
     weight: 18,
-    summary: '掌律令刑狱、吏治纠察，主理重案，纠劾贪墨豪强。',
+    summary: '掌律令刑狱、吏治纠察，主理重案，按问贪墨豪强。',
     riskNote: '祖制：死刑须三法司会审、奏取旨裁；刑部拟罪、大理寺驳正、御史台纠劾，三者不得相兼。',
   },
   gongbu: {
@@ -306,7 +306,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['qingliu'],
     contestedBy: ['shijia', 'haoqiang'],
     weight: 17,
-    summary: '掌常平仓、荒政赈济、土地清丈、地方籍账，为户部、工部承办公事。',
+    summary: '掌常平仓、荒政赈济、土地清丈、地方籍账，与户部、工部协同分掌仓庾田政。',
     riskNote: '祖制：常平仓岁核出入，赈济须奏准后散；清丈田亩须乡耆具结、州县勘覆，不得独任一人。',
   },
   shumishi: {
@@ -345,7 +345,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['xungui'],
     weight: 16,
     isMilitary: true,
-    summary: '枢密院武臣副贰，参议方略、核勘兵籍、汇总边报，为武臣入枢迁转正途。',
+    summary: '枢密院武臣副贰，参议方略、稽核军械、汇总边报，为武臣入枢迁转正途。',
     riskNote: '祖制：佥书以武臣充，止预谋议、不与调发；军械采办须转运司覆核，不得自市。',
     nominationRoute: 'military',
   },
@@ -360,8 +360,8 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['imperial'],
     weight: 24,
     isMilitary: true,
-    summary: '统领京畿禁军，主京城宿卫防务，受内臣监军节制。',
-    riskNote: '祖制：殿前司掌宿卫，禁军出京须枢密调符；都指挥使不得久任，家属留京。',
+    summary: '统领京畿禁军，主京城宿卫防务，与宿卫太监、监军督公分掌宫禁，相互制衡。',
+    riskNote: '祖制：殿前司掌宿卫，禁军出京须枢密调符；皇室血亲世掌禁军。',
     forbiddenHeir: true,
   },
   guanfeng_1: {

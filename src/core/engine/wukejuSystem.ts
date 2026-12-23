@@ -40,8 +40,9 @@ export function wukejuFactionPlan(turn: number, count: number): FactionId[] {
   const plan: FactionId[] = [];
   const core = Math.max(1, Math.ceil(count * 0.6)); // 勋贵过半
   for (let i = 0; i < core; i++) plan.push('xungui');
-  // 轮转池：清流与远支宗室极少，世家豪强一般；宦官永不入武科
-  const rotation: FactionId[] = ['shijia', 'haoqiang', 'qingliu', 'shijia', 'haoqiang', 'imperial'];
+  // 轮转池：2026-12-23 皇权势力改由宗支应试链按才录取，武科抽签池不再设 imperial 名额；
+  // 保留原数组长度，主 RNG 零漂移（本函数本就零 RNG）。
+  const rotation: FactionId[] = ['shijia', 'haoqiang', 'qingliu', 'shijia', 'haoqiang', 'haoqiang'];
   const round = Math.floor(turn / WUKE_INTERVAL);
   for (let i = 0; plan.length < count; i++) {
     plan.push(rotation[(round + i) % rotation.length]);

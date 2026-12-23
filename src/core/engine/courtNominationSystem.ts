@@ -13,7 +13,7 @@ import {
   CourtDebate, CourtNomination, CourtNominee, FactionId, GameState, Memorial, Official, TuituiTarget,
 } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
-import { guardCommanderRestrictions, GUARD_COMMANDER_OFFICE_ID, isForbiddenHeirAppointment } from './royalPeerageSystem';
+import { guardCommanderRestrictions, GUARD_COMMANDER_OFFICE_ID, isClanKinOfficial, isForbiddenHeirAppointment } from './royalPeerageSystem';
 import { isConsortClanMember } from './clanSystem';
 import { FORBIDDEN_EUNUCH_OFFICES } from './v12Systems';
 import { resolveSeat } from './debateEvents';
@@ -189,8 +189,9 @@ export function tuituiCandidates(state: GameState, officeId: string): Official[]
     if (off.id === holderId) return false;
     const cur = off.officeId;
     if (cur && (cur.startsWith('county:') || EUNUCH_OFFICE_IDS.has(cur))) return false;
-    if (rules.lockedFaction && off.faction !== rules.lockedFaction) return false;
-    if (rules.isFrontierMilitary && off.faction !== 'xungui') return false;
+    if (rules.lockedFaction && off.faction !== rules.lockedFaction
+      && !(isClanKinOfficial(off) && rules.lockedFaction === 'xungui')) return false;
+    if (rules.isFrontierMilitary && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
     if (!targetIsEunuch && EUNUCH_OFFICE_IDS.has(officeId)) return false;
     if (isForbiddenHeirAppointment(state, officeId, off)) return false;
     // 2026-12-07：禁军祖制红线——外臣不进殿前司廷推池，宗室血亲亦不进其他官职池。
