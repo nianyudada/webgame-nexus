@@ -9443,6 +9443,15 @@ export function advanceSeason(prevState: GameState): GameState {
     const localUsed = new Set(usedNames);
     const offspringPool = pickExamOffspring(state, Math.floor(poolSize * OFFSPRING_POOL_CAP_RATIO));
     let offspringCursor = 0;
+    // v0.34 同日：礼部尚书派系影响文举正科应试池门第构成——录取仍纯按才具、不设配额，
+    // 只调入场考生的门第倾斜：清流掌礼部明显抬清流寒门，世家掌礼部明显抬世家/勋贵/豪强。
+    // 保留国策限荫、实务/策论、士林风向叠加；仅调 r.chance 阈值与 r.pick 数组内容，
+    // 调用次数与数组长度均不变，主 RNG 零漂移、旧档无感。
+    const libuFaction = libuOff?.faction;
+    const libuCommonerBase = libuFaction === 'qingliu' ? 0.90 : libuFaction === 'shijia' ? 0.40 : 0.82;
+    const nonCommonerPool: FactionId[] = libuFaction === 'shijia'
+      ? ['shijia', 'shijia', 'xungui', 'haoqiang']
+      : ['shijia', 'xungui', 'haoqiang', 'haoqiang'];
     const examPool: ExamCandidate<{ id: string; name: string; faction: FactionId; isCommoner: boolean; admin: number }>[] = [];
     for (let i = 0; i < poolSize; i++) {
       const r = i < 4 ? rng : kejuExtraRng;
@@ -9457,13 +9466,13 @@ export function advanceSeason(prevState: GameState): GameState {
         ? offspringFaction(state, off)
         : shijiaPush
         ? 'shijia'
-        : r.chance(0.82 + commonerBias)
+        : r.chance(Math.min(0.98, libuCommonerBase + commonerBias))
         ? 'qingliu'
         // 2026-12-23：皇权势力（宗室/外戚）改由宗支应试链按才录取，抽签池不再设 imperial 名额；
         // 仍保留原数组长度与 r.pick 一次调用，主 RNG 零漂移。
         : r.pick<FactionId>(policy.regionalQuota
           ? ['shijia', 'xungui', 'haoqiang', 'qingliu', 'shijia']
-          : ['shijia', 'xungui', 'haoqiang', 'haoqiang']);
+          : nonCommonerPool);
       const id = `off_kj_${state.turn}_${i}`;
       const jinshi = createOfficial(r, id, fid, nameSet, state.emperor.surname, {
         entryPath: '科举',

@@ -212,7 +212,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     preferredFactions: ['qingliu'],
     contestedBy: ['shijia'],
     weight: 18,
-    summary: '掌科举取士、教化礼制、谥议、郊庙仪典及藩属朝贡事务，为寒门入仕之途。',
+    summary: '掌科举取士、教化礼制、谥议、郊庙仪典及藩属朝贡事务，为士子入仕之途。',
     riskNote: '祖制：贡举糊名誊录，考官亲属别试；谥议须礼部拟议、翰林参驳，不得一人专断。',
   },
   bingbu: {
