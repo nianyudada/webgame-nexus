@@ -43,7 +43,7 @@ export function SummonDialogueModal({
               <Portrait src={portrait} alt={`${title}像`} size="sm" />
             )}
             <div className="min-w-0">
-              <div className="font-serif text-lg font-bold text-[var(--color-ink)]">{title}</div>
+              <div className="plaque-font text-lg tracking-wider text-[var(--color-ink)]">{title}</div>
               {subtitle && <div className="text-xs text-[var(--color-ink-muted)] mt-0.5">{subtitle}</div>}
               <div className="text-[11px] text-[var(--color-ink-muted)] mt-1 flex items-center gap-1"><ScrollText className="w-3 h-3" /> 奏对实录</div>
             </div>
@@ -101,7 +101,7 @@ export function GrandCourtReminderModal({ year, onProceed }: GrandCourtReminderM
     <div className="modal-backdrop z-[90] p-3 md:p-6">
       <div className="modal-shell max-w-lg paper-texture">
         <div className="px-5 py-3.5 border-b border-[rgba(200,162,90,0.45)] lacquer-header-band">
-          <div className="font-serif text-base font-bold tracking-wider text-[var(--color-gold-bright)]">入内内侍省都知 · 奏请临朝</div>
+          <div className="plaque-font text-base tracking-wider text-[var(--color-gold-bright)]">入内内侍省都知 · 奏请临朝</div>
           <div className="text-[11px] text-[var(--color-ivory-muted)] mt-0.5">第 {year} 年 · 新春</div>
         </div>
         <div className="p-6 flex gap-4 items-start">
@@ -245,7 +245,7 @@ export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onName
         <div className="shrink-0 relative px-5 sm:px-6 py-4 border-b border-[rgba(200,162,90,0.52)] lacquer-header-band flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div
-              className={`w-12 h-12 shrink-0 flex items-center justify-center border font-serif text-xl font-bold tracking-wider select-none shadow-[inset_0_0_0_1px_rgba(32,20,12,0.45),0_3px_10px_rgba(12,8,5,0.42)] ${
+              className={`w-12 h-12 shrink-0 flex items-center justify-center border plaque-font text-2xl tracking-wider select-none shadow-[inset_0_0_0_1px_rgba(32,20,12,0.45),0_3px_10px_rgba(12,8,5,0.42)] ${
                 nextGrandCourt ? 'seal-stamp-imperial' : seasonMeta.sealClass
               }`}
               title={nextGrandCourt ? '岁末临朝' : `${state.season}季结算`}

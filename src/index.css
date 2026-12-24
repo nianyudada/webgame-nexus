@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @theme {
+  --font-display: "Alimama DongFangDaKai", "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
   --font-serif: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
   --font-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -56,7 +57,8 @@
   }
 
   h1, h2, h3, .font-display {
-    font-family: var(--font-serif);
+    font-family: var(--font-display);
+    font-synthesis-weight: none;
     text-wrap: balance;
   }
 
@@ -1512,7 +1514,8 @@
 }
 
 .seal-stamp-imperial {
-  font-family: var(--font-serif);
+  font-family: var(--font-display);
+  font-synthesis-weight: none;
   background-image: linear-gradient(180deg, #B53334 0%, #8A1E1F 100%);
   border: 1px solid rgba(226, 194, 126, 0.72);
   color: var(--color-ivory);
@@ -1520,6 +1523,16 @@
     inset 0 0 0 1px rgba(68, 12, 12, 0.45),
     0 2px 8px rgba(123, 29, 30, 0.4);
   letter-spacing: 0.08em;
+}
+
+/* 匾额与全站标题统一采用「阿里妈妈东方大楷」；禁用合成加粗以保留颜体楷书原生笔锋 */
+h1,
+h2,
+h3,
+.font-display,
+.plaque-font {
+  font-family: var(--font-display);
+  font-synthesis-weight: none;
 }
 
 .tabular-nums {

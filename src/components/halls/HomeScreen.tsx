@@ -76,7 +76,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ state, onGoHall, tourTar
             >
               {/* 宫殿玄漆描金悬匾 */}
               <span
-                className={`relative px-2.5 py-1 border font-serif text-xs font-bold tracking-wider whitespace-nowrap shadow-[0_6px_18px_rgba(12,9,6,0.48)] transition-all duration-200 ${
+                className={`relative px-2.5 py-1 border plaque-font text-[13px] font-normal tracking-[0.14em] whitespace-nowrap shadow-[0_6px_18px_rgba(12,9,6,0.48)] transition-all duration-200 ${
                   targeted
                     ? 'bg-[var(--color-cinnabar)] border-[var(--color-gold-bright)] text-[#FFF9F0] scale-115 ring-4 ring-[rgba(226,194,126,0.45)] animate-pulse'
                     : 'bg-[rgba(49,39,31,0.92)] border-[rgba(208,172,102,0.72)] text-[var(--color-ivory)] group-hover:-translate-y-0.5 group-hover:bg-[var(--color-cinnabar-dark)] group-hover:border-[var(--color-gold-bright)] group-hover:text-white group-hover:shadow-[0_10px_24px_rgba(123,29,30,0.45)]'
@@ -115,7 +115,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ state, onGoHall, tourTar
           ['西列 · 兵察', ['chengwen', 'shumi', 'huangchengsi']],
         ] as Array<[string, HallId[]]>).map(([group, ids]) => (
           <div key={group} className="col-span-2 zone-section zone-display p-3">
-            <div className="text-xs font-serif font-bold text-[var(--color-ochre)] mb-2 tracking-wide">{group}</div>
+            <div className="text-xs plaque-font text-[var(--color-ochre)] mb-2 tracking-wider">{group}</div>
             <div className="grid grid-cols-2 gap-2">
               {ids.map((id) => {
                 const badge = hallBadge(id);
@@ -124,7 +124,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ state, onGoHall, tourTar
                     key={id}
                     type="button"
                     onClick={() => clickHall(id)}
-                    className={`relative min-h-[46px] px-3 py-2 text-sm font-serif font-semibold border text-center transition-colors ${isTour && tourTarget !== id ? 'border-[rgba(138,108,62,0.28)] bg-[var(--color-paper)] text-[var(--color-ink)] opacity-55' : tourTarget === id ? 'border-2 border-[var(--color-cinnabar)] bg-[var(--color-cinnabar)] text-[#FFF9F0] ring-2 ring-[var(--color-gold)]/50 animate-pulse' : 'border-[rgba(138,108,62,0.36)] bg-gradient-to-b from-[#FBF8F1] to-[#EFE6D4] text-[var(--color-ink)] hover:border-[var(--color-cinnabar)] active:bg-[var(--color-paper-deep)]'}`}
+                    className={`relative min-h-[46px] px-3 py-2 text-[15px] plaque-font tracking-wider border text-center transition-colors ${isTour && tourTarget !== id ? 'border-[rgba(138,108,62,0.28)] bg-[var(--color-paper)] text-[var(--color-ink)] opacity-55' : tourTarget === id ? 'border-2 border-[var(--color-cinnabar)] bg-[var(--color-cinnabar)] text-[#FFF9F0] ring-2 ring-[var(--color-gold)]/50 animate-pulse' : 'border-[rgba(138,108,62,0.36)] bg-gradient-to-b from-[#FBF8F1] to-[#EFE6D4] text-[var(--color-ink)] hover:border-[var(--color-cinnabar)] active:bg-[var(--color-paper-deep)]'}`}
                   >
                     {HALL_META[id].name}
                     {badge && (

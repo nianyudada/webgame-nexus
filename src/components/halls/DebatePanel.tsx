@@ -48,7 +48,7 @@ export function DebatePanel({ state, debate, onQuestion, onResolve, onReturnToGr
         <div>
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-[var(--color-cinnabar)]" />
-            <span className="font-serif text-lg font-bold text-[var(--color-ink)]">廷议 · {debate.topicTitle ?? debate.topic}</span>
+            <span className="plaque-font text-lg tracking-wider text-[var(--color-ink)]">廷议 · {debate.topicTitle ?? debate.topic}</span>
           </div>
           <div className="text-[11px] text-[var(--color-ink-muted)] mt-1">
             第 {debate.turn} 季 · 公开朝议 · 无起居注之外臣私议

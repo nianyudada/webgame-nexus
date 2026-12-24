@@ -422,7 +422,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
       {/* 左侧：紫檀奏折匣独立滚动队列 */}
       <div className="lg:col-span-5 content-paper-brocade border border-[rgba(154,122,68,0.34)] shadow-[0_6px_20px_rgba(27,22,19,0.08)] flex flex-col lg:h-full lg:min-h-0">
         <div className="shrink-0 px-4 py-3 panel-header-brocade border-b border-[rgba(154,122,68,0.28)] flex items-center justify-between gap-2">
-          <span className="font-serif text-sm font-bold tracking-wider text-[var(--color-ink)]">待批奏折匣</span>
+          <span className="plaque-font text-[15px] tracking-wider text-[var(--color-ink)]">待批奏折匣</span>
           <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)] flex items-center gap-2.5">
             {urgentCount > 0 && (
               <span className="px-1.5 py-0.5 bg-[var(--color-cinnabar)] text-[#FFF9F0] border border-[rgba(226,194,126,0.45)] font-semibold leading-none">急递 {urgentCount}</span>

@@ -1,6 +1,5 @@
 import React, { useId } from 'react';
 import { HallId } from '../core/types/game';
-import { PLAQUE_CALLIGRAPHY } from './PlaqueCalligraphyPaths';
 
 interface ImperialPlaqueProps {
   activeHall: HallId;
@@ -28,16 +27,12 @@ export const ImperialPlaque: React.FC<ImperialPlaqueProps> = ({
   const boardBlueId = `plaqueBoardBlue-${uid}`;
   const boardGlowId = `plaqueBoardGlow-${uid}`;
 
-  const spec = PLAQUE_CALLIGRAPHY[activeHall];
-
-  // 在中央匾心内框（x: 35.5..200.5, y: 19.5..56.5, 中心 (118, 38)）内按比例居中自适应撑满
-  const maxW = 152;
-  const maxH = 30.5;
-  const scale = spec ? Math.min(maxW / spec.width, maxH / spec.height) : 1;
-  const drawW = spec ? spec.width * scale : 0;
-  const drawH = spec ? spec.height * scale : 0;
-  const offsetX = 118 - drawW / 2;
-  const offsetY = 38 - drawH / 2;
+  const chars = Array.from(title);
+  const charCount = Math.max(1, chars.length);
+  // 在中央匾心内框（x: 35.5..200.5, y: 19.5..56.5, 中心 (118, 38)）内按字数均布居中，规避跨浏览器 letter-spacing 偏移
+  const step = charCount <= 3 ? 35 : charCount === 4 ? 32 : Math.min(32, 134 / charCount);
+  const fontSize = charCount <= 3 ? 27.5 : charCount === 4 ? 25.5 : Math.min(25, step * 0.82);
+  const startX = 118 - ((charCount - 1) * step) / 2;
 
   return (
     <div
@@ -231,23 +226,42 @@ export const ImperialPlaque: React.FC<ImperialPlaqueProps> = ({
           strokeWidth="0.8"
         />
 
-        {/* ========== 定制书法纯矢量贴金大字（复用古石青底与鎏金浮雕质感） ========== */}
-        {spec && (
-          <g>
-            {/* 浮雕底层沉影（模拟贴金木刻大字凸起投影） */}
-            <g
-              transform={`translate(${(offsetX + 0.6).toFixed(2)}, ${(offsetY + 1.0).toFixed(2)}) scale(${scale.toFixed(5)})`}
+        {/* ========== 阿里妈妈东方大楷贴金匾字（鎏金浮雕质感 + 底层沉影） ========== */}
+        <g
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={fontSize}
+          fontWeight={400}
+          style={{ fontFamily: 'var(--font-display)', fontSynthesisWeight: 'none' }}
+        >
+          {/* 浮雕底层沉影（模拟贴金木刻大字凸起投影） */}
+          {chars.map((ch, idx) => (
+            <text
+              key={`shadow-${idx}`}
+              x={(startX + idx * step + 0.7).toFixed(2)}
+              y="39.4"
+              fill="#08101A"
+              fillOpacity="0.82"
             >
-              <path d={spec.path} fill="#08101A" fillOpacity="0.78" fillRule="evenodd" />
-            </g>
-            {/* 主体鎏金渐变矢量书法 */}
-            <g
-              transform={`translate(${offsetX.toFixed(2)}, ${offsetY.toFixed(2)}) scale(${scale.toFixed(5)})`}
+              {ch}
+            </text>
+          ))}
+          {/* 主体鎏金渐变大楷字 */}
+          {chars.map((ch, idx) => (
+            <text
+              key={`glyph-${idx}`}
+              x={(startX + idx * step).toFixed(2)}
+              y="38.3"
+              fill={`url(#${glyphGoldId})`}
+              stroke="#5A421D"
+              strokeOpacity="0.32"
+              strokeWidth="0.35"
+              paintOrder="stroke"
             >
-              <path d={spec.path} fill={`url(#${glyphGoldId})`} fillRule="evenodd" />
-            </g>
-          </g>
-        )}
+              {ch}
+            </text>
+          ))}
+        </g>
       </svg>
     </div>
   );
