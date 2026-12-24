@@ -152,7 +152,18 @@ export function buildClans(state: GameState, rng: SeededRng): void {
     syncHometown(off, patron);
   });
 
-  // 3. 父子关系：其余官员按本派系权重，在同族年长者中认父
+  // v0.34 开局家族去绑定（方案甲）：保留同姓门第（clanId＋郡望）与第2步恩荫据实父祖链，
+  // 取消第3/4步随机认父子、结对兄弟的「关系写入」；一切血缘此后靠动态生育真实生长。
+  // 掷骰次数与顺序原样保留、结果弃用（沿用 createOfficial forcedEntryPath 烧骰先例），
+  // 影子表仅用于维持第4步 continue 判定与主 RNG 零漂移，绝不落到 Official 亲缘字段。
+  const shadowFather = new Map<string, string>();
+  const shadowSiblings = new Map<string, Set<string>>();
+  const effFather = (id: string): string | undefined =>
+    state.officials[id]?.fatherId ?? shadowFather.get(id);
+  const hasSibling = (a: string, b: string): boolean =>
+    Boolean(state.officials[a]?.siblingIds?.includes(b) || shadowSiblings.get(a)?.has(b));
+
+  // 3. 父子关系：掷骰链原样烧除，仅登记影子、不写 fatherId / childrenIds / 籍贯
   Object.values(clans).forEach((clan) => {
     const members = clan.memberIds.map((id) => state.officials[id]).filter(Boolean) as Official[];
     const eligible = members.filter((m) => m.faction !== 'eunuch' && !m.fatherId);
@@ -164,14 +175,11 @@ export function buildClans(state: GameState, rng: SeededRng): void {
       );
       if (elders.length === 0) return;
       const father = rng.pick(elders);
-      child.fatherId = father.id;
-      if (!father.childrenIds) father.childrenIds = [];
-      if (!father.childrenIds.includes(child.id)) father.childrenIds.push(child.id);
-      syncHometown(child, father);
+      shadowFather.set(child.id, father.id);
     });
   });
 
-  // 4. 兄弟关系：按双方派系权重均值，同族年龄相近且非同父者结对
+  // 4. 兄弟关系：掷骰链原样烧除，仅登记影子、不写 siblingIds
   Object.values(clans).forEach((clan) => {
     const members = clan.memberIds.map((id) => state.officials[id]).filter(Boolean) as Official[];
     const eligible = members.filter((m) => m.faction !== 'eunuch');
@@ -179,17 +187,15 @@ export function buildClans(state: GameState, rng: SeededRng): void {
       for (let j = i + 1; j < eligible.length; j++) {
         const a = eligible[i], b = eligible[j];
         if (Math.abs(a.age - b.age) >= 12) continue;
-        if (a.fatherId && a.fatherId === b.fatherId) continue;
-        if (a.siblingIds?.includes(b.id) || b.siblingIds?.includes(a.id)) continue;
+        const fa = effFather(a.id), fb = effFather(b.id);
+        if (fa && fa === fb) continue;
+        if (hasSibling(a.id, b.id) || hasSibling(b.id, a.id)) continue;
         const chance = ((CLAN_KIN_CHANCE[a.faction] ?? 0.2) + (CLAN_KIN_CHANCE[b.faction] ?? 0.2)) / 2;
         if (chance <= 0 || !rng.chance(chance)) continue;
-        if (!a.siblingIds) a.siblingIds = [];
-        if (!b.siblingIds) b.siblingIds = [];
-        if (!a.siblingIds.includes(b.id)) a.siblingIds.push(b.id);
-        if (!b.siblingIds.includes(a.id)) b.siblingIds.push(a.id);
-        // v2.7 第16批：兄弟只建族亲关系、不强制同籍。
-        // 结对含亲兄弟/堂兄弟/从兄弟，长辈分家后各在不同道任官本就常见，籍贯可不同；
-        // 各人籍贯随其父（父子链已同步），不在此处拉齐。
+        if (!shadowSiblings.has(a.id)) shadowSiblings.set(a.id, new Set());
+        if (!shadowSiblings.has(b.id)) shadowSiblings.set(b.id, new Set());
+        shadowSiblings.get(a.id)!.add(b.id);
+        shadowSiblings.get(b.id)!.add(a.id);
       }
     }
   });
@@ -231,16 +237,22 @@ export function applyClanReaction(
   positive: boolean,
   excludeFaction?: FactionId,
 ): string {
-  if (!official.clanId) return '';
-  const clan = state.clans?.[official.clanId];
-  if (!clan) return '';
+  // v0.34：仅直系亲缘（父/子/兄弟，据实 fatherId/childrenIds/siblingIds 链）纳入任免好感联动，
+  // 不再按全 clan.memberIds 扩散，避免动态生育扩张后牵连面过大；旧档无亲缘链则空转。
+  const directIds = new Set<string>();
+  if (official.fatherId) directIds.add(official.fatherId);
+  (official.childrenIds ?? []).forEach((id) => directIds.add(id));
+  (official.siblingIds ?? []).forEach((id) => directIds.add(id));
+  directIds.delete(official.id);
+  if (directIds.size === 0) return '';
   const delta = positive ? 2 : -2;
   const touched = new Set<FactionId>();
-  (clan.memberIds ?? []).forEach((mid) => {
-    if (mid === official.id) return;
+  let anyAlive = false;
+  directIds.forEach((mid) => {
     const kin = state.officials[mid];
     if (!kin || kin.status === 'dead') return;
-    // 同族官员个人忠诚同向微动（幅度小于派系）
+    anyAlive = true;
+    // 直系亲属个人忠诚同向微动（幅度小于派系）
     kin.loyalty = positive ? Math.min(100, kin.loyalty + 1) : Math.max(0, kin.loyalty - 1);
     if (kin.faction !== excludeFaction && kin.faction !== 'eunuch') touched.add(kin.faction);
   });
@@ -248,7 +260,8 @@ export function applyClanReaction(
     const f = state.factions[fid];
     if (f) f.favor = positive ? Math.min(100, f.favor + delta) : Math.max(0, f.favor + delta);
   });
-  return touched.size > 0 ? `${clan.name}同族` : '';
+  const clanName = official.clanId ? state.clans?.[official.clanId]?.name : undefined;
+  return anyAlive ? (clanName ? `${clanName}直系` : '直系亲族') : '';
 }
 
 /**

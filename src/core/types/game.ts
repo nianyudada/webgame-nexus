@@ -1154,6 +1154,27 @@ export interface Clan {
   memberIds: string[];
 }
 
+/**
+ * v0.34 动态子嗣名册：适龄官员按后台参照玩家生育规则添丁，不设妻子、不设母亲实体。
+ * 子随父姓、挂父 clanId 与 fatherId，成年后经科举/恩荫转正入仕；未仕子弟亦入族谱展示。
+ * 才具 talent 仅作科举应举时的教育托底底子，玩家侧一律定性呈现、不露数值。
+ */
+export interface OffspringRecord {
+  id: string;
+  name: string;
+  surname: string;
+  gender: '男' | '女';
+  fatherId: string;
+  fatherName: string;
+  clanId?: string;
+  birthTurn: number;
+  age: number;
+  alive: boolean;
+  talent: number;
+  /** 转正入仕后的官员 id；一旦写入即不再作为未仕子弟参与应举 */
+  admittedOfficialId?: string;
+}
+
 export interface RecommendedCandidate {
   id: string;
   name: string;
@@ -1175,6 +1196,8 @@ export interface RecommendedCandidate {
   sourceGrade?: AppraisalGrade;
   /** v2.3.3：原始随机造人派系——复用既存官时写回阶段用它烧掉等量的 RNG，保证零漂移 */
   rngFaction?: FactionId;
+  /** v0.34：恩荫折候选对应官员动态子嗣名册中的真实子嗣 id；准奏后据此结转 admittedOfficialId */
+  yinOffspringId?: string;
 }
 
 /** v2.9 内廷选补候选：折中预置的内廷候补，准奏后以派生 RNG 实体化入候补池。 */
@@ -2618,6 +2641,8 @@ export interface GameState {
   personageArchives?: Record<string, PersonageArchiveEntry[]>;
   /** 世家大族图谱：key 为 clanId */
   clans?: Record<string, Clan>;
+  /** v0.34：官员动态子嗣名册（全 optional，旧档缺省；不设妻子/母亲实体） */
+  offspring?: OffspringRecord[];
   /** 赐婚海选跨季台账（本季下诏、下季呈报名单） */
   marriageSearches?: MarriageSearch[];
   /** 已就年二十未婚奏请过选妃的宗室ID（避免重复上奏） */

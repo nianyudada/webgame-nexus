@@ -183,6 +183,20 @@ function fortLadderEligible(officeId: string | null, faction: FactionId): boolea
   return false;
 }
 
+/**
+ * v0.34：豪强出身确定性派生（不消耗主 RNG，零漂移）。
+ * 豪强为地方乡绅大族，既可凭门第荫补，亦可科举入仕；按稳定散列约半数归科举、
+ * 半数归荫补，与开局候补池 haoqiang 的 2 科举 / 2 荫补口径一致。
+ */
+function deriveHaoqiangEntryPath(salt: string): EntryPath {
+  let h = 2166136261;
+  for (let i = 0; i < salt.length; i++) {
+    h ^= salt.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % 2 === 0 ? '科举' : '荫补';
+}
+
 export function createOfficial(
   rng: SeededRng,
   id: string,
@@ -239,6 +253,8 @@ export function createOfficial(
       ? rng.chance(0.75)
         ? '荫补'
         : '荫补' // 保留掷骰，v2.6 起两枝均归荫补
+      : faction === 'haoqiang'
+      ? deriveHaoqiangEntryPath(`haoqiang_entry:${id}`) // v0.34：豪强亦可科举入仕，确定性派生、主 RNG 零消耗
       : '荫补';
     entryPath = opts?.forcedEntryPath ?? rolled;
   }
@@ -436,7 +452,9 @@ export function createCountyCandidate(
       : '吏员迁转'
     : faction === 'shijia'
     ? '荫补'
-    : '荫补'; // v2.6 第13批：举荐只是授官动作，不再是入仕来源；豪强旁额归荫补。
+    : faction === 'haoqiang'
+    ? deriveHaoqiangEntryPath(`county_candidate:${name}`) // v0.34：豪强荐举候选亦可科举入仕，确定性派生、主 RNG 零消耗
+    : '荫补'; // v2.6 第13批：举荐只是授官动作，不再是入仕来源。
 
   const admin = isNepotism ? rng.int(38, 72) : rng.int(52, 86);
   const military = isFrontierFort ? rng.int(58, 86) : rng.int(28, 60);
@@ -1685,14 +1703,34 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
     const list = state.personageArchives[id] ?? (state.personageArchives[id] = []);
     list.unshift({ season: 1, year: state.year, seasonName: '春', kind: '册封', text });
   };
-  const retag = (off: Official, name: string, kinClass: 'clan' | 'consort', royalMemberId: string) => {
+  const retag = (
+    off: Official,
+    name: string,
+    kinClass: 'clan' | 'consort',
+    royalMemberId: string,
+    opts?: { examEntry?: boolean },
+  ) => {
     off.name = name;
     off.faction = 'imperial';
     off.kinClass = kinClass;
     off.royalMemberId = royalMemberId;
-    off.entryPath = '宗室授爵';
-    off.bio = `${kinClass === 'clan' ? '宗室远支' : '先帝外戚'}，直授${off.officeLabel}。`;
     off.clanId = `clan_${surnameOf(name)}`;
+    if (opts?.examEntry) {
+      // 州府宗室官：远支宗室须经科举入仕升迁，非直授。明确科举出身（原 createOfficial 按派系掷骰
+      // 可能落荫补/吏员迁转），保留反推地方任职履历，清吏员分轨并补科举同年批次；纯写字段、零主 RNG。
+      off.entryPath = '科举';
+      off.clerkTrack = undefined;
+      off.bio = `宗室远支，科举出身，籍贯${RAW_GEO_TABLE.find((d) => d.id === off.hometownDaoId)?.name ?? '京畿道'}，累迁${off.officeLabel}。`;
+      if (off.examCohort === undefined) off.examCohort = deriveExamCohort(off.id, '科举');
+    } else {
+      // 宗正寺卿/提举皇城司：宗室远支/外戚直授近臣，非臣僚不编造地方任职履历，
+      // 收敛 careerHistory 为仅本任一条（与主 RNG 零漂移：此处在主序列全消耗之后、纯写字段）
+      off.entryPath = '宗室授爵';
+      off.bio = `${kinClass === 'clan' ? '宗室远支' : '先帝外戚'}，直授${off.officeLabel}。`;
+      off.careerHistory = off.officeId
+        ? [{ officeId: off.officeId, officeLabel: off.officeLabel, startTurn: 1, seasons: off.tenureSeasons }]
+        : [];
+    }
     applyDynasticKinStats(off);
   };
 
@@ -1769,7 +1807,8 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
   const pfHolderId = pfSeat?.governorOfficeId ? state.localOffices[pfSeat.governorOfficeId]?.holderId : undefined;
   const pfOff = pfHolderId ? state.officials[pfHolderId] : undefined;
   if (pfOff && clanAdults[0]) {
-    retag(pfOff, clanAdults[0].name, 'clan', clanAdults[0].id);
+    // 州府宗室官为远支宗室经科举入仕升迁，明确科举出身、保留反推履历，仅改皇权势力身份
+    retag(pfOff, clanAdults[0].name, 'clan', clanAdults[0].id, { examEntry: true });
   }
 
   // 6. 宗正寺卿/皇城司/州府官改身份后重算势力（纯函数、零 RNG），带 kinClass 者不计派系势力

@@ -230,6 +230,48 @@ export function advanceLineageBirths(state: GameState, rng: SeededRng): void {
     addChronicle(state, '宗室', `${p.name}与驸马${groom.name}诞育${isBoy ? '一子' : '一女'}，随${surname}姓，另入外戚册。`, true);
     recordPersonageEvent(state, p.id, `与驸马${groom.name}诞育${isBoy ? '子' : '女'}，随${surname}姓，属外戚。`, '诞育');
   });
+
+  // v0.34：成年男性远支宗室后台添丁入玉牒（不设妻子、参照玩家生育窗口），
+  // 天然接续 runDynasticKinExam 宗支应试链。独立派生 RNG，原有皇弟/皇子/公主段主 rng 调用零变动。
+  const branchMen = state.royals
+    .filter((r) => r.relation === '远支宗室' && r.gender === '男' && r.alive && r.age >= 22 && r.age <= 50)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  if (branchMen.length > 0 && (state.royals ?? []).filter((r) => r.relation === '远支宗室' && r.alive).length < 80) {
+    const br = new SeededRng((state.rngSeed + state.turn * 7919 + 550123) | 0);
+    branchMen.forEach((r) => {
+      // 6 季冷却 + 概率随年龄递减 + 同一父至多 4 子
+      const kids = state.royals.filter((c) => c.parentId === r.id);
+      if (kids.length >= 4) return;
+      const lastTurn = kids.reduce((m, c) => Math.max(m, c.birthTurn ?? -999), -999);
+      if (state.turn - lastTurn < 6) return;
+      const chance = r.age < 30 ? 0.34 : r.age < 38 ? 0.26 : r.age < 45 ? 0.16 : 0.06;
+      if (!br.chance(chance)) return;
+      const isBoy = br.chance(0.52);
+      const branchName = generateBranchRoyalName(state, br, isBoy);
+      const child: RoyalMember = {
+        id: `royal_branch_${state.turn}_${r.id}_${br.int(100, 999)}`,
+        name: branchName,
+        relation: '远支宗室',
+        gender: isBoy ? '男' : '女',
+        age: 0,
+        health: br.int(65, 92),
+        talent: br.int(45, 85),
+        title: isBoy ? '宗室子' : '宗室女',
+        isCrownPrince: false,
+        childrenCount: 0,
+        alive: true,
+        parentId: r.id,
+        parentName: r.name,
+        surname: emperorSurname,
+        birthTurn: state.turn,
+        portrait: kinBirthPortrait(state, '远支宗室', isBoy ? '男' : '女'),
+      };
+      state.royals.push(child);
+      r.childrenCount = (r.childrenCount ?? 0) + 1;
+      recordPersonageEvent(state, r.id, `添丁${isBoy ? '一子' : '一女'}，宗正寺命名${branchName}，入玉牒远支。`, '诞育');
+      recordPersonageEvent(state, child.id, `宗正寺按字辈赐名${branchName}，为${r.name}所出远支宗室。`, '赐名');
+    });
+  }
 }
 
 /** 宗室力量：成年在世远支宗室人数（计入终局宗室维度） */

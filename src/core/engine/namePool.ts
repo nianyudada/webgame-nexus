@@ -21,6 +21,7 @@ export function collectAllUsedNames(state: GameState): Set<string> {
   (state.royals ?? []).forEach((r) => { if (r.name) s.add(r.name); });
   (state.consorts ?? []).forEach((c) => { if (c.name) s.add(c.name); });
   (state.externalRelatives ?? []).forEach((r) => { if (r.name) s.add(r.name); });
+  (state.offspring ?? []).forEach((o) => { if (o.name) s.add(o.name); });
   Object.values(state.consortClans ?? {}).forEach((c) => { if (c.name) s.add(c.name); });
   // 未决折中的候选也要占位，避免同一批候选之间撞名
   (state.memorials ?? []).forEach((m) => {

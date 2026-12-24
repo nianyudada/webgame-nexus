@@ -46,6 +46,12 @@ import {
   rechooseMarriage, closeMarriageSearch,
 } from './marriageSystem';
 import { solemnizePrinceWedding, advanceLineageBirths, generateWeddingRequests } from './lineage';
+import { advanceOfficialBirths } from './officialBirthSystem';
+import {
+  EXAM_POOL_MULTIPLIER, OFFSPRING_POOL_CAP_RATIO, ExamCandidate,
+  examScoreFor, selectExamWinners, selectWukeWinners, pickExamOffspring,
+  attachBirthFamily, takeAdultOffspringOf, examDerivedRng, offspringFaction,
+} from './kejuOffspringSystem';
 import { evaluateEndgame } from './endgame';
 import { getDifficultyConfig } from './difficulty';
 import {
@@ -4998,6 +5004,11 @@ function resolveMemorialCore(
         minMilitary: cand.military,
       });
       attachToPatronFamily(state, yinOff, mem.yinPatronId, mem.yinFamilyNote);
+      // v0.34：恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
+      if (cand.yinOffspringId) {
+        const rec = (state.offspring ?? []).find((o) => o.id === cand.yinOffspringId);
+        if (rec) rec.admittedOfficialId = yinOff.id;
+      }
       yinOff.officeLabel = '恩荫入伍·候补武官';
       state.officials[id] = yinOff;
       if (!state.talentPool) state.talentPool = [];
@@ -5039,6 +5050,11 @@ function resolveMemorialCore(
         minMilitary: cand.military,
       });
       attachToPatronFamily(state, yinOff, mem.yinPatronId, mem.yinFamilyNote);
+      // v0.34：恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
+      if (cand.yinOffspringId) {
+        const rec = (state.offspring ?? []).find((o) => o.id === cand.yinOffspringId);
+        if (rec) rec.admittedOfficialId = yinOff.id;
+      }
       yinOff.officeLabel = '恩荫起家·府州属官';
       state.officials[id] = yinOff;
       if (!state.talentPool) state.talentPool = [];
@@ -5135,6 +5151,11 @@ function resolveMemorialCore(
         overrideName: cand.name, entryPath: '荫补', age: cand.age, minAdmin: cand.admin, minMilitary: cand.military,
       });
       attachToPatronFamily(state, yinOff, mem.yinPatronId, mem.yinFamilyNote);
+      // v0.34：恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
+      if (cand.yinOffspringId) {
+        const rec = (state.offspring ?? []).find((o) => o.id === cand.yinOffspringId);
+        if (rec) rec.admittedOfficialId = yinOff.id;
+      }
       yinOff.officeLabel = '恩荫起家·府州属官';
       state.officials[id] = yinOff;
       if (!state.talentPool) state.talentPool = [];
@@ -6041,25 +6062,52 @@ function runWukejuExam(state: GameState, usedNames: Set<string>): void {
   state.lastWukejuTurn = state.turn;
   if (!state.talentPool) state.talentPool = [];
   const plan = wukejuFactionPlan(state.turn, WUKE_ZHENG_QUOTA);
-  const rankCandidates: { id: string; name: string; faction: string; military: number }[] = [];
-  for (let i = 0; i < plan.length; i++) {
-    const fid = plan[i];
+  // v0.34：武举扩应试池 4 倍、子嗣至多三成、按武略择优；全派生 RNG、主 RNG 零消耗
+  const wkPoolSize = WUKE_ZHENG_QUOTA * EXAM_POOL_MULTIPLIER;
+  const wkLocalUsed = new Set(usedNames);
+  const wkOffspring = pickExamOffspring(state, Math.floor(wkPoolSize * OFFSPRING_POOL_CAP_RATIO));
+  let wkOffspringCursor = 0;
+  const wkPool: ExamCandidate<{ id: string; name: string; faction: FactionId; military: number }>[] = [];
+  for (let i = 0; i < wkPoolSize; i++) {
+    const fid = i < plan.length ? plan[i] : plan[i % plan.length];
+    const off = wkOffspring[wkOffspringCursor++];
     // 每人独立派生 RNG：seed 只依赖 rngSeed + turn + 序号，主 RNG 与既有派生链零影响
     const r = wukejuRng(state, 44009 + i * 17);
-    const id = `off_wk_${state.turn}_${i}`;
-    const jinshi = createOfficial(r, id, fid, usedNames, state.emperor.surname, {
+      const effectiveFid: FactionId = off ? offspringFaction(state, off) : fid;
+      const id = `off_wk_${state.turn}_${i}`;
+    const jinshi = createOfficial(r, id, effectiveFid, wkLocalUsed, state.emperor.surname, {
       entryPath: '科举',
-      age: r.int(20, 33),
+      age: off ? off.age : r.int(20, 33),
       minMilitary: 62,
+      overrideName: off?.name,
     });
-    jinshi.wukeWaiting = true;
-    state.officials[id] = jinshi;
-    state.talentPool.push({
-      id, name: jinshi.name, faction: fid, source: '武科举人', inHanlinWaiting: false, inWukeWaiting: true,
-      personality: jinshi.personality, entryYear: state.year,
+    const score = examScoreFor(Boolean(off), off?.talent ?? 0, r);
+    wkPool.push({
+      entry: { id, name: jinshi.name, faction: effectiveFid, military: score },
+      official: jinshi,
+      score,
+      offspring: off,
     });
-    rankCandidates.push({ id, name: jinshi.name, faction: fid, military: jinshi.military ?? 50 });
   }
+  const wkWinners = selectWukeWinners(wkPool, WUKE_ZHENG_QUOTA);
+  const rankCandidates: { id: string; name: string; faction: string; military: number }[] = [];
+  const wkTalentPool = state.talentPool ?? (state.talentPool = []);
+  wkWinners.forEach((w) => {
+    const { id, name, faction } = w.entry;
+    w.official.military = w.score;
+    if (w.offspring) {
+      w.official.age = w.offspring.age;
+      attachBirthFamily(state, w.official, w.offspring);
+    }
+    if (!usedNames.has(name)) usedNames.add(name);
+    w.official.wukeWaiting = true;
+    state.officials[id] = w.official;
+    wkTalentPool.push({
+      id, name, faction, source: '武科举人', inHanlinWaiting: false, inWukeWaiting: true,
+      personality: w.official.personality, entryYear: state.year,
+    });
+    rankCandidates.push(w.entry);
+  });
   const ranked = rankWukeAdmitted(rankCandidates);
   for (const r of ranked) {
     const entry = state.talentPool?.find((t) => t.id === r.id);
@@ -7249,26 +7297,55 @@ export function performCultureAction(
     if (!state.talentPool) state.talentPool = [];
     // v2.5：恩科名额独立成 3/4/6 三档；旧档无 enQuota 按 4，行为与旧版一致
     const enQuota = state.kejuPolicy?.enQuota ?? 4;
-    // v2.5：第5人起走派生 RNG，主 RNG 恒定只消耗前4人份，调额不漂移后续事件
+    // v0.34：恩科扩应试池至 4 倍、子嗣至多三成、按才具择优；前 4 名主 RNG 逐位不变，扩池派生。
+    const enPoolSize = enQuota * EXAM_POOL_MULTIPLIER;
+    // 主 RNG 恒定只消耗 min(enQuota,4) 人份（与旧版逐位一致；enQuota=3 时旧版仅 3 人份，不可硬编码 4）
+    const enMainRngCount = Math.min(enQuota, 4);
     const enExtraRng = new SeededRng(state.rngSeed + state.turn * 104729 + 31);
-    // v2.5：当榜排名候选（纯按吏治，零 rng）；rng 生成流程与数量完全不变
-    const enRankCandidates: { id: string; name: string; faction: FactionId; isCommoner: boolean; admin: number }[] = [];
-    for (let i = 0; i < enQuota; i++) {
-      const r = i < 4 ? rng : enExtraRng;
+    const enScoreRng = examDerivedRng(state, 104729 + 37);
+    const enLocalUsed = new Set(used);
+    const enOffspring = pickExamOffspring(state, Math.floor(enPoolSize * OFFSPRING_POOL_CAP_RATIO));
+    let enOffspringCursor = 0;
+    const enPool: ExamCandidate<{ id: string; name: string; faction: FactionId; isCommoner: boolean; admin: number }>[] = [];
+    for (let i = 0; i < enPoolSize; i++) {
+      const r = i < enMainRngCount ? rng : enExtraRng;
+      const nameSet = i < enMainRngCount ? used : enLocalUsed;
+      const off = i >= enMainRngCount ? enOffspring[enOffspringCursor++] : undefined;
+      const fid: FactionId = off ? offspringFaction(state, off) : 'qingliu';
       const id = `off_keju_en_${state.turn}_${i}`;
-      const jinshi = createOfficial(r, id, 'qingliu', used, state.emperor.surname, {
+      const jinshi = createOfficial(r, id, fid, nameSet, state.emperor.surname, {
         entryPath: '科举',
-        age: r.int(22, 32),
+        age: off ? off.age : r.int(22, 32),
         minAdmin: 68,
+        overrideName: off?.name,
       });
-      jinshi.hanlinWaiting = true; // 恩科进士同样先入翰林待诏
-      state.officials[id] = jinshi;
-      state.talentPool.push({
-        id, name: jinshi.name, faction: 'qingliu', source: '科举进士', inHanlinWaiting: true,
-        personality: jinshi.personality, entryYear: state.year,
+      const score = examScoreFor(Boolean(off), off?.talent ?? 0, enScoreRng);
+      enPool.push({
+        entry: { id, name: jinshi.name, faction: fid, isCommoner: fid === 'qingliu' && !off, admin: score },
+        official: jinshi,
+        score,
+        offspring: off,
       });
-      enRankCandidates.push({ id, name: jinshi.name, faction: 'qingliu', isCommoner: true, admin: jinshi.admin });
     }
+    const enWinners = selectExamWinners(enPool, enQuota);
+    const enRankCandidates: { id: string; name: string; faction: FactionId; isCommoner: boolean; admin: number }[] = [];
+    const enTalentPool = state.talentPool ?? (state.talentPool = []);
+    enWinners.forEach((w) => {
+      const { id, name, faction } = w.entry;
+      w.official.admin = w.score;
+      if (w.offspring) {
+        w.official.age = w.offspring.age;
+        attachBirthFamily(state, w.official, w.offspring);
+      }
+      if (!used.has(name)) used.add(name);
+      w.official.hanlinWaiting = true; // 恩科进士同样先入翰林待诏
+      state.officials[id] = w.official;
+      enTalentPool.push({
+        id, name, faction, source: '科举进士', inHanlinWaiting: true,
+        personality: w.official.personality, entryYear: state.year,
+      });
+      enRankCandidates.push(w.entry);
+    });
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 6, 0, 100);
     state.factions.shijia.favor = clamp(state.factions.shijia.favor - 5, 0, 100);
     state.rngSeed = rng.seed;
@@ -7457,21 +7534,49 @@ export function performWukejuAction(
     const used = collectUsedNames(state);
     if (!state.talentPool) state.talentPool = [];
     const plan = wukejuFactionPlan(state.turn, WUKE_EN_QUOTA);
-    const rankCandidates: { id: string; name: string; faction: string; military: number }[] = [];
-    for (let i = 0; i < plan.length; i++) {
+    // v0.34：武恩科扩池 4 倍、子嗣至多三成、按武略择优；全派生 RNG
+    const wkePoolSize = WUKE_EN_QUOTA * EXAM_POOL_MULTIPLIER;
+    const wkeLocalUsed = new Set(used);
+    const wkeOffspring = pickExamOffspring(state, Math.floor(wkePoolSize * OFFSPRING_POOL_CAP_RATIO));
+    let wkeOffspringCursor = 0;
+    const wkePool: ExamCandidate<{ id: string; name: string; faction: FactionId; military: number }>[] = [];
+    for (let i = 0; i < wkePoolSize; i++) {
       const r = wukejuRng(state, 66007 + i * 23);
+      const fid = i < plan.length ? plan[i] : plan[i % plan.length];
+      const off = wkeOffspring[wkeOffspringCursor++];
+      const effectiveFid: FactionId = off ? offspringFaction(state, off) : fid;
       const id = `off_wke_${state.turn}_${i}`;
-      const jinshi = createOfficial(r, id, plan[i], used, state.emperor.surname, {
-        entryPath: '科举', age: r.int(20, 32), minMilitary: 64,
+      const jinshi = createOfficial(r, id, effectiveFid, wkeLocalUsed, state.emperor.surname, {
+        entryPath: '科举', age: off ? off.age : r.int(20, 32), minMilitary: 64,
+        overrideName: off?.name,
       });
-      jinshi.wukeWaiting = true;
-      state.officials[id] = jinshi;
-      state.talentPool.push({
-        id, name: jinshi.name, faction: plan[i], source: '武科举人', inHanlinWaiting: false, inWukeWaiting: true,
-        personality: jinshi.personality, entryYear: state.year,
+      const score = examScoreFor(Boolean(off), off?.talent ?? 0, r);
+      wkePool.push({
+        entry: { id, name: jinshi.name, faction: effectiveFid, military: score },
+        official: jinshi,
+        score,
+        offspring: off,
       });
-      rankCandidates.push({ id, name: jinshi.name, faction: plan[i], military: jinshi.military ?? 50 });
     }
+    const wkeWinners = selectWukeWinners(wkePool, WUKE_EN_QUOTA);
+    const rankCandidates: { id: string; name: string; faction: string; military: number }[] = [];
+    const wkeTalentPool = state.talentPool ?? (state.talentPool = []);
+    wkeWinners.forEach((w) => {
+      const { id, name, faction } = w.entry;
+      w.official.military = w.score;
+      if (w.offspring) {
+        w.official.age = w.offspring.age;
+        attachBirthFamily(state, w.official, w.offspring);
+      }
+      if (!used.has(name)) used.add(name);
+      w.official.wukeWaiting = true;
+      state.officials[id] = w.official;
+      wkeTalentPool.push({
+        id, name, faction, source: '武科举人', inHanlinWaiting: false, inWukeWaiting: true,
+        personality: w.official.personality, entryYear: state.year,
+      });
+      rankCandidates.push(w.entry);
+    });
     const ranked = rankWukeAdmitted(rankCandidates);
     for (const r of ranked) {
       const entry = state.talentPool?.find((t) => t.id === r.id);
@@ -9045,9 +9150,13 @@ export function advanceSeason(prevState: GameState): GameState {
       if (state.sanshi?.length) {
         state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
       }
+      // v0.34：编年按真实有无子嗣定性（动态名册在世男丁，或已入仕子嗣），不再依赖静态 hasHeir
+      const hasRealSon =
+        (state.offspring ?? []).some((o) => o.fatherId === off.id && o.alive && o.gender === '男') ||
+        (off.childrenIds ?? []).some((cid) => Boolean(state.officials[cid]));
       addChronicle(state, '人事', fatedDeath
         ? `先帝顾命老臣${oldLabel}${off.name}薨逝，享年${off.age}岁。两朝元老，朝野震悼。`
-        : `${oldLabel}${off.name}病逝，享年${off.age}岁。${off.hasHeir ? '身后按制赠官荫子，派系延续。' : '无子除爵。'}`, true);
+        : `${oldLabel}${off.name}病逝，享年${off.age}岁。${hasRealSon ? '身后按制赠官荫子，派系延续。' : '无子除爵。'}`, true);
       // 皇弟（靖安亲王）以官员身份病故时，同步其宗室档案：
       // 否则会出现「官员已死、宗室仍在世掌军」的脱节，令下方禁军兜底永不触发、
       // 宫变判定与廷议抽取误认皇弟尚在。commandsGuards 特意保留，交由兜底逻辑判断是否暂署/交权。
@@ -9071,15 +9180,37 @@ export function advanceSeason(prevState: GameState): GameState {
           finalMartial: off.pendingShame.martial,
         });
       }
-      // 荫子补入候补池
+      // 荫子补入候补池（v0.34：主 RNG 掷骰链原样烧除、零漂移；荫子以动态子嗣名册为准，不凭空造无血缘子弟）
+      const carry = takeAdultOffspringOf(state, off.id);
+      let grantedHeir = false;
       if (off.hasHeir && off.faction !== 'eunuch' && rng.chance(0.65)) {
         const heirId = `off_heir_${state.turn}_${rng.int(100, 999)}`;
         const heir = createOfficial(rng, heirId, off.faction, usedNames, state.emperor.surname, {
           age: rng.int(20, 28),
           entryPath: '荫补',
         });
-        // 家族链：荫子承父族
+        if (carry) {
+          // 名册有适龄成年未仕子：以真实子嗣结转姓名/年龄，挂父族并标记已转正
+          heir.name = carry.name;
+          heir.age = carry.age;
+          carry.admittedOfficialId = heirId;
+          attachToPatronFamily(state, heir, off.id, `${off.name}之子，出自${off.officeLabel}门第`);
+          state.officials[heirId] = heir;
+          grantedHeir = true;
+        }
+        // 名册无适龄子：掷骰与造人已原样烧除，结果弃用，不凭空造荫子
+      }
+      // hasHeir=false（或当季未掷中）但名册确有成年未仕子：派生 RNG 补荫、主 RNG 零消耗
+      if (!grantedHeir && carry && off.faction !== 'eunuch') {
+        const dr = new SeededRng((state.rngSeed + state.turn * 7919 + 0x594952) | 0);
+        const heirId = `off_heir_${state.turn}_${dr.int(100, 999)}`;
+        const heir = createOfficial(dr, heirId, off.faction, collectUsedNames(state), state.emperor.surname, {
+          age: carry.age,
+          entryPath: '荫补',
+          overrideName: carry.name,
+        });
         attachToPatronFamily(state, heir, off.id, `${off.name}之子，出自${off.officeLabel}门第`);
+        carry.admittedOfficialId = heirId;
         state.officials[heirId] = heir;
       }
     }
@@ -9287,6 +9418,8 @@ export function advanceSeason(prevState: GameState): GameState {
   // === 2026-11-21 谱牒：年度宗支生育 + 年二十未婚选妃奏请 ===
   if (isNewYear) {
     advanceLineageBirths(state, rng);
+    // v0.34：官员动态子嗣后台生育（派生 RNG、主 RNG 零消耗）
+    advanceOfficialBirths(state);
     generateWeddingRequests(state);
     // 2026-12-23：宗正寺卿缺员且宗支暂乏时寻访宗支补员，杜绝无人可任
     ensureZongzhengReserve(state);
@@ -9301,18 +9434,28 @@ export function advanceSeason(prevState: GameState): GameState {
     const policy = state.kejuPolicy ?? { quota: 8 as const, enQuota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
     const newCount = policy.quota;
     if (!state.talentPool) state.talentPool = [];
-    // v2.5：第5人起走派生 RNG，主 RNG 恒定只消耗前4人份，扩额不漂移后续事件
+    // v0.34：扩应试池至录取名额 4 倍（四取一），子嗣占池至多三成、平民始终占多数；
+    // 身份只影响才具分布（子嗣下限高、平民上限高），全员按才具降序取前 newCount，余者落第。
+    // 主 RNG 恒定只消耗前 4 人份且与旧版逐位一致；扩池与落第候选一律派生 RNG、不污染共享名字池。
+    const poolSize = newCount * EXAM_POOL_MULTIPLIER;
     const kejuExtraRng = new SeededRng(state.rngSeed + state.turn * 7919 + 104729);
-    // v2.5：当榜排名候选（纯按吏治，零 rng）；rng 生成流程与数量完全不变
-    const rankCandidates: { id: string; name: string; faction: FactionId; isCommoner: boolean; admin: number }[] = [];
-    for (let i = 0; i < newCount; i++) {
+    const scoreRng = examDerivedRng(state, 104729 + 17);
+    const localUsed = new Set(usedNames);
+    const offspringPool = pickExamOffspring(state, Math.floor(poolSize * OFFSPRING_POOL_CAP_RATIO));
+    let offspringCursor = 0;
+    const examPool: ExamCandidate<{ id: string; name: string; faction: FactionId; isCommoner: boolean; admin: number }>[] = [];
+    for (let i = 0; i < poolSize; i++) {
       const r = i < 4 ? rng : kejuExtraRng;
+      const nameSet = i < 4 ? usedNames : localUsed;
+      const off = i >= 4 ? offspringPool[offspringCursor++] : undefined;
       // 2026-11-21：世家、勋贵、豪强也可科举，但中第比例低于清流（清流正途占多数）
       // 2026-11-24：国策影响构成——限荫则寒门清流比例上升，实务/策论偏清流，分道定额则杂派增多
       // 2026-12-03：士林风向真实参与科场——风向归心则寒门多取，怨望则世家把持
       const commonerBias = (policy.restrictYin ? 0.10 : 0) + (policy.examFocus === '实务' ? 0.04 : policy.examFocus === '策论' ? 0.02 : 0) + scholarMoodCommonerBias(state);
-      const shijiaPush = libuOff?.faction === 'shijia' && i < 2 && !policy.restrictYin;
-      const fid: FactionId = shijiaPush
+      const shijiaPush = !off && libuOff?.faction === 'shijia' && i < 2 && !policy.restrictYin;
+      const fid: FactionId = off
+        ? offspringFaction(state, off)
+        : shijiaPush
         ? 'shijia'
         : r.chance(0.82 + commonerBias)
         ? 'qingliu'
@@ -9322,22 +9465,40 @@ export function advanceSeason(prevState: GameState): GameState {
           ? ['shijia', 'xungui', 'haoqiang', 'qingliu', 'shijia']
           : ['shijia', 'xungui', 'haoqiang', 'haoqiang']);
       const id = `off_kj_${state.turn}_${i}`;
-      const jinshi = createOfficial(r, id, fid, usedNames, state.emperor.surname, {
+      const jinshi = createOfficial(r, id, fid, nameSet, state.emperor.surname, {
         entryPath: '科举',
-        age: r.int(22, 34),
+        age: off ? off.age : r.int(22, 34),
         minAdmin: policy.examFocus === '实务' ? 66 : 64,
+        overrideName: off?.name,
       });
-      // 中进士者入翰林院待诏层，须经拔擢方入候选池（不凭空上任）
-      jinshi.hanlinWaiting = true;
-      state.officials[id] = jinshi;
-      state.talentPool.push({
-        id, name: jinshi.name, faction: fid, source: '科举进士', inHanlinWaiting: true,
-        personality: jinshi.personality, entryYear: state.year,
-      });
-      rankCandidates.push({
-        id, name: jinshi.name, faction: fid, isCommoner: fid !== 'shijia' && fid !== 'xungui', admin: jinshi.admin,
+      const score = examScoreFor(Boolean(off), off?.talent ?? 0, scoreRng);
+      examPool.push({
+        entry: { id, name: jinshi.name, faction: fid, isCommoner: fid === 'qingliu' && !off, admin: score },
+        official: jinshi,
+        score,
+        offspring: off,
       });
     }
+    const winners = selectExamWinners(examPool, newCount);
+    const rankCandidates: { id: string; name: string; faction: FactionId; isCommoner: boolean; admin: number }[] = [];
+    const kjTalentPool = state.talentPool ?? (state.talentPool = []);
+    winners.forEach((w) => {
+      const { id, name, faction } = w.entry;
+      w.official.admin = w.score;
+      if (w.offspring) {
+        w.official.age = w.offspring.age;
+        attachBirthFamily(state, w.official, w.offspring);
+      }
+      if (id.startsWith(`off_kj_${state.turn}_`) && !usedNames.has(name)) usedNames.add(name);
+      // 中进士者入翰林院待诏层，须经拔擢方入候选池（不凭空上任）
+      w.official.hanlinWaiting = true;
+      state.officials[id] = w.official;
+      kjTalentPool.push({
+        id, name, faction, source: '科举进士', inHanlinWaiting: true,
+        personality: w.official.personality, entryYear: state.year,
+      });
+      rankCandidates.push(w.entry);
+    });
     // v2.5：当榜内按吏治排名分一二三甲，回写待诏条目供卡片显示，登科录按名次记录
     const ranked = rankKejuAdmitted(rankCandidates);
     ranked.forEach((r) => {

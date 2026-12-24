@@ -610,7 +610,11 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   const siblings = (targetOfficial.siblingIds ?? [])
                     .map((id) => state.officials[id])
                     .filter((o): o is Official => Boolean(o));
-                  const hasKin = Boolean(father) || children.length > 0 || siblings.length > 0;
+                  // v0.34：未仕男丁亦入族谱，定性显示「某（未仕）」，不露数值、不可点击跳转
+                  const unadmittedSons = (state.offspring ?? []).filter(
+                    (o) => o.fatherId === targetOfficial.id && o.alive && o.gender === '男' && !o.admittedOfficialId,
+                  );
+                  const hasKin = Boolean(father) || children.length > 0 || siblings.length > 0 || unadmittedSons.length > 0;
                   const kinNode = (kin: Official) => {
                     // 家族亲属跳转为「替换当前卷宗」，不层层压栈；无专用回调时回退到普通下钻
                     const jumpTo = onJumpOfficial ?? onInspectOfficial;
@@ -655,9 +659,13 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                               <span>父：</span>{kinNode(father)}
                             </div>
                           )}
-                          {children.length > 0 && (
+                          {(children.length > 0 || unadmittedSons.length > 0) && (
                             <div className="flex flex-wrap items-center gap-x-2">
-                              <span>子：</span>{children.map(kinNode)}
+                              <span>子：</span>
+                              {children.map(kinNode)}
+                              {unadmittedSons.map((o) => (
+                                <span key={o.id}>{o.name}（未仕）</span>
+                              ))}
                             </div>
                           )}
                           {siblings.length > 0 && (
