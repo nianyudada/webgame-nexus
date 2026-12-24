@@ -197,6 +197,62 @@ function deriveHaoqiangEntryPath(salt: string): EntryPath {
   return (h >>> 0) % 2 === 0 ? '科举' : '荫补';
 }
 
+/**
+ * v0.34：开局履历「三年一考、平缓递增」确定性派生（不消耗主 RNG，零漂移）。
+ * 前资各级任期取 12 季（一考）整数倍，非降、相邻差≤一考、每级 1~4 考；
+ * 以入仕年龄（18~24，贴近 20 浮动）吸收余数，使累计年资对齐现年。
+ * 部分优秀者（id 确定性派生）可有一考上上拔擢的台阶，普通者尽量 2 考起、平缓迁转。
+ */
+function hashSalt32(salt: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < salt.length; i++) {
+    h ^= salt.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** 把 K 考拆成 n 级平缓递增序列（非降、相邻差≤1、每级 1~4）；优秀者偏好更多 1 考拔擢台阶 */
+function deriveCareerExamSteps(K: number, n: number, talented: boolean): number[] | null {
+  const all: number[][] = [];
+  const rec = (i: number, prev: number, left: number, cur: number[]) => {
+    if (i === n) {
+      if (left === 0) all.push(cur.slice());
+      return;
+    }
+    const lo = i === 0 ? 1 : Math.max(1, prev);
+    const hi = i === 0 ? 4 : Math.min(4, prev + 1);
+    for (let v = lo; v <= hi; v++) {
+      if (left - v < (n - i - 1) || left - v > (n - i - 1) * 4) continue;
+      cur.push(v);
+      rec(i + 1, v, left - v, cur);
+      cur.pop();
+    }
+  };
+  rec(0, 1, K, []);
+  if (!all.length) return null;
+  all.sort((a, b) => {
+    const oa = a.filter((v) => v === 1).length;
+    const ob = b.filter((v) => v === 1).length;
+    if (oa !== ob) return talented ? ob - oa : oa - ob;
+    return a.join(',').localeCompare(b.join(','));
+  });
+  return all[0];
+}
+
+/** 选取贴近 20 岁、在 18~24 浮动且能凑出平缓考数的入仕年龄，返回 { entryAge, steps } */
+function deriveOpeningCareerPlan(age: number, n: number, tenure: number, id: string): { entryAge: number; steps: number[] } | null {
+  const talented = hashSalt32(`${id}|exam_promote`) % 3 === 0;
+  const entries = [20, 19, 21, 18, 22, 23, 24]; // 优先贴近 20 岁
+  for (const entryAge of entries) {
+    const target = (age - entryAge) * 4 - tenure;
+    if (target < 0) continue;
+    const steps = deriveCareerExamSteps(Math.floor(target / 12), n, talented);
+    if (steps) return { entryAge, steps };
+  }
+  return null;
+}
+
 export function createOfficial(
   rng: SeededRng,
   id: string,
@@ -384,27 +440,29 @@ export function createOfficial(
       ladder = prefix.filter((step) => ladderStepGrade(step) >= postGrade);
     }
     if (ladder.length) {
-      // 依年龄把履历季数分摊到各级：从最初任官（约 age-总季数/4）至今。
-      const totalSeasons = Math.max(4, Math.floor((official.age - 20) * 4));
-      const rawPerStep = Math.max(2, Math.floor(totalSeasons / ladder.length));
-      // 中低层单级不宜堆十几二十年，封顶四季一档；三品以上不设上限，保持原基线。
-      const perStep = postGrade <= 3 ? rawPerStep : Math.min(16, rawPerStep);
-      let cursor = 1;
-      const full: typeof official.careerHistory = [];
-      ladder.forEach((step, idx) => {
-        const seasons = perStep + ((official.id.charCodeAt(idx % official.id.length) + idx) % 3);
-        full.push({
-          officeId: step.officeId,
-          officeLabel: step.officeLabel,
-          startTurn: cursor,
-          seasons,
-          ...(postGrade <= 3 && idx === ladder.length - 1 ? { acting: true } : {}),
+      // v0.34：统一「三年一考、平缓递增」开局履历——以入仕年龄（18~24 浮动贴近 20）吸收余数，
+      // 使各级任期皆为 12 季整数倍、逐级不降、累计年资对齐现年；部分优秀者一考上上拔擢。
+      // 替换旧版「均分 + 0~2 季扰动 + 中低层封顶 16 季」，纯 id 派生、零主 RNG 消耗。
+      const tenure = Math.max(1, official.tenureSeasons);
+      const plan = deriveOpeningCareerPlan(official.age, ladder.length, tenure, official.id);
+      if (plan) {
+        let cursor = 1;
+        const full: typeof official.careerHistory = [];
+        ladder.forEach((step, idx) => {
+          const seasons = plan.steps[idx] * 12;
+          full.push({
+            officeId: step.officeId,
+            officeLabel: step.officeLabel,
+            startTurn: cursor,
+            seasons,
+            ...(postGrade <= 3 && idx === ladder.length - 1 ? { acting: true } : {}),
+          });
+          cursor += seasons;
         });
-        cursor += seasons;
-      });
-      // 末段接当前实职；季数直接复用本任 tenureSeasons，不再另行掷骰。
-      full.push({ officeId: official.officeId, officeLabel: official.officeLabel, startTurn: cursor, seasons: Math.max(1, official.tenureSeasons) });
-      official.careerHistory = full;
+        // 末段接当前实职；季数直接复用本任 tenureSeasons，不再另行掷骰。
+        full.push({ officeId: official.officeId, officeLabel: official.officeLabel, startTurn: cursor, seasons: tenure });
+        official.careerHistory = full;
+      }
     }
   }
   // 2026-12-05：内部反侦察特质由 id 确定性派生，不额外消耗 rng，旧档自然缺省。

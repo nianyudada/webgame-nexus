@@ -70,13 +70,21 @@ export function installPredecessorElder(state: GameState, rng: SeededRng): void 
     officeLabel: '太尉（先帝顾命·荣养虚衔）',
     honoraryTitle: PREDECESSOR_ELDER_TITLE,
     tenureSeasons: 0,
+    // 武官内地线逐级履历（任期皆三年一考整数倍、逐级递增；20 岁入仕 → 65 岁枢密使乞骸 → 太尉荣养至 71 岁薨）。
+    // 占位 officeId 不落入奏折「高级任职履历季数」筛选；内地/京畿防御使以占位表达迁重，不占真实职槽。
     careerHistory: [
-      { officeId: 'predecessor', officeLabel: '先帝朝宰辅', startTurn: 0, seasons: 64 },
-      { officeId: 'predecessor_sanshi', officeLabel: '太尉（荣养）', startTurn: 1, seasons: 0 },
+      { officeId: 'ladder:county', officeLabel: '县尉', startTurn: 1, seasons: 12 },
+      { officeId: 'pf:ladder:mil', officeLabel: '兵马都监', startTurn: 13, seasons: 12 },
+      { officeId: 'pf:ladder:mil', officeLabel: '兵马钤辖', startTurn: 25, seasons: 24 },
+      { officeId: 'ladder:defense_inland', officeLabel: '内地道防御使', startTurn: 49, seasons: 24 },
+      { officeId: 'ladder:defense_jingji', officeLabel: '京畿道防御使', startTurn: 73, seasons: 24 },
+      { officeId: 'shumi_qianshu', officeLabel: '佥书枢密院事', startTurn: 97, seasons: 36 },
+      { officeId: 'shumishi', officeLabel: '枢密使', startTurn: 133, seasons: 48 },
+      { officeId: 'predecessor_sanshi', officeLabel: '太尉（荣养）', startTurn: 181, seasons: 0 },
     ],
     hasHeir: true,
     hometownDaoId: 'jingji',
-    bio: '先帝顾命老臣，历事两朝，位极太尉而虚其权。德望冠绝朝野，为当世士林所宗。',
+    bio: '先帝顾命老臣，以枢密使拜相，年六十五乞骸骨，先帝挽留、擢太尉荣养。德望冠绝朝野，为当世士林所宗。',
     personality: 'upright',
     cliqueTag: '先帝旧臣',
     fatedDeathTurn: rollFatedDeathTurn(rng),
@@ -91,7 +99,7 @@ export function installPredecessorElder(state: GameState, rng: SeededRng): void 
       name: elder.name,
       title: PREDECESSOR_ELDER_TITLE,
       promotedTurn: 0,
-      formerOfficeLabel: '先帝朝宰辅',
+      formerOfficeLabel: '枢密使',
       faction,
     });
   }

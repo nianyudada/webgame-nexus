@@ -49,7 +49,7 @@ export function buildCountyMarshal(state: Pick<GameState, 'turn'>, county: Count
     name: county.marshalName,
     faction,
     entryPath,
-    age: 32 + ((h >>> 13) % 26),          // 32–57，确定性
+    age: 36 + ((h >>> 13) % 27),          // 36–62，确定性（v0.34：久居原级者年岁可偏长，低于 65 必致线）
     lifespan: 66 + ((h >>> 19) % 13),     // 66–78，确定性
     admin: 30 + ((h >>> 5) % 28),
     military,

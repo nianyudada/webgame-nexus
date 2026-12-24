@@ -49,7 +49,7 @@ export function buildCountyOfficial(state: Pick<GameState, 'turn'>, county: Coun
     name: county.magistrateName,
     faction,
     entryPath,
-    age: 34 + ((h >>> 12) % 25),          // 34–58，确定性
+    age: 38 + ((h >>> 12) % 25),          // 38–62，确定性（v0.34：久居原级者年岁可偏长，低于 65 必致线）
     lifespan: 68 + ((h >>> 18) % 12),     // 68–79，确定性
     admin,
     military: county.type === '县' ? 30 + ((h >>> 4) % 30) : 55 + ((h >>> 4) % 30),
