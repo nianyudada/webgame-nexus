@@ -67,6 +67,7 @@ import { careerLadderFor, gradeOfOffice } from './promotionRules';
 import { prepareMinistryAgenda } from './ministryAgendaSystem';
 import { prepareSinongOutlineYear } from './sinongOutlineSystem';
 import { pickUniqueFullname, tryPickFixedSurnameName } from './namePool';
+import { sanlaoPowerContribution } from './gentryPattern';
 
 export interface NewDynastyConfig {
   dynastyName: string;
@@ -466,7 +467,10 @@ export function createCountyCandidate(
 const BASE_POWER: Partial<Record<FactionId, number>> = {
   eunuch: 30,   // 内廷四职制度性常设岗
   xungui: 60,   // 边境武职（经略/防御/府州武官/县尉/边县）制度性基本盘
-  haoqiang: 50, // 三观风参议 + 乡绅基层制度性基本盘
+  // v0.33 豪强地方三老：原 50 拆为「固定底盘 31 + 三老动态贡献」，
+  // 由 sanlaoPowerContribution 逐内地县按隐田率派生，开局总量近似平移（≈70），
+  // 清丈降隐田则势力真实回落；三老不设实体、不新增字段、零主 RNG。
+  haoqiang: 31, // 乡绅基层固定底盘（动态部分见第 4 步三老贡献）
 };
 
 export function calculateAllFactionPowers(state: GameState): void {
@@ -528,8 +532,10 @@ export function calculateAllFactionPowers(state: GameState): void {
     // 锁派职位已在 1~3 步排除；totals 只剩可竞争职位权重。
     // eunuch 仍完全不看职位权重（内廷职全锁），只用固定基数；勋贵/豪强用固定基数 + 可竞争职位权重。
     const base = BASE_POWER[fid] ?? 0;
+    // v0.33 豪强地方三老动态贡献：以隐田率派生、随清丈起伏，与底盘 31 守恒平移
+    const sanlaoBonus = fid === 'haoqiang' ? sanlaoPowerContribution(state) : 0;
     const competitive = fid === 'eunuch' ? 0 : totals[fid];
-    const computed = Math.max(0, Math.round(base + competitive + f.eventModifier));
+    const computed = Math.max(0, Math.round(base + sanlaoBonus + competitive + f.eventModifier));
     f.power = computed;
     if (fid === 'imperial') {
       f.crisisStage = 0;

@@ -15,7 +15,7 @@ import {
 import { FACTION_META } from '../data/staticData';
 import { ECONOMY_SCALE } from './economyScale';
 import { effectiveStats, EffectiveStats } from './officialCapacity';
-import { chancelleryCoordinationFactor } from './officeDutySystem';
+import { chancelleryCoordinationFactor, menxiaEdictAcceptanceFactor } from './officeDutySystem';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -160,17 +160,33 @@ export function edictDraftQuality(state: GameState): { quality: number; note: st
   return { quality, note };
 }
 
-/** 发中旨时的额外违制代价：中书草诏越不得力，朝议反弹越大 */
+/**
+ * 发中旨时的额外违制代价：中书草诏越不得力，朝议反弹越大。
+ * v0.33 门下审署常态化：叠加侍中门下认可度（menxiaEdictAcceptanceFactor）——
+ * 侍中在任且声望/吏治高，径发行政中旨的违制反弹更著；缺员或认可度低则阻力小。
+ * 纯函数、零 RNG、旧档无感（缺员 relief=0 时与旧口径完全一致）。
+ */
 export function edictBypassPenaltyFactor(state: GameState): { factor: number; note: string } {
   const { quality, note } = edictDraftQuality(state);
-  const factor = clamp(1 / quality, 1, 1.7);
-  return { factor, note };
+  const menxia = menxiaEdictAcceptanceFactor(state);
+  const factor = clamp(1 / quality + menxia.relief * 1.2, 1, 1.8);
+  const menxiaNote = menxia.relief > 0.015
+    ? '门下侍中主议，径发中旨朝议非议更甚'
+    : menxia.relief < -0.012
+      ? '门下声望未孚，径发中旨阻力稍减'
+      : '';
+  return { factor, note: menxiaNote ? `${note}；${menxiaNote}` : note };
 }
 
-/** 中书草诏不力 → 朝中观望累积（与 frontierEdictCaution 同类），每次中旨按 (1-quality) 增加 */
+/** 中书草诏不力 → 朝中观望累积（与 frontierEdictCaution 同类）；v0.33 叠加门下认可度，纯函数零 RNG */
 export function accumulateCourtEdictCaution(state: GameState): void {
   const { quality } = edictDraftQuality(state);
-  state.courtEdictCaution = clamp((state.courtEdictCaution ?? 0) + (1 - quality) * 26, 0, 100);
+  const menxia = menxiaEdictAcceptanceFactor(state);
+  state.courtEdictCaution = clamp(
+    (state.courtEdictCaution ?? 0) + (1 - quality) * 26 + menxia.relief * 160,
+    0,
+    100
+  );
 }
 
 /** 诏令观望对执行/抗旨的加成（0 ~ 0.1 概率 / 系数） */

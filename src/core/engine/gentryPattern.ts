@@ -320,10 +320,17 @@ export function gentryTipText(county: CountyData): string {
   return `风闻：${county.name}县内大族互有嫌隙，传有隐匿田土情事，虚实未明。`;
 }
 
+/** 乡里三老定性句（v0.33 豪强地方三老）：只给定性中文，不露分值/权重/内部 ID */
+export const SANLAO_PATTERN_LINE: Record<GentryPattern, string> = {
+  single: '三老把持乡里，田册难过',
+  contested: '诸老分持，风闻易泄',
+  weak: '宗族离散，乡老式微',
+};
+
 export function gentryPatternLine(county: CountyData | undefined): string {
   if (!P2_FLAGS.gentryPattern || !county?.gentryPattern) return '';
   const p = county.gentryPattern;
-  return `${GENTRY_PATTERN_TEXT[p]}：${GENTRY_PATTERN_HINT[p]}`;
+  return `${GENTRY_PATTERN_TEXT[p]}：${SANLAO_PATTERN_LINE[p]}。`;
 }
 
 /** 道域汇总：给司农寺简报与召见地方官用，只取主导格局，不列数量 */
@@ -337,7 +344,38 @@ export function daoGentryPatternSummary(state: GameState, daoId: string): string
   if (!counts.single && !counts.contested && !counts.weak) return undefined;
   // 同数按 contested > single > weak 取主导
   const winner = PRIORITY.reduce<GentryPattern>((best, p) => counts[p] > counts[best] ? p : best, PRIORITY[0]);
-  if (winner === 'contested') return '乡里诸族互竞，风闻易泄';
-  if (winner === 'single') return '乡里一族独大，田册难过';
-  return '宗族离散、田册渐湮';
+  if (winner === 'contested') return '乡里诸老分持，风闻易泄';
+  if (winner === 'single') return '乡里三老把持，田册难过';
+  return '宗族离散、乡老式微';
+}
+
+// ==================== v0.33 豪强「地方三老」势力动态项 ====================
+
+/**
+ * 三老把持度对豪强势力的动态贡献（守恒平移，非平加）。
+ * - 以隐田率 hiddenLandRate 为核心（豪强根基，清丈直接作用其上）；
+ *   gentryPattern 仅作定性外壳与分档微调，二者方向天然一致：清丈降隐田→豪强回落。
+ * - 逐内地县（排除 isFrontierFort）汇总归一化并钳位；不设实体、不新增字段、
+ *   纯函数、零主 RNG、旧档无感（旧档缺 gentryPattern 时按当前指标派生定性外壳，不写回）。
+ * - 与 BASE_POWER.haoqiang 的底盘拆分配合，使开局总量近似不变（≈70，不清丈不误压 100/118 线）。
+ */
+const SANLAO_PATTERN_FACTOR: Record<GentryPattern, number> = {
+  single: 1.08,
+  contested: 1.00,
+  weak: 0.94,
+};
+const SANLAO_POWER_SCALE = 0.6;
+const SANLAO_POWER_CAP = 32;
+
+export function sanlaoPowerContribution(state: GameState): number {
+  if (!P2_FLAGS.gentryPattern) return 0;
+  let raw = 0;
+  Object.values(state.counties).forEach((c) => {
+    if (c.isFrontierFort) return;
+    const hidden = clamp(c.hiddenLandRate ?? 0.12, 0.02, 0.55);
+    const hold = clamp((hidden - 0.02) / 0.28, 0, 1); // 隐田率核心：0.02 起把持渐生，0.30 封顶
+    const pattern = c.gentryPattern ?? decideGentryPattern(c).winner;
+    raw += hold * SANLAO_PATTERN_FACTOR[pattern];
+  });
+  return clamp(Math.round(raw * SANLAO_POWER_SCALE), 0, SANLAO_POWER_CAP);
 }

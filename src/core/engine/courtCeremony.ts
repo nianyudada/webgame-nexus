@@ -461,7 +461,9 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const shizhong = offName('shizhong');
   reports.push(report('shizhong',
     menxiaLine + (briefing.cabinet.bypassed > 0 ? '其间有径发中旨不经门下者，臣谨记其事而不敢论。' : '') +
-    (shizhong?.faction === 'shijia' ? '臣守门下封驳之权，以存朝廷礼法。' : '臣惟封驳是守，不敢阿从。')
+    (shizhong?.faction === 'shijia'
+      ? '臣守门下封驳之权，以存朝廷礼法。'
+      : '臣预闻财赋礼刑营造任免诸议，遇未安者请行裁抑，不敢阿从。')
   ));
   // 去岁钱粮实绩：从按年台账读取真实办理事项，不套空泛虚词
   const yearDeeds = (state.financeDeeds ?? []).filter((d) => d.year === led.year);

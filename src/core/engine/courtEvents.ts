@@ -116,6 +116,100 @@ function adjustAllCivilCounties(
   });
 }
 
+// ==================== v0.33 门下折子「派系分流＋一门多题」 ====================
+// 仅扩展现有 shizhong_veto_reform 单模板，不新增模板条目（事件池长度不变、主 RNG 零漂移）。
+// 五类行政诏令确定性择一；正文与「准门下」后果随在任侍中派系分流：
+//   世家侍中 → 护旧制（封驳，旧制照旧）；清流及其他派系 → 请裁抑（准所请，对应数值改善）。
+type ShizhongVetoTopicId = '财赋' | '礼制' | '刑狱' | '营造' | '任免';
+
+interface ShizhongVetoTopic {
+  id: ShizhongVetoTopicId;
+  /** 主管部门，供御前廷议文案 */
+  dept: string;
+  /** 中书拟下诏令的简述 */
+  edict: string;
+  /** 世家侍中护旧制的封驳理由 */
+  protectReason: string;
+  /** 清流及其他侍中请裁抑的理由 */
+  curtailReason: string;
+  /** 改善的定性描述，供选项与结果注使用，不露数值 */
+  effectWord: string;
+  /** 按强度施加贴合领域的数值后果（纯数值、不碰 rng、零新字段） */
+  apply: (state: GameState, strength: number) => void;
+}
+
+const SHIZHONG_VETO_TOPICS: Record<ShizhongVetoTopicId, ShizhongVetoTopic> = {
+  财赋: {
+    id: '财赋',
+    dept: '户部',
+    edict: '清核荫免田赋',
+    protectReason: '三品以上世家勋贵优礼免田，载在祖制，一旦清核，恐摇动勋旧之心',
+    curtailReason: '荫免田额岁岁滋蔓，隐田累积、国计日绌，宜按籍清核以纾民困',
+    effectWord: '裁减荫免、清出隐田',
+    apply: (state, strength) => {
+      adjustAllCivilCounties(state, (c) => {
+        c.hiddenLandRate = clamp(c.hiddenLandRate - 0.02 * strength, 0.02, 0.55);
+      });
+      if (strength >= 1) state.legacy.landSurveySuccesses += 1;
+    },
+  },
+  礼制: {
+    id: '礼制',
+    dept: '礼部',
+    edict: '厘正郊庙仪制与赐爵逾制',
+    protectReason: '郊庙仪文、赐爵等差皆先朝旧典，骤议裁革，恐涉轻改祖制',
+    curtailReason: '近来赐爵逾制、仪文僭越，宜依典礼厘正以肃朝纲',
+    effectWord: '厘正仪制、肃清朝议',
+    apply: (state, strength) => {
+      state.courtEdictCaution = clamp((state.courtEdictCaution ?? 0) - 4 * strength, 0, 100);
+    },
+  },
+  刑狱: {
+    id: '刑狱',
+    dept: '刑部',
+    edict: '覆核法外诏狱与宽纵贪墨',
+    protectReason: '诏狱起于特旨，若尽付有司覆核，恐掣肘朝廷肃贪之权',
+    curtailReason: '法外诏狱屡兴、贪墨间有宽纵，宜一归三法司覆核以平狱讼',
+    effectWord: '平反冤狱、纾解民怨',
+    apply: (state, strength) => {
+      state.rebellionPressure = clamp(state.rebellionPressure - 2 * strength, 0, 100);
+    },
+  },
+  营造: {
+    id: '营造',
+    dept: '工部',
+    edict: '停罢宫苑逾制营造',
+    protectReason: '宫苑营缮乃朝廷体制所系，遽然停罢，有损威仪',
+    curtailReason: '宫苑大兴土木、采办糜费，民力已疲，宜罢不急之役以省国用',
+    effectWord: '罢不急之役、撙节国用',
+    apply: (state, strength) => {
+      state.treasury += Math.round(8000 * strength);
+    },
+  },
+  任免: {
+    id: '任免',
+    dept: '吏部',
+    edict: '核革中旨越级除授',
+    protectReason: '除授出自圣心，若一概责回铨部，恐失朝廷破格用人之便',
+    curtailReason: '中旨越级除授渐多，铨政紊乱，宜循资格归有司以杜侥幸',
+    effectWord: '戢止越授、铨政循轨',
+    apply: (state, strength) => {
+      state.courtEdictCaution = clamp((state.courtEdictCaution ?? 0) - 5 * strength, 0, 100);
+    },
+  },
+};
+const SHIZHONG_VETO_TOPIC_ORDER: ShizhongVetoTopicId[] = ['财赋', '礼制', '刑狱', '营造', '任免'];
+
+/** 按季内恒定的 turn 散列＋在任侍中派系确定性择一；build/resolve 同源、零主 RNG、零字段 */
+function pickShizhongVetoTopic(state: GameState): ShizhongVetoTopic {
+  const holderId = state.centralOffices.shizhong?.holderId;
+  const faction = holderId ? state.officials[holderId]?.faction : undefined;
+  const offset = faction === 'shijia' ? 0 : 2;
+  const len = SHIZHONG_VETO_TOPIC_ORDER.length;
+  const idx = (((state.turn + offset) % len) + len) % len;
+  return SHIZHONG_VETO_TOPICS[SHIZHONG_VETO_TOPIC_ORDER[idx]];
+}
+
 export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
   {
     id: 'canal_silt',
@@ -1789,46 +1883,55 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
     fallbackSender: '门下侍中',
     fallbackOffice: '门下省',
     defaultFaction: 'shijia',
-    build: (_state, _rng, sender) => ({
-      title: '门下省封驳户部清核荫免田赋诏书折',
-      body: `臣${sender?.name ?? '门下侍中'}谨奏：户部拟议裁减三品以上世家勋贵免税田额，中书已草诏。然门下省核议此举有违祖宗优礼勋旧之制，谨依职掌涂归封驳，伏候圣裁。`,
-      choices: [
-        { id: 'negotiate_shizhong', label: '召侍中与户部御前廷议，折中限额', costEnergy: 1, hint: '若圣辩折服众臣可温和降隐田且不违制', style: 'primary' },
-        { id: 'bypass_edict', label: '绕过门下省，径经入内内侍省发中旨施行', costEnergy: 1, hint: '成效更著，世家清流怨望、宦官扩权；事若受挫方留违制史笔', style: 'danger', requiresEdictBypass: true },
-        { id: 'accept_veto', label: '准门下省封驳，收回成命', costEnergy: 0, hint: '维护三省礼法，世家感德而隐田照旧', style: 'secondary' },
-      ],
-    }),
+    build: (state, _rng, sender) => {
+      const topic = pickShizhongVetoTopic(state);
+      const protect = (sender?.faction ?? 'shijia') === 'shijia';
+      const name = sender?.name ?? '门下侍中';
+      return {
+        title: `${protect ? '门下省封驳' : '门下省请行'}${topic.dept}${topic.edict}诏书折`,
+        body: protect
+          ? `臣${name}谨奏：${topic.dept}拟议${topic.edict}，中书已草诏。${topic.protectReason}，谨依职掌涂归封驳，伏候圣裁。`
+          : `臣${name}谨奏：${topic.dept}拟议${topic.edict}，中书已草诏。${topic.curtailReason}，谨依职掌请允所议，伏候圣裁。`,
+        choices: [
+          { id: 'negotiate_shizhong', label: `召侍中与${topic.dept}御前廷议，折中办理`, costEnergy: 1, hint: `若圣辩折服众臣可温和${topic.effectWord}且不违制`, style: 'primary' },
+          { id: 'bypass_edict', label: '绕过门下省，径经入内内侍省发中旨施行', costEnergy: 1, hint: '成效更著，世家清流怨望、宦官扩权；事若受挫方留违制史笔', style: 'danger', requiresEdictBypass: true },
+          protect
+            ? { id: 'accept_veto', label: '准门下省封驳，收回成命', costEnergy: 0, hint: '维护三省礼法，世家感德而旧制照旧', style: 'secondary' }
+            : { id: 'accept_veto', label: '准门下省所请，着即施行', costEnergy: 0, hint: `依门下所议${topic.effectWord}，清流称是而世家怨望`, style: 'secondary' },
+        ],
+      };
+    },
     resolve: (state, rng, choiceId, _daoId, minister) => {
+      const topic = pickShizhongVetoTopic(state);
+      const protect = (minister?.faction ?? 'shijia') === 'shijia';
       if (choiceId === 'negotiate_shizhong') {
         const tier = rollCourtOutcome(rng, minister, 'admin', 0.21, 0.32);
         if (tier === 'great') {
-          state.legacy.landSurveySuccesses += 1;
-          adjustAllCivilCounties(state, (c) => {
-            c.hiddenLandRate = clamp(c.hiddenLandRate - 0.025, 0.02, 0.55);
-          });
+          topic.apply(state, 0.8);
           state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 5, 0, 100);
-          return { tier, note: `【上佳】御前折冲定下新限额，合乎三省礼法又大敛天下免税隐田！`, chronicle: `御前廷议定限免田额，不违三省旧章而国计受益。`, notable: true };
+          return { tier, note: `【上佳】御前折冲定下章程，合乎三省礼法又${topic.effectWord}！`, chronicle: `御前廷议定「${topic.edict}」，不违三省旧章而国计受益。`, notable: true };
         }
         if (tier === 'bad') {
           state.factions.shijia.favor = clamp(state.factions.shijia.favor - 6, 0, 100);
           state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 5, 0, 100);
           return { tier, note: `【受挫】廷议演成党争互骂不欢而散，新法搁浅且两派俱怨！` };
         }
-        adjustAllCivilCounties(state, (c) => {
-          c.hiddenLandRate = clamp(c.hiddenLandRate - 0.01, 0.02, 0.55);
-        });
-        return { tier, note: `【平妥】勉强议定小幅缩减免税额，成效甚微。` };
+        topic.apply(state, 0.4);
+        return { tier, note: `【平妥】勉强议定小幅更张，${topic.effectWord}成效甚微。` };
       }
       if (choiceId === 'bypass_edict') {
-        state.legacy.landSurveySuccesses += 1;
-        adjustAllCivilCounties(state, (c) => {
-          c.hiddenLandRate = clamp(c.hiddenLandRate - 0.035, 0.02, 0.55);
-        });
-        return { tier: 'mixed', note: `【平妥】中旨强推虽大削隐田，然绕过门下省留违制重笔、内侍势涨。` };
+        topic.apply(state, 1.4);
+        return { tier: 'mixed', note: `【平妥】中旨强推虽${topic.effectWord}成效更著，然绕过门下省留违制重笔、内侍势涨。` };
       }
-      state.factions.shijia.favor = clamp(state.factions.shijia.favor + 6, 0, 100);
-      state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 5, 0, 100);
-      return { tier: 'mixed', note: `【平妥】尊重门下封驳之权，朝堂礼法稳固，户部叹息而退。` };
+      if (protect) {
+        state.factions.shijia.favor = clamp(state.factions.shijia.favor + 6, 0, 100);
+        state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 5, 0, 100);
+        return { tier: 'mixed', note: `【平妥】尊重门下封驳之权，朝堂礼法稳固，${topic.dept}叹息而退。` };
+      }
+      topic.apply(state, 1);
+      state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 5, 0, 100);
+      state.factions.shijia.favor = clamp(state.factions.shijia.favor - 5, 0, 100);
+      return { tier: 'mixed', note: `【平妥】准门下所请施行，${topic.effectWord}，清流称是而世家怨望。` };
     },
   },
   {
