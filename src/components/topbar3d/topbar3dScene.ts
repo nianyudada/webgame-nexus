@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
   createBronzeMaps,
@@ -7,13 +6,20 @@ import {
   type PbrMapSet,
 } from '../dock3d/dock3dTextures';
 import {
+  configurePalaceRenderer,
+  setupPalaceEnvironment,
+  setupPalaceLightingRig,
+} from '../shared3d/palace3dTheme';
+import {
   createArchPolychromeMap,
   createCeladonRafterMaps,
   createEavesWoodMaps,
+  createHexiArchitraveMaps,
   createPlaqueFrameLacquerMaps,
   createRafterCapTexture,
   createSoffitLacquerMaps,
-  paintPlaqueCalligraphyMaps,
+  paintPlaqueBoardMap,
+  paintPlaqueCalligraphyReliefMaps,
 } from './topbar3dTextures';
 
 export interface TopBar3DCallbacks {
@@ -43,17 +49,19 @@ function detectSoftwareGl(gl: WebGLRenderingContext | WebGL2RenderingContext): b
 
 /**
  * 构建 3D 宫殿五块拼装「开口向前」竖式华带斗匾（严格参照太和殿 / 隆宗门实景形制）：
- * - 块 1（中央深凹竖匾心）：位于敞口盒底的实木石青群青蓝漆底板，配细鎏金内框与竖排贴金浮雕大楷字；
+ * - 块 1（中央深凹竖匾心）：纯净高光泽石青清漆底板（零灰蒙）+ 物理多层挤出真 3D 鎏金浮雕竖排大楷字
+ *   （6 层沉金挤出侧壁 + 1 层切线空间倒角法线 24K 贴金正面，真实前突 0.07 单位并向右下投影）；
  * - 块 2~5（上华盖板 / 下云托板 / 左华带垂足板 / 右华带垂足板）：四块彼此独立、具有真实木板厚度与立体体积
- *   （PLANK_THICK = 0.22 + 倒角）的宫廷朱红雕漆厚板，自匾心四沿向外前倾约 37°（TILT = 0.64 rad），
- *   严密围合出「开口向前」的覆斗式立体盒腔；四角配厚重鎏金斜拼榫梁，四边浮雕连续金线云卷与如意卷涡，
- *   上板展双云飞翼，左右板下延双云垂足。
+ *   （PLANK_THICK = 0.22 + 倒角）的宫廷朱红清漆雕花厚板，自匾心四沿向外前倾约 37°（TILT = 0.64 rad），
+ *   严密围合出「开口向前」的覆斗式立体盒腔；四角配厚重鎏金斜拼榫梁，四边浮雕连续金线云卷与如意卷涡。
  */
 function buildSculptedPlaque(
-  frameLacquerMat: THREE.MeshStandardMaterial,
+  frameLacquerMat: THREE.MeshPhysicalMaterial,
   goldMat: THREE.MeshStandardMaterial,
   bronzeMat: THREE.MeshStandardMaterial,
-  boardMat: THREE.MeshStandardMaterial,
+  boardMat: THREE.MeshPhysicalMaterial,
+  calligraphyFrontMat: THREE.MeshStandardMaterial,
+  calligraphySideMat: THREE.MeshStandardMaterial,
   geometries: THREE.BufferGeometry[],
 ): THREE.Group {
   const root = new THREE.Group();
@@ -146,7 +154,7 @@ function buildSculptedPlaque(
     parent.add(mesh);
   };
 
-  // ==================== 块 1：深凹于盒腔底部的独立竖式匾心底板 ====================
+  // ==================== 块 1：深凹于盒腔底部的独立竖式匾心底板 + 物理前突 3D 鎏金大字 ====================
   const centerBlock = new THREE.Group();
   centerBlock.name = 'plaque_center_board';
 
@@ -160,24 +168,46 @@ function buildSculptedPlaque(
   backSlab.receiveShadow = true;
   centerBlock.add(backSlab);
 
-  // 宫廷石青蓝大漆匾面 + 竖排泥金浮雕大楷字（坐落于 z=0 盒底，自然承接上、左倾壁投影）
-  const boardFace = new THREE.Mesh(track(new THREE.PlaneGeometry(HBW * 2, HBH * 2)), boardMat);
+  // 纯净宫廷石青蓝清漆匾面（独立非金属清漆材质，彻底杜绝灰蒙感，承接浮雕大字向右下投影）
+  const boardGeo = track(new THREE.PlaneGeometry(HBW * 2, HBH * 2));
+  const boardFace = new THREE.Mesh(boardGeo, boardMat);
   boardFace.position.set(0, 0, 0.004);
   boardFace.receiveShadow = true;
   centerBlock.add(boardFace);
 
+  // 物理凸起 3D 贴金雕刻竖字层叠体（6 层沉金挤出侧壁 + 1 层带倒角法线的 24K 鎏金正面）
+  const reliefGroup = new THREE.Group();
+  reliefGroup.name = 'plaque_calligraphy_relief';
+  const sideSliceCount = 6;
+  for (let i = 0; i < sideSliceCount; i++) {
+    const t = i / (sideSliceCount - 1);
+    const slice = new THREE.Mesh(boardGeo, calligraphySideMat);
+    // 自底板向正面逐层前突（0.014 → 0.064），并略微向内收窄模拟木刻梯形坡面侧壁
+    const taper = 1.006 - t * 0.006;
+    slice.scale.set(taper, taper, 1);
+    slice.position.set(0, 0, 0.014 + i * 0.01);
+    slice.receiveShadow = true;
+    reliefGroup.add(slice);
+  }
+
+  const calligraphyFront = new THREE.Mesh(boardGeo, calligraphyFrontMat);
+  calligraphyFront.position.set(0, 0, 0.072);
+  calligraphyFront.receiveShadow = true;
+  reliefGroup.add(calligraphyFront);
+  centerBlock.add(reliefGroup);
+
   // 匾心四沿独立细鎏金内框线（贴合太和殿 / 隆宗门蓝底金框）
-  const innerFrameH = track(new THREE.BoxGeometry(HBW * 2 + 0.06, 0.044, 0.042));
-  const innerFrameV = track(new THREE.BoxGeometry(0.044, HBH * 2 + 0.06, 0.042));
+  const innerFrameH = track(new RoundedBoxGeometry(HBW * 2 + 0.06, 0.048, 0.046, 2, 0.008));
+  const innerFrameV = track(new RoundedBoxGeometry(0.048, HBH * 2 + 0.06, 0.046, 2, 0.008));
   for (const sy of [-1, 1]) {
     const bar = new THREE.Mesh(innerFrameH, goldMat);
-    bar.position.set(0, sy * (HBH + 0.012), 0.016);
+    bar.position.set(0, sy * (HBH + 0.012), 0.018);
     bar.receiveShadow = true;
     centerBlock.add(bar);
   }
   for (const sx of [-1, 1]) {
     const bar = new THREE.Mesh(innerFrameV, goldMat);
-    bar.position.set(sx * (HBW + 0.012), 0, 0.016);
+    bar.position.set(sx * (HBW + 0.012), 0, 0.018);
     bar.receiveShadow = true;
     centerBlock.add(bar);
   }
@@ -187,25 +217,20 @@ function buildSculptedPlaque(
   const topBlock = new THREE.Group();
   topBlock.name = 'plaque_top_board';
   topBlock.position.set(0, HBH, 0);
-  topBlock.rotation.x = TILT; // 上沿向前上方外敞
+  topBlock.rotation.x = TILT;
 
-  const xM = HBW + DX; // ~1.009
-  const wingX = xM + 0.44; // 顶部左右大幅展翅云耳（贴合太和殿 / 隆宗门华盖外翼）
+  const xM = HBW + DX;
+  const wingX = xM + 0.44;
   const topShape = new THREE.Shape();
   topShape.moveTo(-HBW, 0);
   topShape.lineTo(HBW, 0);
   topShape.lineTo(xM, UM);
-  // 右翼云耳
   topShape.bezierCurveTo(xM + 0.22, UM - 0.03, wingX + 0.06, UM + 0.06, wingX, UM + 0.2);
   topShape.bezierCurveTo(wingX - 0.06, UM + 0.32, xM + 0.16, UM + 0.34, xM - 0.02, UM + 0.22);
-  // 右肩卷云
   topShape.bezierCurveTo(0.84, UM + 0.3, 0.64, UM + 0.34, 0.48, UM + 0.22);
-  // 正中主华盖大云顶
   topShape.bezierCurveTo(0.32, UM + 0.36, 0.14, UM + 0.41, 0, UM + 0.41);
   topShape.bezierCurveTo(-0.14, UM + 0.41, -0.32, UM + 0.36, -0.48, UM + 0.22);
-  // 左肩卷云
   topShape.bezierCurveTo(-0.64, UM + 0.34, -0.84, UM + 0.3, -xM + 0.02, UM + 0.22);
-  // 左翼云耳
   topShape.bezierCurveTo(-xM - 0.16, UM + 0.34, -wingX + 0.06, UM + 0.32, -wingX, UM + 0.2);
   topShape.bezierCurveTo(-wingX - 0.06, UM + 0.06, -xM - 0.22, UM - 0.03, -xM, UM);
   topShape.lineTo(-HBW, 0);
@@ -213,7 +238,6 @@ function buildSculptedPlaque(
 
   topBlock.add(createThickPlankMesh(topShape));
 
-  // 上华盖正面连续鎏金云纹浮脊线与肩部卷涡
   addGoldRibbon(
     topBlock,
     [
@@ -243,13 +267,12 @@ function buildSculptedPlaque(
   const bottomBlock = new THREE.Group();
   bottomBlock.name = 'plaque_bottom_board';
   bottomBlock.position.set(0, -HBH, 0);
-  bottomBlock.rotation.x = -TILT; // 下沿向前下方外敞，内面朝上迎光
+  bottomBlock.rotation.x = -TILT;
 
   const botShape = new THREE.Shape();
   botShape.moveTo(HBW, 0);
   botShape.lineTo(-HBW, 0);
   botShape.lineTo(-xM, -UM);
-  // 下沿三瓣如意卷云托边（严格 CCW：自左向右）
   botShape.bezierCurveTo(-0.82, -UM - 0.17, -0.56, -UM - 0.18, -0.4, -UM - 0.08);
   botShape.bezierCurveTo(-0.24, -UM - 0.24, -0.1, -UM - 0.27, 0, -UM - 0.27);
   botShape.bezierCurveTo(0.1, -UM - 0.27, 0.24, -UM - 0.24, 0.4, -UM - 0.08);
@@ -280,13 +303,12 @@ function buildSculptedPlaque(
   root.add(bottomBlock);
 
   // ==================== 块 4 & 块 5：左 / 右华带雕云厚板（前倾外敞 + 下延双云垂足） ====================
-  const yM = HBH + DX; // ~1.349
+  const yM = HBH + DX;
 
   const buildSidePlank = (sign: -1 | 1): THREE.Group => {
     const side = new THREE.Group();
     side.name = sign < 0 ? 'plaque_left_board' : 'plaque_right_board';
     side.position.set(sign * HBW, 0, 0);
-    // 左板绕 Y 正转使左外沿前倾；右板绕 Y 反转使右外沿前倾
     side.rotation.y = sign < 0 ? TILT : -TILT;
 
     const s = new THREE.Shape();
@@ -296,7 +318,6 @@ function buildSculptedPlaque(
     const belly = sign * (UM + 0.25);
 
     if (sign < 0) {
-      // 左板：严格 CCW（右沿上行 → 上斜口 → 左外沿下行 → 下斜口）
       s.moveTo(0, -HBH);
       s.lineTo(0, HBH);
       s.lineTo(uOut, yM);
@@ -307,7 +328,6 @@ function buildSculptedPlaque(
       s.lineTo(0, -HBH);
       s.closePath();
     } else {
-      // 右板：严格 CCW（左沿下行 → 下斜口 → 右外沿上行 → 上斜口）
       s.moveTo(0, HBH);
       s.lineTo(0, -HBH);
       s.lineTo(uOut, -yM);
@@ -321,7 +341,6 @@ function buildSculptedPlaque(
 
     side.add(createThickPlankMesh(s));
 
-    // 侧板外沿连续鎏金云带浮脊与上下角隅云卷
     addGoldRibbon(
       side,
       [
@@ -342,7 +361,6 @@ function buildSculptedPlaque(
     addGoldVolute(side, sign * (UM - 0.06), HBH - 0.06, 0.03, 0.075, sign, 1);
     addGoldVolute(side, sign * (UM - 0.06), -HBH + 0.06, 0.03, 0.075, sign, -1);
 
-    // 下延雕云垂足（贴合隆宗门下角左右双垂足，带同厚度木板与鎏金U形包边）
     const footTop = -yM + 0.08;
     const footBot = -yM - 0.36;
     const fIn = sign * 0.08;
@@ -363,7 +381,7 @@ function buildSculptedPlaque(
       footShape.closePath();
     }
     const footMesh = createThickPlankMesh(footShape);
-    footMesh.position.z = -0.022; // 略退于下斜拼金筋之后，层次分明
+    footMesh.position.z = -0.022;
     side.add(footMesh);
 
     addGoldRibbon(
@@ -386,7 +404,7 @@ function buildSculptedPlaque(
   root.add(buildSidePlank(-1));
   root.add(buildSidePlank(1));
 
-  // ==================== 四角厚重鎏金斜拼榫梁（沿 3D 斜角由内匾心向外前唇贯通） ====================
+  // ==================== 四角厚重鎏金斜拼榫梁 ====================
   const upVec = new THREE.Vector3(0, 1, 0);
   const addCornerMiterBeam = (sx: -1 | 1, sy: -1 | 1): void => {
     const p0 = new THREE.Vector3(sx * HBW, sy * HBH, 0.018);
@@ -398,7 +416,6 @@ function buildSculptedPlaque(
     const dir = new THREE.Vector3().subVectors(p1, p0);
     const len = dir.length();
 
-    // 宽面斜拼金梁（参照隆宗门与太和殿四角明晃晃的鎏金斜拼榫边）
     const beamGeo = track(new RoundedBoxGeometry(0.092, len + 0.04, 0.056, 2, 0.012));
     const beam = new THREE.Mesh(beamGeo, goldMat);
     beam.position.copy(p0).addScaledVector(dir, 0.5);
@@ -407,7 +424,6 @@ function buildSculptedPlaque(
     beam.receiveShadow = true;
     root.add(beam);
 
-    // 梁心细暗缝压线，强化相邻两块木板在此 45° 斜拼榫接的器物工艺
     const seamGeo = track(new THREE.BoxGeometry(0.016, len + 0.02, 0.062));
     const seam = new THREE.Mesh(seamGeo, bronzeMat);
     seam.position.copy(beam.position);
@@ -420,7 +436,7 @@ function buildSculptedPlaque(
   addCornerMiterBeam(-1, -1);
   addCornerMiterBeam(1, -1);
 
-  // ==================== 顶部双侧暗铜挂环与短链（藏于上华盖之后，上承宫殿额枋） ====================
+  // ==================== 顶部双侧暗铜挂环与短链 ====================
   const ringGeo = track(new THREE.TorusGeometry(0.085, 0.02, 8, 14));
   const linkGeo = track(new THREE.CylinderGeometry(0.026, 0.026, 0.56, 10));
   for (const cx of [-0.52, 0.52]) {
@@ -439,64 +455,86 @@ function buildSculptedPlaque(
 }
 
 /**
- * 构建单攒 3D 双层立体斗拱（慢栱 → 瓜子栱 → 梯形坐斗 → 彩画/素木昂耍头）
+ * 构建高精细单攒 3D 双层宫廷彩画斗拱（紫檀漆慢栱 → 石绿瓜子栱 → 鎏金斗口线 → 彩画坐斗与昂耍头）
  */
 function buildDougongCluster(
-  woodMat: THREE.MeshStandardMaterial,
-  darkWoodMat: THREE.MeshStandardMaterial,
-  noseMat: THREE.MeshStandardMaterial,
+  rosewoodMat: THREE.MeshPhysicalMaterial,
+  malachiteMat: THREE.MeshPhysicalMaterial,
+  cinnabarMat: THREE.MeshPhysicalMaterial,
+  goldMat: THREE.MeshStandardMaterial,
+  noseMat: THREE.MeshPhysicalMaterial,
   geometries: {
     manGong: THREE.BufferGeometry;
     guaziGong: THREE.BufferGeometry;
     zuodou: THREE.BufferGeometry;
     sandou: THREE.BufferGeometry;
     angNose: THREE.BufferGeometry;
+    goldFillet: THREE.BufferGeometry;
+    douCap: THREE.BufferGeometry;
   },
 ): THREE.Group {
   const g = new THREE.Group();
 
-  // 第 1 层：宽展慢栱 + 四枚散斗
-  const man = new THREE.Mesh(geometries.manGong, woodMat);
+  // 第 1 层：紫檀宽展慢栱 + 鎏金下沿压线 + 四枚石绿散斗
+  const man = new THREE.Mesh(geometries.manGong, rosewoodMat);
   man.position.set(0, 0.28, 0.16);
   man.castShadow = true;
   man.receiveShadow = true;
   g.add(man);
 
+  const manTrim = new THREE.Mesh(geometries.goldFillet, goldMat);
+  manTrim.position.set(0, 0.14, 0.35);
+  g.add(manTrim);
+
   for (const dx of [-1.06, -0.52, 0.52, 1.06]) {
-    const sd = new THREE.Mesh(geometries.sandou, darkWoodMat);
+    const sd = new THREE.Mesh(geometries.sandou, malachiteMat);
     sd.position.set(dx, 0.45, 0.17);
     sd.castShadow = true;
     g.add(sd);
+
+    const cap = new THREE.Mesh(geometries.douCap, goldMat);
+    cap.position.set(dx, 0.545, 0.17);
+    g.add(cap);
   }
 
-  // 第 2 层：瓜子栱 + 两枚散斗
-  const gz = new THREE.Mesh(geometries.guaziGong, woodMat);
+  // 第 2 层：朱红漆瓜子栱 + 两枚散斗
+  const gz = new THREE.Mesh(geometries.guaziGong, cinnabarMat);
   gz.position.set(0, -0.08, 0.24);
   gz.castShadow = true;
   gz.receiveShadow = true;
   g.add(gz);
 
   for (const dx of [-0.66, 0.66]) {
-    const sd = new THREE.Mesh(geometries.sandou, darkWoodMat);
+    const sd = new THREE.Mesh(geometries.sandou, malachiteMat);
     sd.position.set(dx, 0.08, 0.25);
     sd.scale.setScalar(0.86);
     g.add(sd);
   }
 
-  // 底层厚重梯形坐斗
-  const zd = new THREE.Mesh(geometries.zuodou, darkWoodMat);
+  // 底层厚重梯形石绿坐斗 + 鎏金口箍
+  const zd = new THREE.Mesh(geometries.zuodou, malachiteMat);
   zd.position.set(0, -0.45, 0.2);
   zd.castShadow = true;
   zd.receiveShadow = true;
   g.add(zd);
 
-  // 中轴出挑昂/耍头（最近镜头，带彩画或古木）
+  const zdTrim = new THREE.Mesh(geometries.douCap, goldMat);
+  zdTrim.scale.set(2.2, 1.15, 2.2);
+  zdTrim.position.set(0, -0.26, 0.2);
+  g.add(zdTrim);
+
+  // 中轴出挑彩画昂/耍头（带鎏金额箍，呼应御匾石青/石绿/鎏金三色）
   const ang = new THREE.Mesh(geometries.angNose, noseMat);
   ang.position.set(0, 0.06, 0.42);
   ang.rotation.x = 0.08;
   ang.castShadow = true;
   ang.receiveShadow = true;
   g.add(ang);
+
+  const angGold = new THREE.Mesh(geometries.douCap, goldMat);
+  angGold.scale.set(1.55, 0.9, 1.65);
+  angGold.position.set(0, -0.34, 0.45);
+  g.add(angGold);
 
   return g;
 }
@@ -513,10 +551,14 @@ export class TopBar3DController {
   private disposed = false;
 
   private plaquePivot!: THREE.Group;
-  private plaqueColorCanvas!: HTMLCanvasElement;
-  private plaqueBumpCanvas!: HTMLCanvasElement;
-  private plaqueColorTex!: THREE.CanvasTexture;
-  private plaqueBumpTex!: THREE.CanvasTexture;
+  private plaqueBoardCanvas!: HTMLCanvasElement;
+  private plaqueBoardTex!: THREE.CanvasTexture;
+  private calligraphyFrontCanvas!: HTMLCanvasElement;
+  private calligraphySideCanvas!: HTMLCanvasElement;
+  private calligraphyNormalCanvas!: HTMLCanvasElement;
+  private calligraphyFrontTex!: THREE.CanvasTexture;
+  private calligraphySideTex!: THREE.CanvasTexture;
+  private calligraphyNormalTex!: THREE.CanvasTexture;
 
   private title = '';
   private showPlaque = true;
@@ -609,13 +651,8 @@ export class TopBar3DController {
       return;
     }
 
-    this.renderer.setClearColor(0x000000, 0);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isSoftwareGl ? 1 : 2));
+    // 统一色域、ACES 色调映射、曝光与阴影管线（与底栏完全一致）
+    configurePalaceRenderer(this.renderer, this.isSoftwareGl);
 
     this.contextLostHandler = (e: Event) => {
       e.preventDefault();
@@ -640,53 +677,45 @@ export class TopBar3DController {
     this.camera.position.set(0, -0.35, 10);
     this.camera.lookAt(0, 0.14, 0);
 
-    // RoomEnvironment + PMREMGenerator：保证鎏金匾框与青铜链条拥有真实高光
-    this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    const roomEnv = new RoomEnvironment();
-    this.envRenderTarget = this.pmremGenerator.fromScene(roomEnv, 0.04);
-    this.scene.environment = this.envRenderTarget.texture;
-    this.scene.environmentIntensity = 0.5;
-    roomEnv.dispose();
+    // 统一 RoomEnvironment 环境反射（与底栏共享完全一致的 environmentIntensity）
+    const env = setupPalaceEnvironment(this.renderer, this.scene);
+    this.pmremGenerator = env.pmremGenerator;
+    this.envRenderTarget = env.envRenderTarget;
 
-    // ========== 左上角向右斜射宫廷布光（与 3D 底栏方向统一） ==========
-    const hemi = new THREE.HemisphereLight(0xd9e1ec, 0x2c1614, 0.65);
-    this.scene.add(hemi);
+    // 统一左上→右下暖金御日三点布光（与底栏光照方向、色温、明暗层次完全同源）
+    setupPalaceLightingRig(this.scene, {
+      isSoftwareGl: this.isSoftwareGl,
+      keyDistance: 22,
+      keyIntensity: 2.9,
+      keyTarget: new THREE.Vector3(1.5, -0.2, 0),
+      shadowMapSize: [2048, 512],
+      shadowBounds: {
+        left: -22,
+        right: 22,
+        top: 5,
+        bottom: -5,
+        near: 2,
+        far: 44,
+        bias: -0.0005,
+        normalBias: 0.018,
+      },
+      rimDistance: 18,
+      rimIntensity: 0.64,
+    });
 
-    const keyLight = new THREE.DirectionalLight(0xffeed0, 2.55);
-    keyLight.position.set(-16, 12, 9);
-    keyLight.target.position.set(2, 0, 0);
-    this.scene.add(keyLight.target);
-    if (!this.isSoftwareGl) {
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(2048, 512);
-      keyLight.shadow.camera.near = 2;
-      keyLight.shadow.camera.far = 42;
-      keyLight.shadow.camera.left = -22;
-      keyLight.shadow.camera.right = 22;
-      keyLight.shadow.camera.top = 5;
-      keyLight.shadow.camera.bottom = -5;
-      keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.normalBias = 0.02;
-    }
-    this.scene.add(keyLight);
-
-    // 中央暖琥珀微补光，柔和照入竖向敞口斗匾并托出贴金竖排楷书与四壁厚板光影
-    const plaqueLight = new THREE.PointLight(0xffe2ab, 1.65, 18, 1.3);
-    plaqueLight.position.set(-2.0, -0.35, 5.4);
-    this.scene.add(plaqueLight);
-
-    // 右后轮廓光，勾勒檐角椽头与雕花板侧缘
-    const rimLight = new THREE.DirectionalLight(0xeab770, 0.52);
-    rimLight.position.set(16, 3.5, -3.5);
-    this.scene.add(rimLight);
+    // 克制的左上掠射微补光（顺应同一左上主光方向，仅勾亮匾心 3D 金字倒角高光而不冲淡右下阴影）
+    const upperLeftGlaze = new THREE.PointLight(0xffe9be, 0.92, 16, 1.5);
+    upperLeftGlaze.position.set(-4.6, 2.2, 5.2);
+    this.scene.add(upperLeftGlaze);
   }
 
   private buildPalaceEavesAndPlaque(): void {
     const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 1);
 
     const soffitMaps = createSoffitLacquerMaps(maxAniso);
-    const woodMaps = createEavesWoodMaps(maxAniso, 6, 1);
+    const woodMaps = createEavesWoodMaps(maxAniso, 8, 1);
     const bracketWoodMaps = createEavesWoodMaps(maxAniso, 1, 1);
+    const hexiBeamMaps = createHexiArchitraveMaps(maxAniso, 14);
     const rafterMaps = createCeladonRafterMaps(maxAniso);
     const plaqueFrameMaps = createPlaqueFrameLacquerMaps(maxAniso);
     const bronzeMaps = createBronzeMaps(maxAniso);
@@ -695,6 +724,7 @@ export class TopBar3DController {
       soffitMaps,
       woodMaps,
       bracketWoodMaps,
+      hexiBeamMaps,
       rafterMaps,
       plaqueFrameMaps,
       bronzeMaps,
@@ -705,112 +735,178 @@ export class TopBar3DController {
     const archPolyTex = createArchPolychromeMap(maxAniso);
     this.disposables.textures.push(rafterCapTex, archPolyTex);
 
-    const soffitMat = new THREE.MeshStandardMaterial({
+    // 统一采用 MeshPhysicalMaterial 清漆大漆工艺（与底栏御案紫檀/朱红大漆形成完全一致的光泽语言）
+    const soffitMat = new THREE.MeshPhysicalMaterial({
       map: soffitMaps.map,
       roughnessMap: soffitMaps.roughnessMap,
       bumpMap: soffitMaps.bumpMap,
-      bumpScale: 0.025,
-      roughness: 0.72,
+      bumpScale: 0.022,
+      roughness: 0.48,
       metalness: 0.04,
+      clearcoat: 0.36,
+      clearcoatRoughness: 0.28,
     });
-    const beamMat = new THREE.MeshStandardMaterial({
+    const beamWoodMat = new THREE.MeshPhysicalMaterial({
       map: woodMaps.map,
       roughnessMap: woodMaps.roughnessMap,
       bumpMap: woodMaps.bumpMap,
-      bumpScale: 0.022,
-      roughness: 0.76,
-      metalness: 0.05,
-    });
-    const bracketWoodMat = new THREE.MeshStandardMaterial({
-      map: bracketWoodMaps.map,
-      roughnessMap: bracketWoodMaps.roughnessMap,
-      bumpMap: bracketWoodMaps.bumpMap,
       bumpScale: 0.02,
-      roughness: 0.68,
+      roughness: 0.44,
       metalness: 0.06,
+      clearcoat: 0.42,
+      clearcoatRoughness: 0.24,
     });
-    const bracketDarkMat = new THREE.MeshStandardMaterial({
-      color: 0x8e725c,
+    const hexiBeamMat = new THREE.MeshPhysicalMaterial({
+      map: hexiBeamMaps.map,
+      roughnessMap: hexiBeamMaps.roughnessMap,
+      bumpMap: hexiBeamMaps.bumpMap,
+      bumpScale: 0.024,
+      roughness: 0.42,
+      metalness: 0.14,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.22,
+    });
+    const bracketWoodMat = new THREE.MeshPhysicalMaterial({
       map: bracketWoodMaps.map,
       roughnessMap: bracketWoodMaps.roughnessMap,
       bumpMap: bracketWoodMaps.bumpMap,
-      bumpScale: 0.02,
-      roughness: 0.72,
-      metalness: 0.05,
+      bumpScale: 0.018,
+      roughness: 0.44,
+      metalness: 0.06,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.24,
     });
-    const nosePolyMat = new THREE.MeshStandardMaterial({
+    const nosePolyMat = new THREE.MeshPhysicalMaterial({
       map: archPolyTex,
-      roughness: 0.56,
-      metalness: 0.08,
+      roughness: 0.38,
+      metalness: 0.14,
+      clearcoat: 0.48,
+      clearcoatRoughness: 0.2,
     });
-    const rafterMat = new THREE.MeshStandardMaterial({
+    const rafterMat = new THREE.MeshPhysicalMaterial({
       map: rafterMaps.map,
       roughnessMap: rafterMaps.roughnessMap,
       bumpMap: rafterMaps.bumpMap,
-      bumpScale: 0.016,
-      roughness: 0.58,
+      bumpScale: 0.018,
+      roughness: 0.4,
       metalness: 0.06,
+      clearcoat: 0.46,
+      clearcoatRoughness: 0.22,
     });
-    const rafterCapMat = new THREE.MeshStandardMaterial({
+    const rafterCapMat = new THREE.MeshPhysicalMaterial({
       map: rafterCapTex,
-      roughness: 0.5,
-      metalness: 0.14,
+      roughness: 0.36,
+      metalness: 0.24,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.2,
     });
-    const plaqueFrameMat = new THREE.MeshStandardMaterial({
+    const plaqueFrameMat = new THREE.MeshPhysicalMaterial({
       map: plaqueFrameMaps.map,
       roughnessMap: plaqueFrameMaps.roughnessMap,
       bumpMap: plaqueFrameMaps.bumpMap,
-      bumpScale: 0.02,
-      roughness: 0.36,
-      metalness: 0.08,
+      bumpScale: 0.018,
+      roughness: 0.32,
+      metalness: 0.06,
+      clearcoat: 0.68,
+      clearcoatRoughness: 0.18,
     });
     const bronzeMat = new THREE.MeshStandardMaterial({
       map: bronzeMaps.map,
       roughnessMap: bronzeMaps.roughnessMap,
       bumpMap: bronzeMaps.bumpMap,
-      bumpScale: 0.012,
-      roughness: 0.32,
-      metalness: 0.86,
+      bumpScale: 0.014,
+      roughness: 0.3,
+      metalness: 0.88,
     });
     const goldMat = new THREE.MeshStandardMaterial({
       map: goldMaps.map,
       roughnessMap: goldMaps.roughnessMap,
       bumpMap: goldMaps.bumpMap,
-      bumpScale: 0.012,
+      bumpScale: 0.014,
       roughness: 0.22,
       metalness: 0.92,
     });
 
-    // 竖式匾心书法贴图（高分辨率 512×756 竖幅 + 凹凸贴图，比例贴合 1.44×2.12 匾心）
-    this.plaqueColorCanvas = document.createElement('canvas');
-    this.plaqueColorCanvas.width = 512;
-    this.plaqueColorCanvas.height = 756;
-    this.plaqueBumpCanvas = document.createElement('canvas');
-    this.plaqueBumpCanvas.width = 512;
-    this.plaqueBumpCanvas.height = 756;
-    paintPlaqueCalligraphyMaps(this.plaqueColorCanvas, this.plaqueBumpCanvas, this.title);
+    // 1) 纯石青清漆匾心底板（非金属清漆，零灰蒙感，承接 3D 浮雕金字向右下投影）
+    this.plaqueBoardCanvas = document.createElement('canvas');
+    this.plaqueBoardCanvas.width = 512;
+    this.plaqueBoardCanvas.height = 756;
+    paintPlaqueBoardMap(this.plaqueBoardCanvas, this.title);
 
-    this.plaqueColorTex = new THREE.CanvasTexture(this.plaqueColorCanvas);
-    this.plaqueColorTex.colorSpace = THREE.SRGBColorSpace;
-    this.plaqueColorTex.anisotropy = maxAniso;
-    this.plaqueBumpTex = new THREE.CanvasTexture(this.plaqueBumpCanvas);
-    this.plaqueBumpTex.colorSpace = THREE.NoColorSpace;
-    this.plaqueBumpTex.anisotropy = maxAniso;
-    this.disposables.textures.push(this.plaqueColorTex, this.plaqueBumpTex);
+    this.plaqueBoardTex = new THREE.CanvasTexture(this.plaqueBoardCanvas);
+    this.plaqueBoardTex.colorSpace = THREE.SRGBColorSpace;
+    this.plaqueBoardTex.anisotropy = maxAniso;
 
-    const boardMat = new THREE.MeshStandardMaterial({
-      map: this.plaqueColorTex,
-      bumpMap: this.plaqueBumpTex,
-      bumpScale: 0.06,
-      roughness: 0.34,
-      metalness: 0.22,
+    const boardMat = new THREE.MeshPhysicalMaterial({
+      map: this.plaqueBoardTex,
+      roughness: 0.24,
+      metalness: 0.0,
+      clearcoat: 0.84,
+      clearcoatRoughness: 0.14,
+    });
+
+    // 2) 物理前突 3D 贴金雕刻竖字材质（正面 24K 贴金 + 真切线空间倒角法线；侧壁 6 层暗金挤出）
+    this.calligraphyFrontCanvas = document.createElement('canvas');
+    this.calligraphyFrontCanvas.width = 768;
+    this.calligraphyFrontCanvas.height = 1134;
+    this.calligraphySideCanvas = document.createElement('canvas');
+    this.calligraphySideCanvas.width = 768;
+    this.calligraphySideCanvas.height = 1134;
+    this.calligraphyNormalCanvas = document.createElement('canvas');
+    this.calligraphyNormalCanvas.width = 384;
+    this.calligraphyNormalCanvas.height = 567;
+    paintPlaqueCalligraphyReliefMaps(
+      this.calligraphyFrontCanvas,
+      this.calligraphySideCanvas,
+      this.calligraphyNormalCanvas,
+      this.title,
+    );
+
+    this.calligraphyFrontTex = new THREE.CanvasTexture(this.calligraphyFrontCanvas);
+    this.calligraphyFrontTex.colorSpace = THREE.SRGBColorSpace;
+    this.calligraphyFrontTex.anisotropy = maxAniso;
+
+    this.calligraphySideTex = new THREE.CanvasTexture(this.calligraphySideCanvas);
+    this.calligraphySideTex.colorSpace = THREE.SRGBColorSpace;
+    this.calligraphySideTex.anisotropy = maxAniso;
+
+    this.calligraphyNormalTex = new THREE.CanvasTexture(this.calligraphyNormalCanvas);
+    this.calligraphyNormalTex.colorSpace = THREE.NoColorSpace;
+    this.calligraphyNormalTex.anisotropy = maxAniso;
+
+    this.disposables.textures.push(
+      this.plaqueBoardTex,
+      this.calligraphyFrontTex,
+      this.calligraphySideTex,
+      this.calligraphyNormalTex,
+    );
+
+    const calligraphyFrontMat = new THREE.MeshStandardMaterial({
+      map: this.calligraphyFrontTex,
+      normalMap: this.calligraphyNormalTex,
+      normalScale: new THREE.Vector2(1.55, 1.55),
+      roughness: 0.19,
+      metalness: 0.9,
+      emissive: new THREE.Color(0x4a2e08),
+      emissiveIntensity: 0.24,
+      envMapIntensity: 1.25,
+      alphaTest: 0.42,
+    });
+
+    const calligraphySideMat = new THREE.MeshStandardMaterial({
+      map: this.calligraphySideTex,
+      roughness: 0.32,
+      metalness: 0.86,
+      emissive: new THREE.Color(0x281604),
+      emissiveIntensity: 0.12,
+      alphaTest: 0.48,
     });
 
     this.disposables.materials.push(
       soffitMat,
-      beamMat,
+      beamWoodMat,
+      hexiBeamMat,
       bracketWoodMat,
-      bracketDarkMat,
       nosePolyMat,
       rafterMat,
       rafterCapMat,
@@ -818,11 +914,13 @@ export class TopBar3DController {
       bronzeMat,
       goldMat,
       boardMat,
+      calligraphyFrontMat,
+      calligraphySideMat,
     );
 
     const TOTAL_SPAN = 96; // 足以无缝铺满 2560px+ 超宽屏
 
-    // ========== 1) 深凹望板背景壁与大额枋/撩檐枋 ==========
+    // ========== 1) 深凹暗朱望板与金龙和玺彩画额枋 ==========
     // 下缘齐平大额枋底沿（y≈-0.91），使画布向下伸出的 56px 竖匾悬垂区保持 100% 透明
     const soffitGeo = new THREE.BoxGeometry(TOTAL_SPAN, 2.76, 0.2);
     const soffit = new THREE.Mesh(soffitGeo, soffitMat);
@@ -830,40 +928,66 @@ export class TopBar3DController {
     soffit.receiveShadow = true;
     this.scene.add(soffit);
 
-    // 退凹深影大额枋
-    const lowerBeamGeo = new THREE.BoxGeometry(TOTAL_SPAN, 0.56, 0.56);
-    const lowerBeam = new THREE.Mesh(lowerBeamGeo, beamMat);
+    // 底层金龙和玺彩画大额枋（石青藻心 + 石绿箍头 + 贴金云龙，直接桥接御匾与底栏色域）
+    const lowerBeamGeo = new RoundedBoxGeometry(TOTAL_SPAN, 0.56, 0.56, 2, 0.024);
+    const lowerBeam = new THREE.Mesh(lowerBeamGeo, hexiBeamMat);
     lowerBeam.position.set(0, -0.63, -0.35);
     lowerBeam.receiveShadow = true;
     lowerBeam.castShadow = true;
     this.scene.add(lowerBeam);
 
-    // 下额枋细金线压边
-    const seamGeo = new THREE.BoxGeometry(TOTAL_SPAN, 0.05, 0.08);
-    const lowerSeam = new THREE.Mesh(seamGeo, bronzeMat);
-    lowerSeam.position.set(0, -0.9, -0.06);
+    // 下额枋上下双道鎏金护沿压线
+    const seamGeo = new RoundedBoxGeometry(TOTAL_SPAN, 0.056, 0.09, 2, 0.012);
+    const lowerSeam = new THREE.Mesh(seamGeo, goldMat);
+    lowerSeam.position.set(0, -0.89, -0.05);
     this.scene.add(lowerSeam);
 
-    // 中部承托斗拱的平板枋
-    const midBeamGeo = new THREE.BoxGeometry(TOTAL_SPAN, 0.36, 0.64);
-    const midBeam = new THREE.Mesh(midBeamGeo, beamMat);
+    const lowerTopSeam = new THREE.Mesh(seamGeo, bronzeMat);
+    lowerTopSeam.position.set(0, -0.35, -0.06);
+    this.scene.add(lowerTopSeam);
+
+    // 中部承托斗拱的紫檀大漆平板枋 + 鎏金细筋
+    const midBeamGeo = new RoundedBoxGeometry(TOTAL_SPAN, 0.36, 0.64, 2, 0.022);
+    const midBeam = new THREE.Mesh(midBeamGeo, beamWoodMat);
     midBeam.position.set(0, 0.64, -0.18);
     midBeam.castShadow = true;
     midBeam.receiveShadow = true;
     this.scene.add(midBeam);
 
-    // 前出撩檐枋（承接一排圆椽底面）
-    const fasciaGeo = new THREE.BoxGeometry(TOTAL_SPAN, 0.34, 0.46);
-    const fascia = new THREE.Mesh(fasciaGeo, beamMat);
+    const midGoldSeam = new THREE.Mesh(seamGeo, goldMat);
+    midGoldSeam.position.set(0, 0.47, 0.14);
+    this.scene.add(midGoldSeam);
+
+    // 前出紫檀撩檐枋（承接一排石绿圆椽底面）+ 鎏金檐口压条
+    const fasciaGeo = new RoundedBoxGeometry(TOTAL_SPAN, 0.34, 0.46, 2, 0.022);
+    const fascia = new THREE.Mesh(fasciaGeo, beamWoodMat);
     fascia.position.set(0, 1.56, 0.92);
     fascia.castShadow = true;
     fascia.receiveShadow = true;
     this.scene.add(fascia);
 
-    const topGoldGeo = new THREE.BoxGeometry(TOTAL_SPAN, 0.04, 0.08);
+    const topGoldGeo = new RoundedBoxGeometry(TOTAL_SPAN, 0.048, 0.09, 2, 0.012);
     const topGold = new THREE.Mesh(topGoldGeo, goldMat);
-    topGold.position.set(0, 1.4, 1.16);
+    topGold.position.set(0, 1.39, 1.15);
     this.scene.add(topGold);
+
+    // 下额枋节奏感鎏金铜钉阵列（InstancedMesh，使屋檐细节密度追平御匾与底栏器物）
+    const studPitch = 2.6;
+    const studCount = Math.floor(TOTAL_SPAN / studPitch) + 1;
+    const studGeo = new THREE.CylinderGeometry(0.055, 0.068, 0.045, 10);
+    studGeo.rotateX(Math.PI / 2);
+    const studs = new THREE.InstancedMesh(studGeo, goldMat, studCount);
+    const studDummy = new THREE.Object3D();
+    for (let i = 0; i < studCount; i++) {
+      const sx = (i - (studCount - 1) * 0.5) * studPitch;
+      studDummy.position.set(sx, -0.63, -0.06);
+      studDummy.rotation.set(0, 0, 0);
+      studDummy.scale.set(1, 1, 1);
+      studDummy.updateMatrix();
+      studs.setMatrixAt(i, studDummy.matrix);
+    }
+    studs.instanceMatrix.needsUpdate = true;
+    this.scene.add(studs);
 
     this.disposables.geometries.push(
       soffitGeo,
@@ -872,21 +996,24 @@ export class TopBar3DController {
       midBeamGeo,
       fasciaGeo,
       topGoldGeo,
+      studGeo,
     );
 
-    // ========== 2) 前景透视青绿圆椽与彩绘椽头阵列（InstancedMesh） ==========
+    // ========== 2) 前景透视石绿大漆圆椽、3D 鎏金椽箍与金莲椽头阵列（InstancedMesh） ==========
     const rafterPitch = 1.12;
     const rafterCount = Math.floor(TOTAL_SPAN / rafterPitch) + 1;
     const rafterLen = 2.45;
-    const rafterGeo = new THREE.CylinderGeometry(0.18, 0.2, rafterLen, 14);
+    const rafterGeo = new THREE.CylinderGeometry(0.18, 0.2, rafterLen, 16);
     rafterGeo.rotateX(Math.PI / 2);
-    const capGeo = new THREE.CylinderGeometry(0.195, 0.195, 0.06, 16);
+    const collarGeo = new THREE.TorusGeometry(0.192, 0.022, 8, 18);
+    const capGeo = new THREE.CylinderGeometry(0.198, 0.198, 0.065, 18);
     capGeo.rotateX(Math.PI / 2);
-    this.disposables.geometries.push(rafterGeo, capGeo);
+    this.disposables.geometries.push(rafterGeo, collarGeo, capGeo);
 
     const rafters = new THREE.InstancedMesh(rafterGeo, rafterMat, rafterCount);
     rafters.castShadow = true;
     rafters.receiveShadow = true;
+    const collars = new THREE.InstancedMesh(collarGeo, goldMat, rafterCount);
     const caps = new THREE.InstancedMesh(capGeo, rafterCapMat, rafterCount);
 
     const dummy = new THREE.Object3D();
@@ -898,17 +1025,24 @@ export class TopBar3DController {
       dummy.updateMatrix();
       rafters.setMatrixAt(i, dummy.matrix);
 
+      dummy.position.set(rx, 1.4, 1.07);
+      dummy.rotation.set(-0.24, 0, 0);
+      dummy.updateMatrix();
+      collars.setMatrixAt(i, dummy.matrix);
+
       dummy.position.set(rx, 1.44, 1.24);
       dummy.rotation.set(-0.24, 0, 0);
       dummy.updateMatrix();
       caps.setMatrixAt(i, dummy.matrix);
     }
     rafters.instanceMatrix.needsUpdate = true;
+    collars.instanceMatrix.needsUpdate = true;
     caps.instanceMatrix.needsUpdate = true;
     this.scene.add(rafters);
+    this.scene.add(collars);
     this.scene.add(caps);
 
-    // ========== 3) 对称立体双层斗拱阵列 ==========
+    // ========== 3) 对称高精细紫檀/朱红/石绿/鎏金双层彩画斗拱阵列 ==========
     const createArchShape = (halfW: number, height: number): THREE.Shape => {
       const s = new THREE.Shape();
       s.moveTo(-halfW, height);
@@ -937,9 +1071,19 @@ export class TopBar3DController {
     zuodouGeo.rotateY(Math.PI / 4);
     const sandouGeo = new THREE.CylinderGeometry(0.18, 0.12, 0.18, 4);
     sandouGeo.rotateY(Math.PI / 4);
-    const angNoseGeo = new RoundedBoxGeometry(0.38, 0.88, 0.42, 2, 0.03);
+    const angNoseGeo = new RoundedBoxGeometry(0.38, 0.88, 0.42, 2, 0.032);
+    const goldFilletGeo = new RoundedBoxGeometry(1.74, 0.042, 0.045, 2, 0.008);
+    const douCapGeo = new RoundedBoxGeometry(0.28, 0.038, 0.28, 2, 0.008);
 
-    this.disposables.geometries.push(manGongGeo, guaziGongGeo, zuodouGeo, sandouGeo, angNoseGeo);
+    this.disposables.geometries.push(
+      manGongGeo,
+      guaziGongGeo,
+      zuodouGeo,
+      sandouGeo,
+      angNoseGeo,
+      goldFilletGeo,
+      douCapGeo,
+    );
 
     const dgGeos = {
       manGong: manGongGeo,
@@ -947,19 +1091,23 @@ export class TopBar3DController {
       zuodou: zuodouGeo,
       sandou: sandouGeo,
       angNose: angNoseGeo,
+      goldFillet: goldFilletGeo,
+      douCap: douCapGeo,
     };
 
     // 对称布置：正中 ±3.55 紧邻拱卫竖向御匾，向外每 5.2 单位递次排开铺满超宽屏
     const clusterPositions: { x: number; poly: boolean }[] = [];
     for (let k = 0; k < 8; k++) {
       const dist = 3.55 + k * 5.2;
-      const poly = k === 0 || k === 2 || k === 5;
+      const poly = k === 0 || k === 1 || k === 3 || k === 5;
       clusterPositions.push({ x: -dist, poly }, { x: dist, poly });
     }
     clusterPositions.forEach(({ x, poly }) => {
       const dg = buildDougongCluster(
         bracketWoodMat,
-        bracketDarkMat,
+        rafterMat,
+        plaqueFrameMat,
+        goldMat,
         poly ? nosePolyMat : bracketWoodMat,
         dgGeos,
       );
@@ -970,7 +1118,7 @@ export class TopBar3DController {
     // ========== 4) 正中悬吊 3D 五块拼装开口向前竖式华带斗匾 ==========
     this.plaquePivot = new THREE.Group();
     this.plaquePivot.position.set(0, -0.58, 0.72);
-    this.plaquePivot.rotation.x = 0.085; // 宫殿高悬竖匾微前俯仪态
+    this.plaquePivot.rotation.x = 0.085;
     this.plaquePivot.visible = this.showPlaque;
 
     const plaqueModel = buildSculptedPlaque(
@@ -978,12 +1126,27 @@ export class TopBar3DController {
       goldMat,
       bronzeMat,
       boardMat,
+      calligraphyFrontMat,
+      calligraphySideMat,
       this.disposables.geometries,
     );
-    // 上承青绿圆椽、下垂越出额枋，完整展示五块厚板外敞盒腔、四角鎏金斜拼榫梁与竖排泥金楷书
     plaqueModel.scale.setScalar(1.06);
     this.plaquePivot.add(plaqueModel);
     this.scene.add(this.plaquePivot);
+  }
+
+  private repaintPlaqueTitle(title: string): void {
+    paintPlaqueBoardMap(this.plaqueBoardCanvas, title);
+    this.plaqueBoardTex.needsUpdate = true;
+    paintPlaqueCalligraphyReliefMaps(
+      this.calligraphyFrontCanvas,
+      this.calligraphySideCanvas,
+      this.calligraphyNormalCanvas,
+      title,
+    );
+    this.calligraphyFrontTex.needsUpdate = true;
+    this.calligraphySideTex.needsUpdate = true;
+    this.calligraphyNormalTex.needsUpdate = true;
   }
 
   public updateOptions(title: string, showPlaque: boolean): void {
@@ -991,9 +1154,7 @@ export class TopBar3DController {
     let changed = false;
     if (title !== this.title) {
       this.title = title;
-      paintPlaqueCalligraphyMaps(this.plaqueColorCanvas, this.plaqueBumpCanvas, title);
-      this.plaqueColorTex.needsUpdate = true;
-      this.plaqueBumpTex.needsUpdate = true;
+      this.repaintPlaqueTitle(title);
       changed = true;
     }
     if (showPlaque !== this.showPlaque) {
@@ -1006,9 +1167,7 @@ export class TopBar3DController {
 
   public refreshFonts(): void {
     if (this.disposed) return;
-    paintPlaqueCalligraphyMaps(this.plaqueColorCanvas, this.plaqueBumpCanvas, this.title);
-    this.plaqueColorTex.needsUpdate = true;
-    this.plaqueBumpTex.needsUpdate = true;
+    this.repaintPlaqueTitle(this.title);
     this.requestRender();
   }
 
@@ -1027,9 +1186,8 @@ export class TopBar3DController {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
 
-    // 以垂直世界高度恒定为基准计算相机距离，保证任意宽屏下飞檐层数与竖向御匾尺寸稳定
     const vHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
-    const dist = this.WORLD_VIEW_H * 0.5 / vHalf;
+    const dist = (this.WORLD_VIEW_H * 0.5) / vHalf;
     this.camera.position.set(0, this.CAM_POS_Y, dist);
     this.camera.lookAt(0, this.CAM_LOOK_Y, 0);
 
@@ -1082,7 +1240,7 @@ export class TopBar3DController {
     this.currentParallaxY = THREE.MathUtils.damp(this.currentParallaxY, this.pointerParallaxY, 6, dt);
 
     const vHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
-    const dist = this.WORLD_VIEW_H * 0.5 / vHalf;
+    const dist = (this.WORLD_VIEW_H * 0.5) / vHalf;
     this.camera.position.set(
       this.currentParallaxX * 1.15,
       this.CAM_POS_Y + this.currentParallaxY * 0.32,
@@ -1090,7 +1248,7 @@ export class TopBar3DController {
     );
     this.camera.lookAt(0, this.CAM_LOOK_Y, 0);
 
-    // 悬匾极轻随指针呼吸微倾，凸显开口向前五块厚板盒腔与左右垂足纵深
+    // 悬匾极轻随指针呼吸微倾，凸显开口向前五块厚板盒腔与物理前突 3D 贴金竖字纵深
     this.plaquePivot.rotation.y = this.currentParallaxX * 0.16;
     this.plaquePivot.rotation.x = 0.085 - this.currentParallaxY * 0.06;
 

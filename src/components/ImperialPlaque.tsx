@@ -48,36 +48,36 @@ export const ImperialPlaque: React.FC<ImperialPlaqueProps> = ({
       >
         <defs>
           <linearGradient id={frameGoldId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FFF0C4" />
-            <stop offset="50%" stopColor="#D6B15B" />
-            <stop offset="100%" stopColor="#8F6B2C" />
+            <stop offset="0%" stopColor="#FFF2C8" />
+            <stop offset="50%" stopColor="#DBAF56" />
+            <stop offset="100%" stopColor="#946820" />
           </linearGradient>
 
-          <linearGradient id={glyphGoldId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FFF7DC" />
-            <stop offset="40%" stopColor="#EED181" />
-            <stop offset="78%" stopColor="#C8A04A" />
-            <stop offset="100%" stopColor="#946D28" />
+          <linearGradient id={glyphGoldId} x1="0" y1="0" x2="0.4" y2="1">
+            <stop offset="0%" stopColor="#FFFDF0" />
+            <stop offset="30%" stopColor="#FCE49A" />
+            <stop offset="72%" stopColor="#DDA842" />
+            <stop offset="100%" stopColor="#A06E1A" />
           </linearGradient>
 
           <linearGradient id={railTopId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#B82A20" />
-            <stop offset="100%" stopColor="#7C1711" />
+            <stop offset="0%" stopColor="#AA2724" />
+            <stop offset="100%" stopColor="#6B1312" />
           </linearGradient>
           <linearGradient id={railBottomId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#C83628" />
-            <stop offset="100%" stopColor="#861B14" />
+            <stop offset="0%" stopColor="#BA302B" />
+            <stop offset="100%" stopColor="#771615" />
           </linearGradient>
           <linearGradient id={railSideId} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#831912" />
-            <stop offset="50%" stopColor="#B3271D" />
-            <stop offset="100%" stopColor="#7C1610" />
+            <stop offset="0%" stopColor="#701312" />
+            <stop offset="50%" stopColor="#A62522" />
+            <stop offset="100%" stopColor="#590E0E" />
           </linearGradient>
 
-          <linearGradient id={boardBlueId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2652A4" />
-            <stop offset="52%" stopColor="#1C3F89" />
-            <stop offset="100%" stopColor="#132D66" />
+          <linearGradient id={boardBlueId} x1="0" y1="0" x2="0.2" y2="1">
+            <stop offset="0%" stopColor="#1E4C9F" />
+            <stop offset="52%" stopColor="#143578" />
+            <stop offset="100%" stopColor="#0B204E" />
           </linearGradient>
         </defs>
 

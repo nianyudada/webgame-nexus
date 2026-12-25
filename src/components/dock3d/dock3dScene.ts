@@ -1,8 +1,13 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { HALL_META } from '../../core/data/staticData';
 import type { HallId } from '../../core/types/game';
+import {
+  configurePalaceRenderer,
+  PALACE_3D_PALETTE,
+  setupPalaceEnvironment,
+  setupPalaceLightingRig,
+} from '../shared3d/palace3dTheme';
 import { build3DHallIcon, type DockIconPalette } from './dock3dIcons';
 import {
   createBronzeMaps,
@@ -688,13 +693,8 @@ export class Dock3DController {
       return;
     }
 
-    this.renderer.setClearColor(0x000000, 0);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isSoftwareGl ? 1 : 2));
+    // 统一色域、ACES 色调映射、曝光与阴影管线（与顶栏飞檐与御匾完全同源）
+    configurePalaceRenderer(this.renderer, this.isSoftwareGl);
 
     this.contextLostHandler = (e: Event) => {
       e.preventDefault();
@@ -719,47 +719,36 @@ export class Dock3DController {
     this.camera.position.set(0, 4.2, 17.5);
     this.camera.lookAt(0, 0.22, 0.0);
 
-    // RoomEnvironment + PMREMGenerator：所有设备均保留真实金属/玉质高光反射
-    this.pmremGenerator = new THREE.PMREMGenerator(this.renderer);
-    const roomEnv = new RoomEnvironment();
-    this.envRenderTarget = this.pmremGenerator.fromScene(roomEnv, 0.04);
-    this.scene.environment = this.envRenderTarget.texture;
-    this.scene.environmentIntensity = 0.55; // 适度降低环境均光，突出左上→右向主光层次
-    roomEnv.dispose();
+    // 统一 RoomEnvironment 工作室反射（与顶栏共享完全一致的 environmentIntensity）
+    const env = setupPalaceEnvironment(this.renderer, this.scene);
+    this.pmremGenerator = env.pmremGenerator;
+    this.envRenderTarget = env.envRenderTarget;
 
-    // ========== 左上角向右定向斜射布光 ==========
-    // 1) 克制的冷暖半球底光（不冲淡右侧投射暗影）
-    const hemiLight = new THREE.HemisphereLight(0xdce4f0, 0x2a1b12, 0.62);
-    this.scene.add(hemiLight);
+    // 统一左上→右下暖金御日三点布光（与顶栏屋檐与御匾方向、色温、明暗层次完全一致）
+    setupPalaceLightingRig(this.scene, {
+      isSoftwareGl: this.isSoftwareGl,
+      keyDistance: 18.5,
+      keyIntensity: 2.95,
+      keyTarget: new THREE.Vector3(1.8, 0.0, 0.0),
+      shadowMapSize: [2048, 1024],
+      shadowBounds: {
+        left: -12,
+        right: 12,
+        top: 5,
+        bottom: -5,
+        near: 2,
+        far: 36,
+        bias: -0.0005,
+        normalBias: 0.015,
+      },
+      rimDistance: 13.5,
+      rimIntensity: 0.62,
+    });
 
-    // 2) 主光：强烈位于左上偏前，斜向右下方照亮全案，拖出向右下延伸的立体投影
-    const keyLight = new THREE.DirectionalLight(0xfff0cc, 2.95);
-    keyLight.position.set(-14.5, 9.8, 4.8);
-    keyLight.target.position.set(2.0, 0.0, 0.0);
-    this.scene.add(keyLight.target);
-    if (!this.isSoftwareGl) {
-      keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(2048, 1024);
-      keyLight.shadow.camera.near = 2;
-      keyLight.shadow.camera.far = 36;
-      keyLight.shadow.camera.left = -12;
-      keyLight.shadow.camera.right = 12;
-      keyLight.shadow.camera.top = 5;
-      keyLight.shadow.camera.bottom = -5;
-      keyLight.shadow.bias = -0.0005;
-      keyLight.shadow.normalBias = 0.015;
-    }
-    this.scene.add(keyLight);
-
-    // 3) 极淡左侧低角补光，保持左面篆文刻痕温润清晰
-    const leftFill = new THREE.PointLight(0xffe1ad, 0.65, 16, 1.6);
+    // 极淡左侧微补光，保持左面篆文刻痕温润清晰（不冲淡右下投影）
+    const leftFill = new THREE.PointLight(0xffe9be, 0.6, 16, 1.6);
     leftFill.position.set(-8.5, 2.2, 4.5);
     this.scene.add(leftFill);
-
-    // 4) 克制的右后琥珀轮廓光，勾勒右侧阴影面金边与龙尾剪影
-    const rimLight = new THREE.DirectionalLight(0xf2ba6b, 0.58);
-    rimLight.position.set(11.0, 3.6, -5.5);
-    this.scene.add(rimLight);
   }
 
   private buildDockGeometry(): void {
@@ -793,13 +782,16 @@ export class Dock3DController {
     const shadowDiscTex = createContactShadowTexture();
     this.disposables.textures.push(miniMapScrollTex, inkpadTex, shadowDiscTex);
 
-    const lacquerMat = new THREE.MeshStandardMaterial({
+    // 统一采用 MeshPhysicalMaterial 清漆大漆（与顶栏紫檀额枋、朱红御匾共享完全一致的光泽与色域）
+    const lacquerMat = new THREE.MeshPhysicalMaterial({
       map: lacquerMaps.map,
       roughnessMap: lacquerMaps.roughnessMap,
       bumpMap: lacquerMaps.bumpMap,
-      bumpScale: 0.015,
-      roughness: 0.44,
-      metalness: 0.08,
+      bumpScale: 0.016,
+      roughness: 0.42,
+      metalness: 0.06,
+      clearcoat: 0.44,
+      clearcoatRoughness: 0.24,
     });
     const bronzeMat = new THREE.MeshStandardMaterial({
       map: bronzeMaps.map,
@@ -814,16 +806,25 @@ export class Dock3DController {
       roughnessMap: gildedBronzeMaps.roughnessMap,
       bumpMap: gildedBronzeMaps.bumpMap,
       bumpScale: 0.014,
-      roughness: 0.24,
+      roughness: 0.22,
       metalness: 0.92,
     });
-    const vermilionMat = new THREE.MeshStandardMaterial({
+    const vermilionMat = new THREE.MeshPhysicalMaterial({
       map: vermilionMaps.map,
       roughnessMap: vermilionMaps.roughnessMap,
       bumpMap: vermilionMaps.bumpMap,
-      bumpScale: 0.015,
-      roughness: 0.36,
-      metalness: 0.14,
+      bumpScale: 0.016,
+      roughness: 0.32,
+      metalness: 0.06,
+      clearcoat: 0.68,
+      clearcoatRoughness: 0.18,
+    });
+    const azuriteEnamelMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(PALACE_3D_PALETTE.azuriteMid),
+      roughness: 0.24,
+      metalness: 0.0,
+      clearcoat: 0.82,
+      clearcoatRoughness: 0.14,
     });
     const ivoryMat = new THREE.MeshStandardMaterial({
       map: ivoryMaps.map,
@@ -833,14 +834,16 @@ export class Dock3DController {
       roughness: 0.54,
       metalness: 0.04,
     });
-    const darkWoodMat = new THREE.MeshStandardMaterial({
-      color: 0x8a7566,
+    const darkWoodMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9b7e68,
       map: lacquerMaps.map,
       roughnessMap: lacquerMaps.roughnessMap,
       bumpMap: lacquerMaps.bumpMap,
       bumpScale: 0.018,
-      roughness: 0.48,
-      metalness: 0.08,
+      roughness: 0.46,
+      metalness: 0.06,
+      clearcoat: 0.36,
+      clearcoatRoughness: 0.26,
     });
     const iconJadeMat = new THREE.MeshPhysicalMaterial({
       color: 0x89bba6,
@@ -921,6 +924,7 @@ export class Dock3DController {
       bronzeMat,
       bronzeBrightMat,
       vermilionMat,
+      azuriteEnamelMat,
       ivoryMat,
       darkWoodMat,
       iconJadeMat,
@@ -1000,7 +1004,13 @@ export class Dock3DController {
     const botTrim = new THREE.Mesh(botTrimGeo, bronzeMat);
     botTrim.position.set(mainBodyCenterX, -0.32, 0);
     this.dockGroup.add(botTrim);
-    this.disposables.geometries.push(frontLipGeo, botTrimGeo);
+
+    // 底部前沿石青珐琅细嵌条（极克制地呼应顶栏石青御匾与和玺彩画，将上下 3D 融为一体）
+    const azuriteTrimGeo = new RoundedBoxGeometry(mainBodyW - 0.14, 0.03, 0.04, 2, 0.008);
+    const azuriteTrim = new THREE.Mesh(azuriteTrimGeo, azuriteEnamelMat);
+    azuriteTrim.position.set(mainBodyCenterX, -0.21, TERRACE_D * 0.5 + 0.004);
+    this.dockGroup.add(azuriteTrim);
+    this.disposables.geometries.push(frontLipGeo, botTrimGeo, azuriteTrimGeo);
 
     // 左端紫檀鎏金手卷轴柄
     const roller = buildScrollRoller(lacquerMat, bronzeMat, this.disposables.geometries);
@@ -1012,9 +1022,18 @@ export class Dock3DController {
     const labelPlaneGeo = new THREE.PlaneGeometry(KEY_W - 0.06, 0.36);
     const glowBarGeo = new THREE.BoxGeometry(KEY_W - 0.08, 0.032, 0.036);
     const divRibGeo = new THREE.BoxGeometry(0.036, KEY_H + 0.06, KEY_D + 0.04);
+    const divFinialGeo = new THREE.SphereGeometry(0.036, 10, 8);
     const badgeGeo = new RoundedBoxGeometry(0.32, 0.24, 0.055, 2, 0.012);
     const badgeFaceGeo = new THREE.PlaneGeometry(0.3, 0.22);
-    this.disposables.geometries.push(daisGeo, labelPlaneGeo, glowBarGeo, divRibGeo, badgeGeo, badgeFaceGeo);
+    this.disposables.geometries.push(
+      daisGeo,
+      labelPlaneGeo,
+      glowBarGeo,
+      divRibGeo,
+      divFinialGeo,
+      badgeGeo,
+      badgeFaceGeo,
+    );
 
     const addDivider = (x: number) => {
       const rib = new THREE.Mesh(divRibGeo, bronzeMat);
@@ -1022,6 +1041,11 @@ export class Dock3DController {
       rib.castShadow = true;
       rib.receiveShadow = true;
       this.dockGroup.add(rib);
+
+      // 分隔金柱前顶饰以石青宝珠
+      const finial = new THREE.Mesh(divFinialGeo, azuriteEnamelMat);
+      finial.position.set(x, 0.1 + (KEY_H + 0.06) * 0.5 + 0.012, KEY_D * 0.42);
+      this.dockGroup.add(finial);
     };
 
     const createKeycap = (

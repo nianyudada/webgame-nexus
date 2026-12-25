@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { HallId, RebellionTier } from '../../core/types/game';
+import { PALACE_3D_PALETTE } from '../shared3d/palace3dTheme';
 
 export interface PbrMapSet {
   map: THREE.CanvasTexture;
@@ -68,13 +69,13 @@ export function createLacquerMaps(anisotropy: number): PbrMapSet {
   const [cBump, ctxB] = createCanvas(w, h);
 
   const grad = ctxM.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, '#3C2D23');
-  grad.addColorStop(0.5, '#2A1F18');
-  grad.addColorStop(1, '#1E1510');
+  grad.addColorStop(0, PALACE_3D_PALETTE.rosewoodTop);
+  grad.addColorStop(0.5, PALACE_3D_PALETTE.rosewoodMid);
+  grad.addColorStop(1, PALACE_3D_PALETTE.rosewoodDeep);
   ctxM.fillStyle = grad;
   ctxM.fillRect(0, 0, w, h);
 
-  ctxR.fillStyle = '#525252'; // 中高光泽大漆
+  ctxR.fillStyle = '#565656'; // 与屋檐同源的中高光泽紫檀大漆
   ctxR.fillRect(0, 0, w, h);
 
   ctxB.fillStyle = '#808080';
@@ -161,9 +162,9 @@ export function createBronzeMaps(anisotropy: number): PbrMapSet {
   const [cBump, ctxB] = createCanvas(w, h);
 
   const grad = ctxM.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, '#E8C97E');
-  grad.addColorStop(0.45, '#C99C4A');
-  grad.addColorStop(1, '#9A722E');
+  grad.addColorStop(0, PALACE_3D_PALETTE.bronzeBright);
+  grad.addColorStop(0.48, PALACE_3D_PALETTE.bronzeMid);
+  grad.addColorStop(1, PALACE_3D_PALETTE.bronzeDeep);
   ctxM.fillStyle = grad;
   ctxM.fillRect(0, 0, w, h);
 
@@ -308,9 +309,9 @@ export function createVermilionMaps(anisotropy: number): PbrMapSet {
   const [cBump, ctxB] = createCanvas(w, h);
 
   const grad = ctxM.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, '#B83334');
-  grad.addColorStop(0.55, '#8F1E1F');
-  grad.addColorStop(1, '#681213');
+  grad.addColorStop(0, PALACE_3D_PALETTE.cinnabarTop);
+  grad.addColorStop(0.52, PALACE_3D_PALETTE.cinnabarMid);
+  grad.addColorStop(1, PALACE_3D_PALETTE.cinnabarDeep);
   ctxM.fillStyle = grad;
   ctxM.fillRect(0, 0, w, h);
 
@@ -942,16 +943,16 @@ export function paintAdvanceFaceCanvas(
 
   const bg = ctx.createLinearGradient(0, 0, 0, h);
   if (disabled) {
-    bg.addColorStop(0, '#6E3232');
-    bg.addColorStop(1, '#4C1F1F');
+    bg.addColorStop(0, '#6B2F2E');
+    bg.addColorStop(1, '#471C1B');
   } else if (hovered) {
-    bg.addColorStop(0, '#CE3C3D');
-    bg.addColorStop(0.55, '#A12223');
-    bg.addColorStop(1, '#761415');
+    bg.addColorStop(0, '#C4322E');
+    bg.addColorStop(0.55, '#991E1D');
+    bg.addColorStop(1, '#6B1212');
   } else {
-    bg.addColorStop(0, '#B23031');
-    bg.addColorStop(0.55, '#8A1C1D');
-    bg.addColorStop(1, '#611011');
+    bg.addColorStop(0, PALACE_3D_PALETTE.cinnabarTop);
+    bg.addColorStop(0.55, PALACE_3D_PALETTE.cinnabarMid);
+    bg.addColorStop(1, PALACE_3D_PALETTE.cinnabarDeep);
   }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
@@ -1044,14 +1045,14 @@ export function paintFlatLabelCanvas(
 
   const bg = ctx.createLinearGradient(0, 0, 0, h);
   if (visualState === 'active') {
-    bg.addColorStop(0, '#B13233');
-    bg.addColorStop(1, '#6C1516');
+    bg.addColorStop(0, PALACE_3D_PALETTE.cinnabarTop);
+    bg.addColorStop(1, PALACE_3D_PALETTE.cinnabarDeep);
   } else if (visualState === 'hover') {
-    bg.addColorStop(0, '#553E2E');
-    bg.addColorStop(1, '#32241A');
+    bg.addColorStop(0, '#5A3D2C');
+    bg.addColorStop(1, '#362319');
   } else {
-    bg.addColorStop(0, '#3C2C22');
-    bg.addColorStop(1, '#241A13');
+    bg.addColorStop(0, PALACE_3D_PALETTE.rosewoodTop);
+    bg.addColorStop(1, PALACE_3D_PALETTE.rosewoodDeep);
   }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
@@ -1342,9 +1343,9 @@ export function createGildedBronzeMaps(anisotropy: number): PbrMapSet {
   const [cBump, ctxB] = createCanvas(s, s);
 
   const grad = ctxM.createLinearGradient(0, 0, s, s);
-  grad.addColorStop(0, '#F5DC9B');
-  grad.addColorStop(0.5, '#D9AE5A');
-  grad.addColorStop(1, '#AC7D30');
+  grad.addColorStop(0, PALACE_3D_PALETTE.goldBright);
+  grad.addColorStop(0.5, PALACE_3D_PALETTE.goldMid);
+  grad.addColorStop(1, PALACE_3D_PALETTE.goldDeep);
   ctxM.fillStyle = grad;
   ctxM.fillRect(0, 0, s, s);
 
