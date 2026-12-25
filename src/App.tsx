@@ -1840,22 +1840,22 @@ export default function App() {
             )
           }
           onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) => {
-            setShowMapOverlay(false);
-            applyTransition(
-              state,
-              openWarCouncilAction(state, zoneId, sourceDaoId, armySource, purpose),
-              { kind: 'royal' },
-              'drum'
-            );
+            const next = openWarCouncilAction(state, zoneId, sourceDaoId, armySource, purpose);
+            if (next.warCouncil) {
+              setShowMapOverlay(false);
+              next.activeHall = 'shumi';
+              setActiveHallSubViews((prev) => ({ ...prev, shumi: 'war' }));
+            }
+            applyTransition(state, next, { kind: 'royal' }, 'drum');
           }}
           onOpenRecoverCouncil={(pfId, sourceDaoId) => {
-            setShowMapOverlay(false);
-            applyTransition(
-              state,
-              openRecoverWarCouncilAction(state, pfId, sourceDaoId),
-              { kind: 'royal' },
-              'drum'
-            );
+            const next = openRecoverWarCouncilAction(state, pfId, sourceDaoId);
+            if (next.warCouncil) {
+              setShowMapOverlay(false);
+              next.activeHall = 'shumi';
+              setActiveHallSubViews((prev) => ({ ...prev, shumi: 'war' }));
+            }
+            applyTransition(state, next, { kind: 'royal' }, 'drum');
           }}
         />
       )}

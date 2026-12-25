@@ -176,7 +176,6 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
         <StrategicMap
           state={state}
           overlayMode
-          readOnly
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           selectionKind={selectionKind}

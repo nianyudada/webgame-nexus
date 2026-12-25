@@ -1,22 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import {
-  ChevronDown,
-  ChevronUp,
-  Coins,
-  Users,
-  Wheat,
-} from 'lucide-react';
-import { formatYear } from '../core/utils/chrono';
+import { motion } from 'motion/react';
+import { ChevronUp } from 'lucide-react';
 import { GameState, HallId } from '../core/types/game';
-import { formatGrain, formatSilver, isTreasuryDeficit, treasuryDeficitAmount } from '../core/engine/economyScale';
-import { getRebellionTier, REBELLION_TIER_LABEL } from '../core/engine/rebellionResponse';
-import { imperialAuthorityLabel } from '../core/engine/powerSystem';
-import { useEscapeClose } from '../hooks/useEscapeClose';
 import { HallDock } from './HallSidebar';
 import { MapEmblem } from './ChineseHallIcons';
 import { ImperialSealButton } from './ImperialSealButton';
-import { playSound } from '../core/utils/sound';
+import { BottomDock3D } from './dock3d/BottomDock3D';
 
 /** 无交互停留 2 秒后向下隐藏 */
 const DOCK_AUTO_HIDE_MS = 2000;
@@ -26,7 +15,7 @@ const DOCK_EDGE_TRIGGER_PX = 28;
 const DOCK_SCROLL_HIDE_THRESHOLD_PX = 6;
 
 interface BottomDockProps {
-  state: GameState;
+  state?: GameState;
   activeHall: HallId;
   mapOpen: boolean;
   hallBadges: Partial<Record<HallId, number>>;
@@ -46,11 +35,10 @@ interface BottomDockProps {
  * - 最左：立体紫檀鎏金立式卷轴轴柄（右端不设轴，呈手卷向右展开之势）
  * - 左起：独立「舆图」全局浮层入口（开启态深红实底白字）
  * - 中段：宫城十殿一级导航（HallDock）
- * - 右段合并：国库/仓廪/民情政况概览（点击向上展开朝政详情） + 3D 皇帝玉玺「结束本季」主推进钮
+ * - 右端：3D 皇帝玉玺「结束本季」主推进钮（政况已迁至顶栏御匾右侧）
  * - 显示策略：停留 2 秒后自动向下收起，或页面向下滚动时立刻隐藏；视口底缘保留 28px 高度触发区与居中触发檐，移入或点击即浮出
  */
 export const BottomDock: React.FC<BottomDockProps> = ({
-  state,
   activeHall,
   mapOpen,
   hallBadges,
@@ -63,17 +51,15 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   onOpenVacancies,
   onAdvanceSeason,
 }) => {
-  const [expanded, setExpanded] = useState(false);
   const [dockHidden, setDockHidden] = useState(false);
+  const [webglFailed, setWebglFailed] = useState(false);
 
   const dockShellRef = useRef<HTMLDivElement>(null);
-  const drawerRef = useRef<HTMLDivElement>(null);
   const hideTimerRef = useRef<number | null>(null);
   const isHoveringRef = useRef(false);
   const isFocusWithinRef = useRef(false);
   const inBottomZoneRef = useRef(false);
   const dockHiddenRef = useRef(dockHidden);
-  const expandedRef = useRef(expanded);
   const mapOpenRef = useRef(mapOpen);
   const lastScrollYRef = useRef<number>(typeof window !== 'undefined' ? window.scrollY : 0);
 
@@ -82,8 +68,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   const pendingNoticeCount =
     pendingTodoCount > 0 ? pendingTodoCount : activeDisasterCount + longVacancies;
   const hasPendingNotice = pendingNoticeCount > 0;
-
-  useEscapeClose(() => setExpanded(false), expanded);
 
   const clearHideTimer = useCallback(() => {
     if (hideTimerRef.current !== null) {
@@ -98,8 +82,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       hasPendingNotice ||
       isHoveringRef.current ||
       isFocusWithinRef.current ||
-      inBottomZoneRef.current ||
-      expandedRef.current
+      inBottomZoneRef.current
     ) {
       return;
     }
@@ -109,8 +92,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
         !hasPendingNotice &&
         !isHoveringRef.current &&
         !isFocusWithinRef.current &&
-        !inBottomZoneRef.current &&
-        !expandedRef.current
+        !inBottomZoneRef.current
       ) {
         dockHiddenRef.current = true;
         setDockHidden(true);
@@ -130,9 +112,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     [clearHideTimer, scheduleHide]
   );
 
-  /** 页面或殿内栏向下滚动时立即收起底栏（仅在政况详情面板展开时保留） */
+  /** 页面或殿内栏向下滚动时立即收起底栏 */
   const hideDockImmediately = useCallback(() => {
-    if (expandedRef.current) return;
     isHoveringRef.current = false;
     isFocusWithinRef.current = false;
     clearHideTimer();
@@ -145,18 +126,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   useEffect(() => {
     dockHiddenRef.current = dockHidden;
   }, [dockHidden]);
-
-  // 同步 ref 并在政况详情展开/收起时维护隐藏计时
-  useEffect(() => {
-    expandedRef.current = expanded;
-    if (expanded) {
-      clearHideTimer();
-      dockHiddenRef.current = false;
-      setDockHidden(false);
-    } else {
-      scheduleHide();
-    }
-  }, [expanded, clearHideTimer, scheduleHide]);
 
   useEffect(() => {
     mapOpenRef.current = mapOpen;
@@ -203,7 +172,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
       if (e.deltaY <= 10) return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('[role="dialog"]')) return;
-      if (expandedRef.current && dockShellRef.current?.contains(target)) return;
       hideDockImmediately();
     };
 
@@ -240,37 +208,6 @@ export const BottomDock: React.FC<BottomDockProps> = ({
     };
   }, [clearHideTimer, hideDockImmediately, scheduleHide]);
 
-  useEffect(() => {
-    if (!expanded) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (drawerRef.current && !drawerRef.current.contains(e.target as Node)) {
-        setExpanded(false);
-      }
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, [expanded]);
-
-  const isTaxSeason = state.season === '夏' || state.season === '秋';
-  const deficit = isTreasuryDeficit(state);
-  const rebellionTier = getRebellionTier(state);
-  const rebellionTone =
-    rebellionTier === 'critical'
-      ? 'text-[var(--color-cinnabar)]'
-      : rebellionTier === 'boiling'
-      ? 'text-[var(--color-ochre)]'
-      : rebellionTier === 'unrest'
-      ? 'text-[var(--color-ink)]'
-      : 'text-[var(--color-jade)]';
-  const rebellionHudTone =
-    rebellionTier === 'critical'
-      ? 'text-[#F2797A]'
-      : rebellionTier === 'boiling'
-      ? 'text-[#E5B869]'
-      : rebellionTier === 'unrest'
-      ? 'text-[var(--color-ivory)]'
-      : 'text-[#7FD1B2]';
-
   return (
     <>
       {/* 底部居中高度触发檐：底栏隐藏时保留于视口底缘，移入或点击即浮出 */}
@@ -294,8 +231,8 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           onClick={() => revealDock(true)}
           aria-label={
             hasPendingNotice
-              ? `展开底部导航与政况栏（${pendingNoticeCount} 项待办）`
-              : '展开底部舆图、殿阁导航与政况栏'
+              ? `展开底部宫城殿阁导航栏（${pendingNoticeCount} 项待办）`
+              : '展开底部舆图与宫城殿阁导航栏'
           }
           title={
             hasPendingNotice
@@ -322,7 +259,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             <>
               <ChevronUp className="w-3.5 h-3.5 text-[var(--color-gold-bright)] shrink-0" />
               <span className="font-serif text-[11px] font-semibold tracking-wider leading-none text-[var(--color-ivory)]">
-                殿阁 · 政况
+                宫城 · 殿阁
               </span>
               {hasPendingNotice && (
                 <span
@@ -344,7 +281,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
             : { duration: 0.42, ease: [0.16, 1, 0.3, 1] }
         }
         className="fixed bottom-0 inset-x-0 z-30 px-2 sm:px-4 pointer-events-none flex justify-center items-end"
-        aria-label="底部舆图、殿阁导航、政况与推进栏"
+        aria-label="底部舆图、殿阁导航与推进栏"
         aria-hidden={dockHidden}
       >
         <div
@@ -378,241 +315,78 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               scheduleHide();
             }
           }}
-          className={`dock-shell max-w-full ${dockHidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
+          className={`relative max-w-full ${dockHidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
         >
-          {/* 最左端：手卷立式紫檀鎏金卷轴轴柄（右端不设轴） */}
-          <div aria-hidden="true" className="dock-scroll-roller">
-            <span className="dock-scroll-cap dock-scroll-cap-top" />
-            <span className="dock-scroll-shaft" />
-            <span className="dock-scroll-cap dock-scroll-cap-bottom" />
-          </div>
-
-          {/* 独立「舆图」全局浮层入口 */}
-          <button
-            type="button"
-            onClick={onOpenMap}
-            aria-pressed={mapOpen}
-            title="九州舆图 · 疆域版籍与边防战守（全局浮层）"
-            className={`dock-item group ${mapOpen ? 'dock-item-active' : ''}`}
-          >
-            <MapEmblem
-              className={`w-[26px] h-[26px] shrink-0 transition-transform duration-150 group-hover:scale-105 ${
-                mapOpen
-                  ? 'text-[var(--color-gold-bright)]'
-                  : 'text-[var(--color-gold)] group-hover:text-[var(--color-gold-bright)]'
-              }`}
+          {!webglFailed ? (
+            <BottomDock3D
+              activeHall={activeHall}
+              mapOpen={mapOpen}
+              hidden={dockHidden}
+              hallBadges={hallBadges}
+              activeDisasterCount={activeDisasterCount}
+              longVacancies={longVacancies}
+              advanceDisabled={advanceDisabled}
+              onOpenMap={onOpenMap}
+              onSelectHall={onSelectHall}
+              onOpenVacancies={onOpenVacancies}
+              onAdvanceSeason={onAdvanceSeason}
+              onWebGLFailed={() => setWebglFailed(true)}
             />
-            <span
-              className={`font-serif text-[13px] font-semibold leading-none mt-1 whitespace-nowrap ${
-                mapOpen ? 'text-white' : 'text-[var(--color-ivory)]'
-              }`}
-            >
-              舆图
-            </span>
-          </button>
-
-        <span
-          aria-hidden="true"
-          className="w-px self-center h-10 bg-[rgba(200,162,90,0.28)] mx-1 shrink-0"
-        />
-
-        {/* 中段：宫城十殿一级导航 */}
-        <HallDock
-          activeHall={activeHall}
-          mapOpen={mapOpen}
-          hallBadges={hallBadges}
-          activeDisasterCount={activeDisasterCount}
-          longVacancies={longVacancies}
-          onSelectHall={onSelectHall}
-          onOpenVacancies={onOpenVacancies}
-        />
-
-        <span
-          aria-hidden="true"
-          className="w-px self-center h-10 bg-[rgba(200,162,90,0.28)] mx-1 shrink-0"
-        />
-
-        {/* 右段合并①：国库/仓廪/民情政况概览（点击向上展开朝政详情） */}
-        <div className="relative h-full shrink-0" ref={drawerRef}>
-          <AnimatePresence>
-            {expanded && (
-              <motion.section
-                initial={{ opacity: 0, y: 12, scale: 0.985 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 10, scale: 0.985 }}
-                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                aria-label="朝政数值详情"
-                className="absolute right-0 bottom-full mb-3 w-[min(92vw,440px)] bg-[var(--color-paper-bright)] border border-[rgba(154,118,62,0.52)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_24px_52px_rgba(12,9,6,0.4)] overflow-hidden"
-              >
-                <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[rgba(145,114,64,0.26)] bg-gradient-to-b from-[#F5EEDD] to-[#ECE1CB]">
-                  <div className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
-                    <span className="font-serif font-bold text-base">朝政实况</span>
-                    <span aria-hidden="true" className="text-[var(--color-ink-muted)]">·</span>
-                    <span className="font-serif text-[var(--color-ink-soft)]">
-                      {state.emperor.dynastyName}·{state.emperor.eraName}{formatYear(state.year)}{state.season}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(false)}
-                    className="btn-base btn-ghost btn-sm text-xs"
-                  >
-                    收起
-                    <ChevronDown className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 p-5 text-xs">
-                  <div className="space-y-1">
-                    <div className="text-xs text-[var(--color-ink-muted)]">国库现银</div>
-                    <div className={`font-mono tabular-nums text-base font-semibold ${deficit ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'}`}>
-                      {formatSilver(state.treasury)}
-                    </div>
-                    {deficit ? (
-                      <div className="font-mono tabular-nums text-xs text-[var(--color-cinnabar)]">
-                        亏空 {formatSilver(treasuryDeficitAmount(state))}
-                      </div>
-                    ) : (
-                      <div className="text-xs text-[var(--color-ink-muted)]">收支尚平</div>
-                    )}
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="text-xs text-[var(--color-ink-muted)]">全国仓廪</div>
-                    <div className="font-mono tabular-nums text-base font-semibold text-[var(--color-ink)]">
-                      {formatGrain(state.grain)}
-                    </div>
-                    <div className={`text-xs ${isTaxSeason ? 'text-[var(--color-jade)]' : 'text-[var(--color-ink-muted)]'}`}>
-                      {isTaxSeason ? '本季征田赋' : '冬春无田赋'}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="text-xs text-[var(--color-ink-muted)]">天下民情</div>
-                    <div className={`font-serif text-base font-semibold ${rebellionTone}`} title="民情仅示档位，不公开叛乱压力数值">
-                      {REBELLION_TIER_LABEL[rebellionTier]}
-                    </div>
-                    <div className="text-xs text-[var(--color-ink-muted)]">仅示档位</div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="text-xs text-[var(--color-ink-muted)]">朝廷威柄</div>
-                    <div className="font-serif text-base font-semibold text-[var(--color-ink)]" title="朝廷威柄以档位示人">
-                      {imperialAuthorityLabel(state)}
-                    </div>
-                    <div className="text-xs text-[var(--color-ink-muted)]">仅示档位</div>
-                  </div>
-                </div>
-              </motion.section>
-            )}
-          </AnimatePresence>
-
-          <button
-            type="button"
-            onClick={() => {
-              playSound('wood');
-              setExpanded((v) => !v);
-            }}
-            aria-expanded={expanded}
-            aria-label="朝政政况，点击展开详情"
-            title={expanded ? '收起政况详情' : '点击向上展开国库、仓廪与民情详情'}
-            className={`h-full px-3 sm:px-3.5 flex items-center gap-2.5 transition-colors ${
-              expanded
-                ? 'bg-[var(--color-cinnabar-dark)] text-white'
-                : 'bg-transparent text-[var(--color-ivory)] hover:bg-[rgba(200,162,90,0.12)]'
-            }`}
-          >
-            {/* 左侧两行：现银与仓粮；右侧两行：民情档位 */}
-            <div className="flex items-center gap-3 text-left">
-              <div className="flex flex-col gap-2">
-                <span
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                  title={`国库现银：${formatSilver(state.treasury)}${deficit ? `（亏空 ${formatSilver(treasuryDeficitAmount(state))}）` : ''}`}
-                >
-                  <Coins
-                    className={`w-[15px] h-[15px] shrink-0 ${
-                      expanded
-                        ? 'text-[var(--color-gold-bright)]'
-                        : deficit
-                        ? 'text-[#F2797A]'
-                        : 'text-[var(--color-gold-bright)]'
-                    }`}
-                  />
-                  <span
-                    className={`font-mono tabular-nums text-[13px] font-semibold leading-none ${
-                      expanded
-                        ? 'text-white'
-                        : deficit
-                        ? 'text-[#F2797A]'
-                        : 'text-[var(--color-ivory)]'
-                    }`}
-                  >
-                    {formatSilver(state.treasury)}
-                  </span>
-                </span>
-
-                <span
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap"
-                  title={`全国仓廪：${formatGrain(state.grain)}（${isTaxSeason ? '本季征田赋' : '冬春无田赋'}）`}
-                >
-                  <Wheat
-                    className={`w-[15px] h-[15px] shrink-0 ${
-                      expanded ? 'text-white' : 'text-[#7FD1B2]'
-                    }`}
-                  />
-                  <span
-                    className={`font-mono tabular-nums text-[13px] font-semibold leading-none ${
-                      expanded ? 'text-white' : 'text-[var(--color-ivory)]'
-                    }`}
-                  >
-                    {formatGrain(state.grain)}
-                  </span>
-                </span>
+          ) : (
+            <div className="dock-shell max-w-full">
+              {/* 降级备用：原版 2D 紫檀描金手卷底栏 */}
+              <div aria-hidden="true" className="dock-scroll-roller">
+                <span className="dock-scroll-cap dock-scroll-cap-top" />
+                <span className="dock-scroll-shaft" />
+                <span className="dock-scroll-cap dock-scroll-cap-bottom" />
               </div>
+
+              <button
+                type="button"
+                onClick={onOpenMap}
+                aria-pressed={mapOpen}
+                title="九州舆图 · 疆域版籍与边防战守（全局浮层）"
+                className={`dock-item group ${mapOpen ? 'dock-item-active' : ''}`}
+              >
+                <MapEmblem
+                  className={`w-[26px] h-[26px] shrink-0 transition-transform duration-150 group-hover:scale-105 ${
+                    mapOpen
+                      ? 'text-[var(--color-gold-bright)]'
+                      : 'text-[var(--color-gold)] group-hover:text-[var(--color-gold-bright)]'
+                  }`}
+                />
+                <span
+                  className={`font-serif text-[13px] font-semibold leading-none mt-1 whitespace-nowrap ${
+                    mapOpen ? 'text-white' : 'text-[var(--color-ivory)]'
+                  }`}
+                >
+                  舆图
+                </span>
+              </button>
 
               <span
                 aria-hidden="true"
-                className={`w-px h-8 shrink-0 ${
-                  expanded ? 'bg-white/25' : 'bg-[rgba(200,162,90,0.24)]'
-                }`}
+                className="w-px self-center h-10 bg-[rgba(200,162,90,0.28)] mx-1 shrink-0"
               />
 
-              <div
-                className="flex flex-col gap-1.5 whitespace-nowrap"
-                title={`天下民情：${REBELLION_TIER_LABEL[rebellionTier]}（仅示档位）`}
-              >
-                <span
-                  className={`text-[11px] leading-none ${
-                    expanded ? 'text-white/80' : 'text-[var(--color-ivory-muted)]'
-                  }`}
-                >
-                  民情
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Users
-                    className={`w-[14px] h-[14px] shrink-0 ${expanded ? 'text-white' : rebellionHudTone}`}
-                  />
-                  <span
-                    className={`font-serif text-[13px] font-semibold leading-none ${
-                      expanded ? 'text-white' : rebellionHudTone
-                    }`}
-                  >
-                    {REBELLION_TIER_LABEL[rebellionTier]}
-                  </span>
-                </span>
-              </div>
+              <HallDock
+                activeHall={activeHall}
+                mapOpen={mapOpen}
+                hallBadges={hallBadges}
+                activeDisasterCount={activeDisasterCount}
+                longVacancies={longVacancies}
+                onSelectHall={onSelectHall}
+                onOpenVacancies={onOpenVacancies}
+              />
+
+              <span
+                aria-hidden="true"
+                className="w-px self-center h-10 bg-[rgba(200,162,90,0.28)] mx-1 shrink-0"
+              />
+
+              <ImperialSealButton disabled={advanceDisabled} onClick={onAdvanceSeason} />
             </div>
-
-            <ChevronUp
-              className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
-                expanded ? 'rotate-180 text-white' : 'text-[var(--color-gold)]'
-              }`}
-            />
-          </button>
-        </div>
-
-        {/* 右段合并②：「结束本季」3D 皇帝玉玺主推进钮 */}
-        <ImperialSealButton disabled={advanceDisabled} onClick={onAdvanceSeason} />
+          )}
         </div>
       </motion.div>
     </>

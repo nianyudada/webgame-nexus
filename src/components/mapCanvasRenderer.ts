@@ -43,13 +43,13 @@ export const XUANSHUO_PASS_POS: readonly [number, number] = [418, 130];
 export const SHIMEN_PASS_POS: readonly [number, number] = [201, 242];
 
 /** 石门三隘南北两段竖向山脊峰列（中段留出 y≈232..250 隘口以容关城） */
-const SHIMEN_RIDGE_NORTH_PEAKS: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [
+export const SHIMEN_RIDGE_NORTH_PEAKS: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [
   { x: 199.5, y: 199, w: 19, h: 12.5 },
   { x: 201.0, y: 209, w: 22, h: 14.0 },
   { x: 199.0, y: 219, w: 21, h: 13.5 },
   { x: 201.2, y: 229, w: 18, h: 12.0 },
 ];
-const SHIMEN_RIDGE_SOUTH_PEAKS: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [
+export const SHIMEN_RIDGE_SOUTH_PEAKS: ReadonlyArray<{ x: number; y: number; w: number; h: number }> = [
   { x: 202.0, y: 263, w: 19, h: 12.5 },
   { x: 200.5, y: 273, w: 22, h: 14.0 },
   { x: 198.5, y: 283, w: 21, h: 13.5 },

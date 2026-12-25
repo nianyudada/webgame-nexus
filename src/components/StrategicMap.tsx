@@ -50,6 +50,7 @@ import {
   MAP_WORLD_W,
   MapCamera,
   MapFocus,
+  MapHitResult,
   MapViewMode,
   MingMountainChain,
   PrefectureGeoSpec,
@@ -62,6 +63,8 @@ import {
   visibleDisasterInfo,
   WEALTH_TIER_META,
 } from './mapCanvasRenderer';
+import { StrategicMap3D } from './map3d/StrategicMap3D';
+import type { GreatWallPolylines } from './map3d/map3dScene';
 
 export type { MapViewMode };
 export type MapSelectionKind = 'prefecture' | 'dao' | 'zone' | null;
@@ -1689,6 +1692,10 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   const [legendOpen, setLegendOpen] = useState<boolean>(true);
   const [overlayLegendOpen, setOverlayLegendOpen] = useState<boolean>(false);
   const [isZoomed, setIsZoomed] = useState<boolean>(false);
+  // 3D 沙盘视图开关（WebGL 不可用或上下文丢失时自动降级回 2D Canvas）
+  const [is3D, setIs3D] = useState<boolean>(true);
+  const [webglFailed, setWebglFailed] = useState<boolean>(false);
+  const show3D = is3D && !webglFailed;
 
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -2084,6 +2091,65 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     animTime: tacticalAnimTimeRef.current,
   };
 
+  const greatWallPolylines = useMemo<GreatWallPolylines>(
+    () => ({
+      east: EDGES.sn_e,
+      middle: EDGES.sn_m,
+      west: [...EDGES.hn_w, ...EDGES.hn_e.slice(1)],
+      gate: EDGES.sn_w,
+    }),
+    []
+  );
+
+  // 供 3D 沙盘使用的稳定渲染参数快照（避免悬停期间无谓重绘）
+  const map3DRenderParams = useMemo<RenderStrategicMapParams>(
+    () => ({
+      state,
+      compiled,
+      camera: { cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 },
+      canvasW: MAP_WORLD_W,
+      canvasH: MAP_WORLD_H,
+      dpr: 1,
+      overlayMode: true,
+      viewMode,
+      focus,
+      prefectureSpecs: PREFECTURE_SPECS,
+      daoOutlineMeta: DAO_OUTLINE_META,
+      waterLabels: WATER_LABELS,
+      mountainChains: MING_MOUNTAIN_CHAINS,
+      prefectureMetrics,
+      activePfId,
+      hoveredPfId,
+      selectedDaoId,
+      selectedZoneId,
+      showDaoCartouches,
+      legendOpen: false,
+      mapLegends: MAP_LEGENDS,
+      viewModeLabel,
+      tacticalArrows,
+      wallBlockedSegments,
+      daoActivities: regionalActivities.daoKinds,
+      animTime: 0,
+    }),
+    [
+      state,
+      compiled,
+      overlayMode,
+      viewMode,
+      focus,
+      prefectureMetrics,
+      activePfId,
+      hoveredPfId,
+      selectedDaoId,
+      selectedZoneId,
+      showDaoCartouches,
+      viewModeLabel,
+      tacticalArrows,
+      wallBlockedSegments,
+      regionalActivities.daoKinds,
+    ]
+  );
+
   const syncZoomedFlag = useCallback((zoom: number) => {
     const next = zoom > 1.04;
     setIsZoomed((prev) => (prev === next ? prev : next));
@@ -2217,7 +2283,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         tacticalAnimRafRef.current = null;
       }
     };
-  }, [viewMode, state.campaigns.length, tacticalArrows.length, wallBlockedSegments.length, paintNow]);
+  }, [show3D, viewMode, state.campaigns.length, tacticalArrows.length, wallBlockedSegments.length, paintNow]);
 
   // 监听容器尺寸变化，自动同步高 DPI 画布分辨率并重绘
   useEffect(() => {
@@ -2250,7 +2316,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       if (paintRafRef.current !== null) cancelAnimationFrame(paintRafRef.current);
       if (tacticalAnimRafRef.current !== null) cancelAnimationFrame(tacticalAnimRafRef.current);
     };
-  }, [paintNow]);
+  }, [show3D, paintNow]);
 
   const handleClickPrefecture = useCallback(
     (pfId: string, daoId: DaoId) => {
@@ -2354,7 +2420,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
 
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
-  }, [overlayMode, schedulePaint, syncZoomedFlag]);
+  }, [show3D, overlayMode, schedulePaint, syncZoomedFlag]);
 
   // 鼠标左键按住拖拽平移 + 像素级点击/悬停命中（短位移判为点击、超阈值判为拖拽）
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -2461,26 +2527,44 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     if (!ctx) return;
     renderParamsRef.current.camera = cameraRef.current;
     const hit = hitTestStrategicMap(ctx, renderParamsRef.current, x, y);
-    if (!hit) {
-      if (overlayMode && selectionKind) onClearSelection?.();
-      return;
-    }
-    if (hit.kind === 'legend_toggle') {
-      setLegendOpen((v) => !v);
-      return;
-    }
-    if (hit.kind === 'zone') {
-      handleSelectZonePin(hit.zone);
-      return;
-    }
-    if (hit.kind === 'dao') {
-      handleSelectDaoPin(hit.daoId);
-      return;
-    }
-    if (hit.kind === 'prefecture') {
-      handleClickPrefecture(hit.pfId, hit.daoId);
-    }
+    dispatchMapHit(hit);
   };
+
+  const dispatchMapHit = useCallback(
+    (hit: MapHitResult) => {
+      if (!hit) {
+        if (overlayMode && selectionKind) onClearSelection?.();
+        return;
+      }
+      if (hit.kind === 'legend_toggle') {
+        setLegendOpen((v) => !v);
+        return;
+      }
+      if (hit.kind === 'zone') {
+        handleSelectZonePin(hit.zone);
+        return;
+      }
+      if (hit.kind === 'dao') {
+        handleSelectDaoPin(hit.daoId);
+        return;
+      }
+      if (hit.kind === 'prefecture') {
+        handleClickPrefecture(hit.pfId, hit.daoId);
+      }
+    },
+    [overlayMode, selectionKind, onClearSelection, handleSelectZonePin, handleSelectDaoPin, handleClickPrefecture]
+  );
+
+  const handle3DHoverPrefecture = useCallback(
+    (pfId: string | null) => {
+      if (hoveredPfRef.current === pfId) return;
+      hoveredPfRef.current = pfId;
+      if (!overlayMode) {
+        setHoveredPfId(pfId);
+      }
+    },
+    [overlayMode]
+  );
 
   const handlePointerLeave = () => {
     if (dragRef.current?.active) return;
@@ -3170,24 +3254,55 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   const mapCanvas = (
     <div
       ref={canvasContainerRef}
-      style={!overlayMode ? { backgroundColor: MAP_THEMES[viewMode].paperBg } : undefined}
+      style={!overlayMode && !show3D ? { backgroundColor: MAP_THEMES[viewMode].paperBg } : undefined}
       className={
         overlayMode
           ? 'relative w-full h-full select-none overflow-hidden'
           : 'relative w-full min-w-[780px] aspect-[1080/680] select-none border border-[rgba(31,28,24,0.22)] overflow-hidden'
       }
     >
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label="明代全竖排古舆图风格七道二十五府州军与三方边疆战略图"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onPointerLeave={handlePointerLeave}
-        className="block w-full h-full touch-none"
-      />
+      {show3D ? (
+        <StrategicMap3D
+          renderParams={map3DRenderParams}
+          wallPolylines={greatWallPolylines}
+          overlayMode={overlayMode}
+          onHit={dispatchMapHit}
+          onHoverPrefecture={handle3DHoverPrefecture}
+          onSwitchTo2D={() => {
+            playSound('wood');
+            setIs3D(false);
+          }}
+          onWebGLFailed={() => setWebglFailed(true)}
+        />
+      ) : (
+        <>
+          <canvas
+            ref={canvasRef}
+            role="img"
+            aria-label="明代全竖排古舆图风格七道二十五府州军与三方边疆战略图"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onPointerLeave={handlePointerLeave}
+            className="block w-full h-full touch-none"
+          />
+          {!webglFailed && (
+            <button
+              type="button"
+              onClick={() => {
+                playSound('wood');
+                setIs3D(true);
+              }}
+              className={`absolute ${
+                overlayMode ? 'top-3.5 left-36 sm:left-40' : 'bottom-2.5 right-2.5'
+              } z-20 inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-serif bg-[#221611] hover:bg-[#7f1e22] text-[#f3e6c8] border border-[#b89246]/55 shadow-[0_6px_16px_rgba(0,0,0,0.4)] transition-colors`}
+            >
+              切换 3D 沙盘
+            </button>
+          )}
+        </>
+      )}
     </div>
   );
 
