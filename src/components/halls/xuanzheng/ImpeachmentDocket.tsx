@@ -1,7 +1,7 @@
 import React from 'react';
 import { CentralOfficeId, GameState, Official } from '../../../core/types/game';
 import { FACTION_META } from '../../../core/data/staticData';
-import { getOfficePortrait, getOfficialDossierPortrait, getUnassignedPortrait } from '../../../core/data/portraits';
+import { getOfficePortrait, getOfficialDisplayPortrait, getUnassignedPortrait } from '../../../core/data/portraits';
 import {
   describeImpeachmentOutcome,
   getDossierStatus,
@@ -13,6 +13,7 @@ import { SENTENCE_LABEL, recommendSentence, sentenceChoiceHint } from '../../../
 import { memorialIntelLine } from '../../../core/engine/imperialIntelligence';
 import { displayOfficialLabel } from '../../../core/engine/officeLabel';
 import { resolvePersonRef } from '../../../core/engine/personArchiveRef';
+import { liveDaliSignerForCase } from '../../../core/engine/impeachmentSystem';
 import { PersonNameLink } from '../../PersonNameLink';
 import { PersonCard, PresidingOfficeCard } from '../../PersonCard';
 import { HallSection } from '../../HallSection';
@@ -106,7 +107,12 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
     const censorOff = c.jurisdiction === 'local' && c.censorName
       ? resolveCaseOfficial(state, c.censorName, c.censorId)
       : undefined;
-    const daliOff = c.daliName ? resolveCaseOfficial(state, c.daliName) : undefined;
+    // v0.35：尚未回报的在审案卷按现任大理寺卿实时补署（立案时缺员者），已回报/已结案保留立案原署名
+    const liveDali = liveDaliSignerForCase(state, c);
+    const daliName = liveDali?.name ?? c.daliName;
+    const daliStance = liveDali?.stance ?? c.daliStance;
+    const daliNote = liveDali?.note ?? c.daliNote;
+    const daliOff = daliName ? resolveCaseOfficial(state, daliName) : undefined;
 
     const resultLabel = impeachmentResultLabel(c);
     const resultTone = c.result === 'substantiated'
@@ -160,7 +166,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             compact
             tone="default"
             className="xl:col-span-5"
-            portraitSrc={accuser ? getOfficialDossierPortrait(accuser) : getOfficePortrait('yushi_zhongcheng')}
+            portraitSrc={accuser ? getOfficialDisplayPortrait(state, accuser) : getOfficePortrait('yushi_zhongcheng')}
             portraitAlt={c.accuserName}
             portraitGrayscale={accuser?.status === 'dead'}
             name={accuser ? (
@@ -235,7 +241,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             layout="card"
             compact
             tone="default"
-            portraitSrc={getOfficialDossierPortrait(xingbuOff ?? { officeId: 'xingbu', officeLabel: '刑部尚书' })}
+            portraitSrc={getOfficialDisplayPortrait(state, xingbuOff ?? { officeId: 'xingbu', officeLabel: '刑部尚书' })}
             portraitAlt={c.xingbuName}
             portraitGrayscale={xingbuOff?.status === 'dead'}
             name={xingbuOff ? (
@@ -269,7 +275,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             layout="card"
             compact
             tone="default"
-            portraitSrc={getOfficialDossierPortrait(yushiOff ?? { officeId: 'yushi_zhongcheng', officeLabel: '御史中丞' })}
+            portraitSrc={getOfficialDisplayPortrait(state, yushiOff ?? { officeId: 'yushi_zhongcheng', officeLabel: '御史中丞' })}
             portraitAlt={c.yushiName}
             portraitGrayscale={yushiOff?.status === 'dead'}
             name={yushiOff ? (
@@ -316,31 +322,31 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             }
           />
 
-          {c.daliName && (
+          {daliName && (
             <PersonCard
               layout="row"
               compact
               tone="default"
               className="lg:col-span-2"
               portraitSrc={getUnassignedPortrait(daliOff, 'dali_qing', '大理寺卿')}
-              portraitAlt={c.daliName}
+              portraitAlt={daliName}
               portraitGrayscale={daliOff?.status === 'dead'}
               name={daliOff ? (
                 <PersonNameLink
                   state={state}
-                  name={c.daliName}
+                  name={daliName}
                   preferredId={daliOff.id}
                   kind="official"
                   inspectors={inspectors}
                   showArchiveIcon
                 />
               ) : (
-                c.daliName
+                daliName
               )}
               role="大理寺复核"
-              status={c.daliStance ? stanceText(c.daliStance) : undefined}
+              status={daliStance ? stanceText(daliStance) : undefined}
               meta={buildOfficialMeta(state, daliOff)}
-              details={c.daliNote}
+              details={daliNote}
             />
           )}
         </div>

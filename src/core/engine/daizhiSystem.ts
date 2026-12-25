@@ -12,6 +12,7 @@
 import { GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
 import { gradeOfOffice } from './promotionRules';
+import { originAppointmentCheck } from './officialOrigin';
 
 export const DAIZHI_TITLE = '崇文殿待制';
 export const DAIZHI_CAP = 5;
@@ -131,6 +132,8 @@ export function daizhiVacantOffices(
     const slot = state.centralOffices[oid as keyof typeof state.centralOffices];
     if (!slot || slot.holderId) return;
     if (def.lockedFaction && def.lockedFaction !== off.faction) return;
+    // 出身资格预筛：杜绝"列得出、点了被打回"（如武职荫补被列出中央文职）
+    if (!originAppointmentCheck(off, oid, state).allowed) return;
     const diff = fromW === undefined ? 99 : Math.abs(def.weight - fromW);
     out.push({ officeId: oid, label: def.name, sameTier: diff <= 4 });
   });
@@ -138,6 +141,7 @@ export function daizhiVacantOffices(
     const oid = `dao:${dao.id}:civil`;
     const slot = state.localOffices[oid];
     if (!slot || slot.holderId) return;
+    if (!originAppointmentCheck(off, oid, state).allowed) return;
     out.push({
       officeId: oid,
       label: `${dao.name}观察使`,

@@ -4,6 +4,8 @@ import { Portrait } from './Portrait';
 import { FACTION_META } from '../core/data/staticData';
 import {
   CONSORT_PORTRAITS,
+  getOfficePortrait,
+  isCurrentZongzhengQingRoyal,
   resolvePersonagePortrait,
   resolveKinPortrait,
 } from '../core/data/portraits';
@@ -61,6 +63,8 @@ export const PersonageDrawer: React.FC<PersonageDrawerProps> = ({ state, personI
     : [];
   const portraitSrc = consort
     ? resolvePersonagePortrait('女', consort.age, consort.portrait, CONSORT_PORTRAITS[consort.rank], consort.id)
+    : isCurrentZongzhengQingRoyal(state, royal!.id)
+    ? getOfficePortrait('zongzheng_qing')
     : resolveKinPortrait(royal!, usedPortraits);
   const detailed = Boolean(royal && (royal.relation === '皇弟' || royal.relation === '皇子' || royal.title.includes('亲王') || royal.title.includes('太子')));
 
@@ -89,7 +93,7 @@ export const PersonageDrawer: React.FC<PersonageDrawerProps> = ({ state, personI
             </h2>
             <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
               {consort
-                ? `后宫·${consort.rank} · 母族${FACTION_META[consort.familyFaction].name} · ${consort.alive ? `${consort.age}岁` : '已薨'}`
+                ? `后宫·${consort.rank} · 父族${FACTION_META[consort.familyFaction].name} · ${consort.alive ? `${consort.age}岁` : '已薨'}`
                 : royal
                 ? `宗室·${royal.relation} · ${royal.title}${royal.isCrownPrince ? '（东宫储君）' : ''} · ${royal.alive ? `${royal.age}岁` : '已故'}`
                 : ''}
@@ -137,7 +141,7 @@ export const PersonageDrawer: React.FC<PersonageDrawerProps> = ({ state, personI
             {consort && (
               <>
                 <div>位号：<strong className="text-[var(--color-ink)]">{consort.rank}</strong></div>
-                <div>母族：<strong className="text-[var(--color-ink)]">{FACTION_META[consort.familyFaction].name}</strong></div>
+                <div>父族：<strong className="text-[var(--color-ink)]">{FACTION_META[consort.familyFaction].name}</strong></div>
                 <div>诞育：<strong className="text-[var(--color-ink)]">{consort.births} 胎</strong></div>
                 <div>恩眷：<strong className="text-[var(--color-ink)]">{(consort.favor ?? 0) >= 70 ? '优渥' : (consort.favor ?? 0) >= 40 ? '平平' : '疏淡'}</strong></div>
               </>
@@ -154,8 +158,17 @@ export const PersonageDrawer: React.FC<PersonageDrawerProps> = ({ state, personI
                 })()}
                 {royal.commandsGuards && <div>职掌：<strong className="text-[var(--color-ink)]">典皇城禁军</strong></div>}
                 {royal.marriedFaction && <div>赐婚：<strong className="text-[var(--color-ink)]">{FACTION_META[royal.marriedFaction].name}</strong></div>}
-                {royal.motherId && <div>生母：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} preferredId={royal.motherId} kind="personage" inspectors={inspectors}>{state.consorts?.find((c) => c.id === royal.motherId)?.name ?? '生母'}</PersonNameLink></strong></div>}
-                {(royal.spouseId || royal.spouseName) && <div>配偶：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} name={royal.spouseName} preferredId={royal.spouseId} kind="auto" inspectors={inspectors}>{royal.spouseName ?? '配偶'}</PersonNameLink></strong></div>}
+                {royal.isExternal ? (
+                  <>
+                    <div>母（先帝皇妹、已故公主）：<strong className="text-[var(--color-ink)]">{royal.parentName ?? '某公主'}</strong></div>
+                    <div>父（驸马、已故）：<strong className="text-[var(--color-ink)]">{royal.spouseName ?? '某'}</strong></div>
+                  </>
+                ) : (
+                  <>
+                    {royal.motherId && <div>生母：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} preferredId={royal.motherId} kind="personage" inspectors={inspectors}>{state.consorts?.find((c) => c.id === royal.motherId)?.name ?? '生母'}</PersonNameLink></strong></div>}
+                    {(royal.spouseId || royal.spouseName) && <div>配偶：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} name={royal.spouseName} preferredId={royal.spouseId} kind="auto" inspectors={inspectors}>{royal.spouseName ?? '配偶'}</PersonNameLink></strong></div>}
+                  </>
+                )}
                 {detailed && <div>子嗣：<strong className="text-[var(--color-ink)]">{royal.childrenCount} 人</strong></div>}
                 {!royal.alive && <div>薨逝：<strong className="text-[var(--color-ink)]">{royal.deathCause ?? '病逝'}</strong></div>}
               </>

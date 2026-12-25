@@ -890,10 +890,10 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
   ]},
 {
   id:"evt_059",no:59,orig:"S01",unlockYear:1,batch:1,
-  category:"皇后相关",title:"外戚请托，求授地方美官",briefFull:"皇后母族有子弟，托人向宫中递话，恳请朝廷授予富庶州县官职，皇后左右为难，此事传入朝堂。",briefShort:"皇后外戚子弟托请，求富庶州县实缺。",
+  category:"皇后相关",title:"外戚请托，求授地方美官",briefFull:"皇后父族有子弟，托人向宫中递话，恳请朝廷授予富庶州县官职，皇后左右为难，此事传入朝堂。",briefShort:"皇后外戚子弟托请，求富庶州县实缺。",
   proposerSeat:"huanghou",inner:false,anchor:"青澜道 · 望州·允湖县",anchorDaoIds:["qinglan"],
   speeches:[
-    {seat:"huanghou",seatLabel:"皇后",stance:"neutral",full:"母族恳请，若直接应允，恐落外戚干政之讥；一味回绝，又伤亲情。",short:"应允则涉干政，回绝有伤亲情。"},
+    {seat:"huanghou",seatLabel:"皇后",stance:"neutral",full:"父族恳请，若直接应允，恐落外戚干政之讥；一味回绝，又伤亲情。",short:"应允则涉干政，回绝有伤亲情。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"外戚授官，当循常选，不可凭中宫私恩特授。",short:"授官须循铨选旧制。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"一旦开此先例，后续外戚请托将络绎不绝。",short:"开例则请托不绝。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"可授闲散清职，不可掌州县钱粮刑狱实权。",short:"可授清散闲职，不与实权。"},

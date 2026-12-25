@@ -47,7 +47,7 @@ export function initializePersonageArchives(state: GameState): void {
     if (!state.personageArchives![c.id]) state.personageArchives![c.id] = [];
     state.personageArchives![c.id].unshift({
       season: 1, year: state.year, seasonName: '春', kind: '册封',
-      text: `${eraLabel}入宫，位列${c.rank}，母族${c.familyFaction}。`,
+      text: `${eraLabel}入宫，位列${c.rank}，父族${c.familyFaction}。`,
     });
   });
 

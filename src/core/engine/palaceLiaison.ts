@@ -119,7 +119,7 @@ export function maybeGeneratePalaceLiaisonIntel(state: GameState): number {
     const rng = localRng(state, 'palaceLiaisonLeak', c.id);
     if (!rng.chance(0.5)) continue;
     const reliability = liaisonReliability(state, c.influence ?? 40, true);
-    const text = `风闻：${c.name}怨望形于颜色，母族时有怨言，宫中言语恐外泄生事，然未有实据。`;
+    const text = `风闻：${c.name}怨望形于颜色，父族时有怨言，宫中言语恐外泄生事，然未有实据。`;
     pushEntry(state, {
       turn: state.turn,
       ...stamp(state),

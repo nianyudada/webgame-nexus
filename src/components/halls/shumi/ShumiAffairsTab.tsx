@@ -100,6 +100,14 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
       done: off ? hasCompletedWukejuTeaching(off) : false,
     };
   });
+  // v0.35：武科散馆候缺（含武一甲候选待缺）——武科举人中已散馆、尚未授实职者，与待诏名录互斥
+  const wukeSanguan = (state.talentPool ?? []).filter(
+    (t) => t.source === '武科举人' && !t.inWukeWaiting && state.officials[t.id]?.status === 'reserve'
+  ).map((t) => ({
+    id: t.id,
+    name: t.name,
+    tier: t.wukeTier ?? state.officials[t.id]?.wukeTier,
+  }));
   const wukejuTeacher = wukejuTeacherName(state);
   const wukejuDue = isWukejuDue(state);
 
@@ -620,16 +628,16 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
         )}
       </HallSection>
 
-      {/* 七、展示区：武英院候补名录（未授实武职、习兵制方略待铨者；战功榜 + 荫补武备 + 武英院吏员） */}
+      {/* 七、展示区：武英院官员名录 · 在册武职候补（战功榜 + 荫补武备 + 武英院吏员 + 武科散馆候缺） */}
       <HallSection
         zone="display"
-        title="武英院候补名录 · 待铨武官"
-        subtitle="未授实官、入武英院习兵制方略待铨者。三军战功者入录定档、此后不改；荫补武备与吏员候补不列功绩档"
-        right={<span className="text-xs text-[var(--color-ink-soft)]">在册候补 {meritRanked.length + wuyingReserves.length} 人</span>}
+        title="武英院官员名录 · 在册武职候补"
+        subtitle="未授实官的武职候补总名册；武科待诏散馆后入此，姓名可点开卷宗。三军战功者入录定档、此后不改；荫补武备、吏员与武科散馆候补不列功绩档"
+        right={<span className="text-xs text-[var(--color-ink-soft)]">在册 {meritRanked.length + wuyingReserves.length + wukeSanguan.length} 人</span>}
       >
-        {meritRanked.length === 0 && wuyingReserves.length === 0 ? (
+        {meritRanked.length === 0 && wuyingReserves.length === 0 && wukeSanguan.length === 0 ? (
           <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-            武英院尚无待铨武官。边镇士卒积有战功、或恩荫武备、或吏员迁转习武者，将入此名录听候简授。
+            目前无在册武职候补。边镇士卒积有战功、武科放榜散馆、或恩荫武备、吏员迁转习武者，将列入此册。
           </p>
         ) : (
           <div className="max-h-48 overflow-y-auto pr-1 space-y-2">
@@ -668,6 +676,27 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
                       portraitAlt={w.name}
                       name={<PersonNameLink state={state} name={w.name} preferredId={w.id} kind="official" inspectors={inspectors} />}
                       role={w.kind}
+                      meta={state.officials[w.id] ? getCandidatePinLabel(state.officials[w.id], state) : undefined}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            {wukeSanguan.length > 0 && (
+              <div>
+                <div className="text-[11px] text-[var(--color-ink-muted)] mb-1">武科散馆候缺（武进士）</div>
+                <div className="divide-y divide-[rgba(31,28,24,0.08)]">
+                  {wukeSanguan.map((w) => (
+                    <PersonCard
+                      key={w.id}
+                      layout="row"
+                      compact
+                      tone="paper"
+                      portraitSrc={getUnassignedPortrait(state.officials[w.id], 'shumishi', '武英院')}
+                      portraitAlt={w.name}
+                      name={<PersonNameLink state={state} name={w.name} preferredId={w.id} kind="official" inspectors={inspectors} />}
+                      role="武科散馆候缺"
+                      status={<span className="font-medium text-[var(--color-cinnabar)]">武科{w.tier ?? '三甲'}</span>}
                       meta={state.officials[w.id] ? getCandidatePinLabel(state.officials[w.id], state) : undefined}
                     />
                   ))}

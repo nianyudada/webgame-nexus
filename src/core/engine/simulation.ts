@@ -310,6 +310,7 @@ import {
   isDaizhi, daizhiList, getOfficeWeight, markDaizhi, markDemotedDaizhi, clearDaizhi,
   retireOldestDaizhi, DAIZHI_CAP, DAIZHI_WAIT_SEASONS,
 } from './daizhiSystem';
+import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
 import { generateGuanfengRotation, generateGuanfengVacancyRecommendation, appointGuanfeng } from './guanfengSystem';
 import { generatePrinceNameCandidates, generatePrincessNameCandidates, applyRoyalName } from './royalNaming';
 import {
@@ -1173,9 +1174,13 @@ export function appointToOffice(
       prevHolder.officeId = null;
       prevHolder.status = 'reserve';
       prevHolder.loyalty = clamp(prevHolder.loyalty - 5, 0, 100); // 2026-11-30：无过被顶替，罚不宜重
-      // 崇文殿待制：无过被顶替者入录，授虚衔备顾问，同级阙优先起补；入录回补忠诚 3
-      // 宦官属内廷，不授外朝文衔，仍按普通候补处理
-      if (prevHolder.faction !== 'eunuch') {
+      // 崇文殿待制：无过被顶替者入录，授虚衔备顾问，同级阙优先起补；入录回补忠诚 3。
+      // 不入待制的三类：① 宦官属内廷，不授外朝文衔；② 皇权势力（宗室血亲/远支/外戚）任直授近臣职腾阙，
+      //   直授官品级虽高却非逐级考课升迁，入录再凭「同级优先」补阙有乖资序，转普通待缺候补；
+      //   其任非直授官腾阙仍照常入录。
+      const isImperialKin = Boolean(prevHolder.kinClass || prevHolder.royalMemberId || prevHolder.id === 'off_royal_brother');
+      const kinDirectAppointmentVacated = isImperialKin && DIRECT_APPOINT_OFFICE_IDS.has(officeId);
+      if (prevHolder.faction !== 'eunuch' && !kinDirectAppointmentVacated) {
         markDaizhi(prevHolder, officeId, state.turn);
         prevHolder.loyalty = clamp(prevHolder.loyalty + 3, 0, 100);
         if (daizhiList(state).length > DAIZHI_CAP) {
@@ -1218,6 +1223,8 @@ export function appointToOffice(
   candidate.status = 'active';
   // v2.3.3：待擢官一经实授即销记名，避免同一考等反复优先占阙
   candidate.appraisalPending = undefined;
+  // v0.35：待制经通用授职链起补实职时清录待制虚衔，避免实任身上残留「崇文殿待制」误显三公荣养卷宗
+  clearDaizhi(candidate);
   candidate.officeId = officeId;
   candidate.officeLabel = actingAppointment ? actingLabel(meta.label) : meta.label;
   candidate.tenureSeasons = 0;
@@ -3772,6 +3779,8 @@ function resolveMemorialCore(
       }
       mem.resolved = true;
       mem.resolutionNote = `朱批“准”：授${cand.name}补任${mem.countyName}，当季生效。`;
+      // 双向互斥闭环：奏折处已准奏实授，关联核查案一并结案，避免核查事务再准奏重复授任
+      closeLinkedInvestigations(state, mem.id, '准奏授任（本折已批）');
       addChronicle(state, '人事', `准${mem.senderName}所请，授${cand.name}为${mem.countyName}${mem.countySeat === 'marshal' ? '县尉' : county?.isFrontierFort ? '守将' : '知县'}。`);
     } else if (choiceId === 'reject') {
       if (recommender) {
@@ -3780,6 +3789,7 @@ function resolveMemorialCore(
       }
       mem.resolved = true;
       mem.resolutionNote = `朱批“驳回”：令${mem.senderName}另择贤能复举，本季仍由属官暂署。`;
+      closeLinkedInvestigations(state, mem.id, '驳回另举（本折已批）');
       addChronicle(state, '人事', `驳回${mem.senderName}关于${mem.countyName}之举荐名单，令其另举。`);
     } else if (choiceId === 'yushi_check' || choiceId === 'zhongshi_check' || choiceId === 'yushi_quick_check') {
       const isQuick = choiceId === 'yushi_quick_check';
@@ -4728,7 +4738,7 @@ function resolveMemorialCore(
     addChronicle(state, '政事', mem.resolutionNote, true);
     state.toastMessage = mem.resolutionNote;
   } else if (mem.kind === 'court_event' && mem.eventTemplateId === 'yin_confucian_exception') {
-    // 恩荫特例：世家/勋贵子弟崇儒入清流，家族风波
+    // 旧档兼容：v0.35 已废止「荫子自请应举入清流」特例、不再新出此折；保留处理器以处置旧档未结折子
     const hostFaction = mem.senderFaction;
     if (choiceId === 'accept') {
       state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 5, 0, 100);
@@ -4974,7 +4984,7 @@ function resolveMemorialCore(
       state.toastMessage = `维持原判，冤狱之记不改。`;
     }
   } else if (mem.kind === 'eunuch_supplement' && mem.eunuchCandidates) {
-    // v2.9 内廷选补：朱批准奏后候选入内廷候补池，派生 RNG 零主漂移
+    // v2.9 内廷选补：朱批准奏后候选入内廷候补名录，派生 RNG 零主漂移
     if (choiceId === 'approve') {
       const created = approveEunuchSupplement(state, mem.eunuchCandidates);
       mem.resolved = true;
@@ -4988,7 +4998,7 @@ function resolveMemorialCore(
       state.toastMessage = mem.resolutionNote;
     }
   } else if (mem.kind === 'yin_military_fallback' && mem.yinCandidate && mem.yinPatronId) {
-    // v2.5 武备缺员恩荫兜底：准奏按台账扣名额，造武官入候补池；派生 RNG 零主漂移
+    // v2.5 武备缺员恩荫兜底：准奏按台账扣名额，造武官入候补名录；派生 RNG 零主漂移
     const patron = state.officials[mem.yinPatronId];
     const cand = mem.yinCandidate;
     if (choiceId === 'approve') {
@@ -5064,26 +5074,7 @@ function resolveMemorialCore(
         personality: yinOff.personality, entryYear: state.year,
       });
       state.factions[patron?.faction ?? cand.faction].favor = clamp(state.factions[patron?.faction ?? cand.faction].favor + 4, 0, 100);
-      if (cand.faction !== patron?.faction) {
-        // 特例：崇儒入清流，家族内部生风波
-        state.memorials.unshift({
-          id: `mem_yin_exception_${state.turn}_${id}`,
-          turn: state.turn,
-          kind: 'court_event',
-          eventTemplateId: 'yin_confucian_exception',
-          title: `${cand.name}叛家风入清流，宗族哗然`,
-          senderName: patron?.name ?? '宗正寺卿',
-          senderOffice: patron?.officeLabel ?? '宗正寺',
-          senderFaction: patron?.faction ?? 'shijia',
-          senderId: patron?.id,
-          body: `臣${patron?.name ?? '宗正'}奏：臣家所荫${cand.name}，不乐荫补，自请应举，中第之后崇尚儒学，与父兄异趣。家族内部因此争执不休，臣请陛下明察其志。`,
-          resolved: false,
-          choices: [
-            { id: 'accept', label: '嘉其志向，准其归清流', costEnergy: 1, hint: '清流称快，父祖之家微怨', style: 'primary' },
-            { id: 'discipline', label: '申饬其背弃门风', costEnergy: 1, hint: '家门稍安，清流讥为桎梏人才', style: 'secondary' },
-          ],
-        });
-      }
+      // v0.35：原「荫子自请应举、中第后入清流」特例已废止；荫子承袭父祖派系，不再另生风波折
       mem.resolved = true;
       mem.resolutionNote = `朱批"准"：${cand.name}以恩荫入仕，起家府州属官。${mem.yinQuotaNote ?? ''}`;
       addChronicle(state, '人事', `恩荫${patron?.name ?? '某臣'}子弟${cand.name}入仕，出${FACTION_META[cand.faction].name}之门，履历只记"以恩荫入仕"。`);
@@ -5428,6 +5419,8 @@ function resolveMemorialCore(
     } else if (choiceId === 'appease') {
       state.factions[mem.senderFaction].favor = clamp(state.factions[mem.senderFaction].favor + 10, 0, 100);
       mem.resolutionNote = '下诏赏赐安抚，风波暂平。';
+    } else if (mem.id === 'mem_gw_advice_y5_advice') {
+      mem.resolutionNote = '朱批“知道了”，敕枢密院相度北疆形势，分段兴筑长城；工役钱粮由该院另具奏闻。';
     } else {
       mem.resolutionNote = '朱批“知道了”，归档备查。';
     }
@@ -5593,6 +5586,16 @@ function applyCampaignOutcome(
 }
 
 // 6. 紫宸殿核查结果后续处置（架构书第八章第五节第5点）
+/** 奏折处处置举荐折后，把关联的在办/已报核查案一并结案，杜绝核查事务重复准奏授任（双向互斥闭环，零 RNG） */
+function closeLinkedInvestigations(state: GameState, memorialId: string, resolutionLabel: string): void {
+  (state.investigations ?? []).forEach((inv) => {
+    if (inv.memorialId === memorialId && inv.status !== 'closed') {
+      inv.status = 'closed';
+      inv.resolutionLabel = resolutionLabel;
+    }
+  });
+}
+
 export function resolveInvestigation(
   prevState: GameState,
   caseId: string,
@@ -5703,6 +5706,15 @@ export function resolveInvestigation(
     }
   }
 
+  // 记录最终处置结果，供「已结核查卷宗」展示（旧档无此字段则不显示）
+  const resolutionLabel = action === 'approve' ? '准奏授任'
+    : action === 'reject' ? '驳回另举'
+    : action === 'monitor_approve' ? (inv.targetKind === 'candidate' ? '暂准其任并派耳目监视' : '留任密监')
+    : action === 'arrest_and_blame' ? '拿问候补并追究举荐人'
+    : action === 'dismiss_incumbent' ? '径行罢免'
+    : action === 'confiscate_incumbent' ? '罢免并抄没补国库'
+    : (inv.resultType === 'obstructed' ? '查无确据，暂予销案' : '查无实据，销案了结');
+  inv.resolutionLabel = resolutionLabel;
   inv.status = 'closed';
   // 两入口互斥闭环：核查面板已就地处置，则其关联的举荐折一并结案，
   // 避免玩家再到奏折台对同一案选另一种处置（或在已处置折上继续操作）。
@@ -5710,7 +5722,7 @@ export function resolveInvestigation(
     const linked = state.memorials.find((m) => m.id === inv.memorialId && !m.resolved);
     if (linked) {
       linked.resolved = true;
-      linked.resolutionNote = `核查已结：${state.toastMessage ?? '著令处置'}。本折随案结，毋庸再批。`;
+      linked.resolutionNote = `核查已结：${resolutionLabel}。本折随案结，毋庸再批。`;
     }
   }
   calculateAllFactionPowers(state);
@@ -6647,7 +6659,7 @@ export function performRoyalAction(
       state.toastMessage = '皇子须年满十六岁成年后方可册立为皇太子。';
       return state;
     }
-    // 2026-12-10：幂等——已是太子则不再重复加好感/母族势力；且每季只立储一次，防反复改立刷好感。
+    // 2026-12-10：幂等——已是太子则不再重复加好感/后族势力；且每季只立储一次，防反复改立刷好感。
     if (prince.isCrownPrince) {
       state.toastMessage = `${prince.name}已正位东宫，无须重复册立。`;
       return state;
@@ -6686,7 +6698,7 @@ export function performRoyalAction(
     state.factions.shijia.favor = clamp(state.factions.shijia.favor + 4 + legitBonus, 0, 100);
     if (motherClan) {
       motherClan.power = clamp(motherClan.power + 5, 0, 100);
-      addChronicle(state, '宗室', `嫡子${prince.name}正位东宫，母族${motherClan.name}与有荣焉，势焰稍长。`);
+      addChronicle(state, '宗室', `嫡子${prince.name}正位东宫，外家${motherClan.name}与有荣焉，势焰稍长。`);
     }
     // 2026-12-03 师承长线：储君师出某派，则该派因"帝师"之望额外结好，他派微妒
     if (prince.tutorFaction && prince.tutorFaction !== 'imperial') {
@@ -7395,7 +7407,7 @@ export function performCultureAction(
     if (tp) tp.inHanlinWaiting = false;
     addChronicle(state, '人事', `帝于崇文殿准${off.name}散馆，${need === 0 ? '鼎甲出身免教习' : `历${taught}次教习`}，命候缺补官。`);
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 2, 0, 100);
-    state.toastMessage = `已准${off.name}散馆出翰林院，转入候补池，可于卷宗中任命。`;
+    state.toastMessage = `已准${off.name}散馆出翰林院，转入候补名录，可于卷宗中任命。`;
   } else if (action === 'keju_policy' && policyPatch) {
     // 取士国策：调整名额/限荫/分道定额/科目，有派系与国库代价，影响下一科
     const prev = state.kejuPolicy ?? { quota: 8 as const, enQuota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
@@ -7640,7 +7652,7 @@ export function performWukejuAction(
   if (tp) tp.inWukeWaiting = false;
   addChronicle(state, '军务',
     `枢密院准${off.name}武英院散馆，${need === 0 ? '鼎甲出身免教习' : `历${off.wukeTeachCount}次教习`}，命候缺补武职。`);
-  state.toastMessage = `已准${off.name}武英院散馆，转入候补池，可于卷宗中任命武职。`;
+  state.toastMessage = `已准${off.name}武英院散馆，转入候补名录，可于卷宗中任命武职。`;
   return state;
 }
 
@@ -7721,7 +7733,7 @@ function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Se
 }
 
 /**
- * v2.4 县级派系优先举荐：县级是入仕第一步、不入考课，从合例候补池中优先取与举主同派系者，
+ * v2.4 县级派系优先举荐：县级是入仕第一步、不入考课，从合例候补名录中优先取与举主同派系者，
  * 同派系内按吏治/声望排序；无同派系者回退到池中考等或资历最高者（仍为既存官，避免凭空造人）。
  * 纯函数、不消费 RNG（eligibleCandidatesForOffice 与排序均只读）。
  */
@@ -8114,6 +8126,59 @@ function settleGreatWallSeason(state: GameState): void {
   });
 }
 
+/**
+ * v0.35 第五年春「枢密兵部联名请筑北疆长城」折：
+ * 枢密使（有阙依次同知枢密院事、佥书枢密院事）＋兵部尚书（有阙则兵部侍郎）联名。
+ * 纯读取在任槽位，不消费主 RNG、不写回存档。
+ */
+function buildGreatWallAdviceMemorial(state: GameState): Memorial | null {
+  // 只触发一次：以固定折 ID 去重（含已裁决仍留在列表的旧折）
+  const id = 'mem_gw_advice_y5_advice';
+  if (state.memorials.some((m) => m.id === id)) return null;
+  // 四段长城均未兴筑（无已成/在建/受损史迹）才提示
+  const wall = getGreatWallState(state);
+  if (!GREAT_WALL_SEGMENT_ORDER.every((sid) => wall.segments[sid].status === 'unbuilt')) return null;
+
+  const shumiChain: CentralOfficeId[] = ['shumishi', 'shumi_fushi', 'shumi_qianshu'];
+  let lead: ReturnType<typeof namedOfficeSender> | null = null;
+  for (const oid of shumiChain) {
+    const candidate = namedOfficeSender(state, oid, {
+      senderName: CENTRAL_OFFICES[oid].name,
+      senderOffice: CENTRAL_OFFICES[oid].name,
+      senderFaction: 'xungui',
+    });
+    if (candidate.senderId) {
+      lead = candidate;
+      break;
+    }
+  }
+  const bingbu = namedOfficeSender(state, 'bingbu', {
+    senderName: '兵部侍郎',
+    senderOffice: '兵部侍郎（代署）',
+    senderFaction: 'xungui',
+  });
+  const coSigners = [
+    { name: bingbu.senderId ? bingbu.senderName : '', office: bingbu.senderOffice, faction: bingbu.senderFaction, note: '兵曹同请' },
+  ];
+
+  return {
+    id,
+    turn: state.turn,
+    kind: 'routine_ministry',
+    title: '枢密兵部联名请筑北疆长城',
+    senderName: lead?.senderName ?? '枢密院',
+    senderOffice: lead?.senderOffice ?? '枢密院',
+    senderFaction: lead?.senderFaction ?? 'xungui',
+    senderId: lead?.senderId,
+    body: `臣等备位枢府、兵曹，窃见朔方北界自怀朔塞至玄朔关，旧有长城之制，岁久未修，四段阙然。北狄游骑每缘接壤南犯，边民屡被抄掠，戍卒疲于奔命。若自东段怀朔塞起，依次兴筑安朔障、瀚宁垣，终以玄朔关锁其北门，则铁骑不得径踏我疆，三军可省追奔之劳。工役钱粮，臣等谨核旧例别具，惟陛下裁断。臣等联名谨奏。`,
+    resolved: false,
+    coSignatures: coSigners,
+    choices: [
+      { id: 'ack', label: '朱批“知道了”，敕枢密院相度兴筑', costEnergy: 0, hint: '可赴枢密院分段兴筑北疆长城', style: 'primary' },
+    ],
+  };
+}
+
 // 11. 核心回合推进管线（每季换季演算）
 export function advanceSeason(prevState: GameState): GameState {
   const state = cloneState(prevState);
@@ -8159,7 +8224,7 @@ export function advanceSeason(prevState: GameState): GameState {
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 3, 0, 100);
     if (!clan.curbed) {
       clan.curbed = true;
-      addChronicle(state, '宗室', `${consort.name}母族${clan.name}势焰熏天，在朝多士、田产颇广，清流深以为忧。`, true);
+      addChronicle(state, '宗室', `${consort.name}父族${clan.name}势焰熏天，在朝多士、田产颇广，清流深以为忧。`, true);
       state.toastMessage = `外戚${clan.name}坐大，势焰熏天，清流深以为忧。`;
     }
   });
@@ -8891,6 +8956,11 @@ export function advanceSeason(prevState: GameState): GameState {
   applyMinistryVacancyPenalties(state);
   // 2026-12-10：兵部尚书能力档位每年春季调边军士气一次（缺员已在上式每季扣，不重复）
   if (state.season === '春') applyBingbuMoraleTier(state);
+  // v0.35：第五年春，若四段长城皆未兴筑，由枢密使（有阙递补同知/佥书）＋兵部尚书（有阙兵部侍郎）联名请筑
+  if (state.year === 5 && state.season === '春') {
+    const gwAdvice = buildGreatWallAdviceMemorial(state);
+    if (gwAdvice) state.memorials.unshift(gwAdvice);
+  }
   // 观风参议：在席者按来源道互护/互攻，访察外道田册并上一则民情风闻
   {
     const hiddenDelta = guanfengHiddenLandDelta(state);
@@ -9033,7 +9103,7 @@ export function advanceSeason(prevState: GameState): GameState {
         off.status = 'reserve';
         off.officeLabel = '丁忧期满候补';
         off.mourningRemaining = undefined;
-        addChronicle(state, '人事', `${off.name}丁忧二十七个月期满起复，已入候补池。`);
+        addChronicle(state, '人事', `${off.name}丁忧二十七个月期满起复，已入候补名录。`);
       }
     }
     if ((off.status === 'dismissed' || off.status === 'demoted') && !off.neverReuse && off.dismissedCooldown) {
@@ -9180,7 +9250,7 @@ export function advanceSeason(prevState: GameState): GameState {
           finalMartial: off.pendingShame.martial,
         });
       }
-      // 荫子补入候补池（v0.34：主 RNG 掷骰链原样烧除、零漂移；荫子以动态子嗣名册为准，不凭空造无血缘子弟）
+      // 荫子补入候补名录（v0.34：主 RNG 掷骰链原样烧除、零漂移；荫子以动态子嗣名册为准，不凭空造无血缘子弟）
       const carry = takeAdultOffspringOf(state, off.id);
       let grantedHeir = false;
       if (off.hasHeir && off.faction !== 'eunuch' && rng.chance(0.65)) {

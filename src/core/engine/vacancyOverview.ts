@@ -85,7 +85,7 @@ function officeDisplayName(state: GameState, officeId: string): { name: string; 
   return { name: label ?? '该职', place: '' };
 }
 
-/** 县级可补人选：与卷宗遴选、候补池完全同一口径（文武分轨、寨堡勋贵限定） */
+/** 县级可补人选：与卷宗遴选、候补名录完全同一口径（文武分轨、寨堡勋贵限定） */
 function countyCandidateCount(state: GameState, officeId: string): number {
   return eligibleCandidatesForOffice(state, officeId).length;
 }
@@ -144,7 +144,7 @@ function diagnose(state: GameState, officeId: string, countyId: string | undefin
   if (candidateCount <= 0) {
     return {
       diagnosis: '候选乏人',
-      detail: '合例候补池无人可荐；需待科场取士、恩荫起复或贬谪期满，方可重新具折。',
+      detail: '合例候补名录无人可荐；需待科场取士、恩荫起复或贬谪期满，方可重新具折。',
     };
   }
   // 4. 曾荐举且确已留中：必须有真实留中朱批的折子，不再仅凭 nominatedVacancies 就宣称曾出折

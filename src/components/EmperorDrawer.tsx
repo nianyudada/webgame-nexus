@@ -153,13 +153,11 @@ export const EmperorDrawer: React.FC<EmperorDrawerProps> = ({ state, onClose, on
                 <h3 className="font-serif font-semibold text-sm text-[var(--color-ink)] border-b border-[rgba(31,28,24,0.1)] pb-2">
                   帝纪小传
                 </h3>
-                <div>帝号：<strong className="text-[var(--color-ink)]">{emperor.surname}{emperor.emperorName}</strong> · {emperor.dynastyName}皇帝</div>
+                <div>帝号：<strong className="text-[var(--color-ink)]">{emperor.dynastyName}皇帝</strong></div>
+                <div>帝讳：<strong className="text-[var(--color-ink)]">{emperor.surname}{emperor.emperorName}</strong></div>
                 <div>纪元：<strong className="text-[var(--color-ink)]">{formatEraYear(emperor.eraName, state.year)}</strong>{state.season}</div>
                 <div>圣寿：<strong className="text-[var(--color-ink)]">{emperor.age} 岁</strong> · 龙体 {healthLabel}</div>
                 <div>在位：<strong className="text-[var(--color-ink)]">第 {state.turn} 季</strong></div>
-                {emperor.predecessorPosthumous && (
-                  <div>先帝谥号：<strong className="text-[var(--color-ink)]">{emperor.predecessorTemple} {emperor.predecessorPosthumous}</strong></div>
-                )}
                 <div className="pt-1 text-[var(--color-ink-muted)] leading-relaxed">
                   {emperor.pulseNote || '太医院未上脉案。'}
                 </div>

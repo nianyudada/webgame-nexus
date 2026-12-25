@@ -160,7 +160,7 @@ export const TutorialScenarioModal: React.FC<TutorialScenarioModalProps> = ({
             >
               <div className="font-serif text-base font-bold text-[var(--color-ochre)] mb-1">入内内侍省都知 · 条陈五事</div>
               <p className="text-[11px] text-[var(--color-ink-muted)] mb-3">
-                「陛下，今日有五事须过目：财、民、灾、党、边。臣逐条陈之。」——只看定性，不显确数。
+                「陛下，今日有五事须过目：财、民、灾、党、边。臣逐条陈之。」
               </p>
               <div className="space-y-1.5">
                 {(checklistNote ?? []).map((item) => (

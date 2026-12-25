@@ -182,6 +182,22 @@ export function resolveKinPortrait(
   return resolvePersonagePortrait(r.gender, r.age, r.portrait, pool, r.id, usedPortraits);
 }
 
+/**
+ * 判断某玉牒宗室是否为现任宗正寺卿（宽松结构、纯展示、零 RNG）。
+ * 现任宗正寺卿当用宗正寺卿官职立绘（白发紫袍老臣），不用宗室远支立绘，以别职分。
+ */
+export function isCurrentZongzhengQingRoyal(
+  state: {
+    centralOffices?: Record<string, { holderId?: string | null } | undefined>;
+    officials?: Record<string, { royalMemberId?: string } | undefined>;
+  },
+  royalId: string,
+): boolean {
+  const holderId = state.centralOffices?.zongzheng_qing?.holderId;
+  const off = holderId ? state.officials?.[holderId] : undefined;
+  return Boolean(off && off.royalMemberId === royalId);
+}
+
 
 /** 过场与十殿氛围背景（全量统一置入 public/portraits/bg_*.webp，路径写成完整字面量以兼容单文件打包） */
 export const BACKGROUNDS = {
@@ -410,6 +426,7 @@ export function isMartialOfficeHint(officeId?: string | null, officeLabel?: stri
 
 /** 宽松人物结构：避免 portraits 层依赖 GameState/Official 类型 */
 export interface UnassignedOfficialHint {
+  id?: string;
   officeId?: string | null;
   officeLabel?: string | null;
   status?: string;
@@ -436,10 +453,11 @@ export function getUnassignedPortrait(
   targetOfficeId?: string | null,
   targetOfficeLabel?: string | null,
   fallbackKind: 'civil' | 'military' = 'civil',
+  countyType?: '县' | '寨' | '堡',
 ): string {
   const hasRealPost = Boolean(off?.officeId)
     && !['reserve', 'sinecure', 'dismissed', 'dead'].includes(off?.status ?? '');
-  if (hasRealPost && off) return getOfficialDossierPortrait(off);
+  if (hasRealPost && off) return getOfficialDossierPortrait({ ...off, countyType });
   if (!off?.officeId && off?.honoraryTitle && off.honoraryTitle in SANSHI_PORTRAITS) {
     return getSanshiPortrait(off.honoraryTitle);
   }
@@ -448,6 +466,30 @@ export function getUnassignedPortrait(
     || (!targetOfficeId && !targetOfficeLabel && (off?.military ?? 0) >= 55)
     || fallbackKind === 'military';
   return martial ? GENERIC_WARRIOR_PORTRAIT : GENERIC_SCHOLAR_PORTRAIT;
+}
+
+/**
+ * 列表与卷宗统一的展示取像入口（v0.35）：
+ * 有实任者按官职取像（与卷宗取像等价），无实任者按文武线索取素服文士/武士像，
+ * 并合并人才库中仅存于名册条目的武备/吏员分轨标记，保证同一人物在名录与卷宗恒为同一张立绘。
+ * 纯展示函数，零字段、零 RNG、旧档无感。
+ */
+export function getOfficialDisplayPortrait(
+  state: { talentPool?: { id: string; militaryReserve?: boolean; clerkTrack?: '文' | '武'; source?: string }[] } | undefined,
+  off?: UnassignedOfficialHint | null,
+  targetOfficeId?: string | null,
+  targetOfficeLabel?: string | null,
+  countyType?: '县' | '寨' | '堡',
+): string {
+  const poolEntry = off?.id ? state?.talentPool?.find((t) => t.id === off.id) : undefined;
+  const merged: UnassignedOfficialHint | null = off && poolEntry
+    ? {
+        ...off,
+        militaryReserve: off.militaryReserve || poolEntry.militaryReserve,
+        clerkTrack: off.clerkTrack ?? poolEntry.clerkTrack,
+      }
+    : off ?? null;
+  return getUnassignedPortrait(merged, targetOfficeId, targetOfficeLabel, 'civil', countyType);
 }
 
 /** 廷议席位取像的宽松结构（后妃/宗室/三师按人物身份，不按官职） */

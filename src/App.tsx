@@ -107,6 +107,7 @@ import { TodoPanel } from './components/TodoPanel';
 import { NamingPopup } from './components/NamingPopup';
 import { DasinongHall } from './components/halls/DasinongHall';
 import { ShumiHall } from './components/halls/ShumiHall';
+import { ShumiWarCouncilModal } from './components/halls/shumi/ShumiWarCouncilModal';
 import { WenhuaHall } from './components/halls/WenhuaHall';
 import { TutorialFlow, LegacyEdictNotice, LegacyLetterModal, TourGuideBar, TourHallDialogue } from './components/TutorialFlow';
 import { LETTER_SECTIONS, TOUR_HALL_ORDER } from './core/data/tutorialText';
@@ -626,7 +627,7 @@ export default function App() {
         title: off.name,
         subtitle: `${off.officeLabel} · 第${nextState.turn}季召见`,
         dialogue: rec.lastDialogue,
-        extraLine: `掌握度：已召${rec.count}次 · 吏治/兵略/声望/野心以区间示人，不露确数。`,
+        extraLine: `掌握度：已召${rec.count}次。`,
       });
     }
   };
@@ -1333,28 +1334,6 @@ export default function App() {
             onGuardRally={(pfId) =>
               applyTransition(state, guardRallyAction(state, pfId), { kind: 'campaign' }, 'drum')
             }
-            onDecideWar={(scaleId, customTroops, useEdict, includeSupervisor, siegeStrategy) =>
-              applyTransition(
-                state,
-                decideWarCouncilAction(
-                  state,
-                  scaleId as WarScaleChoice,
-                  customTroops,
-                  useEdict,
-                  includeSupervisor,
-                  siegeStrategy
-                ),
-                { kind: 'campaign', daoId: state.warCouncil?.sourceDaoId },
-                'drum'
-              )
-            }
-            onWithdrawWar={() =>
-              applyTransition(state, withdrawWarCouncilAction(state), { kind: 'royal' }, 'seal')
-            }
-            onCloseWarCouncil={() => {
-              playSound('wood', state.settings.muted);
-              setState(closeWarCouncilAction(state));
-            }}
             onOpenMarket={(fid) =>
               applyTransition(
                 state,
@@ -1825,6 +1804,7 @@ export default function App() {
             handleSelectHall('dasinong');
           }}
           onInspectOffice={openOfficeDrawer}
+          onInspectOfficial={openOfficialDrawer}
           onOpenMemo={openMemo}
           onRecruit={(daoId, source, count) =>
             applyTransition(
@@ -1864,23 +1844,53 @@ export default function App() {
               'seal'
             )
           }
-          onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) => {
-            const next = openWarCouncilAction(state, zoneId, sourceDaoId, armySource, purpose);
-            if (next.warCouncil) {
-              setShowMapOverlay(false);
-              next.activeHall = 'shumi';
-              setActiveHallSubViews((prev) => ({ ...prev, shumi: 'war' }));
-            }
-            applyTransition(state, next, { kind: 'royal' }, 'drum');
-          }}
-          onOpenRecoverCouncil={(pfId, sourceDaoId) => {
-            const next = openRecoverWarCouncilAction(state, pfId, sourceDaoId);
-            if (next.warCouncil) {
-              setShowMapOverlay(false);
-              next.activeHall = 'shumi';
-              setActiveHallSubViews((prev) => ({ ...prev, shumi: 'war' }));
-            }
-            applyTransition(state, next, { kind: 'royal' }, 'drum');
+          onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) =>
+            applyTransition(
+              state,
+              openWarCouncilAction(state, zoneId, sourceDaoId, armySource, purpose),
+              { kind: 'royal' },
+              'drum'
+            )
+          }
+          onOpenRecoverCouncil={(pfId, sourceDaoId) =>
+            applyTransition(
+              state,
+              openRecoverWarCouncilAction(state, pfId, sourceDaoId),
+              { kind: 'royal' },
+              'drum'
+            )
+          }
+        />
+      )}
+
+      {/* 作战议事弹窗提升到全局（z-50 在舆图浮层 z-40 之上）：枢密院与战守舆图均可就地开议，不重复挂载 */}
+      {state.warCouncil && (
+        <ShumiWarCouncilModal
+          key={`${state.warCouncil.zoneId}_${state.warCouncil.sourceDaoId}_${state.warCouncil.purpose ?? ''}`}
+          state={state}
+          warCouncil={state.warCouncil}
+          inspectors={{ onInspectOfficial: openOfficialDrawer }}
+          onDecideWar={(scaleId, customTroops, useEdict, includeSupervisor, siegeStrategy) =>
+            applyTransition(
+              state,
+              decideWarCouncilAction(
+                state,
+                scaleId as WarScaleChoice,
+                customTroops,
+                useEdict,
+                includeSupervisor,
+                siegeStrategy
+              ),
+              { kind: 'campaign', daoId: state.warCouncil?.sourceDaoId },
+              'drum'
+            )
+          }
+          onWithdrawWar={() =>
+            applyTransition(state, withdrawWarCouncilAction(state), { kind: 'royal' }, 'seal')
+          }
+          onCloseWarCouncil={() => {
+            playSound('wood', state.settings.muted);
+            setState(closeWarCouncilAction(state));
           }}
         />
       )}

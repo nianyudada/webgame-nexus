@@ -239,6 +239,18 @@ function actorOf(state: GameState, op: DebateOpinion): StanceActor {
   };
 }
 
+/**
+ * v0.35：文案定方向、派系定强度——把重算后的五档立场钳制在原稿 stance 的方向内。
+ * 事件数据里逐席写死的 publicText/privateText 是立场真相源，动态推导只决定同方向内的
+ * 强度（附议↔力主、异议↔力斥），绝不跨过中立线翻到文案反面，保证 badge 与表态一致。
+ * 仅作用于新生成的廷议；旧档已存 stanceLevel 不回溯。
+ */
+function clampLevelToAnchorDirection(level: StanceLevel, anchor: StanceLevel): StanceLevel {
+  if (anchor === 'support') return level === 'strong_support' ? 'strong_support' : 'support';
+  if (anchor === 'oppose') return level === 'strong_oppose' ? 'strong_oppose' : 'oppose';
+  return 'neutral';
+}
+
 /** 把主议选项的立场写入席位（同时同步三档 stance，保证 badge 与私议一致） */
 export function applyDebateStanceLevels(
   state: GameState,
@@ -249,9 +261,10 @@ export function applyDebateStanceLevels(
   debate.debate.forEach((op) => {
     const anchor = levelFromStance(op.stance);
     const resolved = resolveSeatStance(state, actorOf(state, op), tags, anchor);
-    op.stanceLevel = resolved.level;
+    const level = clampLevelToAnchorDirection(resolved.level, anchor);
+    op.stanceLevel = level;
     op.motive = resolved.motive;
-    op.stance = levelToStance(resolved.level);
+    op.stance = levelToStance(level);
   });
 }
 

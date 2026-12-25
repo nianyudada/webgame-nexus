@@ -16,6 +16,7 @@ interface StrategicMapOverlayProps {
   onGoShumi: (focus?: MapJumpFocus) => void;
   onGoDasinong?: () => void;
   onInspectOffice?: (officeId: string) => void;
+  onInspectOfficial?: (officialId: string) => void;
   onOpenMemo?: (target: MemoTarget) => void;
   onRecruit?: (daoId: DaoId, source: 'stream' | 'cross_stream' | 'civilian', count?: number) => void;
   onRequestTuntianDeploy?: (fromDaoId: DaoId, toDaoId: DaoId, troops: number, seasons: number) => void;
@@ -53,6 +54,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
   onGoShumi,
   onGoDasinong,
   onInspectOffice,
+  onInspectOfficial,
   onOpenMemo,
   onRecruit,
   onRequestTuntianDeploy,
@@ -191,6 +193,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
           onSelectZone={handleSelectZone}
           onClearSelection={handleClearSelection}
           onInspectOffice={onInspectOffice}
+          onInspectOfficial={onInspectOfficial}
           onOpenMemo={onOpenMemo}
           onGoShumi={onGoShumi}
           onGoDasinong={onGoDasinong}

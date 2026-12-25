@@ -7,8 +7,9 @@ import {
   fallbackPortrait,
   getLocalOfficePortrait,
   getOfficePortrait,
-  getOfficialDossierPortrait,
+  getOfficialDisplayPortrait,
   getUnassignedPortrait,
+  isCurrentZongzhengQingRoyal,
   resolveKinPortrait,
   resolvePersonagePortrait,
 } from '../../core/data/portraits';
@@ -240,7 +241,7 @@ const MemorialSenderCard: React.FC<{
           layout="row"
           compact
           tone="paper"
-          portraitSrc={getOfficialDossierPortrait(off)}
+          portraitSrc={getOfficialDisplayPortrait(state, off)}
           portraitAlt={off.name}
           name={<PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} showArchiveIcon />}
           role={roleText}
@@ -270,7 +271,9 @@ const MemorialSenderCard: React.FC<{
     if (consort) {
       portraitSrc = resolvePersonagePortrait('女', consort.age, consort.portrait, CONSORT_PORTRAITS[consort.rank] ?? CONSORT_PORTRAITS['贵妃'], consort.id);
     } else if (royal) {
-      portraitSrc = resolveKinPortrait(royal);
+      portraitSrc = isCurrentZongzhengQingRoyal(state, royal.id)
+        ? getOfficePortrait('zongzheng_qing')
+        : resolveKinPortrait(royal);
     }
     return (
       <PersonCard
@@ -507,6 +510,20 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
               </div>
 
             <FoldableBody text={selectedMemorial.body} />
+
+                {/* 联名附署：枢密兵部联名请筑北疆长城等联名折，展示共同署名官署与姓名 */}
+                {selectedMemorial.kind !== 'high_office_recommendation' &&
+                  selectedMemorial.coSignatures && selectedMemorial.coSignatures.length > 0 && (
+                    <div className="p-3 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] text-xs text-[var(--color-ink-soft)] leading-relaxed">
+                      <span className="font-serif font-semibold text-[var(--color-ink)]">联名附署：</span>
+                      {selectedMemorial.coSignatures.map((s, i) => (
+                        <span key={i}>
+                          {i > 0 && '、'}
+                          {s.office}{s.name && s.name !== s.office ? s.name : ''}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                 {/* 枢密院录案：战后裁定折附议，裁定权仍在宣政殿 */}
                 {selectedMemorial.shumiDossierNote && (
@@ -970,7 +987,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                             layout="row"
                             compact
                             tone="default"
-                            portraitSrc={getOfficialDossierPortrait(state.officials[c.officialId] ?? { officeLabel: c.officeLabel })}
+                            portraitSrc={getOfficialDisplayPortrait(state, state.officials[c.officialId] ?? { officeLabel: c.officeLabel })}
                             portraitAlt={c.name}
                             name={(
                               <>

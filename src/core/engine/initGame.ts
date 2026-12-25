@@ -127,7 +127,7 @@ export function generateOfficialName(rng: SeededRng, faction: FactionId, usedNam
  * 二级50-62 / 三级45-58 / 四级38-52 / 五级(县级不走此表)28-45。
  */
 function openingAgeRange(officeId?: string | null): [number, number] {
-  if (!officeId) return [26, 48]; // 候补池
+  if (!officeId) return [26, 48]; // 候补名录
   // v2.7 第16批：观风参议秩同正三品，为地方豪望宿老，非青壮可任。
   // 年龄下限抬到 57（>70−14），使其在建族认父时找不到年长 14 岁以上的同族，只可能为父辈、
   // 不会被认作子，从而不必在 syncHometown 里为它开跳过特例；上限 62 仍在中央致仕线 65 之下。
@@ -186,7 +186,7 @@ function fortLadderEligible(officeId: string | null, faction: FactionId): boolea
 /**
  * v0.34：豪强出身确定性派生（不消耗主 RNG，零漂移）。
  * 豪强为地方乡绅大族，既可凭门第荫补，亦可科举入仕；按稳定散列约半数归科举、
- * 半数归荫补，与开局候补池 haoqiang 的 2 科举 / 2 荫补口径一致。
+ * 半数归荫补，与开局候补名录 haoqiang 的 2 科举 / 2 荫补口径一致。
  */
 function deriveHaoqiangEntryPath(salt: string): EntryPath {
   let h = 2166136261;
@@ -1407,7 +1407,13 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       senderOffice: shangshu.officeLabel,
       senderFaction: shangshu.faction,
       senderId: shangshu.id,
-      body: `陛下以二十之龄承继大统，${config.dynastyName}新元“${config.eraName}”初启。当下北狄窥伺朔方、西戎扼守高原、南蛮盘踞溪峒；内则三省六部、七道百县皆仰圣断。伏望陛下平衡朝堂诸派，慎察基层举荐，崇文殿掌科举文教，可刊经史、兴州县学以风化天下。`,
+      body: `陛下以二十之龄承继大统，${config.dynastyName}新元“${config.eraName}”初启。北狄窥伺朔方、西戎扼守高原、南蛮盘踞溪峒，四境之外从无宁日；内则三省六部、七道百县，皆仰圣断。朔方北界旧有长城之制，东段怀朔塞、中段安朔障、西段瀚宁垣，终以关城玄朔关锁其北门；岁久倾圮、四段未复，诚能次第兴筑，则铁骑不得接壤南犯，其工隶于枢密院，陛下可随时敕令兴筑。
+
+朝堂五派并立：清流守礼法，世家持清议，勋贵领边兵，豪强扎根乡野，宦官为天子耳目。五方相制，而予夺裁决之权，一归于陛下。钱粮夏征银、秋征粮，量入为出；皇权止于县堂，知县例由州府按季举荐，可准可驳，疑则遣使覆核。
+
+枢密院掌兵甲边防，边、禁、镇三军粮饷各有出处；司农寺总天下钱粮账册，崇文殿掌科举文教，宗正寺辨玉牒名分，皇城司司缉察耳目。诸司循祖制分职，而纲纪总系于一人。
+
+先帝遗诏已奉于紫宸殿御案，于钱粮、用人、州县、兵事、宗室、灾异诸端逐条详论，陛下可随时取览。史家论君，凭民生、财用、吏治、朝局、宗室、军政、灾异七事，身后自有公论。伏望陛下平衡诸派、慎察举荐、节用爱民，以奠新朝长治之基。臣谨奏。`,
       resolved: false,
       choices: [
         { id: 'ack', label: '朱批“知道了”，敕百官各司其职', costEnergy: 0, hint: '阅毕归档，百官各司其职', style: 'primary' },
@@ -1722,10 +1728,11 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
 
 /**
  * 开局预置皇权势力（2026-12-23 用户定版，主 RNG 零漂移）：
- * - 玉牒新增 1 位成年远支长辈（任宗正寺卿，玩家远房长辈）＋2~3 名成年远支（未任官，参加科举）；
- * - 外戚册新增 2~3 名先帝时期外戚（未任官，其中 1 位任提举皇城司）；
+ * - 玉牒支册新增 1 位成年远支长辈（任宗正寺卿，先帝从兄弟之后）＋2~3 名成年远支（未任官，参加科举）；
+ * - 外戚另册新增 2~3 名先帝皇妹所出之子（未任官，其中 1 位任提举皇城司），
+ *   其母为先帝皇妹（国姓、女名、已故公主），其父为驸马（异姓、男名、已故），子辈从驸马姓、在世；
  * - 另择一内地府州，将该知府/知州改为远支宗室（开局州府级宗室地方官）；
- * - 仅改身份标签与玉牒挂载，不新增主 RNG 消耗；改造后重算势力值，旧档无感。
+ * - 仅改身份标签与玉牒挂载，全程派生 RNG，不新增主 RNG 消耗；改造后重算势力值，旧档无感。
  */
 function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, seed: number): void {
   const derive = new SeededRng((seed ^ 0x4b494e53) | 0); // 'KINS' 派生盐，独立序列
@@ -1733,28 +1740,14 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
   const eraLabel = `${state.emperor.eraName}${formatYear(state.year)}`;
   const surnameOf = (name: string) => name.slice(0, 1);
 
+  // 取名底层函数已把新名登记进 localUsed 并保证唯一，直接采用即可，不再套多余判断与带数字兜底。
   const distinctRoyalName = (): string => {
-    for (let i = 0; i < 12; i++) {
-      const n = generateBranchRoyalName(state, derive, true);
-      if (!localUsed.has(n)) { localUsed.add(n); return n; }
-    }
-    const fallback = `${state.emperor.surname}承宗${derive.int(100, 999)}`;
-    localUsed.add(fallback);
-    return fallback;
+    const n = generateBranchRoyalName(state, derive, true, localUsed);
+    localUsed.add(n);
+    return n;
   };
 
   const consortSurnames = ['崔', '王', '裴', '谢', '卢', '郑', '柳'];
-  const distinctExternalName = (): { name: string; surname: string } => {
-    for (let i = 0; i < 12; i++) {
-      const surname = derive.pick(consortSurnames);
-      const n = generateExternalName(derive, surname, true, localUsed);
-      if (!localUsed.has(n)) { localUsed.add(n); return { name: n, surname }; }
-    }
-    const surname = '崔';
-    const n = `${surname}承恩${derive.int(100, 999)}`;
-    localUsed.add(n);
-    return { name: n, surname };
-  };
 
   const addArchive = (id: string, text: string) => {
     state.personageArchives = state.personageArchives ?? {};
@@ -1784,7 +1777,9 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
       // 宗正寺卿/提举皇城司：宗室远支/外戚直授近臣，非臣僚不编造地方任职履历，
       // 收敛 careerHistory 为仅本任一条（与主 RNG 零漂移：此处在主序列全消耗之后、纯写字段）
       off.entryPath = '宗室授爵';
-      off.bio = `${kinClass === 'clan' ? '宗室远支' : '先帝外戚'}，直授${off.officeLabel}。`;
+      off.bio = kinClass === 'clan'
+        ? `宗室远支，先帝从兄弟之后，直授${off.officeLabel}。`
+        : `先帝皇妹所出，属外戚，直授${off.officeLabel}。`;
       off.careerHistory = off.officeId
         ? [{ officeId: off.officeId, officeLabel: off.officeLabel, startTurn: 1, seasons: off.tenureSeasons }]
         : [];
@@ -1802,7 +1797,7 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
   };
   state.royals = state.royals ?? [];
   state.royals.push(elder);
-  addArchive(elder.id, `${eraLabel}玉牒在册：远支宗室·${elder.title}，年${elder.age}岁，奉旨掌宗正寺。`);
+  addArchive(elder.id, `${eraLabel}玉牒支册：远支宗室·${elder.title}，先帝从兄弟之后，年${elder.age}岁，奉旨掌宗正寺。`);
   const zzqId = state.centralOffices.zongzheng_qing?.holderId;
   const zzqOff = zzqId ? state.officials[zzqId] : undefined;
   if (zzqOff) retag(zzqOff, elderName, 'clan', elder.id);
@@ -1819,23 +1814,32 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
       parentId: 'predecessor', surname: state.emperor.surname, birthTurn: 0,
     };
     state.royals.push(member);
-    addArchive(member.id, `${eraLabel}玉牒在册：远支宗室·${member.title}，年${member.age}岁。`);
+    addArchive(member.id, `${eraLabel}玉牒支册：远支宗室·${member.title}，先帝从兄弟之后，年${member.age}岁。`);
     clanAdults.push(member);
   }
 
-  // 3. 先帝时期外戚（未任官，参加科举；其中一位任提举皇城司）
+  // 3. 先帝皇妹所出之子（外戚，未任官，参加科举；其中一位任提举皇城司）
+  //    母亲与今上同国姓、取女名、已故公主；父亲为异姓驸马、取男名、已故；子辈从驸马姓、在世。
+  //    全程派生 RNG，主序列零漂移；旧档不追溯。
   state.externalRelatives = state.externalRelatives ?? [];
+  const motherName = generateExternalName(derive, state.emperor.surname, false, localUsed);
+  localUsed.add(motherName);
+  const consortSurnameOptions = consortSurnames.filter((s) => s !== state.emperor.surname);
+  const fuSurname = derive.pick(consortSurnameOptions);
+  const fuName = generateExternalName(derive, fuSurname, true, localUsed);
+  localUsed.add(fuName);
   const externalCount = derive.int(2, 3);
   for (let i = 0; i < externalCount; i++) {
-    const { name, surname } = distinctExternalName();
+    const name = generateExternalName(derive, fuSurname, true, localUsed);
+    localUsed.add(name);
     const member: RoyalMember = {
       id: `external_pred_${i + 1}`, name, relation: '外戚', gender: '男',
       age: derive.int(20, 42), health: derive.int(70, 90), talent: derive.int(46, 80),
       title: '外戚', isCrownPrince: false, childrenCount: 0, alive: true,
-      parentName: '先帝外戚', surname, isExternal: true, birthTurn: 0,
+      parentName: motherName, spouseName: fuName, surname: fuSurname, isExternal: true, birthTurn: 0,
     };
     state.externalRelatives.push(member);
-    addArchive(member.id, `${eraLabel}外戚另册：先帝外戚·${name}，年${member.age}岁。`);
+    addArchive(member.id, `${eraLabel}外戚另册：${name}，先帝皇妹之子，年${member.age}岁；母${motherName}公主、父驸马${fuName}，皆已薨。`);
   }
   const hcsOff = state.officials['off_c_chenghuangsi'];
   if (hcsOff && state.externalRelatives[0]) {

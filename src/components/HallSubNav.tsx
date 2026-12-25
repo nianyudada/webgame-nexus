@@ -72,10 +72,12 @@ export const HallSubNav: React.FC<HallSubNavProps> = ({
       if (shameCount > 0) out.shame = { text: String(shameCount) };
       if (dzCount > 0) out.daizhi = { text: `${dzCount}/${DAIZHI_CAP}` };
     } else if (activeHall === 'zongzheng') {
+      const branchCount = state.royals.filter((r) => r.relation === '远支宗室' && r.alive).length;
       const deceasedCount = state.royals.filter(
         (r) => !r.alive && (r.relation === '皇子' || r.relation === '皇女'),
       ).length;
       const externalCount = (state.externalRelatives ?? []).filter((r) => r.alive).length;
+      if (branchCount > 0) out.branch = { text: String(branchCount) };
       if (deceasedCount > 0) out.deceased = { text: String(deceasedCount) };
       if (externalCount > 0) out.external = { text: String(externalCount) };
     }

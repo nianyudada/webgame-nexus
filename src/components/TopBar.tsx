@@ -448,18 +448,16 @@ export const TopBar: React.FC<TopBarProps> = ({
 
                     <div className="space-y-1">
                       <div className="text-xs text-[var(--color-ink-muted)]">天下民情</div>
-                      <div className={`font-serif text-base font-semibold ${rebellionPaperTone}`} title="民情仅示档位，不公开叛乱压力数值">
+                      <div className={`font-serif text-base font-semibold ${rebellionPaperTone}`}>
                         {REBELLION_TIER_LABEL[rebellionTier]}
                       </div>
-                      <div className="text-xs text-[var(--color-ink-muted)]">仅示档位</div>
                     </div>
 
                     <div className="space-y-1">
                       <div className="text-xs text-[var(--color-ink-muted)]">朝廷威柄</div>
-                      <div className="font-serif text-base font-semibold text-[var(--color-ink)]" title="朝廷威柄以档位示人">
+                      <div className="font-serif text-base font-semibold text-[var(--color-ink)]">
                         {imperialAuthorityLabel(state)}
                       </div>
-                      <div className="text-xs text-[var(--color-ink-muted)]">仅示档位</div>
                     </div>
                   </div>
 
@@ -468,9 +466,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <div className="flex items-baseline justify-between gap-2 mb-2">
                       <span className="font-serif text-xs font-bold text-[var(--color-ink)] tracking-wide">
                         五派态势
-                      </span>
-                      <span className="text-[11px] text-[var(--color-ink-muted)]">
-                        依风闻定性示警，不露实数
                       </span>
                     </div>
 

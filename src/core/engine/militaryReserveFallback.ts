@@ -62,6 +62,7 @@ export function generateYinMilitaryFallback(state: GameState): Memorial | null {
 
   const ledger: YinQuotaRecord[] = (state.yinLedger ?? []).filter(
     (r) => r.usedThisYear < r.annualQuota && r.lifetimeUsed < r.lifetimeCap
+      && state.officials[r.officialId]?.faction !== 'qingliu' // v0.35：清流以科举为唯一入仕途径，不开恩荫
   );
   // 优先武职高官，其次按台账既有层级顺序
   const record = [...ledger].sort((a, b) => {

@@ -334,7 +334,13 @@ export function resolveActiveDebate(
     }
   }
 
-  const note = `${fx.note}${taxNote ? ' ' + taxNote : ''}`;
+  // 定制加税时让静态措辞跟随定制税目，保证提议／圣裁／税目三者一致（零主 RNG 漂移）
+  let staticNote = fx.note;
+  if (fx.taxAction?.kind === 'levy' && debate.taxPlan?.kind === 'levy' && debate.taxPlan.taxId) {
+    const taxName = ADDITIONAL_TAX_DEFS[debate.taxPlan.taxId]?.name;
+    if (taxName) staticNote = staticNote.replace('田亩附加', taxName);
+  }
+  const note = `${staticNote}${taxNote ? ' ' + taxNote : ''}`;
   debate.activeIdeologyTags = fx.ideologyTags ?? [];
   debate.resolved = true;
   debate.resolutionNote = note;

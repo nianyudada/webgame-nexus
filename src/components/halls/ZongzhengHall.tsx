@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Crown, Users, ScrollText, ChevronDown, ChevronRight } from 'lucide-react';
 import { FACTION_META, getQualitativeRoyalPower } from '../../core/data/staticData';
-import { getEmperorPortrait, resolveKinPortrait } from '../../core/data/portraits';
+import { getEmperorPortrait, getOfficePortrait, isCurrentZongzhengQingRoyal, resolveKinPortrait } from '../../core/data/portraits';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { RoyalActionType } from '../../core/engine/simulation';
 import { turnActionUsed } from '../../core/engine/turnScope';
@@ -47,8 +47,9 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
   const stipendFactor = stipendEffect.factor;
   const fiefOffset = Object.values(state.royalFiefIncome ?? {}).reduce((a, b) => a + b, 0);
   const stipendCost = Math.max(0, Math.round(stipendUnits * 500 * ECONOMY_SCALE * stipendFactor) - fiefOffset);
-  const branchCount = state.royals.filter((r) => r.relation === '远支宗室' && r.alive).length;
-  const [registryTab, setRegistryTabState] = useState<'tree' | 'deceased' | 'external'>('tree');
+  const branchRoyals = state.royals.filter((r) => r.relation === '远支宗室');
+  const branchCount = branchRoyals.filter((r) => r.alive).length;
+  const [registryTab, setRegistryTabState] = useState<'tree' | 'branch' | 'deceased' | 'external'>('tree');
   useEffect(() => {
     if (focusView) setRegistryTabState(focusView as typeof registryTab);
   }, [focusView, focusToken]);
@@ -60,18 +61,16 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
 
   const childrenOf = (parentKey: string): RoyalMember[] => {
     if (parentKey === 'predecessor') {
-      // 先帝所出（皇弟/皇妹）与先帝旁支远支宗室（开局远房长辈、寻访宗支）并列于根下
-      return state.royals.filter(
-        (r) => r.relation === '皇弟' || r.relation === '皇妹'
-          || (r.relation === '远支宗室' && r.parentId === 'predecessor'),
-      );
+      // 皇家正谱只载先帝所出（皇弟/皇妹）；远支宗室系先帝从兄弟之裔，另立「宗支另册」，不附正谱根下
+      return state.royals.filter((r) => r.relation === '皇弟' || r.relation === '皇妹');
     }
     if (parentKey === 'emperor') {
       return state.royals
         .filter((r) => (r.relation === '皇子' || r.relation === '皇女') && (r.parentId === 'emperor' || !r.parentId))
         .sort((a, b) => Number(b.isLegitimate === true) - Number(a.isLegitimate === true) || b.age - a.age);
     }
-    return state.royals.filter((r) => r.parentId === parentKey && r.relation === '远支宗室');
+    // 皇家正谱不挂远支宗室：远支系先帝从兄弟之后，统一归入「宗支另册」按世次存照
+    return [];
   };
 
   const deceasedChildren = (() => {
@@ -108,7 +107,10 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
     const usedPortraits = state.royals
       .filter((o) => o.id !== r.id && (o.isCrownPrince ? '太子' : o.relation) === groupKey && o.portrait)
       .map((o) => o.portrait as string);
-    const portraitSrc = resolveKinPortrait(r, usedPortraits);
+    // 现任宗正寺卿用官职立绘（白发紫袍老臣），与宗室远支立绘区分
+    const portraitSrc = isCurrentZongzhengQingRoyal(state, r.id)
+      ? getOfficePortrait('zongzheng_qing')
+      : resolveKinPortrait(r, usedPortraits);
     const houseText = princelyHouseDisplay(state, r);
     const residenceText = residenceDisplay(r, state);
     const isUnderage = r.gender === '女' ? r.age < 14 : r.age < 16;
@@ -290,6 +292,12 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
         subtitle: `国姓：${state.emperor.surname}氏 · 可在此立储、封王、就藩、监国、择师、圈禁与赐婚`,
         countLabel: `在册健在 ${livingRoyals.length} 位`,
       }
+    : registryTab === 'branch'
+    ? {
+        heading: '宗支另册',
+        subtitle: '远支宗室，系先帝从兄弟之裔，于宗支为疏，别立一册，附玉牒支系以存世次',
+        countLabel: `在册健在 ${branchCount} 位`,
+      }
     : registryTab === 'deceased'
     ? {
         heading: '已故皇嗣',
@@ -298,7 +306,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
       }
     : {
         heading: '外戚另册',
-        subtitle: '赐婚公主所出随驸马之姓，属外戚，另册登记以别宗支',
+        subtitle: '先帝皇妹所出，从驸马之姓，属外戚，不入玉牒正谱，另册登记以别宗支；其母与驸马皆已薨，惟子辈在世',
         countLabel: `外戚 ${(state.externalRelatives ?? []).length} 人`,
       };
 
@@ -473,6 +481,56 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
               </div>
             )}
           </div>
+        ) : registryTab === 'branch' ? (
+          <div>
+            <div className="px-5 py-2.5 text-[11px] text-[var(--color-ink-soft)] bg-[var(--color-paper)] border-b border-[rgba(31,28,24,0.08)]">
+              远支宗室，系先帝从兄弟之裔，于宗支为疏，别立一册，附玉牒支系以存世次，不附先帝正谱之下。
+            </div>
+            {branchRoyals.length === 0 ? (
+              <div className="p-8 text-center text-xs text-[var(--color-ink-muted)]">
+                宗支另册尚空。宗正寺寻访宗支或远支添丁后，将按世次登记于此。
+              </div>
+            ) : (
+              <div className="p-3 space-y-2">
+                {branchRoyals.map((r) => {
+                  const portraitSrc = isCurrentZongzhengQingRoyal(state, r.id)
+                    ? getOfficePortrait('zongzheng_qing')
+                    : resolveKinPortrait(r);
+                  return (
+                    <PersonCard
+                      key={r.id}
+                      layout="row"
+                      compact
+                      tone={r.alive ? 'paper' : 'muted'}
+                      portraitSrc={portraitSrc}
+                      portraitAlt={`${r.name}画像`}
+                      portraitGrayscale={!r.alive}
+                      portraitPlaceholder={!portraitSrc ? '幼' : undefined}
+                      name={
+                        <PersonNameLink state={state} name={r.name} preferredId={r.id} kind="personage" inspectors={inspectors} />
+                      }
+                      role={`${r.relation} · ${r.title}`}
+                      status={
+                        <span className={r.alive ? 'text-[var(--color-jade)]' : 'text-[var(--color-ink-muted)]'}>
+                          {r.alive ? '在世' : `已故（${r.deathCause ?? '病逝'}）`}
+                        </span>
+                      }
+                      meta={`${r.alive ? `${r.age}岁` : `享年 ${r.age} 岁`} · 先帝从兄弟之后`}
+                      actions={
+                        <button
+                          type="button"
+                          onClick={() => onInspectPersonage?.(r.id)}
+                          className="btn-base btn-secondary btn-sm"
+                        >
+                          <ScrollText className="w-3.5 h-3.5" /> 卷宗
+                        </button>
+                      }
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
         ) : registryTab === 'deceased' ? (
           <div>
             <div className="px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--color-ink-soft)] bg-[var(--color-paper)] border-b border-[rgba(31,28,24,0.08)]">
@@ -539,7 +597,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
         ) : (
           <div>
             <div className="px-5 py-2.5 text-[11px] text-[var(--color-ink-soft)] bg-[var(--color-paper)] border-b border-[rgba(31,28,24,0.08)]">
-              赐婚公主所出子女随驸马之姓，属外戚，不入玉牒正谱，另册登记以别宗支。和亲所出不在此列。
+              先帝皇妹所出，从驸马之姓，属外戚，不入玉牒正谱，另册登记以别宗支；其母与驸马皆已薨，惟子辈在世。和亲所出不在此列。
             </div>
             {(state.externalRelatives ?? []).length === 0 ? (
               <div className="p-8 text-center text-xs text-[var(--color-ink-muted)]">
@@ -572,9 +630,9 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
                       meta={`${r.age}岁`}
                       details={
                         <>
-                          母：{r.parentName ? <PersonNameLink state={state} name={r.parentName} kind="personage" inspectors={inspectors} /> : '某公主'}
+                          母（先帝皇妹、已故）：{r.parentName ? <PersonNameLink state={state} name={r.parentName} kind="personage" inspectors={inspectors} /> : '某公主'}
                           {' · '}
-                          父（驸马）：{r.spouseName ? <PersonNameLink state={state} name={r.spouseName} kind="auto" inspectors={inspectors} /> : '某'}
+                          父（驸马、已故）：{r.spouseName ? <PersonNameLink state={state} name={r.spouseName} kind="auto" inspectors={inspectors} /> : '某'}
                         </>
                       }
                       actions={

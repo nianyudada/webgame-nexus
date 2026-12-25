@@ -20,9 +20,9 @@ import {
 } from '../core/engine/nominationSystem';
 import { appraisalRank } from '../core/engine/governanceAppraisal';
 import { yinNeedsActing } from '../core/engine/yinSystem';
-import { isSanshiEligible, vacantSanshiTitle } from '../core/engine/sanshiSystem';
+import { isSanshiEligible, vacantSanshiTitle, SANSHI_TITLES } from '../core/engine/sanshiSystem';
 import { eligibleHonoraryRank } from '../core/engine/honoraryRankSystem';
-import { getOfficialDossierPortrait } from '../core/data/portraits';
+import { getOfficialDisplayPortrait, getOfficialDossierPortrait } from '../core/data/portraits';
 import { Portrait } from './Portrait';
 import { getClanName, isConsortClanMember } from '../core/engine/clanSystem';
 import { findRecommender, recommendationCreditLabel } from '../core/engine/recommendationCredit';
@@ -129,8 +129,11 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
     : officialId ?? null;
 
   const targetOfficial: Official | null = currentHolderId ? state.officials[currentHolderId] ?? null : null;
-  /** 三公荣养：honoraryTitle 也用于崇文殿待制，须排除待制，避免误显示「三公荣养卷宗」 */
-  const isSanshiHonor = Boolean(targetOfficial?.honoraryTitle) && !isDaizhi(targetOfficial ?? undefined);
+  /** 三公荣养：须无实任且虚衔属太尉/司徒/司空，排除已任实职与崇文殿待制残留虚衔 */
+  const isSanshiHonor = targetOfficial !== null
+    && !targetOfficial.officeId
+    && Boolean(targetOfficial.honoraryTitle)
+    && (SANSHI_TITLES as readonly string[]).includes(targetOfficial.honoraryTitle ?? '');
 
   useEffect(() => {
     setTab(targetOfficial ? 'info' : 'appoint');
@@ -166,6 +169,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
 
   const candidates = useMemo(() => {
     if (!officeMeta) return [];
+    // 宗正寺卿祖制宗室专任，不预文官铨选之序：常规任免遴选不列人选，只保留下方「玉牒宗支直任」合例入口。
+    if (officeId === 'zongzheng_qing') return [];
     if (countySeat) {
       const pool = eligibleCandidatesForOffice(state, countySeat);
       if (!showNonXunguiOverride || !officeMeta.isFrontierMilitary) return pool;
@@ -230,12 +235,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   }, [officeMeta, state, countySeat, currentHolderId, showNonXunguiOverride, officeId]);
 
   const dossierPortraitSrc = targetOfficial
-    ? getOfficialDossierPortrait({
-        officeId: targetOfficial.officeId,
-        officeLabel: targetOfficial.officeLabel,
-        honoraryTitle: targetOfficial.honoraryTitle,
-        countyType: countyForSeat?.type,
-      })
+    ? getOfficialDisplayPortrait(state, targetOfficial, officeId, officeMeta?.label, countyForSeat?.type)
     : officeId
     ? getOfficialDossierPortrait({
         officeId,
@@ -786,7 +786,9 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
 
               {candidates.length === 0 ? (
                 <div className="p-6 text-center text-sm text-[var(--color-ink-muted)] border border-[rgba(31,28,24,0.12)]">
-                  此刻无合此职的候补（文职可赴崇文殿查看翰林院官员池，或待下轮科举/荫补/起复；武职见枢密院武英院候补名录）。
+                  {officeId === 'zongzheng_qing'
+                    ? '宗正寺卿祖制宗室专任，不预文官铨选之序，请于下方「玉牒宗支直任」于玉牒成年远支中钦点。'
+                    : '此刻无合此职的候补（文职可赴崇文殿查看翰林院官员名录，或待下轮科举/荫补/起复；武职见枢密院武英院官员名录）。'}
                 </div>
               ) : (
                 <div className="space-y-2.5">

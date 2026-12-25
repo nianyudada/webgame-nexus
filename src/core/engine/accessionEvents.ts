@@ -95,6 +95,9 @@ function pickShiyiCandidates(rng: SeededRng, score: number, triggerLabel: string
 const CONSORT_RANKS: Consort['rank'][] = ['皇后', '贵妃', '淑妃', '德妃', '贤妃'];
 const CONSORT_TRAITS = ['端静贞淑，善治宫事', '才学过人，通诗书', '性情温婉，善抚下人', '行事果决，颇有见识', '娴静少言，持身谨严'];
 const CONSORT_FACTION_ORDER: FactionId[] = ['qingliu', 'xungui', 'shijia', 'haoqiang', 'imperial'];
+// 后妃父族只取清流／勋贵／世家／豪强四派：皇权势力（宗室血亲、远支、外戚）不可纳为后妃。
+// 保留上述五项的数组长度以维持既有洗牌随机数消耗次数（零主 RNG 漂移），取用时过滤 imperial。
+const CONSORT_ELIGIBLE_FACTIONS: FactionId[] = CONSORT_FACTION_ORDER.filter((f) => f !== 'imperial');
 
 function makeCandidate(
   rng: SeededRng, rank: Consort['rank'], faction: FactionId, tag: string, usedNames?: Set<string>,
@@ -129,7 +132,7 @@ export function generateConsortCandidates(
   const result: ConsortCandidate[] = [];
   const pool = usedNames ?? new Set<string>();
   for (let i = 0; i < count; i++) {
-    const familyFaction = CONSORT_FACTION_ORDER[i % CONSORT_FACTION_ORDER.length];
+    const familyFaction = CONSORT_ELIGIBLE_FACTIONS[i % CONSORT_ELIGIBLE_FACTIONS.length];
     const r = rank ?? (i === 0 ? '皇后' : CONSORT_RANKS[1 + (i % 4)]);
     result.push(makeCandidate(rng, r, familyFaction, `r${i}`, pool, royalSurname));
   }
@@ -138,8 +141,8 @@ export function generateConsortCandidates(
 
 /**
  * 2026-12-03：开局分组册立候选。
- * 皇后三候选父族分别为清流/勋贵/世家；贵妃、淑妃各三候选从五派分散抽取，
- * 允许与皇后同父族（选中时提示后族势力更集中）。
+ * 皇后三候选父族分别为清流/勋贵/世家；贵妃、淑妃各三候选从四派（清流/勋贵/世家/豪强）分散抽取，
+ * 皇权势力不入后妃候选；允许与皇后同父族（选中时提示后族势力更集中）。
  */
 export function generateConsortSelectionGroups(
   rng: SeededRng, usedNames?: Set<string>, royalSurname?: string,
@@ -152,7 +155,8 @@ export function generateConsortSelectionGroups(
     candidates: factions.map((f, i) => makeCandidate(rng, rank, f, `${rank}_${i}`, pool, royalSurname)),
   });
   const pickFactions = (exclude: FactionId[]): FactionId[] => {
-    const pool = [...CONSORT_FACTION_ORDER].sort(() => rng.next() - 0.5);
+    // 洗牌仍在五项上完成（零主 RNG 漂移），取用时剔除皇权势力
+    const pool = [...CONSORT_FACTION_ORDER].sort(() => rng.next() - 0.5).filter((f) => f !== 'imperial');
     const primary = pool.filter((f) => !exclude.includes(f)).slice(0, 3);
     return [...primary, ...pool.filter((f) => !primary.includes(f))].slice(0, 3);
   };
@@ -285,7 +289,7 @@ export function buildAccessionMemorials(state: GameState, rng: SeededRng): Memor
     senderName: libuName,
     senderOffice: libuOffice,
     senderFaction: libuFaction,
-    body: `臣${libuName}谨奏：大行先帝宾天，依祖制当由礼部拟谥、翰林驳议、门下复核，定先帝庙号谥号，以入崇元庙。\n\n据史馆所录，先帝一生「${ending.summary}」。臣等谨拟以下三字为候选，伏请陛下钦定：`,
+    body: `臣${libuName}谨奏：大行先帝宾天，依祖制当由礼部拟谥、翰林驳议、门下复核，定先帝庙号谥号，以入崇元庙。\n\n据史馆所录，先帝一生「${ending.summary.replace(/。$/, '')}」。臣等谨拟以下三字为候选，伏请陛下钦定：`,
     shiyiCandidates: candidates,
     predecessorEnding: ending,
     predecessorEndingSummary: ending.summary + '\n' + ending.notableDeeds.map((d, i) => `· ${d}`).join('\n'),

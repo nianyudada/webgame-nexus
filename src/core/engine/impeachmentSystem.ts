@@ -163,6 +163,26 @@ function findDali(state: GameState, excludeIds: string[]): { name: string; stanc
   return { name: off.name, stance: s.stance, note: s.note };
 }
 
+/**
+ * v0.35：在审案卷按现任大理寺卿实时补署（立案快照为「缺员」时才补）。
+ * 仅对尚未回报（in_progress）的案卷生效，排除被劾人与劾者回避；
+ * 已回报、已结案的历史案卷保留立案原署名，以存史笔。
+ * 纯读取、零主 RNG、不改存档结构。
+ */
+export function liveDaliSignerForCase(
+  state: GameState,
+  c: Pick<ImpeachmentCase, 'status' | 'daliName' | 'targetOfficialId' | 'accuserId'>,
+): { name: string; stance: Stance; note: string } | null {
+  if (c.status !== 'in_progress') return null;
+  if (!c.daliName?.includes('缺员')) return null;
+  const holderId = state.centralOffices.dali_qing?.holderId;
+  const off = holderId ? state.officials[holderId] : undefined;
+  if (!off || off.status !== 'active') return null;
+  if (off.id === c.targetOfficialId || off.id === c.accuserId) return null;
+  const s = stanceOf(off, '大理寺卿');
+  return { name: s.name, stance: s.stance, note: s.note };
+}
+
 /** 署名表态：依刑部尚书/御史中丞的派系与性格推演 */
 function stanceOf(off: Official | undefined, fallbackName: string): { name: string; stance: Stance; note: string } {
   if (!off) return { name: fallbackName, stance: 'neutral', note: '据律平议，不偏不倚。' };
@@ -456,14 +476,21 @@ function insufficientEvidenceHint(c: ImpeachmentCase): string {
 }
 
 /** 回报折：按结论给不同处置；查实才开放依律极刑，特旨始终可选 */
-export function buildImpeachmentReportMemorial(state: GameState, c: ImpeachmentCase): Memorial {
+export function buildImpeachmentReportMemorial(
+  state: GameState,
+  c: ImpeachmentCase,
+  liveDali?: { name: string; note: string } | null,
+): Memorial {
   const result = c.result ?? 'insufficient';
   const report = c.reportText ?? '';
   // v2.0：地方官案的御史台一票由中丞+本道监察御史联署；中央官案仅中丞。
   const yushiSigner = c.jurisdiction === 'local' && c.censorName
     ? `御史中丞${c.yushiName}、${c.censorName}（本道监察御史）`
     : `御史中丞${c.yushiName}`;
-  const daliSigner = c.daliName?.includes('缺员')
+  // v0.35：回报折按现任大理寺卿实时补署（与在审案卷展示同口径），不改案卷立案快照
+  const daliSigner = liveDali
+    ? `大理寺卿${liveDali.name}：${liveDali.note}`
+    : c.daliName?.includes('缺员')
     ? `大理寺卿：缺员未视事，刑名覆核暂缺。`
     : `大理寺卿${c.daliName ?? '大理寺卿'}：${c.daliNote ?? '据律覆核。'}`;
   const stances =
@@ -538,6 +565,8 @@ export function reportImpeachments(state: GameState, rng: SeededRng): void {
   state.impeachments.forEach((c) => {
     if (c.status !== 'in_progress' || c.dueTurn > state.turn) return;
     const result = judgeImpeachment(state, c, rng);
+    // v0.35：回报折按现任大理寺卿实时补署（若立案时缺员而回报时已补人），在改状态前取、判定之后取，不影响判定
+    const liveDali = liveDaliSignerForCase(state, c);
     c.result = result;
     c.status = 'reported';
     const target = state.officials[c.targetOfficialId];
@@ -556,7 +585,7 @@ export function reportImpeachments(state: GameState, rng: SeededRng): void {
         `按验未竟：${c.targetName}一案线索零碎，有嫌疑而无铁证。${c.evidence}，${transferLine}未足定谳。${insufficientEvidenceHint(c)}请圣上裁度。`,
     };
     c.reportText = reportMap[result];
-    const mem = buildImpeachmentReportMemorial(state, c);
+    const mem = buildImpeachmentReportMemorial(state, c, liveDali);
     state.memorials.unshift(mem);
     state.rumors.unshift({
       id: `rumor_impeach_${state.turn}_${c.id}`,

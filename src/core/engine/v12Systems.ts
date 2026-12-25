@@ -263,7 +263,7 @@ const HAREM_TEMPLATES: {
   choices: HaremEvent['choices'];
 }[] = [
   {
-    category: '请托', source: '后宫', title: '妃嫔为母族求官',
+    category: '请托', source: '后宫', title: '妃嫔为父族求官',
     choices: [
       { id: 'grant', label: '允授低阶官', hint: '影响力上升，屡允则外戚渐盛', style: 'primary' },
       { id: 'decline', label: '婉拒', hint: '好感略降，可立规矩' },
@@ -374,11 +374,11 @@ function buildHaremEventBody(category: HaremEvent['category'], consort: Consort,
   const factionName: Record<FactionId, string> = {
     imperial: '皇权', qingliu: '清流', xungui: '勋贵', shijia: '世家', haoqiang: '豪强', eunuch: '宦官',
   };
-  return `${consort.name}（影响力 ${influence}，母族${factionName[consort.familyFaction]}）遣人陈情：${CATEGORY_BODY[category]}此事不上朝议，陛下可于清宁殿裁处；若外泄，则转入宣政殿奏章，清流必以"宫闱干政"论列。`;
+  return `${consort.name}（影响力 ${influence}，父族${factionName[consort.familyFaction]}）遣人陈情：${CATEGORY_BODY[category]}此事不上朝议，陛下可于清宁殿裁处；若外泄，则转入宣政殿奏章，清流必以"宫闱干政"论列。`;
 }
 
 const CATEGORY_BODY: Record<HaremEvent['category'], string> = {
-  请托: '为其母族求一官半职，言辞恳切。',
+  请托: '为其父族求一官半职，言辞恳切。',
   相构: '与另一妃互告对方私行，兼有巫蛊之语，真假难辨。',
   教养之争: '皇子师傅上言，皇子亲近外戚门客、学风不正，请陛下裁断。',
   皇后求情: '为其获罪亲族乞恩，愿以身家担保。',

@@ -539,15 +539,32 @@ export function buildActionFeedback(
   }
 
   // 10. 官员个体数值变动（自动折叠群体连坐/普跌）
+  // 按任职状态区分：实授有职者（如县官补任）与入候补名录待缺者分别措辞，避免实授被误标"入候补名录"
   const addedOfficials = Object.keys(next.officials).filter((oid) => !prev.officials[oid]);
   if (addedOfficials.length > 0) {
-    deltas.push({
-      category: '圣体人物',
-      label: '新入候补池官员',
-      deltaText: `+${addedOfficials.length}名`,
-      tone: 'positive',
-      magnitude: addedOfficials.length >= 4 ? 2 : 1,
+    const appointed = addedOfficials.filter((oid) => {
+      const o = next.officials[oid];
+      return o && o.status === 'active' && o.officeId;
     });
+    const reserved = addedOfficials.length - appointed.length;
+    if (appointed.length > 0) {
+      deltas.push({
+        category: '圣体人物',
+        label: '实授新官',
+        deltaText: `+${appointed.length}名`,
+        tone: 'positive',
+        magnitude: appointed.length >= 4 ? 2 : 1,
+      });
+    }
+    if (reserved > 0) {
+      deltas.push({
+        category: '圣体人物',
+        label: '新入候补名录官员',
+        deltaText: `+${reserved}名`,
+        tone: 'positive',
+        magnitude: reserved >= 4 ? 2 : 1,
+      });
+    }
   }
 
   const loyaltyChanges: Array<{ name: string; diff: number }> = [];
@@ -774,12 +791,12 @@ export function buildActionFeedback(
     if (next.lastKejuTurn > prev.lastKejuTurn) {
       forceModal = true;
       positiveMajorFlag = true;
-      highlights.push('【三年大比】崇文殿开科取士放榜，新录进士已入候补池。');
+      highlights.push('【三年大比】崇文殿开科取士放榜，新录进士已入候补名录。');
     }
     if ((next.lastWukejuTurn ?? -1) > (prev.lastWukejuTurn ?? -1)) {
       forceModal = true;
       positiveMajorFlag = true;
-      highlights.push('【武科大比】枢密院武英院三年一科放榜，新录武进士已入武英院候补池。');
+      highlights.push('【武科大比】枢密院武英院三年一科放榜，新录武进士已入武英院官员名录。');
     }
     if (!prev.brotherHandoverTriggered && next.brotherHandoverTriggered) {
       forceModal = true;

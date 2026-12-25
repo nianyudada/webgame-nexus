@@ -1,5 +1,5 @@
 /**
- * v2.9 内廷选补：内廷候补不足时岁首出折，玩家朱批后补足候补池。
+ * v2.9 内廷选补：内廷候补不足时岁首出折，玩家朱批后补足候补名录。
  *
  * 边界：
  * - 只补 reserve 宦官，不直接上任；宦官四职仍由玩家在紫宸殿钦点；
@@ -79,7 +79,7 @@ export function generateEunuchSupplementMemorial(state: GameState): Memorial | n
 }
 
 /**
- * 准奏：折中候选先入候补池，仍不足下限时由 ensureEunuchReserve 派生补足。
+ * 准奏：折中候选先入候补名录，仍不足下限时由 ensureEunuchReserve 派生补足。
  * 全部派生 RNG，不碰主 RNG；不新增必填字段。
  */
 export function approveEunuchSupplement(state: GameState, candidates: EunuchSupplementCandidate[]): Official[] {

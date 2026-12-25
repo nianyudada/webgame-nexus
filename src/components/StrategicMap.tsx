@@ -34,6 +34,7 @@ import { turnActionUsed } from '../core/engine/turnScope';
 import { enemyTroopsEstimate, enemyPopulationEstimate, difficultyLabelOf } from '../core/engine/frontierIntelView';
 import { computeTacticalSelection, TacticalNodeRef } from '../core/data/mapTacticalAdjacency';
 import { MemoBadge } from './MemoBadge';
+import { WarExpeditionPanel } from './halls/shumi/WarExpeditionPanel';
 import {
   CensusActivityKind,
   clampCamera,
@@ -87,6 +88,8 @@ interface StrategicMapProps {
   onSelectPrefecture?: (prefectureId: string, daoId: DaoId) => void;
   onSelectZone: (zone: FrontierZone) => void;
   onInspectOffice?: (officeId: string) => void;
+  /** 公共出征部署面板主帅/留守姓名可点官员卷宗 */
+  onInspectOfficial?: (officialId: string) => void;
   /** 2026-12-05 御览备忘角标：批注系于二级政区 */
   onOpenMemo?: (target: MemoTarget) => void;
   /** 全屏浮层模式：仅保留纯净舆图画布，右侧信息浮层在点击选中政区/道牌/据点后浮现 */
@@ -1662,6 +1665,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   onSelectPrefecture,
   onSelectZone,
   onInspectOffice,
+  onInspectOfficial,
   onOpenMemo,
   overlayMode = false,
   enable3D = false,
@@ -2934,7 +2938,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     我军接壤出发地：{counterOrigins.map((o) => o.name).join('、')}
                   </div>
                 )}
-                {!readOnly && counterActionKind === 'campaign' && selectedZoneObj && onOpenWarCouncil && (
+                {!readOnly && !overlayMode && counterActionKind === 'campaign' && selectedZoneObj && onOpenWarCouncil && (
                   <button
                     type="button"
                     onClick={() => {
@@ -3854,6 +3858,23 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                     </section>
                     {viewMode === 'war' && renderTacticalAdjacencySection()}
                     {selectedZoneObj.id === 'bd_wall_pass' && renderGreatWallCompact()}
+                    {/* v0.35：战守舆图浮层选中敌境时就地渲染枢密院同源出征部署面板，可直接在舆图内开议 */}
+                    {viewMode === 'war' && !readOnly && onOpenWarCouncil && (
+                      <section className="px-3.5 py-3 border-t border-[rgba(31,28,24,0.14)] space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <strong className="font-serif text-xs text-[var(--color-ink)]">出征部署 · 就地开议</strong>
+                          <span className="text-[10px] text-[var(--color-ink-muted)]">与枢密院同源</span>
+                        </div>
+                        <WarExpeditionPanel
+                          state={state}
+                          zone={selectedZoneObj}
+                          inspectors={{ onInspectOfficial }}
+                          onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) =>
+                            onOpenWarCouncil(zoneId, sourceDaoId, armySource, purpose)
+                          }
+                        />
+                      </section>
+                    )}
                   </>
                 )}
 
@@ -4017,7 +4038,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                         className="w-full flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-serif font-semibold bg-[var(--color-paper-bright)] hover:bg-[var(--color-cinnabar-dark)] text-[var(--color-ink)] hover:text-white border border-[rgba(31,28,24,0.22)] hover:border-[var(--color-cinnabar-dark)] rounded-none transition-colors"
                       >
                         <Swords className="w-3.5 h-3.5 shrink-0" />
-                        <span>前往枢密院统筹战守</span>
+                        <span>赴枢密院统筹其余军务</span>
                       </button>
                     )
                   )}

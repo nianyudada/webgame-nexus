@@ -45,9 +45,10 @@ export function clerkTrackOf(off: Pick<Official, 'military' | 'clerkTrack'>): '�
 export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string; kinClass?: Official['kinClass'] }): string {
   // v2.7 第17批：皇室宗亲非臣僚，不写荫补/科举等出身，只标身份（不改 officialOrigin 内部归类，避免牵动铨选）。
   if (off.kinClass === 'blood') return '皇室宗亲';
-  if (off.kinClass === 'clan') return '宗室远支';
   if (off.kinClass === 'consort') return '外戚';
-  if (off.royalMemberId || off.id === 'off_royal_brother') return '皇室宗亲';
+  // v0.35：「宗室远支」是身份（kinClass）而非入仕途径；入仕途径按实——直授官记「宗室授爵」，自行应举者按科举出身记
+  if (off.entryPath === '宗室授爵') return '宗室授爵';
+  if (off.kinClass !== 'clan' && (off.royalMemberId || off.id === 'off_royal_brother')) return '皇室宗亲';
   const origin = officialOrigin(off);
   switch (origin) {
     case '翰林': return '翰林院翰林出身';
@@ -66,9 +67,7 @@ export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuT
 /** 军功候选在展示层保留的功绩档位后缀；旧档无固化档位时不显示，由滚动榜派生。 */
 export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string; kinClass?: Official['kinClass'] }): string {
   if (off.kinClass === 'blood') return '皇室宗亲';
-  if (off.kinClass === 'clan') return '宗室远支';
   if (off.kinClass === 'consort') return '外戚';
-  if (off.royalMemberId || off.id === 'off_royal_brother') return '皇室宗亲';
   const base = originLabel(off);
   // v2.9：武科称谓（翊麾郞/宣节郞）已按甲第区分，不再另缀甲第，避免与军功后缀口径冲突。
   return off.entryPath === '军功' && off.meritTier ? `${base}（${off.meritTier}）` : base;
@@ -290,7 +289,10 @@ export function originAppointmentCheck(
   }
 
   if (origin === '荫补') {
-    const yinMilitary = off.faction === 'xungui' || (off.military ?? 0) >= 55;
+    // 皇权势力（宗室血亲/远支/外戚）的「宗室授爵」按文轨荫补论，不因宗室武略下限≥55被误判为武职荫补；
+    // 直授近臣的出身天花板另在上方按身份豁免，身份权限与外戚典兵红线仍由 isDynasticKinAllowed 把关。
+    const isImperialKin = Boolean(off.kinClass);
+    const yinMilitary = !isImperialKin && (off.faction === 'xungui' || (off.military ?? 0) >= 55);
     if (yinMilitary) {
       if (!isMil) return { allowed: false, acting: false, reason: '武职荫补不得改授文职。' };
       // 武荫补本限府州军；立有战功者视为军功出身，可特旨升道级武职并入佥书/枢密使链路。

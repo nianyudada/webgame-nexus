@@ -75,7 +75,7 @@ export const HALL_VIEWS: Partial<Record<HallId, HallViewDef[]>> = {
   wenhua: [
     { id: 'rites', label: '科举取士', icon: GraduationCap },
     { id: 'chronicle', label: '起居注', icon: ScrollText },
-    { id: 'hanlin', label: '翰林院官员池', icon: Users },
+    { id: 'hanlin', label: '翰林院官员名录', icon: Users },
     { id: 'wenjiao', label: '刊书修史兴学', icon: BookOpen },
     { id: 'ritual', label: '礼乐典仪', icon: Landmark },
     { id: 'starchives', label: '辅臣录', icon: Scroll },
@@ -86,6 +86,7 @@ export const HALL_VIEWS: Partial<Record<HallId, HallViewDef[]>> = {
   ],
   zongzheng: [
     { id: 'tree', label: '宗室谱牒', icon: GitBranch },
+    { id: 'branch', label: '宗支另册', icon: Users },
     { id: 'deceased', label: '已故皇嗣', icon: ScrollText },
     { id: 'external', label: '外戚另册', icon: Users },
   ],

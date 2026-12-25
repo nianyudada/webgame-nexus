@@ -1190,7 +1190,7 @@ export interface RecommendedCandidate {
   reputationNote: string;
   // Revealed fields after investigation
   revealedSummary?: string;
-  /** v2.3.3：考课优等优先举荐时指向候补池中的既存官档案；准奏后复用该实体实授。旧档折子无此字段，走原新建路径。 */
+  /** v2.3.3：考课优等优先举荐时指向候补名录中的既存官档案；准奏后复用该实体实授。旧档折子无此字段，走原新建路径。 */
   sourceOfficialId?: string;
   /** v2.3.3：被举荐既存官的考等（上上/上中），仅作折面展示与诊断 */
   sourceGrade?: AppraisalGrade;
@@ -1200,7 +1200,7 @@ export interface RecommendedCandidate {
   yinOffspringId?: string;
 }
 
-/** v2.9 内廷选补候选：折中预置的内廷候补，准奏后以派生 RNG 实体化入候补池。 */
+/** v2.9 内廷选补候选：折中预置的内廷候补，准奏后以派生 RNG 实体化入候补名录。 */
 export interface EunuchSupplementCandidate {
   id: string;
   name: string;
@@ -1485,7 +1485,7 @@ export interface Memorial {
   yinQuotaNote?: string;      // 名额与剩余说明
   yinStanceFaction?: FactionId; // 被荫子弟继承派系
   yinInvestigated?: boolean;
-  /** v2.9 内廷选补候选：折中预置的三名内廷候补，准奏后入候补池；旧档缺省 */
+  /** v2.9 内廷选补候选：折中预置的三名内廷候补，准奏后入候补名录；旧档缺省 */
   eunuchCandidates?: EunuchSupplementCandidate[];
   /** v2.5 特旨起复候选：鼎甲外放县佐者，选项 id 为 recall:<officialId>；旧档缺省 */
   sinecureRecallCandidates?: { id: string; name: string; countyName: string }[];
@@ -1816,6 +1816,8 @@ export interface InvestigationCase {
   status: 'in_progress' | 'reported' | 'closed';
   resultType?: InvestigationResultType;
   reportText?: string;
+  /** 已结核查卷宗的最终处置结果（玩家可见）；旧档缺省不显示 */
+  resolutionLabel?: string;
 }
 
 export interface Consort {

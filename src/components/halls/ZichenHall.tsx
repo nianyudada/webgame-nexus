@@ -8,7 +8,7 @@ import {
   getJingjiPortrait,
   getLocalOfficePortrait,
   getOfficePortrait,
-  getOfficialDossierPortrait,
+  getOfficialDisplayPortrait,
 } from '../../core/data/portraits';
 import { ArchiveInspectors } from '../../core/engine/personArchiveRef';
 import { MemoTarget } from '../../core/engine/memoNotes';
@@ -334,8 +334,13 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
               <div className="divide-y divide-[rgba(31,28,24,0.08)] text-xs">
                 {closedCases.map((c) => (
                   <div key={c.id} className="px-4 py-2.5 flex justify-between gap-2 text-[var(--color-ink-soft)]">
-                    <span>{c.title}</span>
-                    <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">第 {c.startedTurn} 季结案</span>
+                    <span className="flex flex-wrap items-baseline gap-x-2">
+                      <span>{c.title}</span>
+                      {c.resolutionLabel && (
+                        <span className="text-[var(--color-jade)]">· {c.resolutionLabel}</span>
+                      )}
+                    </span>
+                    <span className="font-mono tabular-nums text-[var(--color-ink-muted)] shrink-0">第 {c.startedTurn} 季结案</span>
                   </div>
                 ))}
               </div>
@@ -365,7 +370,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
               zone="display"
               title="五派朝堂态势"
               icon={<Eye className="w-4 h-4 text-[var(--color-ink-muted)]" />}
-              subtitle="依密折风闻定性感知，不出示精确数值；深入派系细情可于皇城司分级查报"
+              subtitle="依密折风闻体察朝野态势；深入派系细情可于皇城司分级查报"
               flush
             >
               <div className="divide-y divide-[rgba(31,28,24,0.08)]">
@@ -524,7 +529,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                           tone="paper"
                           selected={isSelected}
                           onClick={() => setSelectedOffId(o.id)}
-                          portraitSrc={getOfficialDossierPortrait(o)}
+                          portraitSrc={getOfficialDisplayPortrait(state, o)}
                           portraitAlt={o.name}
                           name={<PersonNameLink state={state} name={o.name} preferredId={o.id} kind="official" inspectors={inspectors} />}
                           role={o.officeLabel}
@@ -559,7 +564,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                     layout="row"
                     compact
                     tone="accent"
-                    portraitSrc={getOfficialDossierPortrait(selectedOff)}
+                    portraitSrc={getOfficialDisplayPortrait(state, selectedOff)}
                     portraitAlt={selectedOff.name}
                     name={<PersonNameLink state={state} name={selectedOff.name} preferredId={selectedOff.id} kind="official" inspectors={inspectors} showArchiveIcon />}
                     role={selectedOff.officeLabel}

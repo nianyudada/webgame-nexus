@@ -2,7 +2,7 @@ import { formatYear } from '../../core/utils/chrono';
 import React, { useEffect, useState } from 'react';
 import { GraduationCap, Scroll, Library, ScrollText, Crown, BookOpen, Landmark, UserRound } from 'lucide-react';
 import { FACTION_META, SEASONS, getQualitativeLoyalty, getQualitativeStat } from '../../core/data/staticData';
-import { getSanshiPortrait, getOfficePortrait, getOfficialDossierPortrait, getUnassignedPortrait, getHonoraryPortrait, getDaizhiPortrait } from '../../core/data/portraits';
+import { getSanshiPortrait, getOfficePortrait, getUnassignedPortrait, getHonoraryPortrait, getDaizhiPortrait } from '../../core/data/portraits';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { GameState, MinisterShiyiEntry, Official } from '../../core/types/game';
 import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
@@ -156,7 +156,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
   const viewMeta: Record<WenhuaSubView, { heading: string; subtitle: string }> = {
     rites: { heading: '科举取士', subtitle: '科场概要 · 取士国策 · 特开恩科 · 翰林待诏 · 登科恩荫' },
     chronicle: { heading: '起居注', subtitle: '先帝追尊 · 要事笔削 · 本朝国史大事记' },
-    hanlin: { heading: '翰林院官员池', subtitle: '在册文职候补总名册' },
+    hanlin: { heading: '翰林院官员名录', subtitle: '在册文职候补总名册' },
     wenjiao: { heading: '刊书修史兴学', subtitle: '文教工程 · 历年实绩' },
     ritual: { heading: '礼乐典仪', subtitle: '祭祀规格 · 朝会仪轨 · 服色车舆' },
     starchives: { heading: '辅臣录', subtitle: '名臣善谥 · 忠烈入录' },
@@ -402,7 +402,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                     <span className="font-mono tabular-nums font-semibold text-[var(--color-ink)]">60,000 两</span>
                   </div>
                   <p className="text-[11px] text-[var(--color-ink-muted)]">
-                    一甲鼎甲免教习直入翰林院官员池候缺；二三甲入庶吉士待诏。每季限开一次，清流欢欣而世家微词。
+                    一甲鼎甲免教习直入翰林院官员名录候缺；二三甲入庶吉士待诏。每季限开一次，清流欢欣而世家微词。
                   </p>
                 </div>
 
@@ -432,7 +432,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
               >
                 {waiting.length === 0 ? (
                   <div className="py-8 text-center text-xs text-[var(--color-ink-muted)] border border-dashed border-[rgba(31,28,24,0.18)]">
-                    馆中暂无待诏庶吉士。正科放榜或特开恩科后，二三甲进士将先入此待诏教习，散馆后方转入翰林院官员池。
+                    馆中暂无待诏庶吉士。正科放榜或特开恩科后，二三甲进士将先入此待诏教习，散馆后方转入翰林院官员名录。
                   </div>
                 ) : (
                   <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
@@ -812,7 +812,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         );
       })()}
 
-      {/* ===== 翰林院官员池：在册文职候补总名册（待诏散馆后入此，姓名可点卷宗） ===== */}
+      {/* ===== 翰林院官员名录：在册文职候补总名册（待诏散馆后入此，姓名可点卷宗） ===== */}
       {subView === 'hanlin' && (() => {
         const poolById = new Map((state.talentPool ?? []).map((t) => [t.id, t]));
         const isYinMilitary = (o: Official) => o.faction === 'xungui' || (o.military ?? 0) >= 55;
@@ -826,7 +826,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         const groups: { key: OfficialOrigin; label: string; note: string }[] = [
           { key: '翰林', label: '翰林院翰林', note: '一甲出身 · 免教习 · 散馆后候缺' },
           { key: '庶吉士', label: '翰林院庶吉士', note: '二三甲出身 · 教习满散馆后候缺' },
-          { key: '荫补', label: '荫补文官', note: '正途之外特例 · 武荫补另见武英院候补名录' },
+          { key: '荫补', label: '荫补文官', note: '正途之外特例 · 武荫补另见武英院官员名录' },
           { key: '吏员', label: '县署文吏', note: '权署知县 · 考课合格后就地转正' },
         ];
         const ranked = Object.values(state.officials)
@@ -837,7 +837,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         return (
           <HallSection
             zone="display"
-            title="翰林院官员池 · 在册文职候补"
+            title="翰林院官员名录 · 在册文职候补"
             subtitle="未授实官的文职候补总名册；待诏庶吉士教习散馆后入此，姓名可点开卷宗"
             right={<span className="text-xs text-[var(--color-ink-soft)]">在册 {ranked.length} 人</span>}
           >

@@ -5,7 +5,7 @@
  * - 名额定序：三省长官最厚，枢密使/同知次之，道主官又次之，府军主官少量；州县无资格。
  * - 名额按年结算（游戏1年=4季，按年份推进），每官终身有定限，用尽再请须驳回。
  * - 文职恩荫出身止于道级文主官，不得径升中央；连两考列上上者由吏部另奏特旨拔擢。武职恩荫出身止于府州军武职，立有战功者可特旨升道级；不合常格暂署者加“权”字。
- * - 恩荫子弟派系继承父祖：勋贵→勋贵、世家→世家（高概率）；小概率特例崇儒变清流（独立事件）。
+ * - 恩荫子弟派系继承父祖：一律承袭父祖派系（原「小概率崇儒变清流」特例已废止）；清流以科举为唯一入仕途径，不开恩荫。
  * - 玩家不能自选恩荫之人：臣下上表提出，玩家只能准/驳，或遣御史/中使查家风后再定。
  * - 恩荫出身写入履历只记事实"以恩荫入仕"；遭贬时父祖派系更易集体鸣冤。
  */
@@ -137,22 +137,17 @@ export function resetYinAnnualQuota(state: GameState): void {
   state.yinLedger.forEach((r) => { r.usedThisYear = 0; });
 }
 
-/** 恩荫子弟派系继承：高概率随父祖，小概率特例（世家/勋贵崇儒入清流） */
+/** 恩荫子弟派系继承：一律承袭父祖（原「世家／勋贵崇儒入清流」特例已废止） */
 export function yinCandidateFaction(
   patronFaction: FactionId,
   rng: SeededRng
 ): { faction: FactionId; isException: boolean; note: string } {
-  // 特例概率压低（约8%），保证"派系继承倾向极强"
-  if ((patronFaction === 'shijia' || patronFaction === 'xungui') && rng.chance(0.08)) {
-    return {
-      faction: 'qingliu',
-      isException: true,
-      note: '此子不乐荫补，自请应举，中第后崇尚儒学，与父兄异趣——家族内部因此生波澜。',
-    };
-  }
+  // v0.35：删除「荫子自请应举、中第后入清流」特例——清流以科举为唯一入仕途径，荫子恒承父祖派系。
+  // 仍保留原 8% 判定掷骰（仅用于对齐后续 repute 抽取次数），保主 RNG 零漂移。
+  const oldExceptionRolled = (patronFaction === 'shijia' || patronFaction === 'xungui') && rng.chance(0.08);
   return {
     faction: patronFaction,
-    isException: false,
+    isException: oldExceptionRolled,
     note: patronFaction === 'xungui'
       ? '勋贵之家所荫，承袭门风，归入本派。'
       : '世家所荫，承父祖之余泽，归属本派。',
@@ -164,7 +159,12 @@ export function generateYinPetition(state: GameState, rng: SeededRng): Memorial 
   if (!state.yinLedger || state.yinLedger.length === 0) return null;
   refreshYinLedger(state);
   // 选一位本年仍有名额、终身未用尽的高官（优先品级高者：台账顺序即按层级排布）
-  const eligible = state.yinLedger.filter((r) => r.usedThisYear < r.annualQuota && r.lifetimeUsed < r.lifetimeCap);
+  // v0.35：清流以科举为唯一入仕途径，不开恩荫；请荫者只取非清流派系
+  const eligible = state.yinLedger.filter((r) =>
+    r.usedThisYear < r.annualQuota
+    && r.lifetimeUsed < r.lifetimeCap
+    && state.officials[r.officialId]?.faction !== 'qingliu'
+  );
   if (eligible.length === 0) return null;
   const record = eligible[0];
   const patron = state.officials[record.officialId];
@@ -181,8 +181,9 @@ export function generateYinPetition(state: GameState, rng: SeededRng): Memorial 
   const rolledMilitary = patron.faction === 'xungui' ? rng.int(52, 78) : rng.int(24, 52);
   const rolledCorruption = rng.int(24, 68);
   const rolledHiddenCrime = rng.chance(0.3);
+  // 原「自请应举入清流」特例已废止：命中旧 8% 判定时仍跳过 repute 掷骰以保主 RNG 零漂移，只给中性门第评语
   const rolledReputation = inherit.isException
-    ? '年少好学，有志科举，乡里称其清才。'
+    ? '门第子弟，未历吏事'
     : rng.pick(['门第子弟，未历吏事', '少不规则，好驰马射猎', '雅好文墨，然尚无实政']);
   // v0.34：主 RNG 掷骰链原样烧除、数值零漂移；名册有适龄成年未仕子时，以真实子嗣顶替姓名/年龄/门第，
   // 并挂 yinOffspringId 供准奏结转 admittedOfficialId；无适龄子才回退旧造人（零漂移）。

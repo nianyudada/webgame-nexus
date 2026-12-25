@@ -341,7 +341,7 @@ export function designateConsortFather(state: GameState, consortName: string, fa
 
 /**
  * 将一名新入仕官员挂到父祖家族：写父祖链、父ID、家族归属，并双向挂接父的childrenIds与家族成员表。
- * 用于恩荫奏请入池、荫子补入候补池等运行时新增官员的场景。
+ * 用于恩荫奏请入池、荫子补入候补名录等运行时新增官员的场景。
  */
 export function attachToPatronFamily(
   state: GameState,

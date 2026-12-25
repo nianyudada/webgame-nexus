@@ -517,10 +517,48 @@ function eventWeight(state: GameState, event: DebateEventDef): number {
   return w;
 }
 
+/** 廷议身份前提（v0.35）：纯判定、不计入掷骰；缺对应身份者不入事件池，避免未立太子却议东宫事 */
+const hasLivingCrownPrince = (state: GameState) => (state.royals ?? []).some((r) => r.isCrownPrince && r.alive);
+const hasLivingEmpress = (state: GameState) => (state.consorts ?? []).some((c) => c.rank === '皇后' && c.alive);
+const hasLivingPrince = (state: GameState) => (state.royals ?? []).some((r) => r.alive && r.title.includes('亲王'));
+const hasLivingImperialSon = (state: GameState) => (state.royals ?? []).some((r) => r.alive && r.relation === '皇子');
+const hasLivingPrincess = (state: GameState) =>
+  (state.royals ?? []).some((r) => r.alive && (r.relation === '皇女' || r.title.includes('公主')));
+
+/** 事件 id → 身份前提；未列者不设前提 */
+const DEBATE_EVENT_PREREQUISITES: Record<string, (state: GameState) => boolean> = {
+  // 须已立太子（东宫、储位相关）
+  evt_046: hasLivingCrownPrince, evt_098: hasLivingCrownPrince, evt_099: hasLivingCrownPrince,
+  evt_100: hasLivingCrownPrince, evt_135: hasLivingCrownPrince, evt_156: hasLivingCrownPrince,
+  evt_165: hasLivingCrownPrince, evt_187: hasLivingCrownPrince, evt_188: hasLivingCrownPrince,
+  evt_191: hasLivingCrownPrince, evt_198: hasLivingCrownPrince,
+  // 须已立皇后（中宫、后族相关）
+  evt_059: hasLivingEmpress, evt_060: hasLivingEmpress, evt_097: hasLivingEmpress,
+  evt_133: hasLivingEmpress, evt_134: hasLivingEmpress, evt_163: hasLivingEmpress,
+  // 须有亲王在册（含藩王、王府与亲王之子）
+  evt_054: hasLivingPrince, evt_123: hasLivingPrince, evt_153: hasLivingPrince,
+  evt_166: hasLivingPrince, evt_167: hasLivingPrince, evt_168: hasLivingPrince,
+  evt_169: hasLivingPrince, evt_170: hasLivingPrince,
+  // 须有皇子在册
+  evt_119: hasLivingImperialSon,
+  // 须有公主／皇女在册
+  evt_045: hasLivingPrincess, evt_120: hasLivingPrincess,
+  // 反向：未立太子时才有册立储君之议，已立储则不再抽
+  evt_089: (state) => !hasLivingCrownPrince(state),
+};
+
+function debateEventPrerequisiteMet(state: GameState, event: DebateEventDef): boolean {
+  const check = DEBATE_EVENT_PREREQUISITES[event.id];
+  return check ? check(state) : true;
+}
+
 /** 从池中按权重抽一件，排除冷却与本次已选；写入节流历史与触发台账 */
 export function pickDebateEvent(state: GameState, rng: SeededRng, excludeIds: Set<string> = new Set()): DebateEventDef | undefined {
   // 分批解锁：只取已到年份的事件
-  let pool = DEBATE_EVENTS.filter((e) => state.year >= e.unlockYear);
+  const yearPool = DEBATE_EVENTS.filter((e) => state.year >= e.unlockYear);
+  // 身份前提过滤：过滤后为空则退回年份池，不使事件抽取断档（抽取掷骰次数不变）
+  let pool = yearPool.filter((e) => debateEventPrerequisiteMet(state, e));
+  if (pool.length === 0) pool = yearPool;
   if (pool.length === 0) pool = DEBATE_EVENTS.filter((e) => e.unlockYear === 1);
   // 冷却 4 季 + 本次已选
   const recent = new Set(state.recentDebateEventIds ?? []);

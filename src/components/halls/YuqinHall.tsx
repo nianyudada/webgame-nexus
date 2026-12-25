@@ -255,7 +255,7 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
         <HallSection
           zone="action"
           title="后宫妃嫔起居录"
-          subtitle="临幸探视、查阅后妃卷宗，并观其母族根基与恩宠怨望消长"
+          subtitle="临幸探视、查阅后妃卷宗，并观其父族根基与恩宠怨望消长"
           right={
             <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
               在籍 {livingConsortCount} / 入册 {consorts.length} 位
@@ -303,7 +303,7 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
                       {statusText}
                     </span>
                   }
-                  meta={`母族：${FACTION_META[c.familyFaction].name} · ${c.age}岁 · 已产 ${c.births} 胎`}
+                  meta={`父族：${FACTION_META[c.familyFaction].name} · ${c.age}岁 · 已产 ${c.births} 胎`}
                   details={
                     <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
                       <div>
@@ -391,7 +391,7 @@ export const YuqinHall: React.FC<YuqinHallProps> = ({
                 })}
               </div>
               <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed pt-2 border-t border-[var(--color-paper-deep)]">
-                后族不得掌枢密院、兵部、殿前司实兵权职；宫闱事件裁决可增减其势力、官职与田产。嫡子正位东宫时，母族势力越高，派系称颂越厚，然势盛亦招外戚专权之议。
+                后族不得掌枢密院、兵部、殿前司实兵权职；宫闱事件裁决可增减其势力、官职与田产。嫡子正位东宫时，外家势力越高，派系称颂越厚，然势盛亦招外戚专权之议。
               </p>
             </HallSection>
           )}

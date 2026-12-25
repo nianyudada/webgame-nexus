@@ -95,10 +95,16 @@ export function generatePrincessNameCandidates(
  * 远支宗室（皇弟/封王皇子所出）出生即由宗正寺按字辈随机取名，不进皇帝三选一。
  * 国姓、字辈与皇子同，且对玉牒全员去重；外戚另册随驸马姓，不走此路。
  */
-export function generateBranchRoyalName(state: GameState, rng: SeededRng, isBoy: boolean): string {
+export function generateBranchRoyalName(
+  state: GameState,
+  rng: SeededRng,
+  isBoy: boolean,
+  extraUsed?: Set<string>,
+): string {
   const generation = state.generationName?.heirGenerationChar ?? '承';
   const pool = cleanPrinceChars();
   const used = collectUsedRoyalNames(state);
+  if (extraUsed) extraUsed.forEach((n) => used.add(n));
   for (let i = 0; i < 160; i++) {
     const given = isBoy ? `${generation}${rng.pick(pool)}` : rng.pick(PRINCESS_NAMES);
     const full = `${state.emperor.surname}${given}`;
@@ -107,10 +113,14 @@ export function generateBranchRoyalName(state: GameState, rng: SeededRng, isBoy:
       return full;
     }
   }
-  // 极端兜底：字库耗尽仍须国姓且不重名
-  let n = 1;
-  while (used.has(`${state.emperor.surname}${generation}${n}`)) n++;
-  return `${state.emperor.surname}${generation}${n}`;
+  // 极端兜底：字库耗尽仍须国姓且不重名，取双字名而非数字后缀
+  for (const a of pool) {
+    for (const b of pool) {
+      const full = `${state.emperor.surname}${a}${b}`;
+      if (!used.has(full)) return full;
+    }
+  }
+  return `${state.emperor.surname}${generation}${pool[0]}`;
 }
 
 /** 生成宗正寺卿奏请赐名奏章 */

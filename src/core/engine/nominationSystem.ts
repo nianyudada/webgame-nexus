@@ -223,7 +223,7 @@ function officeName(officeId: string, state: GameState): string {
 }
 
 /**
- * 可任候补池：在野/致仕/贬谪等可起复者，且符合职位硬门槛。
+ * 可任候补名录：在野/致仕/贬谪等可起复者，且符合职位硬门槛。
  * v2.0 配平：严格起授口径无候选时，放宽品级资历（权署）以保证有人在岗。
  * 返回 pooled 与是否走了放宽口径，供折文标注「权署」。
  */
@@ -400,7 +400,7 @@ export function classifyCandidateTier(
 
 /**
  * v2.3.3：有阙时优先推荐的「记名待擢」在任官。
- * 仅用于荐举折名单覆盖，不进入皇帝自择/缺阙看板的默认候补池；
+ * 仅用于荐举折名单覆盖，不进入皇帝自择/缺阙看板的默认候补名录；
  * 硬门槛、文武分轨、祖制红线与 grade credential 仍复用同一口径。
  */
 export function pendingMeritCandidatesForOffice(state: GameState, officeId: string): Official[] {
