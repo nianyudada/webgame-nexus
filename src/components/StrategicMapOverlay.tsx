@@ -10,6 +10,8 @@ interface StrategicMapOverlayProps {
   state: GameState;
   /** 殿内「于舆图查看」携带的纯 UI 定位：打开时预置战守视图与选中目标 */
   initialFocus?: MapJumpFocus | null;
+  /** 是否启用 3D 沙盘舆图（默认 false，使用经典 2D 古舆图） */
+  enable3D?: boolean;
   onClose: () => void;
   onGoShumi: (focus?: MapJumpFocus) => void;
   onGoDasinong?: () => void;
@@ -46,6 +48,7 @@ const VIEW_MODE_ICONS: Record<MapViewMode, React.ComponentType<{ className?: str
 export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
   state,
   initialFocus,
+  enable3D = false,
   onClose,
   onGoShumi,
   onGoDasinong,
@@ -176,6 +179,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
         <StrategicMap
           state={state}
           overlayMode
+          enable3D={enable3D}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           selectionKind={selectionKind}

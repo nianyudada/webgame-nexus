@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  Box,
   Coins,
   FolderDown,
   History,
+  Layers,
   LogOut,
   Save,
   Shield,
@@ -26,6 +28,7 @@ import { SaveManagerPanel } from './SaveModal';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 
 export type SettingsTab = 'general' | 'saves' | 'changelog' | 'debug';
+export type UiVisualMode = '2d' | '3d';
 
 const DEBUG_MODE_PREF_KEY = 'yuheng_debug_mode_v1';
 
@@ -34,6 +37,8 @@ interface SettingsModalProps {
   initialTab?: SettingsTab;
   muted: boolean;
   onToggleMute: () => void;
+  uiMode: UiVisualMode;
+  onChangeUiMode: (mode: UiVisualMode) => void;
   onToggleHideNoDoubt?: (value: boolean) => void;
   onToggleDetailAppraisalReview?: (value: boolean) => void;
   onSaveAutoNow?: () => void;
@@ -61,6 +66,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   initialTab = 'general',
   muted,
   onToggleMute,
+  uiMode,
+  onChangeUiMode,
   onToggleHideNoDoubt,
   onToggleDetailAppraisalReview,
   onSaveAutoNow,
@@ -187,6 +194,55 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="p-4 sm:p-6 overflow-y-auto flex-1">
           {activeTab === 'general' && (
             <div className="space-y-6">
+              {/* 2D / 3D Interface Display Mode */}
+              <section className="pb-6 border-b border-[rgba(31,28,24,0.1)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-serif text-base font-semibold text-[var(--color-ink)]">
+                    界面显示模式（2D / 3D）
+                  </h3>
+                  <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
+                    涵盖顶栏飞檐御匾、底栏导航案台与九州舆图，默认采用经典 2D 界面，切换即时生效。当前：
+                    <span className="font-medium text-[var(--color-ink)] ml-1">
+                      {uiMode === '3d' ? '3D 立体宫阙' : '2D 经典界面'}
+                    </span>
+                  </p>
+                </div>
+                <div
+                  role="radiogroup"
+                  aria-label="界面显示模式"
+                  className="seg-control shrink-0"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={uiMode === '2d'}
+                    onClick={() => {
+                      if (uiMode !== '2d') onChangeUiMode('2d');
+                    }}
+                    className={`seg-option min-h-[34px] px-3.5 text-xs gap-1.5 font-serif ${
+                      uiMode === '2d' ? 'seg-option-active' : ''
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5 shrink-0" />
+                    <span>2D 经典</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={uiMode === '3d'}
+                    onClick={() => {
+                      if (uiMode !== '3d') onChangeUiMode('3d');
+                    }}
+                    className={`seg-option min-h-[34px] px-3.5 text-xs gap-1.5 font-serif ${
+                      uiMode === '3d' ? 'seg-option-active' : ''
+                    }`}
+                  >
+                    <Box className="w-3.5 h-3.5 shrink-0" />
+                    <span>3D 立体</span>
+                  </button>
+                </div>
+              </section>
+
               {/* Audio Section */}
               <section className="pb-6 border-b border-[rgba(31,28,24,0.1)] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -28,6 +28,8 @@ interface BottomDockProps {
   onSelectHall: (hall: HallId) => void;
   onOpenVacancies: () => void;
   onAdvanceSeason: () => void;
+  /** 是否启用 3D 立体御案底栏（默认 false，使用经典 2D 紫檀描金手卷底栏） */
+  enable3D?: boolean;
 }
 
 /**
@@ -50,6 +52,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   onSelectHall,
   onOpenVacancies,
   onAdvanceSeason,
+  enable3D = false,
 }) => {
   const [dockHidden, setDockHidden] = useState(false);
   const [webglFailed, setWebglFailed] = useState(false);
@@ -317,7 +320,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           }}
           className={`relative max-w-full ${dockHidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
         >
-          {!webglFailed ? (
+          {enable3D && !webglFailed ? (
             <BottomDock3D
               activeHall={activeHall}
               mapOpen={mapOpen}

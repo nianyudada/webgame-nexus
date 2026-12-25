@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { ScrollText } from 'lucide-react';
 import { formatYear } from './core/utils/chrono';
 import { HALL_META } from './core/data/staticData';
 import { ActionContext, buildActionFeedback } from './core/engine/feedbackDiff';
@@ -93,7 +92,7 @@ import { OfficialDrawer } from './components/OfficialDrawer';
 import { PersonageDrawer } from './components/PersonageDrawer';
 import { CountyOfficialDrawer } from './components/CountyOfficialDrawer';
 import { EmperorDrawer } from './components/EmperorDrawer';
-import { SettingsModal, SettingsTab } from './components/SettingsModal';
+import { SettingsModal, SettingsTab, UiVisualMode } from './components/SettingsModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TutorialScenarioModal } from './components/TutorialScenarioModal';
 import { SCENARIO_SEASONS } from './core/data/tutorialScenario';
@@ -109,7 +108,7 @@ import { NamingPopup } from './components/NamingPopup';
 import { DasinongHall } from './components/halls/DasinongHall';
 import { ShumiHall } from './components/halls/ShumiHall';
 import { WenhuaHall } from './components/halls/WenhuaHall';
-import { TutorialFlow, LegacyLetterModal, TourGuideBar, TourHallDialogue } from './components/TutorialFlow';
+import { TutorialFlow, LegacyEdictNotice, LegacyLetterModal, TourGuideBar, TourHallDialogue } from './components/TutorialFlow';
 import { LETTER_SECTIONS, TOUR_HALL_ORDER } from './core/data/tutorialText';
 import { XuanzhengHall } from './components/halls/XuanzhengHall';
 import { YuqinHall } from './components/halls/YuqinHall';
@@ -151,6 +150,7 @@ type XuanzhengFocusView =
   | 'archive' | 'grandCourt' | 'activeConvening' | 'impeachments' | null;
 
 const MUTED_PREF_KEY = 'yuheng_muted_pref';
+const UI_MODE_PREF_KEY = 'yuheng_ui_mode_pref_v1';
 
 function readStoredMutedPref(): boolean {
   try {
@@ -160,11 +160,21 @@ function readStoredMutedPref(): boolean {
   }
 }
 
+function readStoredUiModePref(): UiVisualMode {
+  try {
+    return window.localStorage.getItem(UI_MODE_PREF_KEY) === '3d' ? '3d' : '2d';
+  } catch {
+    return '2d';
+  }
+}
+
 export default function App() {
   /** 启动时自动续上上次进度：页面被后台回收重载后不再退回标题页 */
   const [state, setState] = useState<GameState | null>(() => loadFromLocalSlot(AUTO_SLOT_ID)?.state ?? null);
   /** 标题页与跨局共享的静音偏好 */
   const [globalMuted, setGlobalMuted] = useState<boolean>(() => readStoredMutedPref());
+  /** 全站 2D / 3D 界面显示偏好（纯 UI 偏好，默认 2D） */
+  const [uiMode, setUiMode] = useState<UiVisualMode>(() => readStoredUiModePref());
 
   const [settingsModalTab, setSettingsModalTab] = useState<SettingsTab | null>(null);
   const [showTodos, setShowTodos] = useState(false);
@@ -333,6 +343,19 @@ export default function App() {
       prev ? { ...prev, settings: { ...prev.settings, muted: nextMuted } } : prev
     );
   }, [effectiveMuted]);
+
+  const handleChangeUiMode = useCallback(
+    (nextMode: UiVisualMode) => {
+      setUiMode(nextMode);
+      try {
+        window.localStorage.setItem(UI_MODE_PREF_KEY, nextMode);
+      } catch {
+        /* 隐私模式忽略 */
+      }
+      playSound('wood', effectiveMuted);
+    },
+    [effectiveMuted]
+  );
 
   const handleToggleHideNoDoubt = useCallback((value: boolean) => {
     setState((prev) =>
@@ -665,6 +688,8 @@ export default function App() {
             initialTab={settingsModalTab}
             muted={effectiveMuted}
             onToggleMute={handleToggleMute}
+            uiMode={uiMode}
+            onChangeUiMode={handleChangeUiMode}
             onLoadState={handleLoadState}
             onClose={() => setSettingsModalTab(null)}
           />
@@ -900,6 +925,7 @@ export default function App() {
           setShowMemoBook(true);
         }}
         memoCount={countMemos(state)}
+        enable3D={uiMode === '3d'}
       />
 
       {/* Main Hall Viewport：宽屏下保证主内容与无侧栏殿阁同宽（max-w-7xl），左侧二级菜单置于最大内容宽度之外；窄屏自动左右并排收缩 */}
@@ -1183,6 +1209,10 @@ export default function App() {
             onInspectCounty={(cid) => pushDossier('county', cid)}
             onInspectEmperor={() => pushDossier('emperor', 'emperor')}
             onOpenMemo={openMemo}
+            onOpenLegacyLetter={() => {
+              playSound('page', state.settings.muted);
+              setShowLetter(true);
+            }}
             onToggleHideNoDoubt={handleToggleHideNoDoubt}
             onPublishSummonExchange={(officialId, index) => {
               const next = publishSummonExchangeAction(state, officialId, index);
@@ -1567,6 +1597,8 @@ export default function App() {
           initialTab={settingsModalTab}
           muted={effectiveMuted}
           onToggleMute={handleToggleMute}
+          uiMode={uiMode}
+          onChangeUiMode={handleChangeUiMode}
           onToggleHideNoDoubt={handleToggleHideNoDoubt}
           onToggleDetailAppraisalReview={handleToggleDetailAppraisalReview}
           onSaveAutoNow={() => persistAuto(state, true)}
@@ -1714,26 +1746,18 @@ export default function App() {
         />
       )}
 
-      {/* 先帝遗命指路浮标（letter 阶段常驻；宣纸朱批雅致卷轴卡，淡入不闪烁、不锁死其他操作） */}
+      {/* 先帝遗诏特殊提醒弹窗（紫檀龙凤祥云锦匣形制，可启匣展诏或暂置御案） */}
       {state.tutorial?.stage === 'letter' && !showLetter && (
-        <motion.button
-          type="button"
-          title="先帝遗命，御案待阅"
-          onClick={() => {
+        <LegacyEdictNotice
+          eunuchName={state.tutorial?.eunuchName ?? '王谨'}
+          dynastyName={state.emperor.dynastyName}
+          eraName={state.emperor.eraName}
+          readCount={state.tutorial?.letterReadIds?.length ?? 0}
+          onOpenEdict={() => {
             playSound('page', state.settings.muted);
             setShowLetter(true);
           }}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: 'easeOut' }}
-          className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-40 flex flex-col items-center gap-2 px-8 py-5 bg-[var(--color-paper-bright)] border border-[var(--color-cinnabar)]/70 shadow-sm hover:shadow-md hover:bg-[var(--color-paper-muted)] transition-colors cursor-pointer"
-        >
-          <span className="text-[11px] tracking-widest text-[var(--color-cinnabar)]">御案封存 · 先帝遗笔</span>
-          <span className="flex items-center gap-2.5 font-serif text-lg md:text-xl text-[var(--color-ink)]">
-            <ScrollText className="w-5 h-5 text-[var(--color-cinnabar)]" strokeWidth={1.6} />
-            先帝遗命 · 御案待阅
-          </span>
-        </motion.button>
+        />
       )}
 
       {/* 巡殿引导：宫城底部浮条 + 当前殿都知禀报；点击不实际入殿 */}
@@ -1789,6 +1813,7 @@ export default function App() {
         <StrategicMapOverlay
           state={state}
           initialFocus={mapOverlayFocus}
+          enable3D={uiMode === '3d'}
           onClose={() => setShowMapOverlay(false)}
           onGoShumi={(focus) => {
             setShowMapOverlay(false);
@@ -1879,6 +1904,7 @@ export default function App() {
           onSelectHall={handleSelectHall}
           onOpenVacancies={handleOpenVacanciesFromNav}
           onAdvanceSeason={handleAdvance}
+          enable3D={uiMode === '3d'}
         />
       )}
 

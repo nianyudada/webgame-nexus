@@ -7,15 +7,11 @@ import { motion } from 'motion/react';
 import { CoronationModal } from './CoronationModal';
 import { TutorialDialogueModal } from './TutorialDialogueModal';
 import {
-  CORONATION_LINES,
   ENTRY_DIALOGUE,
   ENTRY_HINT,
   ENTRY_SKIP,
-  LETTER_SECTIONS,
   RETURN_DIALOGUE,
   RETURN_HINT,
-  ENTRY_ARCHIVE_NAME,
-  GOVERNANCE_ARCHIVE_SECTIONS,
   TOUR_OFFER_LINES,
   TOUR_OFFER_HINT,
   TOUR_OFFER_PRIMARY,
@@ -222,150 +218,4 @@ export const TourHallDialogue: React.FC<{
   );
 };
 
-/** 先帝遗命弹窗：逐段展阅八条遗笔，可速览、可收进御案旧档。 */
-export const LegacyLetterModal: React.FC<{
-  state: GameState;
-  eunuchName: string;
-  onReadSection: (sectionId: string) => void;
-  onSkipAll: () => void;
-  onArchive: () => void;
-  onClose: () => void;
-}> = ({ state, eunuchName, onReadSection, onSkipAll, onArchive, onClose }) => {
-  const readIds = state.tutorial?.letterReadIds ?? [];
-  const archived = state.tutorial?.letterArchived ?? false;
-  const [source, setSource] = React.useState<'letter' | 'archive'>('letter');
-  const sections = source === 'letter' ? LETTER_SECTIONS : GOVERNANCE_ARCHIVE_SECTIONS;
-  const [activeId, setActiveId] = React.useState<string>(
-    LETTER_SECTIONS.find((s) => !readIds.includes(s.id))?.id ?? LETTER_SECTIONS[0].id
-  );
-  const active = sections.find((s) => s.id === activeId) ?? sections[0];
-  const allRead = LETTER_SECTIONS.every((s) => readIds.includes(s.id));
-
-  const selectSection = (id: string) => {
-    if (activeId !== id) playSound('page');
-    setActiveId(id);
-    if (!readIds.includes(id)) onReadSection(id);
-  };
-
-  return (
-    <motion.div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[rgba(18,16,13,0.6)] backdrop-blur-sm px-4 py-8"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.26, ease: [0.16, 1, 0.3, 1] }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="先帝遗命"
-    >
-      <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-4xl max-h-[88vh] flex flex-col bg-[#FFFDF9] border border-[rgba(154,118,62,0.52)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-2xl overflow-hidden"
-      >
-        <div className="px-7 pt-6 pb-4 border-b border-[rgba(154,122,68,0.28)] panel-header-brocade flex items-start justify-between gap-4">
-          <div>
-            <div className="text-[11px] tracking-widest text-[var(--color-cinnabar)] mb-1">先帝遗笔 · 御案封存</div>
-            <h2 className="font-serif text-2xl font-bold text-[var(--color-ink)]">先帝遗命</h2>
-            <p className="text-xs text-[var(--color-ink-muted)] mt-1">
-              {eunuchName}捧遗匣而入：“先帝龙驭上宾前，手书数纸，命臣候新君御极后呈览。”
-            </p>
-          </div>
-          <button type="button" onClick={onClose} className="text-[var(--color-ink-soft)] hover:text-[var(--color-ink)] text-sm">
-            退下 ✕
-          </button>
-        </div>
-
-        <div className="flex-1 min-h-0 flex overflow-hidden">
-          {/* 遗笔目录 */}
-          <div className="w-44 shrink-0 overflow-y-auto border-r border-[rgba(31,28,24,0.1)] bg-[var(--color-paper-muted)] py-3">
-            <div className="px-3 pb-2 flex flex-col gap-1 border-b border-[rgba(31,28,24,0.12)] mb-2">
-              <button
-                type="button"
-                onClick={() => {
-                  if (source !== 'letter') playSound('page');
-                  setSource('letter');
-                  setActiveId(LETTER_SECTIONS[0].id);
-                }}
-                className={`text-left px-2 py-1.5 text-xs font-serif transition-colors ${source === 'letter' ? 'text-[var(--color-cinnabar)] font-bold' : 'text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]'}`}
-              >
-                先帝遗笔 · 治国八条
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (source !== 'archive') playSound('page');
-                  setSource('archive');
-                  setActiveId(GOVERNANCE_ARCHIVE_SECTIONS[0].id);
-                }}
-                className={`text-left px-2 py-1.5 text-xs font-serif transition-colors ${source === 'archive' ? 'text-[var(--color-cinnabar)] font-bold' : 'text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]'}`}
-              >
-                御案旧档 · 治国要略
-              </button>
-            </div>
-            {sections.map((s) => {
-              const read = readIds.includes(s.id);
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => {
-                    if (source === 'archive') {
-                      if (activeId !== s.id) playSound('page');
-                      setActiveId(s.id);
-                    } else {
-                      selectSection(s.id);
-                    }
-                  }}
-                  className={`w-full text-left px-4 py-2.5 text-xs font-serif transition-colors ${
-                    activeId === s.id
-                      ? 'bg-[var(--color-paper-bright)] text-[var(--color-cinnabar)] border-l-2 border-[var(--color-cinnabar)]'
-                      : 'text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]'
-                  }`}
-                >
-                  {source === 'letter' ? (read ? '✓ ' : '○ ') : '· '}{s.title}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* 遗笔正文 */}
-          <div className="flex-1 overflow-y-auto px-8 py-6">
-            <h3 className="font-serif text-xl font-bold text-[var(--color-ink)] mb-5">{active.title}</h3>
-            <div className="space-y-4">
-              {active.paragraphs.map((p, i) => (
-                <p key={i} className="font-serif text-sm leading-[2] text-[var(--color-ink)]">{p}</p>
-              ))}
-            </div>
-            {active.note && (
-              <div className="mt-8 pt-3 border-t border-[rgba(31,28,24,0.1)]">
-                <p className="font-serif text-[11px] leading-relaxed text-[var(--color-ink-muted)] italic">
-                  {active.note}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="px-7 py-4 bg-[var(--color-paper-muted)] border-t border-[rgba(31,28,24,0.1)] flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-[var(--color-ink-muted)]">
-            已阅 {readIds.length} / {LETTER_SECTIONS.length} 段{allRead ? ' · 全文已览' : ''}{archived ? ` · 已收入「${ENTRY_ARCHIVE_NAME}」` : ''}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={onSkipAll} className="px-4 py-2 text-xs border border-[rgba(31,28,24,0.22)] text-[var(--color-ink-soft)]">
-              速览全文
-            </button>
-            <button
-              type="button"
-              onClick={onArchive}
-              className="px-4 py-2 text-xs bg-[var(--color-cinnabar)] text-white hover:bg-[var(--color-cinnabar-dark)]"
-            >
-              {archived ? '收入御案旧档并重阅' : '收起遗匣，收入御案旧档'}
-            </button>
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-};
+export { LegacyEdictNotice, LegacyLetterModal } from './LegacyEdictModal';

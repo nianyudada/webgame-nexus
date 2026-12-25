@@ -91,6 +91,8 @@ interface StrategicMapProps {
   onOpenMemo?: (target: MemoTarget) => void;
   /** 全屏浮层模式：仅保留纯净舆图画布，右侧信息浮层在点击选中政区/道牌/据点后浮现 */
   overlayMode?: boolean;
+  /** 全局 3D 显示开关（默认 false，使用经典 2D 古舆图） */
+  enable3D?: boolean;
   viewMode?: MapViewMode;
   onViewModeChange?: (mode: MapViewMode) => void;
   /** 是否显示三视图切换 tab（枢密院嵌入式舆图固定战守视图时传 false）
@@ -1662,6 +1664,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   onInspectOffice,
   onOpenMemo,
   overlayMode = false,
+  enable3D = false,
   viewMode: controlledViewMode,
   onViewModeChange,
   showViewTabs = true,
@@ -1692,10 +1695,13 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   const [legendOpen, setLegendOpen] = useState<boolean>(true);
   const [overlayLegendOpen, setOverlayLegendOpen] = useState<boolean>(false);
   const [isZoomed, setIsZoomed] = useState<boolean>(false);
-  // 3D 沙盘视图开关（WebGL 不可用或上下文丢失时自动降级回 2D Canvas）
-  const [is3D, setIs3D] = useState<boolean>(true);
+  // 3D 沙盘视图开关（遵循系统设置 2D/3D 模式，默认 2D；WebGL 不可用或上下文丢失时自动降级回 2D Canvas）
+  const [is3D, setIs3D] = useState<boolean>(() => enable3D);
   const [webglFailed, setWebglFailed] = useState<boolean>(false);
-  const show3D = is3D && !webglFailed;
+  useEffect(() => {
+    setIs3D(enable3D);
+  }, [enable3D]);
+  const show3D = enable3D && is3D && !webglFailed;
 
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -3287,7 +3293,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
             onPointerLeave={handlePointerLeave}
             className="block w-full h-full touch-none"
           />
-          {!webglFailed && (
+          {enable3D && !webglFailed && (
             <button
               type="button"
               onClick={() => {

@@ -273,15 +273,47 @@
   }
 
   /* ========================================================================
-   * 顶栏统一紫檀描金檐牌体系（年号 · 季节 · 季度 · 年龄 · 政况 · 待办 · 中枢）
-   * - 与 3D 飞檐、立体御匾、底栏御案共用 PALACE_3D_PALETTE 紫檀大漆与锤揲鎏金语义
-   * - 统一高度（46px）、直角零圆角形制、上沿暖金斜阳高光、两层微标+主值排版节奏
+   * 顶栏统一紫檀描金檐牌体系（独立朱印 · 纪年时令 · 圣寿政况 · 待办 · 中枢）
+   * - 与 2D/3D 飞檐、御匾、底栏御案共用紫檀大漆与锤揲鎏金语义
+   * - 统一单行高度（42px）、直角零圆角形制、上沿暖金斜阳高光，不叠赘余微标
    * ======================================================================== */
+  .topbar-logo-seal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    height: 38px;
+    padding: 0 0.68rem;
+    flex-shrink: 0;
+    font-family: var(--font-display);
+    font-synthesis-weight: none;
+    font-size: 14.5px;
+    line-height: 1;
+    letter-spacing: 0.12em;
+    color: #FFF8EB;
+    background-image: linear-gradient(180deg, #B22B27 0%, #891A19 58%, #631111 100%);
+    border: 1px solid rgba(235, 198, 122, 0.64);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 228, 186, 0.32),
+      inset 0 -1px 0 rgba(44, 7, 7, 0.56),
+      0 6px 16px rgba(10, 5, 3, 0.48);
+    user-select: none;
+  }
+
+  @media (min-width: 640px) {
+    .topbar-logo-seal {
+      min-height: 42px;
+      height: 42px;
+      padding: 0 0.78rem;
+      font-size: 15.5px;
+    }
+  }
+
   .topbar-tablet {
     display: inline-flex;
     align-items: stretch;
-    min-height: 42px;
-    height: 42px;
+    min-height: 38px;
+    height: 38px;
     flex-shrink: 0;
     position: relative;
     background-color: #2A1B14;
@@ -301,8 +333,8 @@
 
   @media (min-width: 640px) {
     .topbar-tablet {
-      min-height: 46px;
-      height: 46px;
+      min-height: 42px;
+      height: 42px;
     }
   }
 
@@ -351,58 +383,12 @@
       0 6px 16px rgba(10, 5, 3, 0.48);
   }
 
-  .topbar-seal-cap {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0 0.5rem;
-    font-family: var(--font-display);
-    font-synthesis-weight: none;
-    font-size: 12px;
-    line-height: 1;
-    letter-spacing: 0.08em;
-    color: #FFF8EB;
-    background-image: linear-gradient(180deg, #AA2724 0%, #861918 58%, #631111 100%);
-    border-right: 1px solid rgba(235, 198, 122, 0.52);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 224, 182, 0.28),
-      inset 0 -1px 0 rgba(48, 8, 8, 0.45);
-    user-select: none;
-    flex-shrink: 0;
-  }
-
   .topbar-tablet-cell {
     display: inline-flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    padding: 0 0.55rem;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0 0.52rem;
     min-width: 0;
-    white-space: nowrap;
-  }
-
-  @media (min-width: 1280px) {
-    .topbar-tablet-cell {
-      padding: 0 0.72rem;
-    }
-  }
-
-  .topbar-tablet-label {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    font-family: var(--font-serif);
-    font-size: 10px;
-    line-height: 1;
-    letter-spacing: 0.08em;
-    color: #CBB386;
-    white-space: nowrap;
-  }
-
-  .topbar-tablet-value {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
     font-size: 12.5px;
     line-height: 1.15;
     font-weight: 600;
@@ -411,15 +397,21 @@
   }
 
   @media (min-width: 640px) {
-    .topbar-tablet-value {
+    .topbar-tablet-cell {
       font-size: 13px;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .topbar-tablet-cell {
+      padding: 0 0.68rem;
     }
   }
 
   .topbar-tablet-divider {
     width: 1px;
     align-self: stretch;
-    margin: 7px 0;
+    margin: 9px 0;
     flex-shrink: 0;
     background-image: linear-gradient(
       180deg,
@@ -1065,6 +1057,130 @@
       var(--pattern-gold-huiwen-tile);
     background-repeat: repeat, repeat;
     background-size: 680px auto, 56px 56px;
+  }
+
+  /* ==========================================================================
+   * 先帝遗诏专属锦匣与圣旨卷轴样式（复用全站龙凤祥云锦、八宝团寿锦、缠枝莲、藤蔓与回纹）
+   * - 纹样仅织于外匣、锦带、绫边、抬头与底栏；正文阅读芯严格保持纯净素宣以确保可读性
+   * ========================================================================== */
+  .imperial-edict-shell {
+    background-color: #24130F;
+    border: 1px solid rgba(229, 198, 130, 0.68);
+    box-shadow:
+      inset 0 0 0 1px rgba(122, 78, 28, 0.42),
+      0 26px 64px rgba(8, 4, 2, 0.66);
+  }
+
+  .imperial-edict-lotus-trim {
+    background-color: #281410;
+    background-image:
+      var(--pattern-gold-lotus-band),
+      var(--pattern-gold-huiwen-band),
+      linear-gradient(180deg, #3A1D16 0%, #24120E 100%);
+    background-repeat: repeat-x, repeat-x, no-repeat;
+    background-position: center, bottom 0 left 0, center;
+    background-size: auto 100%, 22px 12px, 100% 100%;
+    border-bottom: 1px solid rgba(229, 198, 130, 0.34);
+  }
+
+  .imperial-edict-header {
+    background-color: #361613;
+    background-image:
+      var(--pattern-gold-huiwen-band),
+      var(--pattern-gold-vine-band),
+      var(--pattern-gold-xiangyun),
+      var(--pattern-gold-medallion),
+      linear-gradient(180deg, #4B1D18 0%, #341411 58%, #260F0D 100%);
+    background-repeat: repeat-x, repeat-x, repeat, repeat, no-repeat;
+    background-position: bottom 0 left 0, top 2px left 0, center, center, center;
+    background-size: 22px 12px, auto 18px, 460px auto, 380px auto, 100% 100%;
+    box-shadow: inset 0 1px 0 rgba(249, 227, 166, 0.24);
+  }
+
+  .imperial-edict-silk-mount {
+    background-color: #E7D6B0;
+    background-image:
+      var(--pattern-pale-gold-huiwen-band),
+      var(--pattern-pale-gold-xiangyun),
+      var(--pattern-gold-medallion),
+      linear-gradient(180deg, #EFE1BF 0%, #E5D2A7 55%, #DFC999 100%);
+    background-repeat: repeat-x, repeat, repeat, no-repeat;
+    background-position: top 0 left 0, center, center, center;
+    background-size: 22px 12px, 420px auto, 340px auto, 100% 100%;
+  }
+
+  .imperial-edict-footer {
+    background-color: #2A1611;
+    background-image:
+      var(--pattern-gold-huiwen-band),
+      var(--pattern-gold-vine-band),
+      var(--pattern-gold-xiangyun),
+      linear-gradient(180deg, #351C16 0%, #24120E 100%);
+    background-repeat: repeat-x, repeat-x, repeat, no-repeat;
+    background-position: top 0 left 0, bottom 1px left 0, center, center;
+    background-size: 22px 12px, auto 18px, 500px auto, 100% 100%;
+  }
+
+  .imperial-edict-seal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display);
+    font-synthesis-weight: none;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    color: #FFF8EB;
+    background-image: linear-gradient(180deg, #B92F2B 0%, #8E1B1A 60%, #681212 100%);
+    border: 1px solid rgba(244, 221, 168, 0.72);
+    box-shadow:
+      inset 0 0 0 2px rgba(244, 221, 168, 0.24),
+      0 4px 12px rgba(10, 4, 2, 0.45);
+    user-select: none;
+  }
+
+  .imperial-edict-cta {
+    color: #FFF9EE;
+    background-image: linear-gradient(180deg, #B52B28 0%, #8C1A19 58%, #6D1313 100%);
+    border: 1px solid rgba(244, 221, 168, 0.76);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 232, 188, 0.36),
+      0 6px 18px rgba(14, 5, 3, 0.48);
+    transition:
+      background-image 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .imperial-edict-cta:hover {
+    background-image: linear-gradient(180deg, #C73430 0%, #9E2120 58%, #7C1717 100%);
+    border-color: rgba(255, 238, 186, 0.94);
+  }
+
+  .imperial-edict-cta:active {
+    transform: translateY(1px);
+  }
+
+  .imperial-edict-mini-trigger {
+    background-color: #341612;
+    background-image:
+      var(--pattern-gold-huiwen-band),
+      var(--pattern-gold-xiangyun),
+      linear-gradient(180deg, #471C17 0%, #2D120F 100%);
+    background-repeat: repeat-x, repeat, no-repeat;
+    background-position: bottom 0 left 0, center, center;
+    background-size: 22px 12px, 340px auto, 100% 100%;
+    border: 1px solid rgba(235, 198, 122, 0.72);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 232, 188, 0.28),
+      0 12px 28px rgba(10, 5, 3, 0.56);
+    transition:
+      border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .imperial-edict-mini-trigger:hover {
+    border-color: rgba(255, 238, 186, 0.95);
+    transform: translateY(-1px);
   }
 
   @media (min-width: 640px) {

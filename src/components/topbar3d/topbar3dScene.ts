@@ -682,31 +682,36 @@ export class TopBar3DController {
     this.pmremGenerator = env.pmremGenerator;
     this.envRenderTarget = env.envRenderTarget;
 
-    // 统一左上→右下暖金御日三点布光（与底栏光照方向、色温、明暗层次完全同源）
-    setupPalaceLightingRig(this.scene, {
+    // 从左向右倾斜照射的暖金御日主光（强横向左→右光照梯度，令左檐与斗拱受光、阴影向右延展）
+    const { keyLight } = setupPalaceLightingRig(this.scene, {
       isSoftwareGl: this.isSoftwareGl,
-      keyDistance: 22,
-      keyIntensity: 2.9,
-      keyTarget: new THREE.Vector3(1.5, -0.2, 0),
+      keyDistance: 26,
+      keyIntensity: 3.15,
+      keyTarget: new THREE.Vector3(4.2, -0.2, 0),
       shadowMapSize: [2048, 512],
       shadowBounds: {
-        left: -22,
-        right: 22,
-        top: 5,
-        bottom: -5,
+        left: -28,
+        right: 28,
+        top: 6,
+        bottom: -6,
         near: 2,
-        far: 44,
+        far: 56,
         bias: -0.0005,
         normalBias: 0.018,
       },
-      rimDistance: 18,
-      rimIntensity: 0.64,
+      rimDistance: 20,
+      rimIntensity: 0.34,
+      hemiIntensity: 0.5,
     });
 
-    // 克制的左上掠射微补光（顺应同一左上主光方向，仅勾亮匾心 3D 金字倒角高光而不冲淡右下阴影）
-    const upperLeftGlaze = new THREE.PointLight(0xffe9be, 0.92, 16, 1.5);
-    upperLeftGlaze.position.set(-4.6, 2.2, 5.2);
-    this.scene.add(upperLeftGlaze);
+    // 明确左→右入射方向（强 -X 分量 + 适度俯角与微前斜），避免中心聚光感
+    const leftToRightDir = new THREE.Vector3(-0.92, 0.3, 0.25).normalize();
+    keyLight.position.copy(keyLight.target.position).addScaledVector(leftToRightDir, 26);
+
+    // 远左侧日照斜射补光（自画幅最左侧向右自然衰减，形成「左明 → 中稳 → 右沉」的纵深光带）
+    const leftSunSpill = new THREE.PointLight(0xffe6b6, 2.35, 52, 1.15);
+    leftSunSpill.position.set(-22, 2.8, 6.4);
+    this.scene.add(leftSunSpill);
   }
 
   private buildPalaceEavesAndPlaque(): void {

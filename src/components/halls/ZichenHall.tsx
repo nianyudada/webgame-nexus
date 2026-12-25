@@ -81,6 +81,8 @@ interface ZichenHallProps {
   onToggleHideNoDoubt?: (value: boolean) => void;
   /** 2026-12-05 御览备忘角标：五派朝堂态势逐派可批注 */
   onOpenMemo?: (target: MemoTarget) => void;
+  /** 打开先帝遗诏展卷弹窗 */
+  onOpenLegacyLetter?: () => void;
   /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
   focusView?: string | null;
   focusToken?: number;
@@ -120,6 +122,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
   onPublishSummonExchange,
   onToggleHideNoDoubt,
   onOpenMemo,
+  onOpenLegacyLetter,
   focusView,
   focusToken,
 }) => {
@@ -794,37 +797,73 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
 
       {subTab === 'letter' && (
         <section aria-labelledby="zichen-letter-heading" className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h2 id="zichen-letter-heading" className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide">
-                先帝遗笔
-              </h2>
-              <span className="text-xs text-[var(--color-ink-muted)]">
-                御案旧档 · 可反复展阅
-              </span>
-            </div>
-          </div>
-          <HallSection
-            zone="display"
-            title="先帝遗笔"
-            icon={<ScrollText className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-            subtitle="御案旧档 · 可反复展阅 · 紫宸殿内廷，无外臣无史官"
-            bodyClassName="space-y-6 p-6 md:p-8"
-          >
-            {LETTER_SECTIONS.map((sec) => (
-              <div key={sec.id} className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-5 border-b border-[rgba(31,28,24,0.1)] pb-5 last:border-b-0 last:pb-0">
-                <div>
-                  <h4 className="font-serif text-base font-bold text-[var(--color-ink)] mb-2">{sec.title}</h4>
-                  <div className="space-y-2 font-serif text-sm text-[var(--color-ink)] leading-loose">
-                    {sec.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+          <div className="imperial-edict-shell overflow-hidden">
+            <div className="imperial-edict-lotus-trim h-3.5" aria-hidden="true" />
+            <div className="imperial-edict-header px-6 py-5 border-b border-[rgba(229,198,130,0.42)] flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="imperial-edict-seal w-10 h-10 text-xs shrink-0" aria-hidden="true">
+                  遗诏
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-serif tracking-[0.22em] text-[#E8CA87] mb-0.5">
+                    御案旧档 · 紫宸内廷封存
                   </div>
-                </div>
-                <div className="text-xs text-[var(--color-ink-soft)] leading-relaxed bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] p-3 self-start">
-                  {sec.note ? <><div className="font-serif font-semibold text-[var(--color-ochre)] mb-1">御案注解</div>{sec.note}</> : <span className="text-[var(--color-ink-muted)]">（无注）</span>}
+                  <h2
+                    id="zichen-letter-heading"
+                    className="font-display text-2xl tracking-[0.16em] text-[#FFF8EB]"
+                  >
+                    先帝遗诏
+                  </h2>
+                  <p className="text-xs font-serif text-[#DFC58E]/90 mt-0.5">
+                    先帝亲笔治国八条 · 紫宸殿内廷独览，无外臣无史官
+                  </p>
                 </div>
               </div>
-            ))}
-          </HallSection>
+              {onOpenLegacyLetter && (
+                <button
+                  type="button"
+                  onClick={onOpenLegacyLetter}
+                  className="imperial-edict-cta px-5 py-2 text-xs font-serif font-semibold tracking-[0.14em] inline-flex items-center gap-2 shrink-0"
+                >
+                  <ScrollText className="w-3.5 h-3.5" />
+                  <span>启匣展诏</span>
+                </button>
+              )}
+            </div>
+
+            <div className="imperial-edict-silk-mount p-4 sm:p-5">
+              <div className="bg-[#FFFBF2] border border-[rgba(161,42,43,0.3)] shadow-[inset_0_0_0_3px_#FFFBF2,inset_0_0_0_4px_rgba(196,152,74,0.36)] p-6 md:p-8 space-y-6">
+                {LETTER_SECTIONS.map((sec) => (
+                  <div
+                    key={sec.id}
+                    className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-5 border-b border-[rgba(154,122,68,0.22)] pb-5 last:border-b-0 last:pb-0"
+                  >
+                    <div>
+                      <h4 className="font-display text-lg tracking-wider text-[var(--color-ink)] mb-2">
+                        {sec.title}
+                      </h4>
+                      <div className="space-y-2 font-serif text-sm text-[var(--color-ink)] leading-loose">
+                        {sec.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+                      </div>
+                    </div>
+                    <div className="text-xs text-[var(--color-ink-soft)] leading-relaxed bg-[var(--color-paper)] border border-[rgba(154,122,68,0.24)] p-3.5 self-start">
+                      {sec.note ? (
+                        <>
+                          <div className="font-serif font-semibold text-[var(--color-ochre)] mb-1">
+                            御案朱注
+                          </div>
+                          {sec.note}
+                        </>
+                      ) : (
+                        <span className="text-[var(--color-ink-muted)]">（无注）</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="imperial-edict-lotus-trim h-3" aria-hidden="true" />
+          </div>
         </section>
       )}
 

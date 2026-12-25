@@ -592,46 +592,47 @@ export function paintPlaqueBoardMap(boardCanvas: HTMLCanvasElement, title: strin
     ctx.stroke();
   }
 
-  // 开口向前盒腔内壁投射阴影（左上较深、右下较浅，与统一左上主光完全吻合）
-  const topShadow = ctx.createLinearGradient(0, 0, 0, h * 0.2);
-  topShadow.addColorStop(0, 'rgba(4, 10, 26, 0.52)');
+  // 开口向前盒腔内壁投射阴影（强左→右主光下，左敞口板向匾心左沿投下明显纵深折影）
+  const topShadow = ctx.createLinearGradient(0, 0, 0, h * 0.16);
+  topShadow.addColorStop(0, 'rgba(4, 10, 26, 0.44)');
   topShadow.addColorStop(1, 'rgba(4, 10, 26, 0)');
   ctx.fillStyle = topShadow;
-  ctx.fillRect(0, 0, w, h * 0.2);
+  ctx.fillRect(0, 0, w, h * 0.16);
 
-  const leftShadow = ctx.createLinearGradient(0, 0, w * 0.2, 0);
-  leftShadow.addColorStop(0, 'rgba(4, 10, 26, 0.44)');
-  leftShadow.addColorStop(1, 'rgba(4, 10, 26, 0)');
+  const leftShadow = ctx.createLinearGradient(0, 0, w * 0.28, 0);
+  leftShadow.addColorStop(0, 'rgba(3, 8, 24, 0.56)');
+  leftShadow.addColorStop(0.55, 'rgba(3, 8, 24, 0.22)');
+  leftShadow.addColorStop(1, 'rgba(3, 8, 24, 0)');
   ctx.fillStyle = leftShadow;
-  ctx.fillRect(0, 0, w * 0.2, h);
+  ctx.fillRect(0, 0, w * 0.28, h);
 
-  const bottomEdge = ctx.createLinearGradient(0, h * 0.87, 0, h);
+  const bottomEdge = ctx.createLinearGradient(0, h * 0.88, 0, h);
   bottomEdge.addColorStop(0, 'rgba(4, 10, 26, 0)');
-  bottomEdge.addColorStop(1, 'rgba(4, 10, 26, 0.26)');
+  bottomEdge.addColorStop(1, 'rgba(4, 10, 26, 0.22)');
   ctx.fillStyle = bottomEdge;
-  ctx.fillRect(0, h * 0.87, w, h * 0.13);
+  ctx.fillRect(0, h * 0.88, w, h * 0.12);
 
-  // 2) 物理凸起 3D 鎏金大字投射在石青漆板上的真实向右下软/硬双层接触投影
+  // 2) 物理凸起 3D 鎏金大字投射在石青漆板上的真实向右偏下软/硬双层接触投影
   const { chars, fontSize, step, centerX, startY } = computeVerticalCalligraphyLayout(w, h, title);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `700 ${fontSize}px ${DISPLAY_FONT_STACK}`;
 
-  // 远影柔和半影（左上主光投向右下）
+  // 远影柔和半影（左→右主光明显向右投射）
   ctx.save();
   ctx.filter = 'blur(8px)';
-  ctx.fillStyle = 'rgba(3, 8, 24, 0.56)';
+  ctx.fillStyle = 'rgba(3, 8, 24, 0.58)';
   chars.forEach((ch, idx) => {
-    ctx.fillText(ch, centerX + w * 0.032, startY + idx * step + h * 0.025);
+    ctx.fillText(ch, centerX + w * 0.044, startY + idx * step + h * 0.016);
   });
   ctx.restore();
 
-  // 近影实心本影（紧贴笔画右下根部，托出木刻浮雕厚重悬起感）
+  // 近影实心本影（紧贴笔画右侧根部，托出木刻浮雕厚重悬起感）
   ctx.save();
   ctx.filter = 'blur(2.5px)';
-  ctx.fillStyle = 'rgba(2, 6, 20, 0.72)';
+  ctx.fillStyle = 'rgba(2, 6, 20, 0.74)';
   chars.forEach((ch, idx) => {
-    ctx.fillText(ch, centerX + w * 0.018, startY + idx * step + h * 0.015);
+    ctx.fillText(ch, centerX + w * 0.025, startY + idx * step + h * 0.01);
   });
   ctx.restore();
 }
