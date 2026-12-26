@@ -1,36 +1,7 @@
-import { formatYear, formatEraYear } from '../utils/chrono';
 import { GameState, SaveEnvelope, SaveSummary } from '../types/game';
-import { migrateDeficitLedger, migrateEconomyScale } from './economyScale';
-import { migratePopulationScale } from './populationScaleMigration';
-import { migrateTransportOffices } from './transportMigration';
-import { migrateCensorOffices } from './censorMigration';
-import { migrateDaliOffice } from './daliOfficeMigration';
-import { migrateCountyMarshals } from './countyMarshalMigration';
-import { migratePredecessorElder } from './predecessorElderMigration';
-import { migrateSanshiRestore } from './sanshiRestoreMigration';
-import { migrateSanshiHonor } from './sanshiHonorMigration';
-import { migrateRecommendationCredit } from './recommendationCreditMigration';
-import { migrateConsortSelection } from './consortSelectionMigration';
-import { migratePlaceholderNames } from './placeholderNameMigration';
-import { migrateGentryPattern } from './gentryPatternMigration';
-import { migrateNationalPolicy } from './nationalPolicyMigration';
-import { migrateKejuPolicy } from './kejuPolicyMigration';
-import { migrateFactionStanceTrend } from './factionStanceTrendMigration';
-import { migratePrincelyHouse } from './princelyHouseMigration';
-import { migrateCountyAttachment, migrateLocalCaseBacklog } from './countyLocalMigration';
-import { migrateCountyOfficials } from './countyOfficialEntity';
-import { migrateCountyMarshalsToOfficials } from './countyMarshalEntity';
-import { migrateOfficeLabels } from './officeLabel';
-import { migrateKinHometown } from './clanSystem';
-import { diffAndLogMigration, snapshotForMigration } from './migrationLog';
-import { ensureEunuchReserve } from './initGame';
-import { ensureImperialGuard } from './imperialGuardSystem';
-import { prepareMinistryAgenda } from './ministryAgendaSystem';
-import { prepareSinongOutlineYear } from './sinongOutlineSystem';
-import { migrateRefugeeCurrents } from './refugeeCurrents';
+import { formatYear } from '../utils/chrono';
 
 export const CURRENT_SCHEMA_VERSION = 7;
-const MIN_SUPPORTED_SCHEMA_VERSION = 6; // v6 以上可迁移；v7 起经济尺度 ×20
 const STORAGE_PREFIX = 'yuheng_save_slot_';
 export const AUTO_SLOT_ID = 'auto';
 export const MANUAL_SLOTS = ['slot_1', 'slot_2', 'slot_3', 'slot_4', 'slot_5'] as const;
@@ -82,12 +53,8 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
   if (obj.app !== 'yuheng') {
     return { ok: false, error: '存档标识不匹配：该文件并非《御衡》存档。' };
   }
-  if (
-    typeof obj.schemaVersion !== 'number' ||
-    obj.schemaVersion < MIN_SUPPORTED_SCHEMA_VERSION ||
-    obj.schemaVersion > CURRENT_SCHEMA_VERSION
-  ) {
-    return { ok: false, error: `存档版本不受支持（版本 ${String(obj.schemaVersion)}）：V1.2 版本结构已变更，旧存档无法读取，请开始新朝。` };
+  if (obj.schemaVersion !== CURRENT_SCHEMA_VERSION) {
+    return { ok: false, error: `存档版本不受支持（版本 ${String(obj.schemaVersion)}）：请开始新朝。` };
   }
   if (!obj.state || typeof obj.state !== 'object') {
     return { ok: false, error: '存档缺少核心游戏状态数据。' };
@@ -102,51 +69,8 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
       return { ok: false, error: '存档校验码不匹配：文件可能被截断或手动篡改。' };
     }
   }
-  // 先按旧档内容验校验码，再迁移经济尺度与转运使槽位，最后重算摘要。
-  // 2026-12-05：开发态在迁移前留一份快照，迁移后只记录"补了哪些字段"；正式版不快照、不记日志。
-  const migrationBefore = snapshotForMigration(obj.state);
-  const migrated = migratePopulationScale(migrateTransportOffices(migrateEconomyScale(obj.state as GameState)));
-  // v2.0：补建七道监察御史槽位（须在官员实体迁移前，避免被卷宗清洗覆盖 label）
-  migrateCensorOffices(migrated);
-  // v2.6：补建大理寺卿空槽，旧档亦可通过常规荐举补入；只补槽位、不造人、不掷骰。
-  migrateDaliOffice(migrated);
-  ensureImperialGuard(migrated);
-  migrateCountyMarshals(migrated);
-  migratePredecessorElder(migrated);
-  migrateSanshiRestore(migrated);
-  // 三公甲：旧「三公优礼」假致仕误操作者迁回三公册（纯字段修补，须在官员实体迁移前）
-  migrateSanshiHonor(migrated);
-  migrateDeficitLedger(migrated);
-  migrateRecommendationCredit(migrated);
-  migrateConsortSelection(migrated);
-  migratePlaceholderNames(migrated);
-  migrateGentryPattern(migrated);
-  migrateNationalPolicy(migrated);
-  migrateKejuPolicy(migrated);
-  migrateFactionStanceTrend(migrated);
-  migratePrincelyHouse(migrated);
-  migrateCountyAttachment(migrated);
-  migrateLocalCaseBacklog(migrated);
-  migrateCountyOfficials(migrated);
-  // 2026-12-09：县尉实体化须在 migrateCountyMarshals（补平铺字段）与 migrateCountyOfficials 之后
-  migrateCountyMarshalsToOfficials(migrated);
-  // 2026-12-09：存量脏 officeLabel（槽位内部 ID）清洗；须在官员实体迁移之后，纯字段值修补不消费 rng。
-  migrateOfficeLabels(migrated);
-  // v2.7：旧档父子/兄弟籍贯拉齐（子随父恩荫随祖、观风跳过），幂等零 RNG；须在官员实体迁移之后。
-  migrateKinHometown(migrated);
-  // v2.9 内廷选补：旧档首次读档补足宦官候补，派生 RNG 不碰主序列、无感兼容。
-  const eunuchUsedNames = new Set(Object.values(migrated.officials).map((o) => o.name));
-  ensureEunuchReserve(migrated, eunuchUsedNames, migrated.emperor.surname);
-  // v2.9 武科举：旧档补武科回合锚点（设为当前回合，避免读档即放榜）；零字段造人、零 RNG。
-  if (migrated.lastWukejuTurn === undefined) migrated.lastWukejuTurn = migrated.turn;
-  // v2.9 流民流向账：旧档补空账；不追溯历史、不掷骰、不升 schemaVersion。
-  migrateRefugeeCurrents(migrated);
-  // v2.6：旧档补建当岁岁务提案；只读局势与在任主官，已有提案原样保留、不掷骰。
-  prepareMinistryAgenda(migrated);
-  // v2.6：旧档补建当岁司农岁计空槽；已有纲目原样保留、不掷骰。
-  prepareSinongOutlineYear(migrated);
-  diffAndLogMigration(migrationBefore, migrated);
-  const summary: SaveSummary = buildSaveSummary(migrated);
+  const state = obj.state as GameState;
+  const summary: SaveSummary = buildSaveSummary(state);
   return {
     ok: true,
     envelope: {
@@ -155,13 +79,13 @@ export function validateSaveEnvelope(raw: unknown): { ok: true; envelope: SaveEn
       checksum: obj.checksum ?? computeChecksum(JSON.stringify(obj.state)),
       exportedAt: obj.exportedAt ?? new Date().toISOString(),
       summary,
-      state: migrated,
+      state,
     },
   };
 }
 
 /**
- * 立即落盘：切后台/离开页面时用同步 localStorage.setItem 保存，
+ * 立即落盘：切后台/离开页面时用同步 localStorage.setItem 保存
  * 避免防抖窗口内页面被回收而丢失当季操作。
  * 注意：不可在此函数内 pushToast（回调里可能已无 UI），失败提示由调用方节流处理。
  */
@@ -170,7 +94,7 @@ export function flushAutoSave(state: GameState): { ok: boolean; error?: string }
 }
 
 export function saveToLocalSlot(slotId: string, state: GameState): { ok: boolean; error?: string } {
-  // 2026-12-10 东宫习政演练档：演练中的一切状态绝不落盘，避免污染正式存档槽。
+  // 东宫习政演练档：演练中的一切状态绝不落盘，避免污染正式存档槽。
   // 这是隔离总闸——App 层的防抖落盘、applyTransition、切后台 flush 全部经此函数。
   if (state.tutorial?.scenarioActive) return { ok: true };
   try {

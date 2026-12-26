@@ -6,7 +6,7 @@ import React from 'react';
  * - size='md'：56×76，适合网格人物卡（1.42 倍放大取半身）。
  * - size='lg'：96×128，适合卷宗抽屉与御容主展（1.35 倍放大）。
  * - size='hero'：登基大典御容专用，保持父容器既定巨幅比例（aspect-[3/4]），不在此限。
- * 原图 object-position 无法放大，故用 transform: scale + transform-origin: top，
+ * 原图 object-position 无法放大，故用 transform: scale + transform-origin: top
  * 由外层容器 overflow-hidden 裁出半身；border 画在容器上，不随图片放大而变粗。
  */
 export type PortraitSize = 'sm' | 'md' | 'lg' | 'hero';

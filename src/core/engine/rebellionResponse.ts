@@ -1,10 +1,10 @@
 /**
- * 2026-12-05 民变镇压/预警轻量版（用户拍板 A 方案）。
+ * 民变镇压/预警轻量版（用户拍板 A 方案）。
  *
  * 边界：
- * - 不升 schemaVersion；新增字段均为 optional，旧档按当前压力现算；
- * - 不改 rebellionDoom 阈值，只做「可见预警 + 常设戡抚急折 + 禁军代价」；
- * - 确定性生成（不掷新 rng），保持固定种子 AB 零漂移；
+ * - 不升 schemaVersion；新增字段均为 optional，旧档按当前压力现算
+ * - 不改 rebellionDoom 阈值，只做「可见预警 + 常设戡抚急折 + 禁军代价」
+ * - 确定性生成（不掷新 rng），保持固定种子 AB 零漂移
  * - 恶性结果只打 eventTag: 'indiscretion'，不重复计七维分。
  */
 import type {

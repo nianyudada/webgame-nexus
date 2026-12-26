@@ -1,11 +1,11 @@
 /**
- * v2.2 考课择阙与加俸：从 appraisalConsequence 抽出，供考课生成阶段预判「有缺才上折」。
+ * 考课择阙与加俸：从 appraisalConsequence 抽出，供考课生成阶段预判「有缺才上折」。
  *
  * 规则基线：
  * - 上上优先晋职擢官，无晋职阙则同秩迁重；上中只同秩迁重。
  * - 只认 pendingVacancies 里的真实空阙，不凭空造官位；县级/三师/皇城司/内廷走专门通路。
  * - 关口跨级加「权」字过渡，由调用方渲染 label。
- * - 本模块只读 state（除 grantAppraisalSalaryBonus 明确改官员加俸次数），不掷骰、不消费 RNG。
+ * - 本模块只读 state（除 grantAppraisalSalaryBonus 明确改官员加俸次数），不掷骰。
  */
 import { AppraisalGrade, CentralOfficeId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
@@ -32,7 +32,7 @@ export function findAppraisalVacancy(
   candidate: Official,
   reserved?: ReadonlySet<string>,
   /**
-   * v2.2 同届即时递补：本届下下官照章贬官将腾出的原职，预判阶段视为「预期可用阙」。
+   * 同届即时递补：本届下下官照章贬官将腾出的原职，预判阶段视为「预期可用阙」。
    * 仅用于造折预判与裁决复核，不写入 state；真正授任仍须裁决时先落实贬官腾阙。
    */
   extraVacancies?: ReadonlyArray<string>,
@@ -47,8 +47,8 @@ export function findAppraisalVacancy(
   for (const v of queue) {
     if (reserved?.has(v.officeId)) continue;
     if (EXCLUDED_PREFIXES.some((p) => v.officeId.startsWith(p))) continue;
-    // v2.2 修偏差 B：内廷近臣与观风参议由皇帝直授，只参与考课、不进考课擢补；
-    // 旧前缀表漏掉四宦官具体 ID（bingbi_taijian 等）、宗正寺卿与三名观风参议，
+    // 修偏差 B：内廷近臣与观风参议由皇帝直授，只参与考课、不进考课擢补
+    // 旧前缀表漏掉四宦官具体 ID（bingbi_taijian 等）、宗正寺卿与三名观风参议
     // 导致其出缺被误判可擢升、进折后落地又被派系锁/祖制拒绝的假成功。
     if (DIRECT_APPOINT_OFFICE_IDS.has(v.officeId)) continue;
     if ((state.appointedOfficesThisTurn ?? []).includes(v.officeId)) continue;
@@ -71,8 +71,8 @@ export function findAppraisalVacancy(
 }
 
 /**
- * 2026-12-16：为优叙折解释「明明有空阙却没补上」的原因。
- * 纯只读、不掷骰；与 findAppraisalVacancy 复用同一套过滤常量与判定函数，
+ * 为优叙折解释「明明有空阙却没补上」的原因。
+ * 纯只读、不掷骰；与 findAppraisalVacancy 复用同一套过滤常量与判定函数
  * 避免诊断文案与实际择阙口径漂移。只输出玩家可见的中文官名，不泄漏槽位 ID。
  */
 export function diagnoseVacancyRejection(

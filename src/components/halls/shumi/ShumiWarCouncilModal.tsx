@@ -42,7 +42,7 @@ export const ShumiWarCouncilModal: React.FC<ShumiWarCouncilModalProps> = ({
     : `${councilSourceDao?.name ?? '本道'}${councilSourceDao?.armyType ?? '兵'}`;
   const councilSourceCap = councilGuardSource ? guardTroops : (councilSourceDao?.troops ?? 0);
   const councilIsPalace = warCouncil.authority === 'palace' || warCouncil.armySource === 'guard';
-  // v2.3：作战方式决定能否占地——未宣战只能野战惩创，强攻/长围须先下诏宣战（收复战役不受此限）
+  // 作战方式决定能否占地——未宣战只能野战惩创，强攻/长围须先下诏宣战（收复战役不受此限）
   const targetZone = state.frontierZones[warCouncil.zoneId];
   const canOccupy = warCouncil.purpose === 'recover' || (!!targetZone && isFactionAtWar(state, targetZone.factionId));
 

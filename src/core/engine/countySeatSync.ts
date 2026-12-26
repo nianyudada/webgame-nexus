@@ -1,9 +1,9 @@
 /**
- * 县级官实体离任 → county 平铺字段回写（2026-12-09）
+ * 县级官实体离任 → county 平铺字段回写
  *
  * 根因：县级官实体（officeId=`county:${countyId}`）在自然死亡/赐死/株连/致仕/丁忧/考课削职
- * 时，只把 Official 标为非在任、清 officeId，但 county 的知县/县尉平铺字段未被清空，
- * 造成"人已死、县里仍显示其在任、仍领吏治/巡辑加成"的幽灵。此前只有升迁折（v2.3.2 已废止）与核查罢免两处
+ * 时，只把 Official 标为非在任、清 officeId，但 county 的知县/县尉平铺字段未被清空
+ * 确保官员卸任/身故时同步清理县署平铺字段，避免出现幽灵在任。
  * 会清平铺字段。本模块提供统一回写出口，供所有实体离任入口调用。
  *
  * 幂等：仅当平铺字段仍指向该实体（id 或姓名一致）才清，避免批量处罚重复调用误伤继任者。
@@ -74,15 +74,15 @@ export function vacateCountySeat(
   c.magistrateFaction = null;
   c.magistrateTenure = 0;
   c.magistratePersonality = undefined;
-  // 出缺计数：仅 death/retirement/mourning/dismissal/execute 置 1；transfer 不在此置位（旧升迁折已废止）
+    // 出缺计数：仅 death/retirement/mourning/dismissal/execute 置 1
   if (reason !== 'transfer' && (c.vacantSeasons ?? 0) <= 0) c.vacantSeasons = 1;
   return true;
 }
 
 /**
- * 实体属性 → county 平铺快照回写（2026-12-10）
+ * 实体属性 → county 平铺快照回写
  *
- * 根因：季度田赋/商税/巡辑读 county.magistrateAdmin、marshalMilitary 等平铺快照，
+ * 根因：季度田赋/商税/巡辑读 county.magistrateAdmin、marshalMilitary 等平铺快照
  * 而跨年老化只改 Official.admin/military，从不回写，长期对局里「卷宗里的官员」
  * 与「实际计税用的属性」越差越远。挽留超龄的隐性降效也经 effectiveStats 计入快照。
  *

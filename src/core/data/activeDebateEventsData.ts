@@ -1,6 +1,6 @@
 /**
  * 《御衡》玩家主动廷议事件池（18 篇，五大模块）
- * 文案来源：用户提供的《主动发起・宣政殿廷议清单》，2026-11-23 交付。
+ * 文案来源：用户提供的《主动发起・宣政殿廷议清单》 交付。
  *
  * 与 200 条随机廷议（debateEventsData.ts）完全独立：
  * - 随机池由引擎按权重抽取；本池只由玩家在宣政殿「发起廷议」页签主动点选。
@@ -8,10 +8,10 @@
  * - 席位 id 复用 DebateSeat（三师→sanshi，界面已统一称「三公」）。
  * - 解锁分三档：早期 year>=1、中期 year>=16、晚期 year>=36。
  * - 第 3 篇「议增减赋税」接真实 levyTax；第 4 篇「诏蠲免赋税」接真实 grantTaxRemission。
- * - 2026-12-03：3/4 篇税目、由头、期限、监税、蠲免之道与季数由玩家在廷议页定制（courtDebate.taxPlan），
+ * - 3/4 篇税目、由头、期限、监税、蠲免之道与季数由玩家在廷议页定制（courtDebate.taxPlan）
  *   裁决时按定制执行；此前的「廷议·加税」独立页签已并入本页，财税动作统一走本廷议流程。
  *
- * 理念标签（仁政/苛政/崇文/重武/强中央/宽宗藩）经 ideologyTagFavor 结算为派系好感，
+ * 理念标签（仁政/苛政/崇文/重武/强中央/宽宗藩）经 ideologyTagFavor 结算为派系好感
  * 不直接进 UI；选项 effect 的 note 为起居注/toast 文案。
  */
 
@@ -27,9 +27,9 @@ export interface ActiveChoice {
     morale?: number;
     authority?: number;
     favor?: Record<string, number>;
-    /** 枢密封驳倾向增减（封驳权规制廷议专用，2026-12-01） */
+    /** 枢密封驳倾向增减（封驳权规制廷议专用） */
     shumishiVetoBias?: number;
-    /** 约束封驳范围：true=仅倾巢/自定义规模可封驳（2026-12-01） */
+    /** 约束封驳范围：true=仅倾巢/自定义规模可封驳 */
     restrictShumishiVeto?: boolean;
     ideologyTags?: string[];
     taxAction?: {

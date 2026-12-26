@@ -1,4 +1,4 @@
-// ===== 七道转运使 · 粮草转运与跨道划拨（2026-11-24）=====
+// ===== 七道转运使 · 粮草转运与跨道划拨=====
 //
 // 规则（用户确认）：
 //  1) 转运使为户部属官、驻道办事，官序视观察/安抚使稍杀半级，高于州府；专司钱粮转运与缺粮划拨。
@@ -75,7 +75,7 @@ export function distanceBetween(a: DaoId, b: DaoId): number {
 /**
  * 中央调拨损耗：距京兆府越远，人吃马喂越久。
  * 0（京畿本道）5% ／ <120 12% ／ <160 15% ／ ≥160 18%。
- * v2.6 口径说明：此处 <120/<160 专用于脚价与途耗；sinongSystem 的 <130/<180 用于工程工期，
+ * 口径说明：此处 <120/<160 专用于脚价与途耗；sinongSystem 的 <130/<180 用于工程工期
  * 两套阈值服务不同结算，不共用同一档位表。
  */
 export function centralLossRate(daoId: DaoId): number {
@@ -96,7 +96,7 @@ export function neighborLossRate(from: DaoId, to: DaoId): number {
 
 /**
  * 边军本道应担半数粮饷的实际入仓征收比例（明示口径）。
- * 2026-12-08 从 simulation.ts 上移至此，供军粮负担与转运口径统一取用。
+ * 从 simulation.ts 上移至此，供军粮负担与转运口径统一取用。
  */
 export const BORDER_LOCAL_COLLECT_RATIO = 0.42;
 
@@ -110,9 +110,9 @@ export function localGrainNeed(dao: GameState['daos'][DaoId]): number {
 }
 
 /**
- * 本道每季实际军粮负担（2026-12-08 A2 口径）：
- * 边军名义应担半数，但其中仅 42% 实征本道仓储、余者朝廷以现银暗补（见 simulation.ts 边军扣粮段）；
- * 镇军全额自筹；禁军全额出国库故为 0。请拨阈值与本道储备一律按此实际负担计，
+ * 本道每季实际军粮负担（A2 口径）：
+ * 边军名义应担半数，但其中仅 42% 实征本道仓储、余者朝廷以现银暗补（见 simulation.ts 边军扣粮段）
+ * 镇军全额自筹；禁军全额出国库故为 0。请拨阈值与本道储备一律按此实际负担计
  * 消除"边军存粮够一季半仍被判缺粮"的虚警。
  */
 export function localGrainBurden(dao: GameState['daos'][DaoId]): number {
@@ -155,8 +155,8 @@ function needLabel(daoId: DaoId, received: number, lossRate: number, freight: nu
 
 /**
  * 为缺粮道生成中央调拨 + 最多两条邻道协济的报价。
- * @param shortfall 本道补足目标储备水位的缺口（石）；2026-12-08 起调用方传 transportGap（两季缓冲缺口），
- *                  故一次转运可支撑约两季，而非旧版"刚好够一季"。
+ * @param shortfall 本道补足目标储备水位的缺口（石）；调用方传 transportGap（两季缓冲缺口）
+ *                  一次转运可支撑约两季。
  */
 export function buildTransportQuotes(state: GameState, targetDaoId: DaoId, shortfall: number): TransportQuote[] {
   const quotes: TransportQuote[] = [];
@@ -219,7 +219,7 @@ export function buildTransportQuotes(state: GameState, targetDaoId: DaoId, short
     });
   });
 
-  // v2.7 方案A：把转运使才具的定性说明接进每条报价提示，换能吏/贪吏在折上可感知。
+  // 方案A：把转运使才具的定性说明接进每条报价提示，换能吏/贪吏在折上可感知。
   // 只追加中文定性、不新增系数；「转运如常」不显示，避免噪声。
   if (eff.note !== '转运如常') {
     quotes.forEach((q) => { q.hint = `${q.hint}（${eff.note}）`; });

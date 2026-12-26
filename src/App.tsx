@@ -470,7 +470,7 @@ export default function App() {
 
   /**
    * 御览备忘写入：只改 GameState.memo 这一棵孤立手账。
-   * 刻意不经过 applyTransition / resolveMemorial，故不会触发反馈层的"政令未行"误报，
+   * 刻意不经过 applyTransition / resolveMemorial，故不会触发反馈层的"政令未行"误报
    * 也不改任何压力值、结局评分或季次推进；setState 变化由既有 300ms 防抖自动落盘。
    */
   const saveMemo = useCallback((key: string, text: string, label: string) => {
@@ -1102,12 +1102,8 @@ export default function App() {
             onResolveImpeachmentVerdict={(caseId, choiceId) => {
               const next = resolveImpeachmentVerdict(state, caseId, choiceId);
               const isSevere =
-                choiceId === 'law_execute' ||
-                choiceId === 'law_implicate' ||
                 choiceId === 'special_execute' ||
-                choiceId === 'special_implicate' ||
-                choiceId === 'law_dismiss' ||
-                choiceId === 'law_demote';
+                choiceId === 'special_implicate';
               applyTransition(
                 state,
                 next,
@@ -1505,8 +1501,8 @@ export default function App() {
             const countySeat = parseCountySeatOfficeId(oid);
             const next = countySeat
               ? appointCountyOfficialAction(state, countySeat.countyId, candId, countySeat.seat, forceViolation)
-              // v2.4：县级以上亲授属破格拔擢——非上等考课者由核心层加「权」字，日后复奏去权
-              // v2.7 第18批：第7参传特旨破格，放行遴选界面「破格拔擢」档（出身天花板候选）。
+              // 县级以上亲授属破格拔擢——非上等考课者由核心层加「权」字，日后复奏去权
+              // 第7参传特旨破格，放行遴选界面「破格拔擢」档（出身天花板候选）。
               : appointToOffice(state, oid, candId, forceViolation, false, true, specialPromotion);
             applyTransition(state, next, { kind: 'appoint', forceViolation }, 'seal');
           }}
@@ -1575,7 +1571,7 @@ export default function App() {
         />
       )}
 
-      {/* v0.35 地方台账：府州军台账与道台账（汇总县寨堡县况） */}
+      {/* 地方台账：府州军台账与道台账（汇总县寨堡县况） */}
       {(inspectingPrefectureId || inspectingDaoId) && (
         <LocalLedgerDrawer
           state={state}

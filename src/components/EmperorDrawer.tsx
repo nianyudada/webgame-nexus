@@ -17,7 +17,7 @@ import { useEscapeClose } from '../hooks/useEscapeClose';
 interface EmperorDrawerProps {
   state: GameState;
   onClose: () => void;
-  /** 2026-12-05 御览备忘角标：纯玩家批注入口 */
+  /** 御览备忘角标：纯玩家批注入口 */
   onOpenMemo?: (target: MemoTarget) => void;
 }
 
@@ -61,7 +61,7 @@ export const EmperorDrawer: React.FC<EmperorDrawerProps> = ({ state, onClose, on
 
   const scores = useMemo(() => getCurrentLegacyScores(state), [state]);
 
-  // 2026-12-03：统一圣体口径，与清宁殿、太医脉案同阈值
+  // 统一圣体口径，与清宁殿、太医脉案同阈值
   const healthLabel = getHealthLabel(emperor.health);
 
   const merits: { label: string; value: string }[] = [

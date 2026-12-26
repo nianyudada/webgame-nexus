@@ -1,13 +1,13 @@
 /**
- * 禁军营伍风气（2026-12-05 军政外交线第②块）
+ * 禁军营伍风气（军政外交线第②块）
  *
  * 三档：重军纪 disciplined / 尚游嬉 idle / 勋贵子弟充斥 nobleCrowded。
  * 由校阅、宿卫贪腐、恩荫流入缓慢漂移；内部漂移分不展示。
  *
  * 硬边界：
- * - 独立 P2 开关 P2_FLAGS.barrackMood；关闭时生成、漂移、修正、展示、校验全部短路；
- * - 全部修正走 clampP2Modifier 新通道，只改校阅士气收益、禁军实战倍率、宫城安全分；
- * - 不改兵额基数、不改原有安全判定阈值、不改派系好感/皇权；
+ * - 独立 P2 开关 P2_FLAGS.barrackMood；关闭时生成、漂移、修正、展示、校验全部短路
+ * - 全部修正走 clampP2Modifier 新通道，只改校阅士气收益、禁军实战倍率、宫城安全分
+ * - 不改兵额基数、不改原有安全判定阈值、不改派系好感/皇权
  * - 随机漂移不用随机数（纯信号 + 慢变量），AB 可复现。
  */
 import { GameState, ImperialGuardState } from '../types/game';
@@ -71,7 +71,7 @@ function reconcileMood(guard: ImperialGuardState, state: GameState): void {
 
 /**
  * 季末推进：宿卫贪腐、久不校阅、勋贵恩荫各推一格；无 signal 时漂移分向 0 缓慢回落。
- * 纯信号驱动，不掷骰、不消耗 RNG。
+ * 纯信号驱动，不掷骰。
  */
 export function advanceBarrackMood(state: GameState): void {
   if (!P2_FLAGS.barrackMood || !state.imperialGuard) return;

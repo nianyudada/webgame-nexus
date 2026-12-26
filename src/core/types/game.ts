@@ -13,7 +13,7 @@ export const IS_LONE_OFFICIAL_RATE = 0.15;
 
 export type EntryPath = '科举' | '荫补' | '举荐' | '吏员迁转' | '内廷选入' | '宗室授爵' | '军功';
 
-// ==== 2026-11-21：官员六性格（外在行事风格，后台分类，终身固定，不设探查） ====
+// ==== 官员六性格（外在行事风格，后台分类，终身固定，不设探查） ====
 export type PersonalityType =
   | 'strong'      // 强硬（骨鲠）—— 激烈谏言、可抗旨、易弹劾、难游说
   | 'steady'      // 持重（稳重）—— 折中守旧、不抗旨、游说中等
@@ -22,7 +22,7 @@ export type PersonalityType =
   | 'upright'     // 刚直（忠谨）—— 礼法为先、检举不法、反复上书、不抗旨、极难游说
   | 'greedy';     // 贪鄙（私念）—— 逐私利、易贪腐、极易游说
 
-/** 情报可信度补丁（2026-12-05）：内部反侦察特质，不在官员面板直接展示 */
+/** 情报可信度补丁：内部反侦察特质，不在官员面板直接展示 */
 export type CounterIntelTrait = 'evasive' | 'careless' | 'destroyer';
 
 /** 互证定性标签：只给文字，不输出内部分数 */
@@ -79,7 +79,7 @@ export type AgeStage = '襁褓' | '童子' | '少年' | '壮年' | '中年' | '�
 
 export type AppraisalGrade = '上上' | '上中' | '中' | '中下' | '下下';
 
-/** v2.2：中下等诫勉清单的一届存档，只入台账不占批折队列 */
+/** 中下等诫勉清单的一届存档，只入台账不占批折队列 */
 export interface AppraisalAdmonitionRecord {
   turn: number;
   year: number;
@@ -145,7 +145,7 @@ export interface MinistryAffair {
   cooldownUntil?: number;
 }
 
-/** v2.6 岁务题目：每部每年按局势择一，不在玩家侧展示内部标识 */
+/** 岁务题目：每部每年按局势择一，不在玩家侧展示内部标识 */
 export type MinistryAgendaTopicId =
   | 'rectify_staff' | 'strict_appraisal'
   | 'audit_ledgers' | 'commerce_audit'
@@ -167,12 +167,12 @@ export interface MinistryAgendaProposal {
   vacant: boolean;
 }
 
-/** v2.6 差遣使成色：按才守与派系合态确定性判定，不向玩家暴露系数 */
+/** 差遣使成色：按才守与派系合态确定性判定，不向玩家暴露系数 */
 export type MinistryEnvoyQuality = '得力' | '称职' | '勉强' | '偾事';
-/** v2.6 差遣使来源：在任重臣兼领 / 崇文殿待制复出 */
+/** 差遣使来源：在任重臣兼领 / 崇文殿待制复出 */
 export type MinistryEnvoySource = '在任' | '待制';
 
-/** v2.6 候选差遣使：只在春季择使时列出，不落盘 */
+/** 候选差遣使：只在春季择使时列出，不落盘 */
 export interface MinistryEnvoyCandidate {
   officialId: string;
   name: string;
@@ -186,7 +186,7 @@ export interface MinistryEnvoyCandidate {
   note: string;
 }
 
-/** v2.6 已委任的差遣使：随项目落盘，旧档缺省无使臣 */
+/** 已委任的差遣使：随项目落盘，旧档缺省无使臣 */
 export interface MinistryEnvoyRecord {
   officialId: string;
   name: string;
@@ -211,7 +211,7 @@ export interface MinistryAgendaProject {
   oversightTurns: number[];
   /** 立项时锁定的部务成效系数，岁终课报用；不向玩家展示 */
   baseFactor: number;
-  /** v2.6 差遣使：春季可选，改派不重复收费；旧档缺省无使臣 */
+  /** 差遣使：春季可选，改派不重复收费；旧档缺省无使臣 */
   envoy?: MinistryEnvoyRecord;
 }
 
@@ -226,7 +226,7 @@ export interface MinistryAgendaReport {
   grade: MinistryAgendaGrade;
   effectNote: string;
   consequenceNote: string;
-  /** v2.6 差遣使课报，旧档缺省 */
+  /** 差遣使课报 */
   envoyName?: string;
   envoyQuality?: MinistryEnvoyQuality;
   envoyNote?: string;
@@ -362,18 +362,18 @@ export interface Official {
   lastAppraisal?: AppraisalGrade;
   /** 终身标记：曾在三载考课中得下下，供辅臣录入录劣迹判定；旧档缺省 false。 */
   everLowestAppraisal?: boolean;
-  /** v2.3.3：记名待擢——考课优等但无空阙留任者标记，日后有阙时铨选优先。旧档缺省 undefined。实授后清除。 */
+  /** 记名待擢——考课优等但无空阙留任者标记，日后有阙时铨选优先。旧档缺省 undefined。实授后清除。 */
   appraisalPending?: AppraisalGrade;
-  /** 2026-12-03：澄闻殿问对据实评语，年度考课时纳入分档 */
+  /** 澄闻殿问对据实评语，年度考课时纳入分档 */
   auditNote?: string;
   mourningRemaining?: number;    // 丁忧剩余回合
   previousOfficeId?: string | null;
   dismissedCooldown?: number;    // 削职/贬官复起冷却
   neverReuse?: boolean;          // 永不叙用
   honoraryTitle?: string;        // 明升暗降虚衔（如“加同平章事”“太师”）
-  /** v2.7 散官荣养虚衔（在册散官，厚禄不预政）；与 honoraryTitle 并存互不干扰 */
+  /** 散官荣养虚衔（在册散官，厚禄不预政）；与 honoraryTitle 并存互不干扰 */
   honoraryRank?: HonoraryRank;
-  /** v2.7 长期监视标记：弹劾/贪腐案留任密监的起始回合；密监期间贪迹可由皇城司加速查实。旧档缺省无。 */
+  /** 长期监视标记：弹劾/贪腐案留任密监的起始回合；密监期间贪迹可由皇城司加速查实。旧档缺省无。 */
   underLongTermWatchSince?: number;
   /** 崇文殿待制：无过被顶替、暂未转任者记原职，遇同级阙优先起补 */
   displacedFromOfficeId?: string;
@@ -385,36 +385,36 @@ export interface Official {
   sanshiRestoredOnce?: boolean;
   retainedPastRetirement?: number; // 挽留超龄年数（隐性降效）
   salaryDockSeasons?: number;    // 夺俸剩余季数
-  /** v2.5 致仕半俸：致仕时按原职名义季俸冻结的每季额（两），status='retired' 期间按季发放，转 dead 即停；旧档缺省 0 */
+  /** 致仕半俸：致仕时按原职名义季俸冻结的每季额（两），status='retired' 期间按季发放，转 dead 即停；旧档缺省 0 */
   retiredHalfSalary?: number;
-  /** v2.0 考课绩优而无阙：加俸 20%/次，至多 2 次；有阙时优先擢官 */
+  /** 考课绩优而无阙：加俸 20%/次，至多 2 次；有阙时优先擢官 */
   salaryBonusTimes?: number;     // 0~2
-  /** v2.0 曾削职为民：即便起复也只能从县级重新起；卷宗原官经历已取出，此标记保留 */
+  /** 曾削职为民：即便起复也只能从县级重新起；卷宗原官经历已取出，此标记保留 */
   wasCommoner?: boolean;
-  /** v3.0 续补十二：犯罪削职待入佞臣录标记（削职前官职+罪名），死后立恶谥折用；旧档缺省无 */
+  /** 犯罪削职待入佞臣录标记（削职前官职+罪名），死后立恶谥折用；旧档缺省无 */
   pendingShame?: { officeLabel: string; crime: string; officeId?: string | null; martial?: boolean; grade?: number };
-  /** v2.0 贬官前原品级（1~6，含半级），供"荐折只授原职降1~2级"限定 */
+  /** 贬官前原品级（1~6，含半级），供"荐折只授原职降1~2级"限定 */
   demotedFromGrade?: number;
-  /** v2.1 秩满轮转战事暂缓截止回合（≤3季），旧档缺省按 0；到期后下一考课周期补判 */
+  /** 秩满轮转战事暂缓截止回合（≤3季）；到期后下一考课周期补判 */
   rotationExemptUntil?: number;
-  /** v2.1 秩满「留任再一考」已用标记（限一次），旧档缺省 false；全员轮转后不再新写，留作旧档兼容 */
+  /** 秩满「留任再一考」已用标记（限一次），旧档缺省 false；全员轮转后不再新写，留作旧档兼容 */
   rotationRetainedOnce?: boolean;
-  /** v2.1 全员轮转：本道连续平调次数（旧档缺省 0）。满 1 且仍未升官/迁重者，下届强制外道调任；升官、同秩迁重或跨道即清零。 */
+  /** 全员轮转：本道连续平调次数。满 1 且仍未升官/迁重者，下届强制外道调任；升官、同秩迁重或跨道即清零。 */
   rotationDaoLateralStreak?: number;
-  /** v2.1 全员轮转：连续入池却留任原地的届数（旧档缺省 0）。满 2（连续两任 6 年未换地）者下届配对最高优先，确保第三次考课调任；实际迁转即清零。 */
+  /** 全员轮转：连续入池却留任原地的届数。满 2（连续两任 6 年未换地）者下届配对最高优先，确保第三次考课调任；实际迁转即清零。 */
   rotationStayedRounds?: number;
-  /** v2.1 连续考得上上的届数（旧档缺省 0）；满 2 且无阙时触发优等腾阙折，非上上清零 */
+  /** 连续考得上上的届数；满 2 且无阙时触发优等腾阙折，非上上清零 */
   consecutiveTopAppraisals?: number;
-  /** v2.1 中下降等留任累计降等数（0~2，旧档缺省 0）；上上/上中实授或擢补时复一等 */
+  /** 中下降等留任累计降等数（0~2，旧档缺省 0）；上上/上中实授或擢补时复一等 */
   demeritGradePenalty?: number;
-  /** v2.1 下下贬入县级候补的起复就绪回合（旧档缺省 undefined）；到期前不入候选池。v2.2 起仅削职为民链路使用 */
+  /** 下下贬入县级候补或削职为民的起复就绪回合；到期前不入候选池 */
   degradedUntilTurn?: number;
-  /** v2.2 本届考课黜陟已落实的回合（旧档缺省 undefined）；防止跨折重复处置下下官 */
+  /** 本届考课黜陟已落实的回合；防止跨折重复处置下下官 */
   appraisalSettledTurn?: number;
   patronId?: string;             // 举荐人/座师（P2-① 举荐信用挂载点；荫补走 patronOfficialId 父祖链）
-  /** P2-① 举荐信用：绑定举荐人本人，褒扬/失察增减、每季向 0 慢衰减；旧档缺省 0。仅内部数值 */
+  /** 举荐信用：绑定举荐人本人，褒扬/失察增减、每季向 0 慢衰减；旧档缺省 0。仅内部数值 */
   recommendationCredit?: number;
-  /** 2026-12-05 第3项：科举同年批次（内部派生值，不向玩家展示数值；非科举者为空） */
+  /** 第3项：科举同年批次（内部派生值，不向玩家展示数值；非科举者为空） */
   examCohort?: number;
   hometownDaoId?: string;
   hasHeir: boolean;
@@ -432,7 +432,7 @@ export interface Official {
   /** 客观行为史实记录（谏言/抗命/弹劾/贪腐），逐条存档供翻查判断风格；不写"性格：强硬"之类定性文字 */
   conductLog?: ConductRecord[];
   /**
-   * 2026-12-08 中央官部务实绩台账：奏章办结/赈济到账/工程竣工/战事处置。
+   * 中央官部务实绩台账：奏章办结/赈济到账/工程竣工/战事处置。
    * 仅中央官（无辖区）写入，供三载考课的部务证据线使用；旧档缺省不影响现有分数。
    */
   dutyDeeds?: DutyDeed[];
@@ -444,15 +444,15 @@ export interface Official {
   royalMemberId?: string;
   /** 皇权势力身份分层（血亲/远支/外戚）；旧档缺省者非宗室身份，不追溯重判。远支/外戚亦复用 royalMemberId 关联玉牒 */
   kinClass?: 'blood' | 'clan' | 'consort';
-  /** v0.35 皇帝心腹近臣标记：由来、本出派系、入列回合；与宗室身份分列，心腹终究是臣僚、不享宗室权限。旧档缺省无 */
+  /** 皇帝心腹近臣标记：由来、本出派系、入列回合；与宗室身份分列，心腹终究是臣僚、不享宗室权限。旧档缺省无 */
   confidant?: {
     sinceTurn: number;
     originFaction: FactionId;
     reason: '天子门生' | '战功亲拔' | '破格亲擢';
   };
-  /** v0.35 本朝经实授非权署实职的次数（心腹门槛用，旧档缺省按 0 计） */
+  /** 本朝经实授非权署实职的次数（心腹门槛用 */
   courtAppointCount?: number;
-  // ==== 2026-11-21：家族图谱（按姓氏建族；父子/兄弟关系据实登记，不随机生成） ====
+  // ==== 家族图谱（按姓氏建族；父子/兄弟关系据实登记，不随机生成） ====
   /** 所属家族ID（对应 GameState.clans） */
   clanId?: string;
   /** 父亲官员ID（生父，可能不在官员表则省略） */
@@ -466,37 +466,37 @@ export interface Official {
   hiddenSecrets?: string[];      // 密档隐秘记录：受贿、私蓄部曲、夺嫡站队等
   hiddenTrait?: string;          // 隐秘特质：清廉/贪墨/畏战/好大喜功/热衷结党
   dossierNotes?: string[];       // 外朝可见旧案卷：三法司会审、御史明查、族诛连坐等（可作弹劾证据）
-  /** 2026-12-03：御前私藏密查笔记（皇城司刺百官、中使暗查）。须经公文移交法司方为证据 */
+  /** 御前私藏密查笔记（皇城司刺百官、中使暗查）。须经公文移交法司方为证据 */
   secretNotes?: string[];
-  /** 2026-12-05：钱粮承办官可靠度（第二批），与勾当官可靠度独立；旧档缺省按来源推导 */
+  /** 钱粮承办官可靠度，与勾当官可靠度独立 */
   clerkReliability?: 'unreliable' | 'normal' | 'reliable';
-  /** 2026-12-05：情报可信度补丁·反侦察特质（内部字段，旧档缺省无特质） */
+  /** 情报可信度补丁·反侦察特质（内部字段，旧档缺省无特质） */
   counterIntel?: CounterIntelTrait;
   /** 先帝顾命老臣：到该季由引擎强制病逝，触发谥议玩法（仅开局预设一人） */
   fatedDeathTurn?: number;
   /** 预设生平事迹（开局随机生成，死时写入谥议档案） */
   presetDeeds?: string[];
-  /** 2026-12-09 县尉实体化：标识县级官实体身份（知县/县尉），供死亡回写平铺字段与关系判定；旧档缺省按 officeId 反查 */
+  /** 县尉实体化：标识县级官实体身份（知县/县尉），供死亡回写平铺字段与关系判定 */
   countyRole?: 'magistrate' | 'marshal';
-  /** v2.5 科举当榜出身：人物固有标记，外放县佐后仍随人留存；非科举者缺省 */
+  /** 科举当榜出身：人物固有标记，外放县佐后仍随人留存；非科举者缺省 */
   kejuTier?: '一甲' | '二甲' | '三甲';
-  /** v2.9 武科举当榜甲第：武科独有、与文科 kejuTier 分列；非武科者缺省 */
+  /** 武科举当榜甲第：武科独有、与文科 kejuTier 分列；非武科者缺省 */
   wukeTier?: '一甲' | '二甲' | '三甲';
-  /** v2.9 武科待诏：武一甲直接入池、二三甲入武英院待教习，散馆后方入候选；旧档缺省 */
+  /** 武科待诏：武一甲直接入池、二三甲入武英院待教习，散馆后方入候选 */
   wukeWaiting?: boolean;
-  /** v2.9 武科散馆教习次数：二甲一次、三甲两次；旧档缺省 */
+  /** 武科散馆教习次数：二甲一次、三甲两次 */
   wukeTeachCount?: number;
-  /** v2.5 冗员外放：所挂名县份ID，起复时据此销去县佐名录；旧档缺省 */
+  /** 冗员外放：所挂名县份ID，起复时据此销去县佐名录 */
   sinecureCountyId?: string;
-  /** v2.5 一甲外放特旨起复已用标记（一生一次，驳回即作废）；旧档缺省 false */
+  /** 一甲外放特旨起复已用标记（一生一次，驳回即作废）；旧档缺省 false */
   sinecureRecallUsed?: boolean;
-  /** v2.6 第13批：武官入池时固化的功绩档位（入池定档、此后不随滚动榜重排）；旧档缺省按滚动榜派生 */
+  /** 武官入池时固化的功绩档位（入池定档、此后不随滚动榜重排） */
   meritTier?: '首功' | '次功' | '积功';
-  /** v2.6 第13批：亲历克捷所录战功；武荫补据此可特旨升道级武职并入枢密院武职链；旧档缺省 false */
+  /** 亲历克捷所录战功；武荫补据此可特旨升道级武职并入枢密院武职链；旧档缺省 false */
   warMerit?: boolean;
-  /** v2.6 第14批：吏员迁转分轨（文=县署权署知县、武=武英院权署初级武职）；旧档按 military≥55 兜底推为武 */
+  /** 吏员迁转分轨（文=县署权署知县、武=武英院权署初级武职）；旧档按 military≥55 兜底推为武 */
   clerkTrack?: '文' | '武';
-  /** v2.6 第14批：吏员权署考课合格后就地转正标记；转正后按常格铨选仍守出身天花板；旧档缺省 false */
+  /** 吏员权署考课合格后就地转正标记；转正后按常格铨选仍守出身天花板；旧档缺省 false */
   convertedFromClerk?: boolean;
 }
 
@@ -541,9 +541,9 @@ export interface DiplomacyState {
   };
   /** 第5项③ 亲我倾向 0-100（50 中性），与战和维度正交；隐藏，不直接展示；旧档缺省中性 */
   proOurInclination?: number;
-  /** 2026-12-10：战争状态。peace=未宣战（只能惩创）；war=已宣战（可羁縻/占领）。旧档缺省按"已在战争"豁免 */
+  /** 战争状态。peace=未宣战（只能惩创）；war=已宣战（可羁縻/占领）。旧档缺省按"已在战争"豁免 */
   warState?: 'peace' | 'war';
-  /** 2026-12-10：本轮宣战起始季（满6季后或议和结束） */
+  /** 本轮宣战起始季（满6季后或议和结束） */
   warStartTurn?: number;
   /** 第6项③ 质子/和亲风闻源（与联姻盟约并列，只进情报池，不改外交硬数值） */
   hostage?: {
@@ -600,7 +600,7 @@ export interface AnnalsEntry {
   totalScore: number;
   endingTags: string[];
   // 大事纪略
-  /** 2026-12-08：category 可选，旧本纪条目缺字段时归为「旧纪」 */
+  /** category 可选，旧本纪条目缺字段时归为「旧纪」 */
   notableChronicles: { year: number; season: Season; text: string; category?: string }[];
   // 国史评断
   historyParagraphs: [string, string, string, string];
@@ -656,7 +656,7 @@ export interface CountyData {
   isFrontierFort: boolean;
   taxBase: number;          // 额定夏秋每季基础赋税（两）
   hiddenLandRate: number;   // 豪强/世家隐田比例 (0 - 0.55)
-  /** v2.3：兵燹荒芜率 (0 - 0.4)；失守/围城抛荒、收复后逐年复垦，田赋按 (1−此率) 折算。旧档缺省 0 */
+  /** 兵燹荒芜率 (0 - 0.4)；失守/围城抛荒、收复后逐年复垦，田赋按 (1−此率) 折算。旧档缺省 0 */
   warFallowRate?: number;
   /** V1.2：在册人丁（口）与隐漏人丁；清查人丁可把隐丁转为在册丁，直接增税 */
   registeredPop?: number;
@@ -671,17 +671,17 @@ export interface CountyData {
   magistrateAdmin: number;
   magistrateCorruption: number;
   magistrateName: string | null;
-  /** 2026-12-08：教学缺额县的前任县令姓名，仅供 UI 显示，不参与实体化/缺额判定 */
+  /** 教学缺额县的前任县令姓名，仅供 UI 显示，不参与实体化/缺额判定 */
   formerMagistrateName?: string;
   magistrateTenure: number;
-  /** 郡王食邑：该县部分田赋与杂课划归王府，不再入国库（旧档缺省） */
+  /** 郡王食邑：该县部分田赋与杂课划归王府，不再入国库 */
   fiefOwnerRoyalId?: string;
   fiefLeakRate?: number;
   /** 知县性格（县级后台计算，人微言轻：主动发言概率低，单独召见可发言） */
   magistratePersonality?: PersonalityType;
   /** 知县卷宗档案ID（纳入 officials 池以便述职/召见时发言，平铺字段仍保留兼容） */
   magistrateOfficialId?: string;
-  /** v2.5 冗员外放挂名县佐：无实体、不支俸、不占官缺，仅作候补去处与一甲特旨起复来源；旧档缺省 */
+  /** 冗员外放挂名县佐：无实体、不支俸、不占官缺，仅作候补去处与一甲特旨起复来源 */
   sinecureAssignees?: { id: string; name: string; source: string; year: number }[];
   /** 县尉：县级武官，主一县捕盗、治安与弓手，与知县同理（寨/堡为武职，不另设） */
   marshalId?: string | null;
@@ -697,23 +697,23 @@ export interface CountyData {
   underInvestigation: boolean;
   monitoredByEunuch?: boolean;
   manUnrest?: number;       // 改土归流新县的峒民怨恨 (0-100)
-  /** v2.3 新附善后：休养生息年数（1/2/3）与结束季；期内不纳田赋商税、不入考课，旧档缺省 */
+  /** 新附善后：休养生息年数（1/2/3）与结束季；期内不纳田赋商税、不入考课 */
   newTerritoryGraceYears?: 1 | 2 | 3;
   newTerritoryGraceEndTurn?: number;
   /** 税制：积欠银两（实收不足额累积，下季连本带欠追征） */
   taxArrears?: number;
   /** 税制：连续抗税季数 */
   taxResistance?: number;
-  /** 2026-12-03 青苗法：本县在贷青苗本银（秋税季连本带息收回，灾年豁免） */
+  /** 青苗法：本县在贷青苗本银（秋税季连本带息收回，灾年豁免） */
   greenSproutLoan?: number;
   greenSproutTurn?: number;
-  /** P2-② 乡评分层：当前展示标签（旧档缺省，首次读取时按现有县指标派生） */
+  /** 乡评分层：当前展示标签 */
   gentryPattern?: GentryPattern;
-  /** P2-② 乡评分层：本轮计算出的候选标签，连续两季一致才替换当前标签 */
+  /** 乡评分层：本轮计算出的候选标签，连续两季一致才替换当前标签 */
   gentryPatternCandidate?: GentryPattern;
-  /** P2-② 乡评分层：候选连续季数（内部滞回计数，不对玩家展示） */
+  /** 乡评分层：候选连续季数（内部滞回计数，不对玩家展示） */
   gentryPatternStreak?: number;
-  /** P2-② 乡评分层：本县最近一次乡绅互检风闻出现的回合，用于连续两季防重复 */
+  /** 乡评分层：本县最近一次乡绅互检风闻出现的回合，用于连续两季防重复 */
   gentryTipLastTurn?: number;
   /** 第4项：本任县令对地方士绅/乡里的依附程度（0-100，旧档缺省派生） */
   magistrateAttachment?: number;
@@ -727,7 +727,7 @@ export interface CountyData {
   caseBacklogLastFlareTurn?: number;
 }
 
-/** P2-② 乡评分层：不新增乡绅对象，只给现有县打定性标签 */
+/** 乡评分层：不新增乡绅对象，只给现有县打定性标签 */
 export type GentryPattern = 'single' | 'contested' | 'weak';
 
 export interface PrefectureData {
@@ -759,7 +759,7 @@ export interface DaoData {
   militaryOfficeId: string;     // 防御使（内地）/ 防御使（边境守御）
   expeditionOfficeId?: string;  // 经略使（仅边境道）
   transportOfficeId?: string;   // 转运使（户部属官、驻道办事）；旧档缺失时由读档迁移补建
-  /** v2.0 监察御史：每道一员，行政直属御史中丞，监察本道官员；旧档缺失时由读档迁移补建 */
+  /** 监察御史：每道一员，行政直属御史中丞，监察本道官员；旧档缺失时由读档迁移补建 */
   censorOfficeId?: string;
   troops: number;               // 驻军规模（边军/禁军/镇军）
   armyType: '禁军' | '边军' | '镇军';
@@ -769,11 +769,11 @@ export interface DaoData {
   /** V1.2：屯田——本道镇军用于屯田的比例（0-0.6），扩田亩增秋税但损战力 */
   tuntianRatio?: number;
   tuntianProposed?: number;     // 道里自报、待朝廷奏准的比例
-  /** 2026-12-10：已实际施加到田亩税基的屯田比例锚点，供减半/驳回按净额回退；旧档缺省按 tuntianRatio 兜底 */
+  /** 已实际施加到田亩税基的屯田比例锚点，供减半/驳回按净额回退 */
   tuntianAppliedRatio?: number;
-  /** 2026-12-10：屯田已发的本道仓储粮，回退时按净额扣回；旧档缺省按锚点比例估算 */
+  /** 屯田已发的本道仓储粮，回退时按净额扣回 */
   tuntianGrainApplied?: number;
-  /** 2026-12-10：新募流民占本道兵额的比例（0-0.5），战力按 drafteeRatio×0.35 折减，每季×0.82 约4季转正 */
+  /** 新募流民占本道兵额的比例（0-0.5），战力按 drafteeRatio×0.35 折减，每季×0.82 约4季转正 */
   drafteeRatio?: number;
   disaster: null | '旱灾' | '水患' | '蝗灾' | '疫病';
   disasterRelieved?: boolean;
@@ -802,7 +802,7 @@ export interface DaoData {
   originalSeatPfId?: string;
 }
 
-/** 2026-12-10 征兵来源：stream=本道流民，cross_stream=跨道流民（仅镇军），civilian=本道良民（边军/禁军） */
+/** 征兵来源：stream=本道流民，cross_stream=跨道流民（仅镇军），civilian=本道良民（边军/禁军） */
 export type RecruitSource = 'stream' | 'cross_stream' | 'civilian';
 
 export type FrontierFactionId = 'beidi' | 'xirong' | 'nanman';
@@ -843,19 +843,19 @@ export interface FrontierZone {
   initialPopulation?: number;
   /** 征兵率：北狄 0.20、西戎 0.18、南蛮 0.16；羁縻/互市时下调 */
   conscriptionRate?: number;
-  /** 西戎三隘口：是否仍在我手（status 非 hostile 即为在手；此字段供 UI/文案同步，旧档缺省按 status 推） */
+  /** 西戎三隘口：是否仍在我手（status 非 hostile 即为在手；此字段供 UI/文案同步 */
   passDefended?: boolean;
-  /** 2026-12-11：三隘失守季。失守当季不立刻暴露宣威/威远，下一季起才成为西戎前沿；旧档缺省按已过窗口处理 */
+  /** 三隘失守季。失守当季不立刻暴露宣威/威远，下一季起才成为西戎前沿 */
   passLostTurn?: number;
   seasonalType?: 'winter_camp' | 'summer_camp';
   garrisonRequired?: boolean;
   /** 新附待名：凯旋裁定犁庭扫穴后、赐名折钦定前的中间态 */
   pendingNaming?: boolean;
-  /** 2026-12-11：北境长城玄朔关所属工段（仅竣工插入的据点使用） */
+  /** 北境长城玄朔关所属工段（仅竣工插入的据点使用） */
   greatWallSegmentId?: GreatWallSegmentId;
 }
 
-/** 2026-12-11：北境玄朔关长城四段工程。旧档缺省=四段未建、关隘不存在。 */
+/** 北境玄朔关长城四段工程。旧档缺省=四段未建、关隘不存在。 */
 export type GreatWallSegmentId = 'east' | 'middle' | 'west' | 'gate';
 export type GreatWallSegmentStatus = 'unbuilt' | 'building' | 'built' | 'damaged';
 
@@ -880,7 +880,7 @@ export interface GreatWallState {
   restoredTurn?: number;
 }
 
-/** 殿前司直属禁军：独立于京畿道兵额，可单独出征、校阅与调拨（旧档缺省时补建） */
+/** 殿前司直属禁军：独立于京畿道兵额，可单独出征、校阅与调拨 */
 export interface ImperialGuardState {
   troops: number;
   morale: number;
@@ -890,15 +890,15 @@ export interface ImperialGuardState {
   barrackDrift?: number;
 }
 
-/** 2026-12-07：战后军报台账（玩家侧成本/战损公开，不涉敌方黑箱；optional 旧档兼容） */
+/** 战后军报台账（玩家侧成本/战损公开，不涉敌方黑箱；optional 旧档兼容） */
 export interface WarLedger {
   committedTroops: number;   // 实际出兵人数
   silverSpent: number;       // 耗银（开拔费 + 每季补给 + 长围费）
   grainSpent: number;        // 耗粮（开拔粮饷 + 每季军粮）
   deaths: number;            // 累计战死（按兵籍前后差精确埋点）
-  /** v2.5：打扫战场、核验军功后可知的歼敌数；旧档缺省不显示 */
+  /** 打扫战场、核验军功后可知的歼敌数；旧档缺省不显示 */
   enemyKills?: number;
-  /** v2.5：缴获折银与粮，按本役实耗封顶，只补军资不成盈利 */
+  /** 缴获折银与粮，按本役实耗封顶，只补军资不成盈利 */
   lootSilver?: number;
   lootGrain?: number;
   seasons: Array<{ turn: number; tier?: string; deaths: number; note: string }>;
@@ -910,14 +910,14 @@ export interface ActiveCampaign {
   zoneId: string;
   zoneName: string;
   daoId: DaoId;
-  /** 兵源：缺省为道兵（旧档兼容）；guard 为殿前司直属禁军 */
+  /** 兵源：缺省为道兵；guard 为殿前司直属禁军 */
   armySource?: 'dao' | 'guard';
   commanderId: string;
   commanderName: string;
-  /** v2.7 第17批：随主帅出征的本道武官名单（府州军武职、县尉、寨堡），出征时锁定；旧档缺省按空。 */
+  /** 随主帅出征的本道武官名单（府州军武职、县尉、寨堡），出征时锁定。 */
   campaignOfficerIds?: string[];
   armyType: '边军' | '镇军' | '禁军';
-  /** 2026-12-10：战役性质。punitive=惩创（逐季削敌丁口，裁定只给击溃/招抚）；缺省/ conquest=征伐 */
+  /** 战役性质。punitive=惩创（逐季削敌丁口，裁定只给击溃/招抚）；缺省/ conquest=征伐 */
   purpose?: 'punitive' | 'conquest';
   eunuchSupervisor: boolean;
   viaEdict?: boolean;                   // 是否经内侍都知中旨越过枢密使发起（触发中旨奖惩）
@@ -932,25 +932,25 @@ export interface ActiveCampaign {
   progressScore: number;   // 战局优势分
   extraSupplyCostPerSeason: number;
   commanderKilled?: boolean;
-  /** 2026-12-07：主帅阵亡的定性死因（战况/战法/补给等），供军报列明，不写概率 */
+  /** 主帅阵亡的定性死因（战况/战法/补给等），供军报列明，不写概率 */
   commanderDeathCause?: string;
   eunuchInterfered?: boolean;
-  /** v2.3：监军争端裁决为申斥/换人后中使收敛，本战役补给损耗再减；旧档缺省按 false 兜底 */
+  /** 监军争端裁决为申斥/换人后中使收敛，本战役补给损耗再减 */
   supervisorChastened?: boolean;
   victoryTier?: '大胜' | '小胜' | '僵持' | '小败' | '大败'; // 野战五档（V1.2）
   siegeStrategy?: '强攻' | '长围';   // 围城两策（V1.2）
   commanderMismatch?: boolean;       // 将帅不和（监军冲突）
   reinforcementsArriving?: boolean;  // 援军解围中
   breachTurn?: number;               // 城破回合
-  /** 2026-12-07：战后军报台账（出征时初始化，逐季累计，战役结束转军报折） */
+  /** 战后军报台账（出征时初始化，逐季累计，战役结束转军报折） */
   warLedger?: WarLedger;
-  /** 2026-12-07：收复战役的目标失守州府；胜利时据此落地收复 */
+  /** 收复战役的目标失守州府；胜利时据此落地收复 */
   prefectureId?: string;
   logs: string[];
 }
 
 /**
- * 2026-12-11：围城战乱损耗台账（玩家侧已发生成本，可在军报/编年中列明）。
+ * 围城战乱损耗台账（玩家侧已发生成本，可在军报/编年中列明）。
  * 丁口之损进入原有人丁动态基数，此后照常按年初公式缓慢恢复，并非永久不补。
  */
 export interface SiegeWear {
@@ -961,7 +961,7 @@ export interface SiegeWear {
 }
 
 /**
- * 2026-12-11：异族跨季围城。攻方（异族）与玩家出征对称，逐季推进攻防分，满阈值城破、回落解围。
+ * 异族跨季围城。攻方（异族）与玩家出征对称，逐季推进攻防分，满阈值城破、回落解围。
  * 与 ActiveCampaign（玩家出征）镜像：progressScore 为攻方优势分，0 解围 / 100 城破。
  */
 export interface FrontierSiege {
@@ -983,17 +983,17 @@ export interface FrontierSiege {
   criticalMemorialIssued?: boolean;
   /** 协防：已调赴此城的援兵（道ID→人数），城破/解围时按去留结算 */
   reinforcements?: { fromDaoId: DaoId; troops: number }[];
-  /** 2026-12-11：围城战乱逐季累计损耗；旧档缺省 */
+  /** 围城战乱逐季累计损耗 */
   wear?: SiegeWear;
-  /** 2026-12-11：本城守御裁决对损耗的修正系数；旧档缺省按 1 */
+  /** 本城守御裁决对损耗的修正系数 */
   wearFactor?: number;
-  /** 守城战殁累积风险：官员ID→逐季累加的风险分，越围越险；旧档缺省。 */
+  /** 守城战殁累积风险：官员ID→逐季累加的风险分，越围越险。 */
   casualtyRisk?: Record<string, number>;
   logs: string[];
 }
 
 /**
- * 镇军移屯实边（2026-12-10）：无战事镇军道调兵赴缺粮边道屯田。
+ * 镇军移屯实边：无战事镇军道调兵赴缺粮边道屯田。
  * 奏准即自兵源道 troops 扣减、边道登记屯田兵；每季产粮入边道仓储，满期归还兵源。
  */
 export interface TuntianDeployment {
@@ -1020,11 +1020,11 @@ export interface FrontierThreatState {
   threatLevel: 1 | 2 | 3 | 4 | 5;
   threatLabels: [string, string, string, string, string];
   pressure: number; // 0-100 internal accumulator toward next threat level
-  /** 本季是否遭大败（2026-12-01）：大败当季不再享征讨牵制减压，避免威胁净下降 */
+  /** 本季是否遭大败：大败当季不再享征讨牵制减压，避免威胁净下降 */
   bigDefeatTurn?: number;
-  /** 皇城司"监边境"最近密查回合（2026-12-02）：供边报口径与保底去重参考 */
+  /** 皇城司"监边境"最近密查回合：供边报口径与保底去重参考 */
   lastIntelTurn?: number;
-  /** 去年此时全族丁口合计，用于大朝会奏报人口增减（旧档缺省 breeds 时补建） */
+  /** 去年此时全族丁口合计，用于大朝会奏报人口增减 */
   lastYearPopulation?: number;
 }
 
@@ -1075,7 +1075,7 @@ export type MemorialKind =
   | 'heir_primary'          // 宗正寺奏请立嫡长子为皇太子（嫡长成年）
   | 'harem_expansion'       // 三十岁宗正寺奏请广选德妃贤妃（后宫扩至五人）
   | 'sacrifice_reminder'   // 三年祭祀 advisory（礼部上奏提醒，非待办）
-  // ==== 2026-11-21：三师 / 辅臣谥议 / 宗室赐名 ====
+  // ==== 三师 / 辅臣谥议 / 宗室赐名 ====
   | 'sanshi_promotion'     // 三师荣养：吏部奏请升任不听话的重臣为太尉/司徒/司空
   | 'sanshi_restore'       // 危难起复：三师起复实职奏章
   | 'honorary_promotion'   // v2.7 散官荣养：从二品/正三品/正四品官优礼虚衔、夺实权、厚禄
@@ -1086,7 +1086,7 @@ export type MemorialKind =
   | 'supervisor_dispute'  // 监军争端：监军过分掣肘，由将领先上奏，玩家裁决后将领反馈好恶
   | 'seat_relocation'     // 治所迁移急递：治所府失守后经略使/防御使上奏迁治所（advisory，仅告知不裁决）
   | 'prefecture_lost'     // 州府失守急递：仅告知失守，不占待办
-  // ==== 2026-11-21：高层官职主动荐举 / 权字暂代复奏 ====
+  // ==== 高层官职主动荐举 / 权字暂代复奏 ====
   | 'high_office_recommendation' // 高层空缺荐举折（三级及以上，多派争荐，皇帝裁决）
   | 'prefecture_recommendation'  // 四级府州官荐举折（道级主荐+同级署名，皇帝裁决）
   | 'shumi_emergency'            // 枢密院两使并缺军国急递：三省联名荐补枢密使/同知
@@ -1094,11 +1094,9 @@ export type MemorialKind =
   | 'shumi_resign'               // 枢密使请辞：中旨屡越、威望扫地，自陈乞休（慰留/允准）
   | 'acting_review'              // 权署暂代复奏：有合格人选后奏请改授或留任
   | 'long_vacancy_recommendation' // 久缺兜底折：空缺积压逾季仍无荐举折，吏部上折请钦点（绝不自动任命）
-  // ==== 2026-11-23：县级出缺/升迁/弹劾 ====
-  | 'county_promotion'           // 【v2.3.2 废止·仅留兼容】知县秩满请升迁折：不再生成，存量未决折留中归档，不再转候补/腾缺
   | 'county_impeachment'         // 知县贪腐/不称职弹劾折（接御史/中使核查链）
   | 'recommendation_neglect'     // 御史风闻：道府怠于荐才，县缺久悬（紫宸殿）
-  // ==== 2026-11-21：六性格与恩荫体系 ====
+  // ==== 六性格与恩荫体系 ====
   | 'imperial_disobedience'      // 封还诏书疏：有封驳权岗位+忠诚偏低的高官抗旨（军议「恕不奉诏」走枢密中旨叙事）
   | 'yin_petition'               // 恩荫奏请：臣下上表请荫子弟，玩家只能准/驳或遣使查家风
   | 'yin_investigation'          // 恩荫家风核查回报（御史/中使查明后再定准驳）
@@ -1116,7 +1114,7 @@ export type MemorialKind =
   | 'goudang_rotation'          // 提举皇城司奏勾当公事 retirement/病故与补授（知会折，紫宸殿阅）
   | 'intel_establishment'       // 提举皇城司奏请置察微局募密探折（满八季、内帑足六万两后奏请，紫宸殿密折）
   | 'purser_grant'              // 户部尚书请拨内帑以济国用折（可御笔改额，宣政殿面议）
-  // ==== 2026-11-24：灾情瞒报链 / 勘灾 / 科举登科录 ====
+  // ==== 灾情瞒报链 / 勘灾 / 科举登科录 ====
   | 'disaster_urgent'           // 地方急递·灾异请赈折（道长官奏报灾情）
   | 'disaster_investigation'    // 遣使勘灾回报折（御史/中使查明灾情与瞒报）
   | 'disaster_concealment'      // 御史台风闻折：某道疑似隐瞒灾情（保底线索）
@@ -1147,7 +1145,7 @@ export interface MarriageSearch {
   dueTurn: number;
   status: 'in_progress' | 'reported' | 'closed';
   candidates: MarriageCandidate[];
-  /** 2026-11-21：'princess'=皇女赐婚（驸马为官员）/ 'prince'=皇弟选妃（王妃为世家女眷） */
+  /** 'princess'=皇女赐婚（驸马为官员）/ 'prince'=皇弟选妃（王妃为世家女眷） */
   subjectType?: 'princess' | 'prince';
   /** 皇弟选妃候选（女眷），赐婚时为空 */
   ladyCandidates?: LadyCandidate[];
@@ -1163,7 +1161,7 @@ export interface Clan {
 }
 
 /**
- * v0.34 动态子嗣名册：适龄官员按后台参照玩家生育规则添丁，不设妻子、不设母亲实体。
+ * 动态子嗣名册：适龄官员按后台参照玩家生育规则添丁，不设妻子、不设母亲实体。
  * 子随父姓、挂父 clanId 与 fatherId，成年后经科举/恩荫转正入仕；未仕子弟亦入族谱展示。
  * 才具 talent 仅作科举应举时的教育托底底子，玩家侧一律定性呈现、不露数值。
  */
@@ -1198,17 +1196,15 @@ export interface RecommendedCandidate {
   reputationNote: string;
   // Revealed fields after investigation
   revealedSummary?: string;
-  /** v2.3.3：考课优等优先举荐时指向候补名录中的既存官档案；准奏后复用该实体实授。旧档折子无此字段，走原新建路径。 */
+  /** 考课优等优先举荐时指向候补名录中的既存官档案；准奏后复用该实体实授。旧档折子无此字段，走原新建路径。 */
   sourceOfficialId?: string;
-  /** v2.3.3：被举荐既存官的考等（上上/上中），仅作折面展示与诊断 */
+  /** 被举荐既存官的考等（上上/上中），仅作折面展示与诊断 */
   sourceGrade?: AppraisalGrade;
-  /** v2.3.3：原始随机造人派系——复用既存官时写回阶段用它烧掉等量的 RNG，保证零漂移 */
-  rngFaction?: FactionId;
-  /** v0.34：恩荫折候选对应官员动态子嗣名册中的真实子嗣 id；准奏后据此结转 admittedOfficialId */
+  /** 恩荫折候选对应官员动态子嗣名册中的真实子嗣 id；准奏后据此结转 admittedOfficialId */
   yinOffspringId?: string;
 }
 
-/** v2.9 内廷选补候选：折中预置的内廷候补，准奏后以派生 RNG 实体化入候补名录。 */
+/** 内廷选补候选：折中预置的内廷候补，准奏后以派生 RNG 实体化入候补名录。 */
 export interface EunuchSupplementCandidate {
   id: string;
   name: string;
@@ -1227,11 +1223,11 @@ export interface MemorialChoice {
   hint?: string;
   style?: 'primary' | 'secondary' | 'danger';
   requiresEdictBypass?: boolean; // 绕开侍中发中旨
-  /** v2.0：费用出处。imperial=内帑（宦官差遣），缺省 treasury=国库 */
+  /** 费用出处。imperial=内帑（宦官差遣），缺省 treasury=国库 */
   payFrom?: 'treasury' | 'imperial';
 }
 
-/** v2.1 全员轮转：单名官员的一次迁动（原文案只读中文官名，不向玩家泄露槽位 ID） */
+/** 全员轮转：单名官员的一次迁动（原文案只读中文官名，不向玩家泄露槽位 ID） */
 export interface RotationMoveEntry {
   officialId: string;
   name: string;
@@ -1248,7 +1244,7 @@ export interface RotationMoveEntry {
   appraisal?: AppraisalGrade;
 }
 
-/** v2.1 全员轮转：一组整体裁决的配对方案 */
+/** 全员轮转：一组整体裁决的配对方案 */
 export interface RotationPlanGroup {
   id: string;
   type: 'swap' | 'chain' | 'vacancy';
@@ -1279,29 +1275,29 @@ export interface Memorial {
   recommenderId?: string;
   reviewerName?: string;
   candidate?: RecommendedCandidate;
-  /** 2026-12-09 县尉实体化：县级荐举折补任席位（缺省=知县；marshal=县尉） */
+  /** 县尉实体化：县级荐举折补任席位（缺省=知县；marshal=县尉） */
   countySeat?: 'magistrate' | 'marshal';
   // For mutual impeachment / mourning / retirement / crisis / campaign
   targetOfficialId?: string;
-  /** v2.2：考课折的决策名单（优叙/劾处/近臣分流）；下下削职与否由玩家另择，不自动执行 */
+  /** 考课折的决策名单（优叙/劾处/近臣分流）；下下削职与否由玩家另择，不自动执行 */
   appraisalEntries?: Array<{
     officialId: string;
     name: string;
     officeLabel: string;
     grade: AppraisalGrade;
     score: number;
-    /** 2026-12-07：文武分轨标记，旧档缺省按文官 */
+    /** 文武分轨标记 */
     line?: 'civil' | 'military';
-    /** v2.2：预判可补的空阙（仅展示/诊断用，裁决时仍以空阙实况为准） */
+    /** 预判可补的空阙（仅展示/诊断用，裁决时仍以空阙实况为准） */
     vacancyOfficeId?: string;
-    /** v2.2：分流类别，近臣/观风参议自带标记 */
+    /** 分流类别，近臣/观风参议自带标记 */
     stream?: 'local' | 'courtier' | 'guanfeng';
     /** 下下任职地有战事/被占领：削职议处暂缓，留任申饬 */
     warExempt?: boolean;
-    /** 2026-12-07：宗室血亲掌殿前司，按祖制硬性免削议 */
+    /** 宗室血亲掌殿前司，按祖制硬性免削议 */
     guardExempt?: boolean;
   }>;
-  /** v2.1 秩满当迁折：本任届满、可裁决迁转的地方官名单（文/武/监察分列于正文） */
+  /** 秩满当迁折：本任届满、可裁决迁转的地方官名单（文/武/监察分列于正文） */
   rotationEntries?: Array<{
     officialId: string;
     name: string;
@@ -1318,9 +1314,9 @@ export interface Memorial {
     /** 上届考等，供审批显示与迁重排序 */
     lastAppraisal?: AppraisalGrade;
   }>;
-  /** v2.1 全员轮转：一组两两对调 / 短链 / 单员补阙方案。整组裁决，不在折上逐人拆批。 */
+  /** 全员轮转：一组两两对调 / 短链 / 单员补阙方案。整组裁决，不在折上逐人拆批。 */
   rotationPlans?: RotationPlanGroup[];
-  /** v2.1 优等腾阙折：连续两考上上者及其升迁路线上拟腾位的在任官（旧档缺省 undefined） */
+  /** 优等腾阙折：连续两考上上者及其升迁路线上拟腾位的在任官 */
   displacementEntries?: Array<{
     /** 连续两考上上的优等官 */
     meritOfficialId: string;
@@ -1361,7 +1357,7 @@ export interface Memorial {
   deployTroops?: number;
   /** 镇军移屯折：屯田季数（满期归还） */
   deploySeasons?: number;
-  /** v0.35：澄闻殿臧否同僚折所评同僚身份（遣使覆核据此按被评者立案核查；旧档缺省） */
+  /** 澄闻殿臧否同僚折所评同僚身份（遣使覆核据此按被评者立案核查；旧档缺省） */
   peerTargetOfficialId?: string;
   peerTargetName?: string;
   /** 是否在该折的"改金额"选项上显示御笔酌定输入框 */
@@ -1369,9 +1365,7 @@ export interface Memorial {
   /** 宗室封爵折：对应玉牒宗室ID与已拟封号（用于全局去重） */
   targetRoyalId?: string;
   peerageCandidates?: string[];
-  /** 第6项② 藩王居地折：居地类型 -> 已选州府ID（旧档/旧折精确回填） */
-  residencePrefectures?: Partial<Record<'near' | 'inland' | 'frontier', string>>;
-  /** 2026-12-05：可钦点就藩县ID（县级封地，折内按道分组点选） */
+  /** 可钦点就藩县ID（县级封地，折内按道分组点选） */
   residenceCountyIds?: string[];
   choices: MemorialChoice[];
   // ==== 登基首朝三事扩展 ====
@@ -1383,11 +1377,9 @@ export interface Memorial {
   predecessorEnding?: { triggerLabel: string; totalScore: number; summary: string; notableDeeds: string[] };
   /** 后妃候选名单（立后妃/补选） */
   consortCandidates?: ConsortCandidate[];
-  /** 立后三套方案（2026-11-23，旧版整套三选一；新版用 consortSelectionGroups） */
-  consortPackages?: ConsortCandidate[][];
-  /** 2026-12-03：分组册立——皇后/贵妃/淑妃各若干候选，玩家逐组钦定 */
+  /** 分组册立——皇后/贵妃/淑妃各若干候选，玩家逐组钦定 */
   consortSelectionGroups?: { title: string; rank: Consort['rank']; candidates: ConsortCandidate[] }[];
-  /** 2026-12-03：请立太子折标记（嫡长子成年触发，准奏/再观察） */
+  /** 请立太子折标记（嫡长子成年触发，准奏/再观察） */
   heirProposal?: boolean;
   /** 三省议处：季末未批奏折转三省推演出的议处结果（按职务派系立场） */
   councilProposal?: {
@@ -1399,11 +1391,11 @@ export interface Memorial {
   };
   /** 是否已由三省议处过（避免重复推演） */
   councilHandled?: boolean;
-  // ==== 2026-11-21：三师 / 辅臣谥议 / 宗室赐名 ====
+  // ==== 三师 / 辅臣谥议 / 宗室赐名 ====
   /** 三师荣养：拟升任的虚衔、原职、收益说明 */
   sanshiTitle?: SanshiTitle;
   formerOfficeLabel?: string;
-  /** v2.7 散官荣养：拟授虚衔与其档位/文武系 */
+  /** 散官荣养：拟授虚衔与其档位/文武系 */
   honoraryRank?: HonoraryRank;
   honoraryTier?: HonoraryTier;
   honoraryLine?: HonoraryLine;
@@ -1422,9 +1414,9 @@ export interface Memorial {
   /** 赐名落实后建立的新府与新县 id（供铨官折与奏报回查） */
   newPrefectureId?: string;
   newCountyId?: string;
-  /** 新附战役的攻城方略（强攻/长围），供新县民怨等差推导；旧档缺省按常规治理 */
+  /** 新附战役的攻城方略（强攻/长围），供新县民怨等差推导 */
   newTerritoryStrategy?: '强攻' | '长围';
-  // ==== 2026-11-21：监军争端（将领上奏 → 玩家裁决 → 将领反馈） ====
+  // ==== 监军争端（将领上奏 → 玩家裁决 → 将领反馈） ====
   /** 监军姓名（入内内侍省所遣随军中使） */
   supervisorName?: string;
   /** 监军越权的具体事由（由将领在奏章中陈述） */
@@ -1433,7 +1425,7 @@ export interface Memorial {
   supervisorSeverity?: '轻' | '中' | '重';
   /** 上奏将领ID（裁决后据此反馈好感） */
   reportingGeneralId?: string;
-  // ==== 2026-11-21：高层荐举 ====
+  // ==== 高层荐举 ====
   /** 荐举折：空缺官职ID（中央官职或 `dao:xxx:civil` 等） */
   targetOfficeId?: string;
   /** 荐举折：空缺原因 */
@@ -1459,7 +1451,7 @@ export interface Memorial {
   resigningChiefLabel?: string;
   /** 战后裁定折：枢密院录案建议（只读附议，裁定权仍在宣政殿） */
   shumiDossierNote?: string;
-  /** v2.5 凯旋裁定折：军报所载歼敌数，战后削丁口不得低于此数，杜绝虚报战功 */
+  /** 凯旋裁定折：军报所载歼敌数，战后削丁口不得低于此数，杜绝虚报战功 */
   populationLossFloor?: number;
   /** 荐举折：在任六部尚书/三师/在任二级官员的联名附署意见（二级三省长官出缺用） */
   coSignatures?: { name: string; office: string; faction: FactionId; note: string }[];
@@ -1496,11 +1488,11 @@ export interface Memorial {
   yinQuotaNote?: string;      // 名额与剩余说明
   yinStanceFaction?: FactionId; // 被荫子弟继承派系
   yinInvestigated?: boolean;
-  /** v2.9 内廷选补候选：折中预置的三名内廷候补，准奏后入候补名录；旧档缺省 */
+  /** 内廷选补候选：折中预置的三名内廷候补，准奏后入候补名录 */
   eunuchCandidates?: EunuchSupplementCandidate[];
-  /** v2.5 特旨起复候选：鼎甲外放县佐者，选项 id 为 recall:<officialId>；旧档缺省 */
+  /** 特旨起复候选：鼎甲外放县佐者，选项 id 为 recall:<officialId> */
   sinecureRecallCandidates?: { id: string; name: string; countyName: string }[];
-  // ==== 2026-11-21：宗正寺赐婚海选名单 ====
+  // ==== 宗正寺赐婚海选名单 ====
   /** 本次赐婚对象（皇女/皇妹）的宗室ID */
   marriagePrincessId?: string;
   marriagePrincessName?: string;
@@ -1508,7 +1500,7 @@ export interface Memorial {
   marriageCandidates?: MarriageCandidate[];
   /** 对应的海选对象ID（用于标记 closed） */
   marriageSearchId?: string;
-  /** 2026-11-21：选妃/赐婚类型，'prince'=皇弟选妃 */
+  /** 选妃/赐婚类型，'prince'=皇弟选妃 */
   marriageSubjectType?: 'princess' | 'prince';
   /** 皇弟选妃的女眷候选（赐婚时为空） */
   marriageLadyCandidates?: LadyCandidate[];
@@ -1548,7 +1540,7 @@ export interface ImpeachmentDossierEntry {
   category: IntelLogEntry['category'];
 }
 
-/** 2026-12-05 第3项：弹劾中的师门/同年联动（只作定性展示与极轻微好感扰动，不新增奏章） */
+/** 第3项：弹劾中的师门/同年联动（只作定性展示与极轻微好感扰动，不新增奏章） */
 export interface MentorLink {
   officialId: string;
   name: string;
@@ -1567,7 +1559,7 @@ export interface ImpeachmentCase {
   accuserId?: string;
   /** 罪状：贪墨 / 结党 / 失职 / 酷虐 / 枉法 / 欺罔（大灾瞒报查实） */
   crime: '贪墨' | '结党' | '失职' | '酷虐' | '枉法' | '欺罔';
-  /** 2026-12-05：罪名分档（轻/中/重）——建案时按罪名+贪墨+证据派生，驱动回报折默认处罚与三省建议；旧档缺省按中档 */
+  /** 罪名分档（轻/中/重）——建案时按罪名+贪墨+证据派生，驱动回报折默认处罚与三省建议 */
   severity?: '轻' | '中' | '重';
   /** 外朝证据来源简述（御史风闻／中使密折／旧案卷；不含皇城司密档） */
   evidence: string;
@@ -1577,10 +1569,10 @@ export interface ImpeachmentCase {
   transferredDossiers?: ImpeachmentDossierEntry[];
   /** 移交方式：inquiry=三法司函询后移交 / proactive=皇城司主动移文 */
   transferKind?: 'inquiry' | 'proactive';
-  /** 2026-12-05：情报可信度补丁——互证定性与是否夹带构陷线索（旧档缺省无） */
+  /** 情报可信度补丁——互证定性与是否夹带构陷线索 */
   corroborationNote?: IntelCorroborationLabel;
   frameSuspected?: boolean;
-  /** 2026-12-05 第3项：师门/同年联动，至多两条，旧档缺省无 */
+  /** 第3项：师门/同年联动，至多两条，旧档缺省无 */
   mentorLinks?: MentorLink[];
   startTurn: number;
   dueTurn: number;
@@ -1592,14 +1584,14 @@ export interface ImpeachmentCase {
   yushiName: string;
   yushiStance: 'severe' | 'lenient' | 'neutral';
   yushiNote: string;
-  /** 2026-12-03：大理寺卿署名与表态（三法司会审第三司：刑部主审、御史台纠劾、大理寺复核） */
+  /** 大理寺卿署名与表态（三法司会审第三司：刑部主审、御史台纠劾、大理寺复核） */
   daliName?: string;
   daliStance?: 'severe' | 'lenient' | 'neutral';
   daliNote?: string;
-  /** v2.0 地方官弹劾：该道监察御史署名（与中丞并列）；中央官案留空 */
+  /** 地方官弹劾：该道监察御史署名（与中丞并列）；中央官案留空 */
   censorName?: string;
   censorId?: string;
-  /** v2.0 目标所属层级：local=地方官（中丞+监察御史双署名）/ central=中央官（仅中丞）；旧档缺省按 central */
+  /** 目标所属层级：local=地方官（中丞+监察御史双署名）/ central=中央官（仅中丞） */
   jurisdiction?: 'central' | 'local';
   /** 会审结论：查实 / 诬告 / 证据不足 */
   result?: 'substantiated' | 'false_charge' | 'insufficient';
@@ -1663,7 +1655,7 @@ export interface KejuRecord {
   year: number;
   kind: '正科' | '恩科';
   quota: number;
-  /** v2.5：当榜名次与等第（旧档缺省不显示）；rank 从 1 起，tier 为一/二/三甲 */
+  /** 当榜名次与等第；rank 从 1 起，tier 为一/二/三甲 */
   admitted: { name: string; faction: FactionId; isCommoner: boolean; rank?: number; tier?: string }[];
   commonerRatio: number;
   factionSummary: string;
@@ -1671,7 +1663,7 @@ export interface KejuRecord {
   policyNote: string;
 }
 
-/** v2.9 武科登科录：三年一届武举放榜结果，与文科举分列 */
+/** 武科登科录：三年一届武举放榜结果，与文科举分列 */
 export interface WukejuRecord {
   id: string;
   turn: number;
@@ -1685,12 +1677,12 @@ export interface WukejuRecord {
 
 /** 崇文殿取士国策：影响下一科的录取人数、分布与进士属性 */
 export interface KejuPolicy {
-  /** v2.5 正科名额：6/8/10；旧档 3/4/6 由 kejuPolicyMigration 按序迁移为 6/8/10 */
+  /** 正科名额：6/8/10 */
   quota: 6 | 8 | 10;
   restrictYin: boolean;      // 限荫补
   regionalQuota: boolean;    // 分道定额
   examFocus: '经义' | '策论' | '实务';
-  /** v2.5 恩科独立名额 3/4/6；旧档缺省 4，行为与旧版一致 */
+  /** 恩科独立名额 3/4/6（缺省 4） */
   enQuota?: 3 | 4 | 6;
   changedTurn?: number;
 }
@@ -1725,7 +1717,7 @@ export interface FinanceDeed {
   phase: 'ordered' | 'done' | 'instant';
 }
 
-/** v2.6 司农寺岁计纲目：一年一主纲一协纲，作为本寺钱粮工程的年度执行导向 */
+/** 司农寺岁计纲目：一年一主纲一协纲，作为本寺钱粮工程的年度执行导向 */
 export type SinongOutlineId =
   | 'grain_reserve'
   | 'land_register'
@@ -1788,7 +1780,7 @@ export interface RitualPolicy {
   changedTurn?: number;
 }
 
-/** P2-③ 国是方针：全局同时最多一条生效，直到下一次国是大议 */
+/** 国是方针：全局同时最多一条生效，直到下一次国是大议 */
 export type NationalPolicyId = 'strict_admin' | 'rest' | 'military' | 'culture' | 'clan';
 
 export interface NationalPolicyState {
@@ -1849,7 +1841,7 @@ export interface Consort {
   influence?: number;    // 影响力（位分+得宠+所出子女+外戚官位累积）
   resentment?: number;   // 怨望：冷落过久累积，过高卷入宫闱阴谋
   rankChanged?: boolean; // 是否被变动位分（废/降）
-  /** 2026-12-03：最近一次临幸/探视的回合，每季仅一次（防一季刷满好感） */
+  /** 最近一次临幸/探视的回合，每季仅一次（防一季刷满好感） */
   lastVisitTurn?: number;
   /** 立绘：册封时从本品级立绘池随机取一，当局固定 */
   portrait?: string;
@@ -1868,7 +1860,7 @@ export interface ConsortCandidate {
 }
 
 /**
- * 2026-12-03：外戚轻量实体化——后族台账。
+ * 外戚轻量实体化——后族台账。
  * 册立后妃时按其父族派系生成，势力/官职/田产由后宫外戚事件裁决实际增减。
  */
 export interface ConsortClan {
@@ -1917,14 +1909,14 @@ export interface RoyalMember {
   deathCause?: string;
   commandsGuards?: boolean; // 皇弟开局掌禁军
   confined?: boolean;       // 圈禁
-  /** 2026-12-03：宗室怨望——圈禁/禄米缓发累积，过高则增叛乱压力（可经复禄、恩眷消解） */
+  /** 宗室怨望——圈禁/禄米缓发累积，过高则增叛乱压力（可经复禄、恩眷消解） */
   resentment?: number;
   motherId?: string;        // 生母（后妃）ID，用于影响力计算
-  /** 2026-12-03：嫡出标记——出生当季按生母位号固化，继后入宫或生母改封不再追溯 */
+  /** 嫡出标记——出生当季按生母位号固化，继后入宫或生母改封不再追溯 */
   isLegitimate?: boolean;
   /** 生母入宫时位号快照（供嫡庶档案说明，缺省按 motherId 反查） */
   birthMotherRank?: Consort['rank'];
-  // ==== 2026-11-21 谱牒树关系字段 ====
+  // ==== 谱牒树关系字段 ====
   /** 谱系父节点：'predecessor'=先帝 / 'emperor'=今上 / 具体宗室ID（如皇弟） */
   parentId?: string;
   parentName?: string;
@@ -1939,7 +1931,7 @@ export interface RoyalMember {
   birthTurn?: number;
   /** 是否外戚（另册，不入宗室谱牒树） */
   isExternal?: boolean;
-  /** 封爵：亲王/郡王、封号、食邑县与授爵季（旧档缺省） */
+  /** 封爵：亲王/郡王、封号、食邑县与授爵季 */
   peerage?: {
     rank: '亲王' | '郡王';
     title: string;
@@ -1947,15 +1939,15 @@ export interface RoyalMember {
     grantedTurn: number;
     /** 第6项② 藩王居地：旧档所居州府ID；新档填县所属州府，县另记 residenceCountyId */
     residencePrefectureId?: string;
-    /** 2026-12-05：钦点就藩县（同时为食邑），旧档缺省 */
+    /** 钦点就藩县（同时为食邑） */
     residenceCountyId?: string;
     residenceKind?: 'near' | 'inland' | 'frontier';
-    /** 2026-12-05：二十岁择居结果；留京/暂缓后仍可从宗正寺补办就藩 */
+    /** 二十岁择居结果；留京/暂缓后仍可从宗正寺补办就藩 */
     residencePlan?: 'go' | 'stay' | 'defer';
   };
   /** 最近一次监国的季次，同一季不得重复监国 */
   lastRegencyTurn?: number;
-  /** P2-⑤ 皇子潜邸定性（在世皇子 ≥16 才参与；旧档缺省为“未显”） */
+  /** 皇子潜邸定性（在世皇子 ≥16 才参与；旧档缺省为“未显”） */
   princelyHouse?: {
     pattern?: 'quiet' | 'active' | 'resentful';
     candidate?: 'quiet' | 'active' | 'resentful';
@@ -1998,17 +1990,17 @@ export interface EmperorState {
   toil?: number;
   /** 本季是否已触发过"夜已深"太监提醒 */
   nightReminderShown?: boolean;
-  /** 2026-12-03：最近一次静养的回合，每季仅一次（防一季刷满龙体、抹平驾崩风险） */
+  /** 最近一次静养的回合，每季仅一次（防一季刷满龙体、抹平驾崩风险） */
   lastRestTurn?: number;
   /** 累计通宵强撑次数（无视夜已深提醒继续处理，损耗圣体） */
   overworkNights?: number;
   /** 开局立后所选方案序号（0/1/2，供追溯） */
   consortPackageChoice?: number;
-  /** 2026-12-03：是否已办过三十岁广选（避免重复奏请） */
+  /** 是否已办过三十岁广选（避免重复奏请） */
   haremExpanded?: boolean;
-  /** 2026-12-03：嫡长未立的上次扣好感回合（每4季一次） */
+  /** 嫡长未立的上次扣好感回合（每4季一次） */
   lastHeirPressureTurn?: number;
-  /** 2026-12-03：已奏请过立储的嫡子ID（避免"再观察"后反复上奏） */
+  /** 已奏请过立储的嫡子ID（避免"再观察"后反复上奏） */
   heirProposedIds?: string[];
 }
 
@@ -2022,25 +2014,25 @@ export interface FactionState {
   crisisStage: number;     // 0=平稳, 1=逼近, 2=越线危机激活
   overLineSeasons: number; // 累计越线季数
   atrophySeasons: number;  // 彻底萎缩季数
-  /** P2-④ 派系倾向 [-2,2]，一位小数；皇权不生成、不计算。旧档缺省 0。 */
+  /** 派系倾向 [-2,2]，一位小数；皇权不生成、不计算。旧档缺省 0。 */
   stanceTrend?: number;
-  /** P2-④ 本季埋点累计增量；季末结算后清零。 */
+  /** 本季埋点累计增量；季末结算后清零。 */
   stanceTrendQuarterDelta?: number;
-  /** P2-④ 配额所属回合，换季未结算时按 0 起算。 */
+  /** 配额所属回合，换季未结算时按 0 起算。 */
   stanceTrendQuarter?: number;
-  /** 2026-12-05 第3项：连年裁抑累积的长期积怨 [0,12]，只影响安抚/裁抑收益系数。旧档缺省 0。 */
+  /** 第3项：连年裁抑累积的长期积怨 [0,12]，只影响安抚/裁抑收益系数。旧档缺省 0。 */
   factionGrudge?: number;
-  /** 2026-12-05 第3项：连续安抚形成的姑息惯性 [0,3]，只抬高下次裁抑反弹。旧档缺省 0。 */
+  /** 第3项：连续安抚形成的姑息惯性 [0,3]，只抬高下次裁抑反弹。旧档缺省 0。 */
   appeaseStreak?: number;
-  /** 2026-12-05 第3项：最近一次危机处置类别，用于判断搁置期是否开始自然回落。 */
+  /** 第3项：最近一次危机处置类别，用于判断搁置期是否开始自然回落。 */
   factionMemoryAction?: 'suppress' | 'appease';
-  /** 2026-12-05 第3项：最近一次危机处置回合。 */
+  /** 第3项：最近一次危机处置回合。 */
   factionMemoryTurn?: number;
-  /** 2026-12-05 第3项：连续无处置季数，搁置期才衰减积怨。 */
+  /** 第3项：连续无处置季数，搁置期才衰减积怨。 */
   factionIdleSeasons?: number;
-  /** v2.2 坐大实祸：连续越线季数（退出越线即清零）；旧档缺省 0。与只增不减的 overLineSeasons 分开。 */
+  /** 坐大实祸：连续越线季数（退出越线即清零）；旧档缺省 0。与只增不减的 overLineSeasons 分开。 */
   factionEntrenchedSeasons?: number;
-  /** v2.2 坐大实祸：本轮连续越线是否已发过质变折；清零或裁决后复位。旧档缺省 false。 */
+  /** 坐大实祸：本轮连续越线是否已发过质变折；清零或裁决后复位。旧档缺省 false。 */
   factionEntrenchmentCulminationIssued?: boolean;
 }
 
@@ -2086,7 +2078,7 @@ export interface LegacyTracker {
   battlesWon: number;
   battlesLost: number;
   territoriesExpanded: number;
-  /** 2026-12-05：其中真正纳入版图的实土处数（羁縻/册封不计），旧档缺省 0 按羁縻保守计分 */
+  /** 其中真正纳入版图的实土处数（羁縻/册封不计），旧档缺省 0 按羁縻保守计分 */
   territoriesAnnexed?: number;
   /** 州府失守/收复拉锯统计（V1.4 州府级失守系统） */
   prefecturesLostTimes?: number;     // 累计失守次数（同一府可反复）
@@ -2103,7 +2095,7 @@ export interface LegacyTracker {
   notableFaults: string[];
   /** V1.2：常设第二收入渠道统计 */
   commercialTaxSeasons?: number;   // 累计榷课季数（连征递减）
-  /** 2026-12-03：最近四次榷课的回合，疲劳只按近四季计，停征可恢复 */
+  /** 最近四次榷课的回合，疲劳只按近四季计，停征可恢复 */
   commercialTaxTurns?: number[];
   commercialTaxTotal?: number;     // 商税累计入库
   confiscationTotal?: number;      // 查抄追赃累计入库
@@ -2137,7 +2129,7 @@ export type EndingTrigger =
 export interface EndgameResult {
   trigger: EndingTrigger;
   triggerLabel: string;
-  difficulty?: GameDifficulty; // 本局治世难度（旧档缺省常制）
+  difficulty?: GameDifficulty; // 本局治世难度
   upperTier?: '顶级' | '中档' | '普通'; // 上谥细分（仅 tier=上谥时有值）
   reignYears: number;
   finalAge: number;
@@ -2196,13 +2188,9 @@ export interface TaxRemission {
 }
 
 // ==== 紫宸殿召见 / 澄闻殿问对（不直接显示四维，按次数收窄区间） ====
-// 2026-12-03：澄闻殿新增四道地方专题问（钱粮/盗贼/民情/边情），兑现教程"逐条问询"承诺。
-// superior/subordinate 保留仅为旧档显示兼容，UI 不再提供。
-export type SummonQuestionId = 'duty' | 'advice' | 'superior' | 'peer' | 'subordinate'
+export type SummonQuestionId = 'duty' | 'advice' | 'peer'
   | 'grain' | 'bandits' | 'people' | 'border'
-  // 2026-12-03 紫宸殿中央官专题问：财用/边备/吏治/刑狱（边备复用 border，地方问亦用）
   | 'treasury' | 'personnel' | 'justice'
-  // 2026-12-09 P3：问本季疑点——据该官卷宗已凝练的问对疑点动态成题
   | 'doubt';
 
 /** 澄闻殿问答处置：留中（只入皇城司密档，皇帝独知）/ 宣付外朝（进朝议，影响派系与声望） */
@@ -2222,15 +2210,15 @@ export interface SummonDialogueExchange {
   questionLabel: string;
   targetName?: string;   // 问上下级/同僚时的对象
   answer: string;        // 官员回答
-  /** 2026-12-03：对答中凝练出的可查考情报，由澄闻殿/紫宸殿问对后写入皇城司卷宗 */
+  /** 对答中凝练出的可查考情报，由澄闻殿/紫宸殿问对后写入皇城司卷宗 */
   intel?: {
     text: string;
     category: import('./game').IntelLogEntry['category'];
     refKeys?: string[];
-    /** 2026-12-09 P3：这条情报的可靠度定性（确凿/可信/未确/风闻），供问对卡展示；旧档缺省不显示 */
+    /** 这条情报的可靠度定性（确凿/可信/未确/风闻），供问对卡展示；旧档缺省不显示 */
     reliability?: '确凿' | '可信' | '未确' | '风闻';
   };
-  /** 2026-12-03：留中/宣付处置，缺省视为留中 */
+  /** 留中/宣付处置，缺省视为留中 */
   disposition?: DialogueDisposition;
   /** 宣付回合（防重复结算好感） */
   publishedTurn?: number;
@@ -2265,7 +2253,7 @@ export interface AuditVisit {
   askedQuestions?: SummonQuestionId[];
   /** 立绘用：县级述职的县类型（县/寨/堡），寨主、堡监押为武职勋贵 */
   countyType?: '县' | '寨' | '堡';
-  /** 2026-12-09：县级述职席位（知县/县尉），用于问对时反查真实体与差异化卷宗 */
+  /** 县级述职席位（知县/县尉），用于问对时反查真实体与差异化卷宗 */
   countySeat?: 'magistrate' | 'marshal';
   /** 县级述职卷宗：对应的 county id（县级官实体化后据此打开卷宗/反查真实体） */
   countyId?: string;
@@ -2273,7 +2261,7 @@ export interface AuditVisit {
   dialogue?: SummonDialogueExchange[];
   /** 由降旨宣召抵京者生成：不占每季三名轮番述职名额，但同在澄闻殿接见 */
   isSummoned?: boolean;
-  /** 2026-12-03：问对据实评语，供年度考课参考（不示精确数值） */
+  /** 问对据实评语，供年度考课参考（不示精确数值） */
   auditNote?: string;
   /** 已对质过的对象名（防重复传人对质） */
   confrontedTargets?: string[];
@@ -2301,7 +2289,7 @@ export interface TempleSacrificeRecord {
   lastSacrificeYear: number;
   lastSacrificeTurn: number;
   totalSacrifices: number;
-  /** 2026-12-03：先帝遗范庇佑——祭祀后若干季内民心/宗室稳定的小幅增益 */
+  /** 先帝遗范庇佑——祭祀后若干季内民心/宗室稳定的小幅增益 */
   blessingUntilTurn?: number;
   blessingMerit?: number;
 }
@@ -2311,7 +2299,7 @@ export interface GameSettings {
   muted: boolean;
   /** 精力软节奏模式（默认true）：核心事务免费、杂务可委托、软提醒替代硬卡 */
   softEnergyMode?: boolean;
-  /** 2026-12-05：召见推荐列表隐藏无疑点官员；缺省 false，保留轮询策略 */
+  /** 召见推荐列表隐藏无疑点官员；缺省 false，保留轮询策略 */
   hideNoDoubtSummon?: boolean;
 }
 
@@ -2334,15 +2322,15 @@ export interface TutorialState {
   letterSkipped: boolean;    // 是否速览跳过全文
   tourIndex?: number;        // 十殿巡览进度（已禀报的殿数，0-10）
   tourSkipped?: boolean;     // 是否跳过巡殿引导
-  /** 2026-12-10：已完成「东宫习政」新手剧本（独立演练档），正式局免季末条陈强制打勾 */
+  /** 已完成「东宫习政」新手剧本（独立演练档），正式局免季末条陈强制打勾 */
   scenarioDone?: boolean;
-  /** 2026-12-10：演练档标记——为真时所有自动/手动落盘一律跳过，演练数据不污染正式存档 */
+  /** 演练档标记——为真时所有自动/手动落盘一律跳过，演练数据不污染正式存档 */
   scenarioActive?: boolean;
-  /** 2026-12-10：季末「都知条陈」必看清单阅记录（旧档缺省按未阅） */
+  /** 季末「都知条陈」必看清单阅记录 */
   seasonChecklist?: { turn: number; readIds: string[] };
 }
 
-// ==== 2026-11-21：三师（太尉/司徒/司空）荣养虚衔 ====
+// ==== 三师（太尉/司徒/司空）荣养虚衔 ====
 export type SanshiTitle = '太尉' | '司徒' | '司空';
 
 /** 三师在册记录：只拿俸禄、可议政、无实权；不听其言不影响派系 */
@@ -2363,7 +2351,7 @@ export interface SanshiRecord {
 
 /** 三师起复资格所需的"国难"标记由引擎按危机局面判定 */
 
-// ==== v2.7：散官荣养（从二品/正三品/正四品明升暗降，文武分治）====
+// ==== 散官荣养（从二品/正三品/正四品明升暗降，文武分治）====
 /** 散官虚衔：上散官（从二品，只文系）、中散官（正三品，文武）、下散官（正四品，文武） */
 export type HonoraryRank =
   | '光禄大夫'                       // 上散官·文（从二品；从二品无武系实缺，不设武衔）
@@ -2390,7 +2378,7 @@ export interface HonoraryRankRecord {
   restoredToOfficeId?: string;
 }
 
-// ==== 2026-11-21：辅臣录 / 佞臣录 与臣子谥法 ====
+// ==== 辅臣录 / 佞臣录 与臣子谥法 ====
 export type MinisterShiyiTier = '文臣' | '武臣' | '通谥' | '恶谥';
 
 /** 生平档案：官员任内可追溯的功过数据，作为谥号与传记依据 */
@@ -2441,7 +2429,7 @@ export interface MinisterShiyiEntry extends MinisterDossier {
   playerComment?: string;
 }
 
-// ==== 2026-11-21：宗室字辈赐名 ====
+// ==== 宗室字辈赐名 ====
 export interface GenerationNameState {
   /** 皇子共用字辈（皇帝即位时择定，终身不变） */
   heirGenerationChar: string;
@@ -2476,16 +2464,16 @@ export interface IntelLogEntry {
   refKeys?: string[];
   /** 急报标记：灾情/重大边情，密档页置顶并触发跨页提醒 */
   urgent?: boolean;
-  /** 情报等级：决定详略（L1风闻/L2密档/L3洞察），旧档缺省按 L1 */
+  /** 情报等级：决定详略（L1风闻/L2密档/L3洞察） */
   intelLevel?: 1 | 2 | 3;
-  /** 2026-12-03：密档可靠度（0~100），由情报等级、线人深度、主官才具与经费状况决定；越高越可作实据 */
+  /** 密档可靠度（0~100），由情报等级、线人深度、主官才具与经费状况决定；越高越可作实据 */
   reliability?: number;
-  /** 2026-12-03：该对象线人经营深度（0~5），同目标反复差遣可加深，新增密档更详 */
+  /** 该对象线人经营深度（0~5），同目标反复差遣可加深，新增密档更详 */
   informantDepth?: number;
-  /** 2026-12-03：密档时间戳（记为成文当季，非换季后） */
+  /** 密档时间戳（记为成文当季，非换季后） */
   year?: number;
   season?: Season;
-  /** 2026-12-05：情报可信度补丁——构陷密档内部标记；玩家界面不得直接展示 */
+  /** 情报可信度补丁——构陷密档内部标记；玩家界面不得直接展示 */
   fabricated?: boolean;
   /** 同一件事的线索键；矛盾标记只在本条证据链生效，不扩散到该官员全部密档 */
   claimKey?: string;
@@ -2495,7 +2483,7 @@ export interface IntelLogEntry {
   reportInflation?: 0 | 1 | 2 | 3;
 }
 
-/** 勾当官可靠度定性档（2026-12-05）：影响署名密档的可信度，旧档缺省 normal */
+/** 勾当官可靠度定性档：影响署名密档的可信度，旧档缺省 normal */
 export type GouDangReliability = 'unreliable' | 'normal' | 'reliable';
 
 /** 勾当皇城司公事：提举皇城司副手，多员，只作密折署名不入朝班、无立绘 */
@@ -2505,18 +2493,18 @@ export interface GouDangOfficer {
   personality: PersonalityType;    // 决定密折行文风格
   appointedTurn: number;           // 补授回合
   retireTurn: number;              // 到任满若干季依次换人（错峰）
-  /** 2026-12-05：署名可靠度，由性格基线生成，诬告查实后降档；旧档缺省 normal */
+  /** 署名可靠度，由性格基线生成，诬告查实后降档；旧档缺省 normal */
   reliability?: GouDangReliability;
-  // 离任缘由仅在更替奏章中叙述，不留档（2026-12-02 清理未使用的 cause 字段）
+  // 离任缘由仅在更替奏章中叙述，不留档（清理未使用的 cause 字段）
 }
 
 /** 治世难度：常制（默认） / 难制（常制得一上谥后解锁） */
 export type GameDifficulty = 'normal' | 'hard';
 
-/** 2026-12-05 民变预警档位：平静 / 骚动 / 沸腾 / 将变（纯展示，不改亡国阈值） */
+/** 民变预警档位：平静 / 骚动 / 沸腾 / 将变（纯展示，不改亡国阈值） */
 export type RebellionTier = 'calm' | 'unrest' | 'boiling' | 'critical';
 
-/** 2026-12-05 御览备忘：玩家自写批注，纯 UI 辅助，绝不参与任何模拟判定 */
+/** 御览备忘：玩家自写批注，纯 UI 辅助，绝不参与任何模拟判定 */
 export type MemoCategory = 'official' | 'personage' | 'emperor' | 'faction' | 'county' | 'prefecture' | 'misc';
 
 export interface MemoEntry {
@@ -2529,7 +2517,7 @@ export interface MemoEntry {
   label?: string;
 }
 
-/** v2.9 流民流向账：只记官府安置、豪右荫附、避役隐附与啸聚为乱的大势，不入派系势力结算。 */
+/** 流民流向账：只记官府安置、豪右荫附、避役隐附与啸聚为乱的大势，不入派系势力结算。 */
 export interface RefugeeCurrentEntry {
   court?: number;
   private?: number;
@@ -2540,7 +2528,7 @@ export interface RefugeeCurrentEntry {
 
 export interface GameState {
   schemaVersion: number;
-  difficulty?: GameDifficulty; // 缺省按常制（旧档兼容）
+  difficulty?: GameDifficulty; // 缺省按常制
   rngSeed: number;
   phase: GamePhase;
   activeHall: HallId;
@@ -2549,32 +2537,32 @@ export interface GameState {
   season: Season;
   emperor: EmperorState;
   treasury: number;        // 国库现银（恒 >=0；不足部分转记 deficit 亏空）
-  /** 2026-12-03：季末内廷/朝局提示（勾当公事更替、设司奏请、内帑奏报等），在结算框展示，避免被统一换季提示吞掉 */
+  /** 季末内廷/朝局提示（勾当公事更替、设司奏请、内帑奏报等），在结算框展示，避免被统一换季提示吞掉 */
   seasonNotices?: string[];
-  /** 亏空（欠饷台账）：国库穿底时把缺口转记于此，结余先填旧欠；旧档缺省按 0 */
+  /** 亏空（欠饷台账）：国库穿底时把缺口转记于此，结余先填旧欠 */
   deficit?: number;
   /** 本季亏空变动：正数为新增亏空，负数为填债；供结算框呈现 */
   lastDeficitChange?: number;
-  /** 亏空期间缓发的宗室禄米（欠禄台账）：有结余时优先补发；旧档缺省按 0 */
+  /** 亏空期间缓发的宗室禄米（欠禄台账）：有结余时优先补发 */
   stipendArrears?: number;
-  /** 连续欠禄季数：累计深久则宗室怨望另线增长，与流民叛乱压力分离；旧档缺省按 0 */
+  /** 连续欠禄季数：累计深久则宗室怨望另线增长，与流民叛乱压力分离 */
   stipendArrearsSeasons?: number;
-  /** v2.1 亏空期间缓发的官俸（欠俸台账，两）：有结余时优先补发；旧档缺省按 0 */
+  /** 亏空期间缓发的官俸（欠俸台账，两）：有结余时优先补发 */
   officialSalaryArrears?: number;
-  /** v2.1 本季实发折色俸银（两），供结算框单列 */
+  /** 本季实发折色俸银（两），供结算框单列 */
   lastSeasonOfficialSalarySilver?: number;
-  /** v2.1 本季实发本色禄米（石），供结算框单列 */
+  /** 本季实发本色禄米（石），供结算框单列 */
   lastSeasonOfficialSalaryGrain?: number;
-  /** v2.5 本季实发候缺廪给（两，候补三成薄俸已扣缓发），供结算框单列；旧档缺省按 0 */
+  /** 本季实发候缺廪给（两，候补三成薄俸已扣缓发），供结算框单列 */
   lastSeasonReserveStipend?: number;
-  /** v2.5 本季领候缺廪给的候补人数，供结算框呈现；旧档缺省按 0 */
+  /** 本季领候缺廪给的候补人数，供结算框呈现 */
   lastSeasonReserveStipendCount?: number;
-  /** v2.2.2 本季夺俸停发的官员数，供司农寺呈现"夺俸做实"；旧档缺省按 0 */
+  /** 本季夺俸停发的官员数，供司农寺呈现"夺俸做实" */
   lastSeasonDockedCount?: number;
   grain: number;           // 国家仓廪（石）
   nationalMorale: number;  // 全国民心均值
   totalRefugees: number;   // 全国流民总数
-  /** v2.9 流民流向账：旧档缺省按空账兼容；仅供内部记账与定性文案，不向玩家展示人数或隐丁确数。 */
+  /** 流民流向账：旧档缺省按空账兼容；仅供内部记账与定性文案，不向玩家展示人数或隐丁确数。 */
   refugeeCurrents?: Partial<Record<DaoId, RefugeeCurrentEntry>>;
   lastSeasonRevenue: number;
   lastSeasonExpense: number;
@@ -2582,20 +2570,16 @@ export interface GameState {
   lastSeasonGrainRevenue?: number;
   /** 本季加税净入库（两，已扣关津自抵消；不含追征积欠），供季末结算框单列 */
   lastSeasonAdditionalTaxRevenue?: number;
-  /** 经济尺度迁移标记：v7 起银粮按 20 倍计入，旧档载入时一次性换算 */
-  economyScaleVersion?: number;
-  /** 人丁尺度迁移标记：2026-12-10 方案B 起普通县在册丁 ×8，旧档载入时一次性换算；寨/堡不动 */
-  popScaleVersion?: number;
-  /** 2026-12-10：廷议已授权主动启衅宣战的外族（和战之议通过后置位）；对方挑衅时可径下诏无需此授权 */
+  /** 廷议已授权主动启衅宣战的外族（和战之议通过后置位）；对方挑衅时可径下诏无需此授权 */
   warDebateAuthorization?: FrontierFactionId[];
   factions: Record<FactionId, FactionState>;
   officials: Record<string, Official>;
   centralOffices: Record<CentralOfficeId, OfficeSlot>;
-  /** 六部堂上：每部本季部务指令与冷却（旧档缺省，不影响读档） */
+  /** 六部堂上：每部本季部务指令与冷却 */
   ministryAffairs?: Partial<Record<MinistryId, MinistryAffair>>;
-  /** v2.6 岁务钦定：一年一议、夏秋奉行、冬终课报；旧档缺省按未开议兜底 */
+  /** 岁务钦定：一年一议、夏秋奉行、冬终课报 */
   ministryAgenda?: MinistryAgendaState;
-  /** v2.6 司农寺岁计纲目：春立夏补、冬终课报；旧档缺省按未立纲兜底 */
+  /** 司农寺岁计纲目：春立夏补、冬终课报 */
   sinongOutline?: SinongOutlineState;
   localOffices: Record<string, OfficeSlot>; // dao/prefecture offices
   daos: Record<DaoId, DaoData>;
@@ -2605,47 +2589,47 @@ export interface GameState {
   frontierZones: Record<string, FrontierZone>;
   campaigns: ActiveCampaign[];
   /**
-   * 2026-12-11：异族跨季围城——异族攻城不再一季掷骰即定，改为与玩家出征对称的攻防分推进。
+   * 异族跨季围城——异族攻城不再一季掷骰即定，改为与玩家出征对称的攻防分推进。
    * 每项对应一个正在围攻的州府；攻防分逐季累积，满阈值则城破、回落则解围。旧档缺省为空（走即时失守兜底）。
    */
   sieges?: FrontierSiege[];
-  /** 殿前司直属禁军（旧档缺省，读档时补建） */
+  /** 殿前司直属禁军 */
   imperialGuard?: ImperialGuardState;
   /** 宫城安全 0-100：由禁军兵额士气与宿卫三职在任推演，影响宫变风险与终局军政；旧档按季重算 */
   palaceSecurity?: number;
-  /** 钱粮实绩台账：按年记录司农寺/六部真实办理事项（旧档缺省） */
+  /** 钱粮实绩台账：按年记录司农寺/六部真实办理事项 */
   financeDeeds?: FinanceDeed[];
-  /** 文教实绩台账：按年记录崇文殿刊书修史兴学与礼制更定（旧档缺省） */
+  /** 文教实绩台账：按年记录崇文殿刊书修史兴学与礼制更定 */
   cultureDeeds?: CultureDeed[];
-  /** 礼乐典仪国策（旧档缺省按旧制） */
+  /** 礼乐典仪国策 */
   ritualPolicy?: RitualPolicy;
-  /** P2-③ 国是方针（旧档缺省按"循旧制"，不提供任何修正） */
+  /** 国是方针 */
   nationalPolicy?: NationalPolicyState;
-  /** 最近一次国是大议发生的年份，避免同一节点重复刷；旧档缺省 */
+  /** 最近一次国是大议发生的年份，避免同一节点重复刷 */
   lastNationalDebateYear?: number;
-  /** 士林风向 0-100：由科场公否、刊书兴学累积，反馈廷议与登科（旧档缺省） */
+  /** 士林风向 0-100：由科场公否、刊书兴学累积，反馈廷议与登科 */
   scholarMood?: number;
-  /** 2026-12-10：大朝会殿最宽严裁决，影响三载考课上下档阈值（旧档缺省按"仍旧贯"） */
+  /** 大朝会殿最宽严裁决，影响三载考课上下档阈值 */
   appraisalStrictness?: 'strict' | 'lenient' | 'maintain';
   /**
-   * v2.2 殿最政策三年生效窗口：大朝会在「本次考课完结、下次考课开始」那年裁决殿最，
+   * 殿最政策三年生效窗口：大朝会在「本次考课完结、下次考课开始」那年裁决殿最
    * 写入 [startTurn, untilTurn]，仅覆盖下一次三载考课期（untilTurn 即下一次考课季）。
    * 旧档缺这两字段时保持旧行为（appraisalStrictness 永久生效），零回归。
    */
   appraisalStrictnessStartTurn?: number;
   appraisalStrictnessUntilTurn?: number;
-  /** v2.2 大朝会待定夺事近三年用过的议题 key（事件 id 或 'appraisal'/'disaster'/'frontier'），供事件池去重轮换；旧档缺省 */
+  /** 大朝会待定夺事近三年用过的议题 key（事件 id 或 'appraisal'/'disaster'/'frontier'），供事件池去重轮换 */
   grandCourtAgendaHistory?: string[];
-  /** v2.2 优叙详审：默认关（高分无阙者后台静默加俸）；开启后此类官员也进优叙折供亲裁 */
+  /** 优叙详审：默认关（高分无阙者后台静默加俸）；开启后此类官员也进优叙折供亲裁 */
   detailAppraisalReview?: boolean;
-  /** v2.2 考课诫勉台账：中下等只记档、不出折；历代总录可读 */
+  /** 考课诫勉台账：中下等只记档、不出折；历代总录可读 */
   appraisalAdmonitionLedger?: AppraisalAdmonitionRecord[];
   memorials: Memorial[];
   investigations: InvestigationCase[];
   /** 三法司会审案台账（御史纠劾高官） */
   impeachments: ImpeachmentCase[];
   consorts: Consort[];
-  /** 2026-12-03：后族台账（key 为 consortId，旧档缺省） */
+  /** 后族台账（key 为 consortId，旧档缺省） */
   consortClans?: Record<string, ConsortClan>;
   royals: RoyalMember[];
   /** 外戚另册：赐婚公主所出子女（随驸马姓，不入玉牒谱牒树） */
@@ -2654,17 +2638,17 @@ export interface GameState {
   personageArchives?: Record<string, PersonageArchiveEntry[]>;
   /** 世家大族图谱：key 为 clanId */
   clans?: Record<string, Clan>;
-  /** v0.34：官员动态子嗣名册（全 optional，旧档缺省；不设妻子/母亲实体） */
+  /** 官员动态子嗣名册（全 optional；不设妻子/母亲实体） */
   offspring?: OffspringRecord[];
   /** 赐婚海选跨季台账（本季下诏、下季呈报名单） */
   marriageSearches?: MarriageSearch[];
   /** 已就年二十未婚奏请过选妃的宗室ID（避免重复上奏） */
   weddingPromptedIds?: string[];
-  /** 2026-12-05：已上过"二十岁定就藩/留京/暂缓"折的皇子ID（每人一次） */
+  /** 已上过"二十岁定就藩/留京/暂缓"折的皇子ID（每人一次） */
   residencePlanPromptedIds?: string[];
-  /** 2026-12-05：太子薨逝后已上过继储折的季次（避免重复刷；立储成功后清空） */
+  /** 太子薨逝后已上过继储折的季次（避免重复刷；立储成功后清空） */
   successionProposedTurn?: number;
-  /** 2026-12-05：最近一位太子薨逝季次；用于判定"储位因薨逝空悬"而非正常未立 */
+  /** 最近一位太子薨逝季次；用于判定"储位因薨逝空悬"而非正常未立 */
   lastHeirLossTurn?: number;
   /** 郡王食邑本季划归王府的银粮（按宗室ID汇总，旧档缺省） */
   royalFiefIncome?: Record<string, number>;
@@ -2672,31 +2656,31 @@ export interface GameState {
   grantedPeerageTitles?: string[];
   rumors: RumorItem[];
   chronicle: HistoricalRecord[];
-  /** 2026-12-03 起居注笔削：按回合标记 notable 条目为直书/讳书，影响士林与史评 */
+  /** 起居注笔削：按回合标记 notable 条目为直书/讳书，影响士林与史评 */
   chronicleAnnals?: Record<number, '直书' | '讳书'>;
   legacy: LegacyTracker;
   settings: GameSettings;
-  /** 2026-12-05 御览备忘：key 为「分类:id」的稳定实体键，纯玩家手记、旧档缺省 */
+  /** 御览备忘：key 为「分类:id」的稳定实体键，纯玩家手记 */
   memo?: Record<string, MemoEntry>;
   brotherHandoverTriggered: boolean;
   predecessorTutorialDone: boolean;
   lastKejuTurn: number;
-  /** v2.9 上次武科回合：三年一届、第11季放榜（文举之后、考课之前）；旧档缺省设为当前回合避免读档即开科 */
+  /** 上次武科回合：三年一届、第11季放榜（文举之后、考课之前）；旧档缺省设为当前回合避免读档即开科 */
   lastWukejuTurn?: number;
   lastAppraisalTurn: number;
   rebellionPressure: number; // 地方大规模民变/叛乱压力 (0-100)
-  /** 2026-12-05 民变镇压/预警：最近一次民情预警档位与回合（旧档缺省） */
+  /** 民变镇压/预警：最近一次民情预警档位与回合 */
   rebellionAlert?: { tier: RebellionTier; turn: number; daoId: DaoId; countyId?: string };
-  /** 2026-12-05：最近一次戡抚急折生成回合（3 季冷却，旧档缺省） */
+  /** 最近一次戡抚急折生成回合（3 季冷却，旧档缺省） */
   rebellionCrisisLastTurn?: number;
-  /** v2.5 宫变预警：最近一次「宗藩异动」折的回合与目标宗室（一季处置窗口，旧档缺省） */
-  /** v2.6 ignoredTurn?：玩家「姑置之」的回合，宽限数季内不重掷宫变骰；旧档缺省按未姑置处理 */
+  /** 宫变预警：最近一次「宗藩异动」折的回合与目标宗室（一季处置窗口，旧档缺省） */
+  /** ignoredTurn?：玩家「姑置之」的回合，宽限数季内不重掷宫变骰 */
   royalCoupAlert?: { turn: number; royalId: string; ignoredTurn?: number };
-  /** 2026-12-05 南蛮劫掠预警：最近一次山峒出劫的档位与方位（旧档缺省） */
+  /** 南蛮劫掠预警：最近一次山峒出劫的档位与方位 */
   nanmanRaidAlert?: { daoId: DaoId; prefId?: string; turn: number; severe: boolean };
-  /** 2026-12-05：最近一次南蛮镇抚急折生成回合（3 季冷却，旧档缺省） */
+  /** 最近一次南蛮镇抚急折生成回合（3 季冷却，旧档缺省） */
   nanmanPacificationLastTurn?: number;
-  /** 2026-12-09 南疆悉平：四峒全部改土归流后置位，旧档缺省按四峒状态动态判定 */
+  /** 南疆悉平：四峒全部改土归流后置位 */
   nanmanPacified?: boolean;
   endgame?: EndgameResult;
   toastMessage?: string | null;
@@ -2712,13 +2696,13 @@ export interface GameState {
   lastDiplomacyTurn?: number;                            // 上次外交事件回合（节流）
   lastCorruptionTurn?: number;                           // 上次贪腐链触发回合（节流）
   doomTurns?: number;                                    // 亡国危机持续季数（缓冲：连续3季高压才亡国）
-  /** 2026-12-11：京兆围城战乱累计损耗（与 FrontierSiege.wear 同口径）；旧档缺省 */
+  /** 京兆围城战乱累计损耗（与 FrontierSiege.wear 同口径） */
   capitalSiegeWear?: SiegeWear;
-  /** 2026-12-11：京兆围城守御裁决损耗修正系数；旧档缺省按 1 */
+  /** 京兆围城守御裁决损耗修正系数 */
   capitalSiegeWearFactor?: number;
-  /** v3.0 续补十二：京兆守城战殁累积风险台账（官员ID→分）；旧档缺省 */
+  /** 京兆守城战殁累积风险台账（官员ID→分） */
   capitalCasualtyRisk?: Record<string, number>;
-  /** 2026-12-08 难度曲线A档：每道最近一次州府失守的季度，用于失守冷却（同道3季内最多失守一府）；旧档缺省视为无冷却 */
+  /** 难度曲线A档：每道最近一次州府失守的季度，用于失守冷却（同道3季内最多失守一府）；旧档缺省视为无冷却 */
   lastPrefectureFallTurnByDao?: Record<string, number>;
   /** V1.2：本季已用粮折银的石数（每季重置，上限为当季支出的40%） */
   grainUsedForSilver?: number;
@@ -2729,7 +2713,7 @@ export interface GameState {
   arbitraryTaxOrders?: number;                            // 不顺朝议强行加税次数
   // ==== 新手引导 ====
   tutorial?: TutorialState;                              // 开局五段引导进度（旧档缺此字段时按 done 处理）
-  // ==== 登基首朝与崇元庙（2026-11-21 改版） ====
+  // ==== 登基首朝与崇元庙 ====
   accessionFirstCourtHandled?: boolean;                  // 登基首朝三事是否已生成处理过
   predecessorAnnals?: PredecessorAnnalsEntry | null;     // 先帝本纪（单条，新开局覆盖）
   templeSacrifice?: TempleSacrificeRecord;               // 祭祀记录
@@ -2752,10 +2736,10 @@ export interface GameState {
   nominationDefianceStreak?: number;
   /** 违议累计惩罚次数（供累加与 notableFault 去重） */
   nominationDefiancePunished?: number;
-  /** v2.7 县席违议计数：同席有未决县荐折而自择名单外之人时累加；听从或折已结案清零。旧档缺省为0 */
+  /** 县席违议计数：同席有未决县荐折而自择名单外之人时累加；听从或折已结案清零。旧档缺省为0 */
   countyNominationDefianceStreak?: number;
   /**
-   * 留中自择的荐举意见存档：折留中后 resolve，但名单外自择仍算违议，故按职位留存主荐派系与听从名单，
+   * 留中自择的荐举意见存档：折留中后 resolve，但名单外自择仍算违议，故按职位留存主荐派系与听从名单
    * 直至该职位完成任命。key=officeId。
    */
   nominationWatch?: Record<string, { acceptedCandidateIds: string[]; defiedFaction: FactionId; senderName: string }>;
@@ -2789,9 +2773,9 @@ export interface GameState {
     lastReadUrgentTurn?: number;
     /** 皇城司主动移文冷却：目标官员ID -> 上次移文回合（三季内不重复） */
     proactiveTransferTurns?: Record<string, number>;
-    /** 2026-12-05：反间勘疑标记的密档键 -> 发现回合；只在本条证据链生效，八季后失效 */
+    /** 反间勘疑标记的密档键 -> 发现回合；只在本条证据链生效，八季后失效 */
     contradictionFlags?: Record<string, number>;
-    /** 2026-12-05：善毁案卷官员的焚帐标记：official:xxx -> 最近回合；不删除任何历史密档 */
+    /** 善毁案卷官员的焚帐标记：official:xxx -> 最近回合；不删除任何历史密档 */
     evidenceBurns?: Record<string, number>;
     /** 第6项① 宫闱联络：上次产出基础宫闱风闻的回合（低频节流） */
     palaceLiaisonLastTurn?: number;
@@ -2806,34 +2790,34 @@ export interface GameState {
   disasterYearLog?: DisasterYearEntry[];
   /** 科举登科录：正科/恩科放榜结果存档 */
   kejuRecords?: KejuRecord[];
-  /** v2.9 武科登科录：武正科/武恩科放榜结果存档 */
+  /** 武科登科录：武正科/武恩科放榜结果存档 */
   wukejuRecords?: WukejuRecord[];
   /** 崇文殿取士国策：影响下一科录取 */
   kejuPolicy?: KejuPolicy;
   /** 在办工程：清丈/水利跨季结算台账 */
   pendingProjects?: PendingProject[];
-  /** 2026-12-11：北境玄朔关长城四段军事工程（独立于司农寺台账，可同步修） */
+  /** 北境玄朔关长城四段军事工程（独立于司农寺台账，可同步修） */
   greatWall?: GreatWallState;
-  /** 内帑（皇帝私库）：皇城司与秘密赏赐的资金池，独立于国库（2026-11-21） */
+  /** 内帑（皇帝私库）：皇城司与秘密赏赐的资金池，独立于国库 */
   imperialPurser?: {
     balance: number;                             // 内帑现银
     lastIncome?: { source: string; amount: number }[]; // 上季各项收入明细
     lastUpkeep?: number;                         // 上季皇城司经费支出
     totalBribes?: number;                        // 累计秘密赏赐支出
-    /** 上次结算时的查抄累计额，用于按当季新增抽成（旧档缺省按当前额，不追溯历史） */
+    /** 上次结算时的查抄累计额，用于按当季新增抽成 */
     confiscationBase?: number;
     /** 上次结算时的加税累计额，用于按当季新增抽成 */
     additionalTaxBase?: number;
-    /** 秘密赏赐次数（2026-12-02）：频赐招风议，第3次起外朝渐有非议 */
+    /** 秘密赏赐次数：频赐招风议，第3次起外朝渐有非议 */
     bribeCount?: number;
-    /** 2026-12-03：同一官员受密赐次数，用于边际递减（第n次增益 = 12×0.65^(n-1)，下限2） */
+    /** 同一官员受密赐次数，用于边际递减（第n次增益 = 12×0.65^(n-1)，下限2） */
     bribeCounts?: Record<string, number>;
   };
-  // ==== 2026-11-21：三师 / 辅臣录·佞臣录 / 宗室赐名 ====
+  // ==== 三师 / 辅臣录·佞臣录 / 宗室赐名 ====
   sanshi?: SanshiRecord[];                          // 在册三师（最多3人，各职1人）
-  /** v2.7 在册散官（上散文1、中散文武各2、下散文武各3），厚禄不预政、有阙可起复 */
+  /** 在册散官（上散文1、中散文武各2、下散文武各3），厚禄不预政、有阙可起复 */
   honoraryRoster?: HonoraryRankRecord[];
-  /** v2.7 散官起复累计次数（按官员ID，离册后仍保留供下次代价递增） */
+  /** 散官起复累计次数（按官员ID，离册后仍保留供下次代价递增） */
   honoraryRestoreCounts?: Record<string, number>;
   ministerDossiers?: Record<string, MinisterDossier>; // 重臣生平档案（按官员ID）
   starchives?: MinisterShiyiEntry[];              // 《辅臣录》善谥档案
@@ -2850,10 +2834,10 @@ export interface GameState {
   /** 地方近事上季快照：召见地方官时用于真实趋势对比，旧存档可缺省 */
   localBriefSnapshots?: Record<string, LocalBriefSnapshot>;
 
-  // ==== 2026-11-21：权力运行层（命令—封驳—中旨 / 廷议 / 作战议事） ====
+  // ==== 权力运行层（命令—封驳—中旨 / 廷议 / 作战议事） ====
   /** 枢密使封驳倾向：每次中旨失败后提高，越高越易封驳皇帝军事命令（0-100，隐藏） */
   shumishiVetoBias?: number;
-  /** 封驳权范围受限：true=仅倾巢/自定义规模可封驳（封驳权规制廷议决议，2026-12-01） */
+  /** 封驳权范围受限：true=仅倾巢/自定义规模可封驳（封驳权规制廷议决议） */
   shumishiVetoScopeLimited?: boolean;
   /** 枢密使威望：中旨胜利后下降，过低触发请辞剧情（0-100） */
   shumishiPrestige?: number;
@@ -2867,7 +2851,7 @@ export interface GameState {
   imperialAuthority?: number;
   /** 连续打压宦官的层数：仅白名单打压动作显式累计；未达阈值时跌幅减缓，达3季全额生效 */
   eunuchPressureStreak?: number;
-  /** 2026-12-05：最近一次白名单打压所属回合，用于季末断链（连续两季无打压则清零） */
+  /** 最近一次白名单打压所属回合，用于季末断链（连续两季无打压则清零） */
   eunuchSuppressionTurn?: number;
   /** 待拍板的廷议（宣政殿议事环节） */
   courtDebate?: CourtDebate | null;
@@ -2877,7 +2861,7 @@ export interface GameState {
   pendingVacancies?: VacancyRecord[];
   /** 已生成过荐举折的空缺标记（避免重复推荐） */
   nominatedVacancies?: string[];
-  // ==== 2026-11-21：人才库 / 翰林待诏 / 恩荫固定制度 ====
+  // ==== 人才库 / 翰林待诏 / 恩荫固定制度 ====
   /** 人才库：已考中 yet 未任官的进士、世家勋贵优质子弟、三军积功武官，等待举荐拔擢 */
   talentPool?: TalentPoolEntry[];
   /** 恩荫名额台账：按官位层级配平，每年（4季）结算，每官终身有定限 */
@@ -2889,7 +2873,7 @@ export interface GameState {
   /** 本季是否已生成抗旨折（节流，避免骚扰） */
   lastDisobedienceTurn?: number;
 
-  // ==== 2026-11-21：宣召面圣 / 廷议常驻 / 三省议处 / 大朝会 ====
+  // ==== 宣召面圣 / 廷议常驻 / 三省议处 / 大朝会 ====
   /** 宣召面圣：本季降旨宣召的地方官 stableKey（下季到京，同在澄闻殿召见） */
   summonedAudiences?: AudienceSummon[];
   /** 廷议连续未裁决季数（达2触发怠政弹劾） */
@@ -2906,13 +2890,13 @@ export interface GameState {
   annualArchive?: AnnualRecord[];
   /** 转运台账：最近若干笔中央调拨/邻道协济的发粮、途耗与脚价 */
   transportLedger?: import('../engine/supplyTransfer').TransportLedgerEntry[];
-  /** 镇军移屯实边台账：在办与待归还的移屯记录（旧档缺省为空） */
+  /** 镇军移屯实边台账：在办与待归还的移屯记录 */
   tuntianDeployments?: TuntianDeployment[];
   /** 本季因枢密使封驳而收回成命的作战目标（编码 turn:zoneId，旧档缺省为空） */
   warVetoLockedTargets?: string[];
   /** 本季移屯奏请被枢密封驳的兵源/边道组合（编码 turn:from:to，旧档缺省为空） */
   tuntianDeployVetoLockedKeys?: string[];
-  /** 2026-12-10：玩家动作每季一次通用节流台账（编码 turn:action[:scope]，旧档缺省为空） */
+  /** 玩家动作每季一次通用节流台账（编码 turn:action[:scope]，旧档缺省为空） */
   turnScopedActions?: string[];
   /** 述职历史明细：最近若干次回京述职的官员稳定标识与季度，供"近一年述职"提示 */
   auditHistoryDetail?: { key: string; turn: number }[];
@@ -2951,7 +2935,7 @@ export interface AnnualLedger {
   expense: { label: string; amount: number }[];   // 支出构成（俸禄/军费/河工/赈济等）
   taxBaseStart: number;   // 年初田亩税基合计
   taxBaseEnd: number;     // 年末田亩税基合计
-  /** 2026-12-10：年初/年末国家仓廪（石），供大朝会总奏报仓廪增减；旧档缺省不伪造 */
+  /** 年初/年末国家仓廪（石），供大朝会总奏报仓廪增减；旧档缺省不伪造 */
   grainStart?: number;
   grainEnd?: number;
 }
@@ -2974,7 +2958,7 @@ export interface AnnualRecord {
     favor: number;
     powerDelta: number;  // 与上一年终相比
     favorDelta: number;
-    /** P2-④ 归档时的派系士风定性来源；旧档缺省 */
+    /** 归档时的派系士风定性来源 */
     stanceTrend?: number;
   }[];
   royals: {
@@ -3014,7 +2998,7 @@ export interface GrandCourt {
     daoId?: string;
     directChoices: { id: string; label: string; hint: string }[];
     /**
-     * v2.2 议程来源：'appraisal' 殿最宽严、'disaster'/'frontier' 直断局势题，或事件池事件 id。
+     * 议程来源：'appraisal' 殿最宽严、'disaster'/'frontier' 直断局势题，或事件池事件 id。
      * 「发起廷议问众臣」据此复用同一议题源与同一结算入口，杜绝廷议选项与所问内容错配。
      */
     agendaSource?: 'appraisal' | string;
@@ -3027,15 +3011,15 @@ export interface GrandCourt {
   opinions?: Record<string, string>;
   /** 玩家已询问过的列席者 name+group 键（新公问以 courtQa 为准，旧档保留回退） */
   askedIds?: string[];
-  /** 朝班公问（2026-12-10）：键为 `${attendeeKey}:${questionId}`，旧档缺省回退 opinions */
+  /** 朝班公问：键为 `${attendeeKey}:${questionId}`，旧档缺省回退 opinions */
   courtQa?: Record<string, CourtQaEntry>;
   /** 辖区相关优先奏事：事发辖区恰有述职官在京时，其主动陈情 */
   regionalReports?: { key: string; name: string; officeLabel: string; text: string }[];
   /** 待定夺事若来自事件池，记事件 id（结算按事件效果表） */
   eventId?: string;
-  /** v2.2 待定夺事的议题 key（'appraisal'/'disaster'/'frontier'/事件 id/'general'），写入 state 做近 3 年去重 */
+  /** 待定夺事的议题 key（'appraisal'/'disaster'/'frontier'/事件 id/'general'），写入 state 做近 3 年去重 */
   agendaKey?: string;
-  /** P2-③ 五年节点的国是大议（独立区块，非强制；旧档缺省） */
+  /** 五年节点的国是大议（独立区块，非强制；旧档缺省） */
   nationalDebate?: NationalDebateBlock;
   resolved?: boolean;
   resolutionNote?: string;
@@ -3046,7 +3030,7 @@ export interface GrandCourtAttendee {
   name: string;
   officeLabel: string;
   officeId?: string;          // 立绘取用（中央官）
-  /** 三师列席：按荣誉虚衔取三公像，不占实职 officeId；旧档缺省 */
+  /** 三师列席：按荣誉虚衔取三公像，不占实职 officeId */
   honoraryTitle?: string;
   countyType?: '县' | '寨' | '堡';  // 立绘取用（地方官）
   group: 'central' | 'jingji' | 'audit';  // 中央 / 京畿道 / 本季述职
@@ -3061,7 +3045,7 @@ export interface GrandCourtAttendee {
 /** 大朝会朝班公问的六类公开问题 */
 export type CourtQuestionId = 'decision' | 'treasury' | 'grain' | 'war' | 'disaster' | 'personnel';
 
-/** 朝班公问条目：公开口径预览，不写卷宗、不改数值、不消费 RNG */
+/** 朝班公问条目：公开口径预览，不写卷宗、不改数值 */
 export interface CourtQaEntry {
   questionId: CourtQuestionId;
   attendeeKey: string;
@@ -3089,21 +3073,21 @@ export interface TalentPoolEntry {
   familyNote?: string;
   personality?: PersonalityType;
   entryYear: number;
-  /** v2.5 科举当榜名次与等第（仅 source='科举进士'；旧档缺省不显示） */
+  /** 科举当榜名次与等第（仅 source='科举进士'；旧档缺省不显示） */
   kejuRank?: number;
   kejuTier?: '一甲' | '二甲' | '三甲';
-  /** v2.5 三军战功候补功绩分（纯计算派生、不向玩家展示；档位在展示时按在册候补滚动重排；旧档缺省按武略临时排序） */
+  /** 三军战功候补功绩分（纯计算派生、不向玩家展示；档位在展示时按在册候补滚动重排 */
   meritScore?: number;
-  /** v2.5 恩荫兜底补入的武职候补注记：来源仍记「恩荫子弟」，以此标区别于战功与文职恩荫；旧档缺省 */
+  /** 恩荫兜底补入的武职候补注记：来源仍记「恩荫子弟」，以此标区别于战功与文职恩荫 */
   militaryReserve?: boolean;
-  /** v2.6 第13批：入池固化的功绩档位；旧档缺省按滚动榜派生 */
+  /** 入池固化的功绩档位 */
   meritTier?: '首功' | '次功' | '积功';
-  /** v2.6 第14批：吏员迁转分轨（文=县署、武=武英院）；旧档按 military≥55 兜底推为武 */
+  /** 吏员迁转分轨（文=县署、武=武英院）；旧档按 military≥55 兜底推为武 */
   clerkTrack?: '文' | '武';
-  /** v2.9 武科当榜名次与甲第（仅 source='武科举人'；旧档缺省不显示） */
+  /** 武科当榜名次与甲第（仅 source='武科举人'；旧档缺省不显示） */
   wukeRank?: number;
   wukeTier?: '一甲' | '二甲' | '三甲';
-  /** v2.9 武科待诏：二三甲入武英院待教习，散馆后方入候选；旧档缺省 */
+  /** 武科待诏：二三甲入武英院待教习，散馆后方入候选 */
   inWukeWaiting?: boolean;
 }
 
@@ -3143,17 +3127,17 @@ export interface CourtDebate {
   /** 由大朝会待定夺事发起的廷议：裁决后同步结案大朝会（记年份） */
   fromGrandCourtYear?: number;
   /**
-   * v2.2 廷议来自大朝会的议题来源：殿最/灾赈/边备等直断题与直接圣断共用 applyGrandCourtDirectChoice，
+   * 廷议来自大朝会的议题来源：殿最/灾赈/边备等直断题与直接圣断共用 applyGrandCourtDirectChoice
    * 事件 id 表示走事件效果表；与 decision.agendaSource 一一对应，避免廷议选项错配。
    */
   grandCourtAgendaSource?: string;
-  /** 事件池议题 id（debateEvents.ts）；有值时按事件效果表结算，旧廷议无此字段走旧逻辑 */
+  /** 事件池议题 id（debateEvents.ts） */
   eventId?: string;
   /** 事件简称（完整版简述，供弹窗展开）；topicTitle 为 UI 精简标题 */
   proposalFull?: string;
   /** 政见标签 AI 生成的五派立场表态（只展示，不改本事件的配平好感数值） */
   stanceOverlay?: string;
-  /** 2026-12-05 第3项：师门/同年同席定性提示（至多一条，不新增奏章） */
+  /** 第3项：师门/同年同席定性提示（至多一条，不新增奏章） */
   mentorNote?: string;
   /** 主动廷议事件 id（activeDebateEvents.ts）；有值时走主动廷议结算，不进随机池 */
   activeEventId?: string;
@@ -3161,7 +3145,7 @@ export interface CourtDebate {
   activeIdeologyTags?: string[];
   /** 廷推补缺/驳罢举荐：真实推荐名单（有值时走真实任命结算） */
   nomination?: CourtNomination;
-  /** 2026-12-03：主动廷议「议增减赋税/诏蠲免赋税」的定制参数，裁决时按此执行而非写死税目 */
+  /** 主动廷议「议增减赋税/诏蠲免赋税」的定制参数，裁决时按此执行而非写死税目 */
   taxPlan?: {
     kind: 'levy' | 'remission';
     taxId?: AdditionalTaxId;
@@ -3188,7 +3172,7 @@ export interface CourtNominee {
   /** 得荐数（按荐者官位高下折计） */
   score: number;
   voters: { name: string; officeLabel: string; weight: number; note: string }[];
-  /** v2.2 高野心风险提示（纯 UI 提示，不自动否决、不改廷推计算）；旧档缺省无 */
+  /** 高野心风险提示（纯 UI 提示，不自动否决、不改廷推计算）；旧档缺省无 */
   ambitionRiskNote?: string;
 }
 
@@ -3249,10 +3233,10 @@ export interface WarCouncil {
   sourceDaoId: DaoId;
   /** 兵源：缺省为道兵；guard 为殿前司直属禁军 */
   armySource?: 'dao' | 'guard';
-  /** 2026-12-10：议事权威来源。shumi=枢密院签发；palace=皇帝直命殿前司，不受枢密封驳 */
+  /** 议事权威来源。shumi=枢密院签发；palace=皇帝直命殿前司，不受枢密封驳 */
   authority?: 'shumi' | 'palace';
-  /** 2026-12-07：收复失地的作战议事，胜利后落地州府而非羁縻据点
-   *  2026-12-10：punitive=边界惩创（不宣战，裁定只给击溃/招抚）；conquest=宣战征伐（可羁縻/占领） */
+  /** 收复失地的作战议事，胜利后落地州府而非羁縻据点
+   *  punitive=边界惩创（不宣战，裁定只给击溃/招抚）；conquest=宣战征伐（可羁縻/占领） */
   purpose?: 'conquest' | 'recover' | 'punitive';
   prefectureId?: string;
   shumishiName: string;

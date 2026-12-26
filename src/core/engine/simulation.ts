@@ -155,7 +155,6 @@ import {
 import { directAppointKinPool, ensureZongzhengReserve, runDynasticKinExam } from './dynasticKinExamSystem';
 import { eligibleGuardPrinces, installGuardCommander } from './guardCommanderRules';
 import {
-  buildResidenceMemorial,
   applyResidenceDecision,
 } from './royalResidence';
 import {
@@ -227,7 +226,7 @@ import {
   getAusterityPenalty,
 } from './taxSystem';
 import { AdditionalTaxId, CourtDebate, TuituiTarget } from '../types/game';
-// ==== 2026-11-23 玩家主动廷议 ====
+// ==== 玩家主动廷议 ====
 import { conveneActiveDebate, resolveActiveDebate } from './activeDebateSystem';
 import { getActiveDebateEvent } from '../data/activeDebateEventsData';
 import {
@@ -236,7 +235,8 @@ import {
 } from './debateStanceResolver';
 import { parseNominationChoice, tuituiOfficeLabel } from './courtNominationSystem';
 import { gradeOfOffice, hasGradeCredential, isDeputyShumishiTransferForbidden, isNextCareerStepOffice, postWeight } from './promotionRules';
-// ==== 2026-11-23 三法司会审（御史弹劾 → 刑部主持 → 定罪） ====
+import { progressivePromotionCheck } from './vacancyEligibility';
+// ==== 三法司会审（御史弹劾 → 刑部主持 → 定罪） ====
 import {
   buildImpeachmentMemorial, createImpeachmentCase, pickAutoImpeachmentTarget,
   reportImpeachments, closeImpeachment, transferDossiersToCase, scanHuangchengsiTransfers,
@@ -246,7 +246,7 @@ import { getDossierStatus, isIntelStale } from './dossierView';
 import {
   SENTENCE_LABEL, isSentenceChoice, sentencePunishment, sentenceTierForChoice,
 } from './punishmentSystem';
-// ==== 2026-11-21 改版新引擎 ====
+// ==== 改版新引擎 ====
 import { buildSacrificeReminder, performSacrifice, canPerformSacrifice } from './templeSystem';
 import {
   buildAccessionMemorials,
@@ -378,7 +378,7 @@ function stableHash(text: string): number {
   return h >>> 0;
 }
 
-/** 2026-12-10：枢密使封驳后玩家收回成命的目标锁（编码 turn:zoneId），按季自动失效。 */
+/** 枢密使封驳后玩家收回成命的目标锁（编码 turn:zoneId），按季自动失效。 */
 function warVetoTargetKey(turn: number, zoneId: string): string {
   return `${turn}:${zoneId}`;
 }
@@ -394,7 +394,7 @@ function lockWarVetoTarget(state: GameState, zoneId: string): void {
   }
 }
 
-/** 2026-12-10：宣战状态读取。旧档无 warState 者按"已在战争"豁免，保护老进度。 */
+/** 宣战状态读取。旧档无 warState 者按"已在战争"豁免，保护老进度。 */
 export function isFactionAtWar(state: GameState, factionId: FrontierFactionId): boolean {
   return state.diplomacy?.[factionId]?.warState !== 'peace';
 }
@@ -413,7 +413,7 @@ export function declareWarOnFaction(prevState: GameState, factionId: FrontierFac
   const rel = state.diplomacy?.[factionId];
   if (!rel) { state.toastMessage = '无此外交对象。'; return state; }
   if (rel.warState === 'war') { state.toastMessage = '已与此族交战。'; return state; }
-  // 2026-12-10：主动启衅需廷议"和战之议"授权；对方挑衅（背盟/深仇/高威胁）皇帝可径下诏
+  // 主动启衅需廷议"和战之议"授权；对方挑衅（背盟/深仇/高威胁）皇帝可径下诏
   if (!isFactionProvocative(state, factionId) && !(state.warDebateAuthorization ?? []).includes(factionId)) {
     state.toastMessage = `与${state.frontiers[factionId]?.name ?? '该族'}并无挑衅，主动启衅须先经廷议"和战之议"授权。`;
     return state;
@@ -548,8 +548,8 @@ import {
 
 /**
  * 皇帝亲生子女在世人数上限（不含远支宗室与外戚）。
- * 2026-12-03：配合一后五妃扩容，由 12 提至 16。
- * 2026-12-03：改为按 alive 计数——夭折/病故的皇子皇女即时释放名额，
+ * 配合一后五妃扩容，由 12 提至 16。
+ * 改为按 alive 计数——夭折/病故的皇子皇女即时释放名额
  * 避免连续丧子后生育名额被永久占用而致绝嗣；总数另由后妃胎次上限约束。
  * 此为内部设定，不对玩家展示具体数字，以免破坏代入感。
  */
@@ -564,7 +564,7 @@ function clamp(v: number, min: number, max: number): number {
 }
 
 /**
- * 2026-12-03：嫡庶储位压力结算。
+ * 嫡庶储位压力结算。
  * - 有嫡子成年且太子非嫡（或储位空悬）：每四季五派各 -2
  * - 已立庶子而嫡子仍在：视为「立庶弃嫡」，立即五派各 -4（仅一次）
  * - 嫡长已正位：+1 一次性安抚（仅首次转正）
@@ -633,7 +633,7 @@ function warPressureForDao(state: GameState, daoId: DaoId): number {
     case 'xuanhe': base = f.nanman?.pressure ?? 0; break; // 白夷峒所在宣和道
     default: break;
   }
-  // 2026-12-11：围城本身也是战事压力——丁损进入动态基数后，
+  // 围城本身也是战事压力——丁损进入动态基数后
   // 被围期间人口年增被压至近零；解围后压力回落，照常缓慢恢复。
   const siegePressure = (state.sieges ?? [])
     .filter((s) => s.daoId === daoId && !state.prefectures[s.prefId]?.occupiedBy)
@@ -649,7 +649,7 @@ function warPressureForDao(state: GameState, daoId: DaoId): number {
 }
 
 /**
- * 2026-12-07：战后军报知会折。出兵/耗银/耗粮/战死/逐季战况皆玩家侧已发生成本，公开不违黑箱；
+ * 战后军报知会折。出兵/耗银/耗粮/战死/逐季战况皆玩家侧已发生成本，公开不违黑箱
  * 不含我敌战力比、胜率等内部值。单「御览存档」选项，resolved:false 占一次圣听后归档。
  */
 function pushWarReportMemorial(
@@ -663,7 +663,7 @@ function pushWarReportMemorial(
   const seasonLines = led.seasons
     .map((s) => `第${s.turn}季·${s.tier ?? '战事'}：阵亡约${s.deaths.toLocaleString()}人——${s.note}`)
     .join('\n');
-  // 2026-12-07：主帅阵亡单列明载死因，不再让玩家到编年/辅臣录里"事后发现"
+  // 主帅阵亡单列明载死因，不再让玩家到编年/辅臣录里"事后发现"
   const fallenLine = cmp.commanderKilled
     ? `主帅：${cmp.commanderName}力战殉国——${cmp.commanderDeathCause ?? '战阵失利'}；恤谥另折奏闻。\n`
     : '';
@@ -671,7 +671,7 @@ function pushWarReportMemorial(
   const perTroopGrain = led.committedTroops > 0
     ? (led.grainSpent / led.committedTroops).toFixed(1)
     : '—';
-  // v2.5：战后打扫战场、核验军功可知明细；旧档无这些字段则不显示，避免凭空杜撰。
+  // 战后打扫战场、核验军功可知明细；旧档无这些字段则不显示，避免凭空杜撰。
   const lootSilver = Math.max(0, Math.round(led.lootSilver ?? 0));
   const lootGrain = Math.max(0, Math.round(led.lootGrain ?? 0));
   const hasSpoils = led.enemyKills != null || led.lootSilver != null || led.lootGrain != null;
@@ -708,7 +708,7 @@ function pushWarReportMemorial(
 }
 
 /**
- * 2026-12-07：主帅阵亡清槽。中央官（殿前司/枢密等）与地方职一律清 holderId，
+ * 主帅阵亡清槽。中央官（殿前司/枢密等）与地方职一律清 holderId
  * 并登记死亡空缺，避免"死人占职"。抽成导出函数供专项诊断覆盖中央官分支。
  */
 export function clearFallenCommanderSlot(state: GameState, off: Official): void {
@@ -724,7 +724,7 @@ export function clearFallenCommanderSlot(state: GameState, off: Official): void 
 }
 
 /**
- * v2.7 第17批：随军武官阵亡清槽。府州军武职（pf:*:mil）在 localOffices，
+ * 随军武官阵亡清槽。府州军武职（pf:*:mil）在 localOffices
  * 县尉/寨堡在 county 平铺字段；按容器分别清，登记死亡空缺，幂等。
  */
 function clearFallenSubordinateSlot(state: GameState, off: Official): void {
@@ -782,7 +782,7 @@ function addRumor(
 
 /**
  * V1.2：粮银折兑——古代商品经济不发达，粮食是硬通货，可当银两使用（以物易物）。
- * 比价 3 石 = 1 两；单季折粮总额不得超过当季初始支出的 100%（原 40% 不足以支撑秋冬两季，V1.5 放宽），
+ * 比价 3 石 = 1 两；单季折粮总额不得超过当季初始支出的 100%（原 40% 不足以支撑秋冬两季，V1.5 放宽）
  * 银两不可替代粮食。返回实际折粮数；调用方在扣银前调用，银不足部分自动由粮仓补足。
  */
 const GRAIN_PER_SILVER = 3;
@@ -950,9 +950,25 @@ export function getOfficeMeta(officeId: string, state: GameState): {
         isCentral: false,
       };
     }
+    if (role === 'censor') {
+      return {
+        label: `${daoName}监察御史`,
+        preferredFactions: ['qingliu'],
+        isFrontierMilitary: false,
+        isCentral: false,
+      };
+    }
     // 未知道级槽兜底：归并到本道观察/安抚使元信息，避免任免界面出现幽灵官职。
     return {
       label: `${daoName}${dao?.isFrontier ? '安抚使' : '观察使'}`,
+      preferredFactions: ['qingliu', 'shijia'],
+      isFrontierMilitary: false,
+      isCentral: false,
+    };
+  }
+  if (parts[0] === 'ladder') {
+    return {
+      label: tuituiOfficeLabel(state, officeId),
       preferredFactions: ['qingliu', 'shijia'],
       isFrontierMilitary: false,
       isCentral: false,
@@ -982,9 +998,9 @@ export function getOfficeMeta(officeId: string, state: GameState): {
 }
 
 /**
- * 违议判定（2026-11-23 用户设定，温和档·连续3次）：
- * - 听从 = 从荐举折择人、或选了反对者另荐者（在 acceptedCandidateIds 内）→ 连续计数清零；
- * - 违议 = 职位存在未决荐举折，玩家却从卷宗自择了完全不在名单内的人 → 连续计数+1；
+ * 违议判定（用户设定，温和档·连续3次）：
+ * - 听从 = 从荐举折择人、或选了反对者另荐者（在 acceptedCandidateIds 内）→ 连续计数清零
+ * - 违议 = 职位存在未决荐举折，玩家却从卷宗自择了完全不在名单内的人 → 连续计数+1
  * - 连续第3次：被违主荐派系 favor-12、该派系在朝官 loyalty-8、记一次 notableFault，计数归零重新起算。
  * - 任命权仍在玩家，前2次不扣任何数值，仅软提示。
  */
@@ -1035,9 +1051,9 @@ export function appointToOffice(
   candidateId: string,
   forceViolation = false,
   viaRecommendation = false,
-  /** v2.4：破格拔擢入口显式置 true——非上等考课者官职加「权」，日后复奏去权。 */
+  /** 破格拔擢入口显式置 true——非上等考课者官职加「权」，日后复奏去权。 */
   meritActing = false,
-  /** v2.6 第13批：特旨破格（两考上上/立有战功）才允许越过荫补出身天花板。 */
+  /** 特旨破格（两考上上/立有战功）才允许越过荫补出身天花板。 */
   specialPromotion = false
 ): GameState {
   const state = cloneState(prevState);
@@ -1048,10 +1064,16 @@ export function appointToOffice(
     state.toastMessage = '该员当前无法出任官职。';
     return state;
   }
-  // v2.6 第13批：出身硬门槛与权字判定统一出口；特旨折可越天花板，其余路径一律不得绕过。
+  // 出身硬门槛与权字判定统一出口；特旨折可越天花板，其余路径一律不得绕过。
   const originCheck = originAppointmentCheck(candidate, officeId, state, { specialPromotion });
   if (!originCheck.allowed) {
     state.toastMessage = originCheck.reason ?? '该员出身不合此职铨选之制。';
+    return state;
+  }
+  // 逐级升迁总闸门，与择阙四道关、廷推、荐举及卷宗自择同口径，杜绝任何路径越级授官。
+  const progressBlock = progressivePromotionCheck(state, candidate, officeId);
+  if (progressBlock) {
+    state.toastMessage = progressBlock;
     return state;
   }
   // 祖制红线：在册皇太子不得任实兵权职，破格亦不得绕开（含中旨/卷宗亲授）
@@ -1059,7 +1081,7 @@ export function appointToOffice(
     state.toastMessage = '祖制所格，不得授此职。';
     return state;
   }
-  // 2026-12-07：禁军祖制——殿前司只由皇室血亲掌（宿卫太监暂署例外），血亲不得改授他职。
+  // 禁军祖制——殿前司只由皇室血亲掌（宿卫太监暂署例外），血亲不得改授他职。
   const guardRestriction = guardCommanderRestrictions(state, officeId, candidate);
   if (guardRestriction) {
     addChronicle(state, '人事', `帝欲以${candidate.name}任${meta.label}，为祖制所格：${guardRestriction}`, false);
@@ -1071,7 +1093,7 @@ export function appointToOffice(
     state.toastMessage = '祖制：宿卫太监仅在皇室血亲无人可用时暂署殿前司，不得径行亲授。';
     return state;
   }
-  // 2026-12-15：外戚典兵红线统一真相源——后妃之父同族不得掌任何军职/兵权岗位
+  // 外戚典兵红线统一真相源——后妃之父同族不得掌任何军职/兵权岗位
   // （核心三军职 + 边镇经略使/防御使等），与荐举候选池共用，避免「举荐折列出、任命时打回」。
   // 判定仍收紧为「后妃之父及其家族」，不按派系/泛同姓误伤（见 clanSystem.isConsortClanMember）。
   if (isConsortBarredFromOffice(state, officeId, isConsortClanMember(state, candidate))) {
@@ -1095,7 +1117,7 @@ export function appointToOffice(
   }
 
   // 三省长官资历门槛：须累计6季高级官员经历；侍中例外——世家派系可无高级经历
-  // 2026-11-21：文职恩荫出身极难升至三省——须12季（普通6季），不足则加"权"字；武职不受此限
+  // 文职恩荫出身极难升至三省——须12季（普通6季），不足则加"权"字；武职不受此限
   let actingAppointment = originCheck.acting;
   let actingReason = originCheck.reason;
   if (meta.requiresSeniorExperience) {
@@ -1108,7 +1130,7 @@ export function appointToOffice(
       actingReason = yinCeiling ? '文职荫补资序未足，权署以俟特旨。' : '高级任职资历未满，权署以俟合例之人。';
     }
   }
-  // v2.4「所有升迁优先按考课」：破格入口（玩家亲授非上等、荐举退取次等）显式置 meritActing，
+  // 「所有升迁优先按考课」：破格入口（玩家亲授非上等、荐举退取次等）显式置 meritActing
   // 目标非县级且有效考等未达上中者，加「权」字暂署，日后考出上等或合例人出现时复奏去权。
   // 普通候补起复/正常调任不置此标志，不受影响。
   if (meritActing && !officeId.startsWith('county:') && appraisalRank(candidate) < 3) {
@@ -1141,7 +1163,7 @@ export function appointToOffice(
     return state;
   }
 
-  // v2.1 全员轮转：升官或同秩迁重须解除「本道已平调一次」的约束
+  // 全员轮转：升官或同秩迁重须解除「本道已平调一次」的约束
   const previousOfficeId = candidate.officeId;
   // Clear candidate's previous slot if moving from another active office
   if (candidate.officeId) {
@@ -1175,10 +1197,10 @@ export function appointToOffice(
       closeCareer(prevHolder, state.turn);
       prevHolder.officeId = null;
       prevHolder.status = 'reserve';
-      prevHolder.loyalty = clamp(prevHolder.loyalty - 5, 0, 100); // 2026-11-30：无过被顶替，罚不宜重
+      prevHolder.loyalty = clamp(prevHolder.loyalty - 5, 0, 100); // 无过被顶替，罚不宜重
       // 崇文殿待制：无过被顶替者入录，授虚衔备顾问，同级阙优先起补；入录回补忠诚 3。
-      // 不入待制的三类：① 宦官属内廷，不授外朝文衔；② 皇权势力（宗室血亲/远支/外戚）任直授近臣职腾阙，
-      //   直授官品级虽高却非逐级考课升迁，入录再凭「同级优先」补阙有乖资序，转普通待缺候补；
+      // 不入待制的三类：① 宦官属内廷，不授外朝文衔；② 皇权势力（宗室血亲/远支/外戚）任直授近臣职腾阙
+      // 直授官品级虽高却非逐级考课升迁，入录再凭「同级优先」补阙有乖资序，转普通待缺候补
       //   其任非直授官腾阙仍照常入录。
       const isImperialKin = Boolean(prevHolder.kinClass || prevHolder.royalMemberId || prevHolder.id === 'off_royal_brother');
       const kinDirectAppointmentVacated = isImperialKin && DIRECT_APPOINT_OFFICE_IDS.has(officeId);
@@ -1192,7 +1214,7 @@ export function appointToOffice(
       } else {
         prevHolder.officeLabel = '待缺候补';
       }
-      // 2026-11-21：任免权本属天子，按荐举或自择皆不因此减损派系忠诚
+      // 任免权本属天子，按荐举或自择皆不因此减损派系忠诚
       if (officeId === 'dianqiansi' && prevHolderId === 'off_royal_brother') {
         const rb = state.royals.find((r) => r.id === 'royal_brother');
         if (rb) rb.commandsGuards = false;
@@ -1223,14 +1245,14 @@ export function appointToOffice(
   }
   const wasRetired = candidate.status === 'retired';
   candidate.status = 'active';
-  // v2.3.3：待擢官一经实授即销记名，避免同一考等反复优先占阙
+  // 待擢官一经实授即销记名，避免同一考等反复优先占阙
   candidate.appraisalPending = undefined;
-  // v0.35：待制经通用授职链起补实职时清录待制虚衔，避免实任身上残留「崇文殿待制」误显三公荣养卷宗
+  // 待制经通用授职链起补实职时清录待制虚衔，避免实任身上残留「崇文殿待制」误显三公荣养卷宗
   clearDaizhi(candidate);
   candidate.officeId = officeId;
   candidate.officeLabel = actingAppointment ? actingLabel(meta.label) : meta.label;
   candidate.tenureSeasons = 0;
-  // v0.35 心腹近臣门槛：本朝经实授非权署实职次数（仅本朝授职链累加，开局造人不走此链）
+  // 心腹近臣门槛：本朝经实授非权署实职次数（仅本朝授职链累加，开局造人不走此链）
   if (!actingAppointment) {
     candidate.courtAppointCount = (candidate.courtAppointCount ?? 0) + 1;
   }
@@ -1249,7 +1271,7 @@ export function appointToOffice(
   openCareer(candidate, officeId, meta.label, state.turn, actingAppointment);
 
   // Faction reaction on non-preferred breakthrough appointment
-  // 2026-11-21：从荐举名单择人或自择皆不减派系忠诚；仅“破格任命非官职倾向派系”才降
+  // 从荐举名单择人或自择皆不减派系忠诚；仅“破格任命非官职倾向派系”才降
   const isPreferred = meta.preferredFactions.includes(candidate.faction);
   if (!isPreferred && !meta.isFrontierMilitary && !viaRecommendation) {
     meta.preferredFactions.forEach((pf) => {
@@ -1286,13 +1308,13 @@ export function appointToOffice(
     state.factions[candidate.faction].favor = clamp(state.factions[candidate.faction].favor + 3, 0, 100);
   }
 
-  // 2026-11-21 家族联动：授任荣显，同族在朝者所属派系好感小幅上涨（叠加在派系反应之上）
+  // 家族联动：授任荣显，同族在朝者所属派系好感小幅上涨（叠加在派系反应之上）
   const clanNote = applyClanReaction(state, candidate, true, candidate.faction);
   if (clanNote) {
     addChronicle(state, '人事', `${candidate.name}授任${meta.label}，${clanNote}与有荣焉，同派好感微涨。`, false);
   }
 
-  // 枢密院同派软警告 · 2026-12-15 佥书甲：与军议惩罚/UI 警告条共用 shumiFactionCollusion 单一真相源。
+  // 枢密院同派软警告 · 佥书甲：与军议惩罚/UI 警告条共用 shumiFactionCollusion 单一真相源。
   // 口径：同知（监督者）与武官集团（枢密使/佥书）同派才算坐大；武官内部同派或同知权署不算。
   // 本处已在新 holder 落位之后（上方 slot.holderId = candidateId），真相源可读到刚任命者。
   if (officeId === 'shumishi' || officeId === 'shumi_fushi' || officeId === 'shumi_qianshu') {
@@ -1314,22 +1336,22 @@ export function appointToOffice(
     '人事',
     `${wasRetired ? '起复致仕老臣' : '敕命'}${candidate.name}（${FACTION_META[candidate.faction].name}）${actingAppointment ? '权署' : '出任'}${meta.label}。${actingAppointment ? `${actingReason ?? '铨选条件未足，暂加“权”字'}，俟有合例之人再奏。` : ''}`
   );
-  // P2-④ 白名单埋点：中央重臣得势，该派多有躁进之论；不碰好感与势力
+  // 白名单埋点：中央重臣得势，该派多有躁进之论；不碰好感与势力
   if (meta.isCentral) noteHeavyMinisterStanceTrend(state, candidate.faction, 'gain');
   // 违议判定：卷宗自择名单外之人累加连续违议，从荐举折择人则清零
   const defianceToast = registerNominationDefiance(state, officeId, candidateId, viaRecommendation);
   calculateAllFactionPowers(state);
   if (officeId === 'dianqiansi' || officeId === 'suwei_taijian' || officeId === 'jianjun_dugong' || officeId === 'chenghuangsi') {
-    refreshPalaceSecurity(state); // 2026-12-03：宿卫三职与缉察任免即刻重算宫城安全
+    refreshPalaceSecurity(state); // 宿卫三职与缉察任免即刻重算宫城安全
   }
   if (!defianceToast && !state.toastMessage?.includes('软警告')) state.toastMessage = `已任命${candidate.name}为${labelText}。`;
   return state;
 }
 
 /**
- * 玉牒宗支直任（2026-12-23）：宗正寺卿（限成年远支）与提举皇城司（限成年远支/外戚）
+ * 玉牒宗支直任：宗正寺卿（限成年远支）与提举皇城司（限成年远支/外戚）
  * 系皇帝直授、不参与选拔，可于未任官宗支中免品级/出身门槛径行钦点。
- * 先以派生 RNG 将玉牒成员物化为官员实体，再走 appointToOffice 统一授职写回；主 RNG 零漂移。
+ * 先以派生 RNG 将玉牒成员物化为官员实体，再走 appointToOffice 统一授职写回。
  */
 export function appointKinToDirectOffice(
   prevState: GameState,
@@ -1356,9 +1378,9 @@ export function appointKinToDirectOffice(
 }
 
 /**
- * v2.7 县席违议轻档：同席有未决县荐折而皇帝自择名单外之人时累加；
+ * 县席违议轻档：同席有未决县荐折而皇帝自择名单外之人时累加
  * 择用折上人、或折已自然结案则不计数并清零。连三次：主荐派系好感 -8、该派在任官忠诚 -5、
- * 记一次 notableFault（轻于高层档 -12/-8），计数归零重新起算。不挡任命、零 RNG。
+ * 记一次 notableFault（轻于高层档 -12/-8），计数归零重新起算。不挡任命。
  * 返回专属 toast 后缀；无意见可违时返回空串。
  */
 function registerCountyNominationDefiance(state: GameState, pending: Memorial | undefined, candidateId: string): string {
@@ -1390,8 +1412,8 @@ function registerCountyNominationDefiance(state: GameState, pending: Memorial | 
 }
 
 /**
- * 皇帝自择县官（2026-12-12）：自候补/起复/贬后复起名单钦点知县（寨主/堡监押）或县尉。
- * 与既有 county_recommendation 折并行：折上朱批仍走原写回；此路径不改存档结构、不碰 RNG。
+ * 皇帝自择县官：自候补/起复/贬后复起名单钦点知县（寨主/堡监押）或县尉。
+ * 与既有 county_recommendation 折并行：折上朱批仍走原写回；此路径不改存档结构。
  * 县官平铺字段与 officials 实体同步写回，避免卷宗/述职/县况三处口径打架。
  */
 export function appointCountyOfficialAction(
@@ -1455,7 +1477,7 @@ export function appointCountyOfficialAction(
     state.legacy.notableFaults.push(`${state.emperor.eraName}${formatYear(state.year)}违制以非勋贵任${meta.label}`);
     addChronicle(state, '人事', `帝破例以${candidate.name}出任${meta.label}，勋贵哗然。`, true);
   }
-  // v2.6 第13批：县席出身硬门槛。吏员非正途，仅可权署；待诏/教习未满者不补文县。
+  // 县席出身硬门槛。吏员非正途，仅可权署；待诏/教习未满者不补文县。
   const countyOrigin = originAppointmentCheck(candidate, officeId, state, { isCountySeat: true });
   if (!countyOrigin.allowed) {
     state.toastMessage = countyOrigin.reason ?? '该员出身不合县职铨选之制。';
@@ -1515,11 +1537,11 @@ export function appointCountyOfficialAction(
   return state;
 }
 
-// ===== 崇文殿待制：候缺满一年改授 + 手动起补（2026-11-30） =====
+// ===== 崇文殿待制：候缺满一年改授 + 手动起补 =====
 /**
  * 为待制寻找改授空缺：不升品级（同级优先、其次降补），且须过择阙四道关。
- * 2026-12-26：旧口径仅按中央 weight 取低于原职者，原任为地方官（无中央权重）时
- * 会从全部中央空缺取权重最高者（二品三省／枢密使），甚至文官入殿前司、武官入枢密使；
+ * 旧口径仅按中央 weight 取低于原职者，原任为地方官（无中央权重）时
+ * 会从全部中央空缺取权重最高者（二品三省／枢密使），甚至文官入殿前司、武官入枢密使
  * 现以「被顶替前原职」的有效品级封顶，并统一复用四道关，杜绝越级与串轨。
  */
 function findLowerVacancyForDaizhi(state: GameState, off: Official): string | null {
@@ -1558,8 +1580,8 @@ function autoReassignDaizhi(state: GameState): void {
     const off = state.officials[id];
     if (!isDaizhi(off)) continue;
     const oid = findLowerVacancyForDaizhi(state, off);
-    // 2026-12-26：改走既有任命链（含出身／祖制／派系／履历与派系反应），不再直接写槽位；
-    // 任命链纯判定、不消费主 RNG，失败则改归待缺候补，口径与手动起补一致。
+    // 改走既有任命链（含出身／祖制／派系／履历与派系反应），不再直接写槽位
+    // 任命链纯判定，失败则改归待缺候补，口径与手动起补一致。
     const result = oid ? appointToOffice(state, oid, id, false, false) : null;
     if (!result || result.officials[id]?.officeId !== oid) {
       clearDaizhi(off);
@@ -1598,10 +1620,10 @@ export type PunishmentType =
   | 'execute'
   | 'implicate';
 
-/** v2.7：处置性质。依法量刑降低政治连带，越法特旨与其他路径保留旧代价。 */
+/** 处置性质。依法量刑降低政治连带，越法特旨与其他路径保留旧代价。 */
 export type PunishmentLegitimacy = 'lawful' | 'edict' | 'other';
 
-/** 谥折专用派生 RNG：只用于新增候选补位，不消耗主 RNG。 */
+/** 谥折专用派生 RNG：只用于新增候选补位。 */
 function shiyiDerivedRng(state: GameState, officialId: string, salt: string): SeededRng {
   let h = 2166136261;
   const key = `${officialId}:${state.turn}:${salt}`;
@@ -1647,7 +1669,7 @@ function appendExecutionShiyi(
   appendShiyiMemorial(state, off, oldLabel, deathCause, rng);
 }
 
-// v2.2：贬官择阙已抽到 demotionPlacement.ts，弹劾贬官与考课下下共用同一口径，勿在此重写。
+// 贬官择阙已抽到 demotionPlacement.ts，弹劾贬官与考课下下共用同一口径，勿在此重写。
 
 export function punishOfficial(
   prevState: GameState,
@@ -1655,7 +1677,7 @@ export function punishOfficial(
   action: PunishmentType,
   /** 弹劾折依律定罪路径本身即三法司程序，跳过在案凭据门槛；卷宗特旨路径保留校验 */
   skipEvidenceCheck = false,
-  /** v2.7：lawful=法司量刑，edict=越法特旨，other=旧调用路径 */
+  /** lawful=法司量刑，edict=越法特旨，other=旧调用路径 */
   legitimacy: PunishmentLegitimacy = 'other'
 ): GameState {
   const state = cloneState(prevState);
@@ -1676,7 +1698,7 @@ export function punishOfficial(
   }
   const rng = new SeededRng(state.rngSeed);
   const punishedAsCentral = Boolean(off.officeId && off.officeId in CENTRAL_OFFICES);
-  // v2.1：贬官起点按职事官品级取，不叠加中下「降等留任」的个人品级罚，
+  // 贬官起点按职事官品级取，不叠加中下「降等留任」的个人品级罚
   // 避免已被降等的官员再遭一次叠加惩罚。
   const originGrade = off.officeId ? gradeOfOffice(off.officeId, state) : 6;
 
@@ -1689,7 +1711,7 @@ export function punishOfficial(
         state.localOffices[off.officeId].holderId = null;
         registerVacancy(state, off.officeId, 'dismissal');
       }
-      // 2026-12-09：县级官实体离任须同步清 county 平铺字段，否则人去职而县里仍显示其在任
+      // 县级官实体离任须同步清 county 平铺字段，否则人去职而县里仍显示其在任
       vacateCountySeat(state, off, 'dismissal');
       closeCareer(off, state.turn);
       if (off.officeId === 'dianqiansi' && off.id === 'off_royal_brother') {
@@ -1732,13 +1754,13 @@ export function punishOfficial(
     case 'demote': {
       const oldOfficeLabel = off.officeLabel;
       const oldOfficeIdForDaizhi = off.officeId;
-      // v2.0：有低 1~2 级空阙时直接贬补该缺；否则清槽入候选池待复。
+      // 有低 1~2 级空阙时直接贬补该缺；否则清槽入候选池待复。
       const demoteTarget = findDemotionVacancy(state, off, originGrade);
       clearSlot();
       off.status = 'demoted';
       off.dismissedCooldown = 4;
       off.demotedFromGrade = originGrade;
-      // v2.7 依法路径：查实贬官属正常执法，降低个人怨望与派系牵连。
+      // 依法路径：查实贬官属正常执法，降低个人怨望与派系牵连。
       off.loyalty = clamp(off.loyalty - (lawful ? 8 : 16), 0, 100);
       off.prestige = clamp(off.prestige - (lawful ? 8 : 12), 0, 100);
       fac.favor = clamp(fac.favor - (lawful ? 2 : 5), 0, 100);
@@ -1754,8 +1776,8 @@ export function punishOfficial(
         addChronicle(state, '人事', `贬${off.name}自${oldOfficeLabel}降补${dLabel}，留官身以观后效。`);
         state.toastMessage = `已将${off.name}贬为${dLabel}。`;
       } else if (originGrade <= 3 && off.faction !== 'eunuch' && oldOfficeIdForDaizhi) {
-        // v2.7 第18批：议罪贬官无合例下位阙，三品以上降一等入崇文殿待制录；与考课下下同制。
-        // clearSlot 已清空 officeId 并记原职；复用 demotedFromGrade（原品）与降等字段，零 RNG。
+        // 议罪贬官无合例下位阙，三品以上降一等入崇文殿待制录；与考课下下同制。
+        // clearSlot 已清空 officeId 并记原职；复用 demotedFromGrade（原品）与降等字段。
         markDemotedDaizhi(off, oldOfficeIdForDaizhi, originGrade, state.turn);
         if (daizhiList(state).length > DAIZHI_CAP) retireOldestDaizhi(state);
         addChronicle(state, '人事', `贬${off.name}自${oldOfficeLabel}降一等，无合例下位阙，入崇文殿待制录候缺。`);
@@ -1768,7 +1790,7 @@ export function punishOfficial(
       break;
     }
     case 'dismiss': {
-      // v3.0 续补十二：犯罪削职（弹劾查实、依法）留待入佞臣录标记，死后立恶谥折；
+      // 犯罪削职（弹劾查实、依法）留待入佞臣录标记，死后立恶谥折
       // 考课下下削职走 dismissAppraisalOfficial，不设此标记，故只收犯罪削职。
       const shameLabel = off.officeLabel;
       if (lawful && off.faction !== 'eunuch' && wasVerifiedConviction(state, off)) {
@@ -1784,10 +1806,10 @@ export function punishOfficial(
       off.status = 'dismissed';
       off.dismissedCooldown = 12;
       off.officeLabel = '削职为民';
-      // v2.0：削职为民留标注，卷宗原官经历取出，起复只能从县级重新起。
+      // 削职为民留标注，卷宗原官经历取出，起复只能从县级重新起。
       off.wasCommoner = true;
       off.careerHistory = [];
-      // v2.7 依法路径：削职仍是重刑，但不按「无罪罢黜」计政治震荡。
+      // 依法路径：削职仍是重刑，但不按「无罪罢黜」计政治震荡。
       off.prestige = clamp(off.prestige - (lawful ? 12 : 20), 0, 100);
       fac.favor = clamp(fac.favor - (lawful ? 4 : 8), 0, 100);
       fac.eventModifier -= lawful ? 2 : 5;
@@ -1824,7 +1846,7 @@ export function punishOfficial(
       off.status = 'exiled';
       off.neverReuse = true;
       off.officeLabel = '流放远恶之地·永不复用';
-      // v2.7 依法路径：永不复用保留，派系震撼减半。
+      // 依法路径：永不复用保留，派系震撼减半。
       fac.favor = clamp(fac.favor - (lawful ? 6 : 12), 0, 100);
       fac.eventModifier -= lawful ? 4 : 8;
       addChronicle(state, '人事', `流放${off.name}至远恶之地，永不复用，国史不再叙用。`);
@@ -1854,7 +1876,7 @@ export function punishOfficial(
     case 'execute': {
       const oldLabel = off.officeLabel;
       const wasSanshi = (state.sanshi ?? []).some((r) => r.officialId === off.id);
-      // v2.7 依法极刑：已由三法司按验定罪者按「伏诛」记，不再套用君主滥杀口径。
+      // 依法极刑：已由三法司按验定罪者按「伏诛」记，不再套用君主滥杀口径。
       const deathLabel = lawful ? '依律伏诛' : '赐死';
       const favorLoss = lawful ? 10 : 24;
       const shock = lawful ? 8 : 18;
@@ -1902,7 +1924,7 @@ export function punishOfficial(
     case 'implicate': {
       const oldLabel = off.officeLabel;
       const wasSanshi = (state.sanshi ?? []).some((r) => r.officialId === off.id);
-      // v2.7 依法株连仍属大狱：主犯伏法，但亲族同党受牵，冤狱只减半、不明消。
+      // 依法株连仍属大狱：主犯伏法，但亲族同党受牵，冤狱只减半、不明消。
       const deathLabel = lawful ? '依律株连伏诛' : '株连伏诛';
       const favorLoss = lawful ? 20 : 35;
       const shock = lawful ? 18 : 35;
@@ -1953,7 +1975,7 @@ export function punishOfficial(
         k.status = deathCause ? 'dead' : fate.includes('流放') ? 'exiled' : 'retired';
         if (k.status === 'exiled') k.neverReuse = true; // v2.7：流放永不复用
         k.officeLabel = fate;
-        // v2.9 续补十一：族诛连坐者本人无弹劾查实之罪，不入《佞臣录》，只留旧案卷。
+        // 族诛连坐者本人无弹劾查实之罪，不入《佞臣录》，只留旧案卷。
         if (!deathCause) {
           k.honoraryTitle = undefined; // 削爵：夺虚衔
         }
@@ -2009,7 +2031,7 @@ export function punishOfficial(
           handled.add(o.id);
           o.officeId = null;
           o.status = 'exiled';
-          o.neverReuse = true; // v2.7：流放永不复用
+          o.neverReuse = true; // 流放永不复用
           o.officeLabel = '株连革职流放·永不复用';
           factionVictims += 1;
         }
@@ -2036,9 +2058,9 @@ export function punishOfficial(
     }
   }
 
-  // ==== 2026-11-21 性格与贬官/罢官联动（用户确认版）====
+  // ==== 性格与贬官/罢官联动（用户确认版）====
   const punitive = ['demote', 'dismiss', 'imprison', 'exile', 'confiscate', 'execute'].includes(action);
-  // P2-④ 白名单埋点：中央重臣贬谪坐罪，该派士风转持重；不碰好感与势力
+  // 白名单埋点：中央重臣贬谪坐罪，该派士风转持重；不碰好感与势力
   if (punitive && punishedAsCentral) {
     noteHeavyMinisterStanceTrend(state, off.faction, 'loss');
   }
@@ -2082,7 +2104,7 @@ export function punishOfficial(
           : `${off.name}以恩荫入仕，今遭贬黜，其父祖${patron.name}所在${FACTION_META[patron.faction].name}一派鸣冤。`);
       }
     }
-    // P2-① 举荐出身遭贬：按罪责轻重扣举主信用，非一次性标记；定性留痕不外示数值
+    // 举荐出身遭贬：按罪责轻重扣举主信用，非一次性标记；定性留痕不外示数值
     if (punitive) {
       const recommender = findRecommender(state, off);
       if (recommender) {
@@ -2092,7 +2114,7 @@ export function punishOfficial(
         addChronicle(state, '人事', `${off.name}由${recommender.name}所荐，今以罪黜，举主负失察之责（${recommendationCreditLabel(recommender)}）。`, false);
       }
     }
-    // 2026-11-21 家族联动：贬黜牵动同族，同族官员所属派系好感微跌
+    // 家族联动：贬黜牵动同族，同族官员所属派系好感微跌
     if (punitive) {
       const clanNote = applyClanReaction(state, off, false, off.faction);
       if (clanNote) {
@@ -2120,8 +2142,8 @@ function applySpecialEdictCost(state: GameState, targetName: string, targetId?: 
   addChronicle(state, '人事', `特旨诛${targetName}，越过三法司议罪，朝臣人人自危，史笔以冤狱记。`, true);
   addRumor(state, '御史风闻', `陛下特旨诛${targetName}，越过法司议罪，言官惴惴。`, 'qingliu');
 
-  // v2.6 大理寺覆核：若清廉大理寺卿在任，刑已行而覆核仍可追雪——生成折子请圣裁追雪或维持。
-  // 不回溯已执行之刑、不消费 RNG、不动上面既有代价；是否减冤狱由玩家另择。
+  // 大理寺覆核：若清廉大理寺卿在任，刑已行而覆核仍可追雪——生成折子请圣裁追雪或维持。
+  // 不回溯已执行之刑、不动上面既有代价；是否减冤狱由玩家另择。
   const daliHolderId = state.centralOffices.dali_qing?.holderId;
   const dali = daliHolderId ? state.officials[daliHolderId] : undefined;
   if (dali && dali.status === 'active' && (dali.corruption ?? 50) < 35 && targetId &&
@@ -2202,7 +2224,7 @@ export function resolveImpeachmentAccusation(state: GameState, mem: Memorial, ch
   }
   c.status = 'in_progress';
   c.dueTurn = state.turn + (choiceId === 'suspend_first' ? 1 : 2);
-  // 2026-12-02：付法司即由三法司函询皇城司，密档以公文移交入案（未设司/无档则不移）
+  // 付法司即由三法司函询皇城司，密档以公文移交入案（未设司/无档则不移）
   const moved = transferDossiersToCase(state, c, 'inquiry');
   if (moved > 0) {
     addChronicle(state, '密奏', `三法司函询皇城司，移送${c.targetName}密档 ${moved} 条入案。`);
@@ -2275,8 +2297,6 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
   const sentenceChoice = isSentenceChoice(choiceId);
   const sentenceTier = sentenceChoice ? sentenceTierForChoice(c, choiceId, target, state) : null;
   const punishMap: Record<string, PunishmentType> = {
-    law_dock: 'dock_salary', law_demote: 'demote', law_dismiss: 'dismiss',
-    law_execute: 'execute', law_implicate: 'implicate',
     special_execute: 'execute', special_implicate: 'implicate',
   };
   const action: PunishmentType | null = sentenceTier
@@ -2284,7 +2304,7 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
     : (punishMap[choiceId] ?? null);
   let disposition = sentenceTier ? SENTENCE_LABEL[sentenceTier] : '结案';
 
-  // 2026-12-03：三法司审出诬告，则在案的皇城司密档即时作废，并压低提举官声望与
+  // 三法司审出诬告，则在案的皇城司密档即时作废，并压低提举官声望与
   // 该目标可靠度缓存；chiefIntelAbility 读取声望，此后密档可靠度自然下降。
   if (c.result === 'false_charge' && !manualUnfounded) {
     const invalidKeys = new Set((c.transferredDossiers ?? []).map((d) => `${d.turn}|${d.text}`));
@@ -2292,7 +2312,7 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
     let invalidated = 0;
     if (intel) {
       const before = intel.surveillanceLog?.length ?? 0;
-      // 2026-12-05：记下被作废密档的署名勾当官，诬告成立后降档
+      // 记下被作废密档的署名勾当官，诬告成立后降档
       const invalidReporters = new Set<string>();
       (intel.surveillanceLog ?? []).forEach((l) => {
         const bad = (invalidKeys.size > 0 && invalidKeys.has(`${l.turn}|${l.text}`))
@@ -2317,7 +2337,7 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
       chief.prestige = clamp(chief.prestige - 8, 0, 100);
       chief.loyalty = clamp(chief.loyalty - 4, 0, 100);
     }
-    // 2026-12-05：构陷密档坐实则清流好感小损，只留史笔，不新增弹劾折。
+    // 构陷密档坐实则清流好感小损，只留史笔，不新增弹劾折。
     const framed = Boolean(c.frameSuspected);
     if (framed) adjustFavor(state, 'qingliu', -2);
     addChronicle(state, '政事', framed
@@ -2338,7 +2358,7 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
     const legitimacy: PunishmentLegitimacy = isSpecial ? 'edict' : skipEvidenceCheck ? 'lawful' : 'other';
     let next = sentenceTier === 'exempt' ? state
       : punishOfficial(state, target.id, action!, skipEvidenceCheck, legitimacy);
-    // 2026-12-05：罪名分档——罚俸季数随 severity（轻1/中2/重3），默认中档与旧行为一致
+    // 罪名分档——罚俸季数随 severity（轻1/中2/重3），默认中档与旧行为一致
     if (action === 'dock_salary') {
       const dockSeasons = c.severity === '轻' ? 1 : c.severity === '重' ? 3 : 2;
       const docking = next.officials[target.id];
@@ -2377,7 +2397,7 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 5, 0, 100);
     disposition = '维护御史续查';
   } else if (choiceId === 'transfer' && target) {
-    // v2.7：明升暗降改为真虚衔荣养——清实职、入散官册、加恩礼；不合例则退为旧外放贬谪，名实相符。
+    // 明升暗降改为真虚衔荣养——清实职、入散官册、加恩礼；不合例则退为旧外放贬谪，名实相符。
     const def = eligibleHonoraryRank(state, target);
     const promoted = def ? promoteToHonoraryRank(state, target.id, def.rank) : false;
     if (promoted && def) {
@@ -2397,7 +2417,7 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
       disposition = '外放贬谪待复（无合例散官虚衔）';
     }
   } else if (choiceId === 'monitor' && target) {
-    // v2.7：留任长期监视做实——列入皇城司重点关注并当季起一条密报线（复用现有 intel 字段）
+    // 留任长期监视做实——列入皇城司重点关注并当季起一条密报线（复用现有 intel 字段）
     disposition = '留任长期监视';
     markUnderLongTermWatch(state, target);
   } else if (choiceId === 'close_case') {
@@ -2416,16 +2436,14 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
 
 function dispositionOf(choiceId: string): string {
   const map: Record<string, string> = {
-    law_dock: '依律夺俸两季', law_demote: '依律贬官外放', law_dismiss: '依律削职为民',
-    law_execute: '依律赐死', law_implicate: '依律株连伏诛',
     special_execute: '特旨赐死', special_implicate: '特旨诛杀',
   };
   return map[choiceId] ?? '结案';
 }
 
 /**
- * v2.7 留任长期监视做实：给目标官打密监标记、加深皇城司线人、当季起一条关注密档。
- * 密档署名勾当官按派生种子确定性择取（不碰主 RNG）；情报等级为 0 时只打标记不起密档。
+ * 留任长期监视做实：给目标官打密监标记、加深皇城司线人、当季起一条关注密档。
+ * 密档署名勾当官按派生种子确定性择取；情报等级为 0 时只打标记不起密档。
  */
 function markUnderLongTermWatch(state: GameState, target: Official): void {
   target.underLongTermWatchSince = state.turn;
@@ -2452,7 +2470,7 @@ function markUnderLongTermWatch(state: GameState, target: Official): void {
 }
 
 /**
- * v2.7 密监消费：密监中的县若知县贪迹渐显，由皇城司耳目主动密奏一条（加速查实）。
+ * 密监消费：密监中的县若知县贪迹渐显，由皇城司耳目主动密奏一条（加速查实）。
  * 每县每季至多一条、同季去重；成报与否用派生种子判定，绝不消费主 RNG。
  */
 function emitMonitoredCountyIntel(state: GameState): void {
@@ -2516,7 +2534,7 @@ function checkFrontierShortage(state: GameState): void {
   }
 }
 
-// 3. 紫宸殿单独召见（2026-11-21 改为对话式：按提问生成回答，掌握度随次数加深）
+// 3. 紫宸殿单独召见（为对话式：按提问生成回答，掌握度随次数加深）
 import { SummonQuestionId, SummonDialogueExchange } from '../types/game';
 export function summonOfficial(prevState: GameState, officialId: string, questions?: SummonQuestionId[]): GameState {
   const state = cloneState(prevState);
@@ -2534,14 +2552,14 @@ export function summonOfficial(prevState: GameState, officialId: string, questio
   const stanceHistory = [...(prev?.stanceHistory ?? []), off.faction];
   if (!state.summons) state.summons = {};
   state.summons[officialId] = { officialId, count, lastTurn: state.turn, lastDialogue: dialogue, stanceHistory };
-  // 2026-12-09 P1：真实立场信号落库（三次同向才解锁派系标签，供 getFactionHint 读）
+  // 真实立场信号落库（三次同向才解锁派系标签，供 getFactionHint 读）
   const stance = stanceFromDialogue(off, dialogue);
   recordStanceSignal(state, officialId, stance.direction, stance.context);
   off.intelLevel = count >= 2 ? 2 : 1; // 两次以上才算"详明"
   off.loyalty = clamp(off.loyalty + 5, 0, 100);
   state.rngSeed = rng.seed;
 
-  // 2026-12-03 对齐澄闻殿回路：问答凝练的情报写入皇城司卷宗（带 refKeys 供决策界面匹配）。
+  // 对齐澄闻殿回路：问答凝练的情报写入皇城司卷宗（带 refKeys 供决策界面匹配）。
   if (state.intelligence) {
     const log = state.intelligence.surveillanceLog ?? [];
     dialogue.forEach((d) => {
@@ -2558,7 +2576,7 @@ export function summonOfficial(prevState: GameState, officialId: string, questio
     state.intelligence.surveillanceLog = log.slice(-60);
   }
 
-  // 2026-12-03 考课联动：据实评语写入官员档案，供三载考绩参酌（与澄闻殿同口径）。
+  // 考课联动：据实评语写入官员档案，供三载考绩参酌（与澄闻殿同口径）。
   const centralTopics = new Set<SummonQuestionId>(['treasury', 'border', 'personnel', 'justice', 'grain', 'bandits', 'people']);
   const askedSet = new Set<SummonQuestionId>(qs);
   const hasTopic = [...askedSet].some((q) => centralTopics.has(q));
@@ -2570,7 +2588,7 @@ export function summonOfficial(prevState: GameState, officialId: string, questio
       : `紫宸殿应询职掌与同僚，应对如常，无殊绩可纪。`;
   recordConduct(state, off.id, '述职', off.auditNote);
 
-  // 2026-12-03 行动闭环：召对问出弊端则生成"紫宸殿召对密参折"供朱批（与澄闻殿陈情折内外呼应）。
+  // 行动闭环：召对问出弊端则生成"紫宸殿召对密参折"供朱批（与澄闻殿陈情折内外呼应）。
   // 每名官员至多一份（以 eventTemplateId 去重），避免反复召见刷折。
   if (exposedIssue) {
     const followupId = `summon_followup_${officialId}`;
@@ -2618,19 +2636,19 @@ export function dispatchCountyInvestigation(
   const state = cloneState(prevState);
   const county = state.counties[countyId];
   if (!county) return state;
-  // 2026-12-10：引擎层幂等——该县已有在办核查则不再重复派遣（UI 已遮挡，此处防绕过）。
+  // 引擎层幂等——该县已有在办核查则不再重复派遣（UI 已遮挡，此处防绕过）。
   if (county.underInvestigation) {
     state.toastMessage = `${county.name}已有御史/中使在办核查，须待回报后再议。`;
     return state;
   }
-  // v2.5：中使查县吃在任者履职画像——缺员则不可差遣，零扣款、零 RNG。
+  // 中使查县吃在任者履职画像——缺员则不可差遣，零扣款。
   const fieldProfile = method === 'zhongshi' ? zhongshiFieldworkProfile(state) : null;
   if (method === 'zhongshi' && fieldProfile && !fieldProfile.available) {
     state.toastMessage = fieldProfile.notice;
     return state;
   }
   const silverCost = method === 'zhongshi' ? 1200 * ECONOMY_SCALE : 0;
-  // v2.0：中使探查动用内帑（皇帝私财），不再扣国库；内帑不足只提示、不阻断。
+  // 中使探查动用内帑（皇帝私财），不再扣国库；内帑不足只提示、不阻断。
   if (silverCost > 0) {
     if (!state.imperialPurser) state.imperialPurser = { balance: 0, lastIncome: [], lastUpkeep: 0, totalBribes: 0 };
     if (state.imperialPurser.balance < silverCost) {
@@ -2671,7 +2689,7 @@ export function dispatchCountyInvestigation(
   state.investigations.unshift(inv);
 
   if (method === 'zhongshi') {
-    // v2.7 第17批：中使查知县只影响被查县（county.underInvestigation 已于上方设置），
+    // 中使查知县只影响被查县（county.underInvestigation 已于上方设置）
     // 不再令全道停摆——原 dao.stallSeasons 会让本道所有县钱粮同减，名实不符。
     // 派遣本身小幅抬升，查实劣迹才追加；同季多次递减，避免刷中使令宦官一夜越线
     chargeZhongshiEunuchPower(state, resultType === 'corrupt' || resultType === 'nepotism', fieldProfile ?? undefined);
@@ -2720,8 +2738,8 @@ function buildCountyIncumbentReport(
 }
 
 /**
- * 全员轮转专用任命回调（2026-12-13）：
- * 道/府州槽位直接复用 appointToOffice；县级席位在其基础上补回 county 平铺快照，
+ * 全员轮转专用任命回调：
+ * 道/府州槽位直接复用 appointToOffice；县级席位在其基础上补回 county 平铺快照
  * 否则只改 Official.officeId、县里仍挂旧知县/县尉，轮转会出现名实不符。
  * 调用方传入的 cur 不被就地修改：先克隆、再清旧席、最后试任命；失败即丢弃克隆。
  */
@@ -2785,7 +2803,7 @@ function appointRotationOffice(
 }
 
 /**
- * 轮转整组预清（2026-12-13）：同组官员先全部离任，再逐人赴新阙。
+ * 轮转整组预清：同组官员先全部离任，再逐人赴新阙。
  * 两两对调若顺序落地，第一人会把第二人顶成候补；整组预清保证对调/短链原子成立。
  * 不在此登记 pendingVacancies——组后只对真正空下的源任登记 rotation 出缺。
  */
@@ -2819,14 +2837,14 @@ function resolveMemorialCore(
   overrideAmount?: number,
   inline = false
 ): GameState {
-  // 2026-12-09：inline 仅供诊断脚本季内批量裁决使用——跳过深拷贝，调用方须保证不再复用旧 state 引用。
+  // inline 仅供诊断脚本季内批量裁决使用——跳过深拷贝，调用方须保证不再复用旧 state 引用。
   // 常规 UI/引擎调用一律走默认 cloneState，不可变契约与 RNG 消费完全不变。
   const state = inline ? prevState : cloneState(prevState);
   const mem = state.memorials.find((m) => m.id === memorialId);
   if (!mem || mem.resolved) return state;
 
   let choice = mem.choices.find((c) => c.id === choiceId);
-  // 2026-12-03：分组册立——set:idx:idx:idx 为动态组合选项，不在预生成 choices 中
+  // 分组册立——set:idx:idx:idx 为动态组合选项，不在预生成 choices 中
   if (!choice && choiceId.startsWith('set:') && mem.consortSelectionGroups) {
     const parts = choiceId.slice(4).split(':');
     const labels = mem.consortSelectionGroups.map((g, i) => {
@@ -2854,7 +2872,7 @@ function resolveMemorialCore(
   }
   if (!choice) return state;
 
-  // v2.0：内帑不足时只提示不阻断；后续核查分支可能覆写 toast，故留一份短注随结论带回。
+  // 内帑不足时只提示不阻断；后续核查分支可能覆写 toast，故留一份短注随结论带回。
   let imperialShortageNote = '';
   const withShortageNote = (text: string) => imperialShortageNote ? `${text}（${imperialShortageNote}）` : text;
 
@@ -2864,21 +2882,21 @@ function resolveMemorialCore(
     mem.resolutionNote = '御览登科录，留存崇文殿。';
     return state;
   }
-  // v2.9 武科登科录折：知会性质，览而嘉之
+  // 武科登科录折：知会性质，览而嘉之
   if (mem.kind === 'wukeju_record') {
     mem.resolved = true;
     mem.resolutionNote = '御览武科登科录，礼部存档，副录付枢密院武英院。';
     return state;
   }
 
-  // v2.6 第13批：荫补特旨折——两考上上/立有战功方可越出身上限；准奏即破格实授。
+  // 荫补特旨折——两考上上/立有战功方可越出身上限；准奏即破格实授。
   if (mem.kind === 'yin_special_promotion') {
     const offId = mem.targetOfficialId;
     const target = mem.targetOfficeId;
     const off = offId ? state.officials[offId] : undefined;
     if (!off || !target) return state;
     if (choiceId === 'approve') {
-      // 2026-12-26：旧档折子若残留越级拟授，裁决时亦须守逐级擢升，不落地越级授官。
+      // 旧档折子若残留越级拟授，裁决时亦须守逐级擢升，不落地越级授官。
       if (!isNextCareerStepOffice(off.officeId, target, state)) {
         state.toastMessage = '此阙非下一迁之职，须逐级擢升，特旨亦不越资序。';
         return state;
@@ -3055,7 +3073,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== 2026-12-03：道府怠于荐才风闻折 ====
+  // ==== 道府怠于荐才风闻折 ====
   if (mem.kind === 'recommendation_neglect') {
     const daoId = mem.daoId as DaoId;
     const dao = state.daos[daoId];
@@ -3110,7 +3128,7 @@ function resolveMemorialCore(
   const costSilver = choice.costSilver ?? 0;
   if (costSilver > 0) {
     if (choice.payFrom === 'imperial') {
-      // v2.0：中使差遣动用内帑（皇帝私财），不足只提示、不阻断其他核查路径。
+      // 中使差遣动用内帑（皇帝私财），不足只提示、不阻断其他核查路径。
       if (!state.imperialPurser) {
         state.imperialPurser = { balance: 0, lastIncome: [], lastUpkeep: 0, totalBribes: 0 };
       }
@@ -3129,7 +3147,7 @@ function resolveMemorialCore(
   const rng = new SeededRng(state.rngSeed);
 
   if (choice.requiresEdictBypass) {
-    // 2026-12-03：中旨黑账改为结果导向——此处只记即时代价（好感/观望/宦官），
+    // 中旨黑账改为结果导向——此处只记即时代价（好感/观望/宦官）
     // 违制黑账（bypassedShizhongCount）改在裁决结果判定为 bad 时才累加，见 court_event 分支。
     const draft = edictBypassPenaltyFactor(state);
     accumulateCourtEdictCaution(state);
@@ -3139,7 +3157,7 @@ function resolveMemorialCore(
     addChronicle(state, '政事', `帝绕过门下省侍中，经入内内侍省都知径发中旨处置《${mem.title}》。${draft.note}，朝野颇有违制之议。`);
   }
 
-  // ==== 2026-11-21 恕不奉诏：封驳先判、性格为次 ====
+  // ==== 恕不奉诏：封驳先判、性格为次 ====
   // 只对"严重损害派系核心利益"的高压诏令判定；强硬高阶官员按强硬程度分档概率抗旨。
   // 生成的抗旨折 unshift 入队列，由玩家在"强令执行/收回成命"间裁决。
   const decreeImpact = inferDecreeImpact(mem.title, choice.label, choiceId);
@@ -3151,7 +3169,7 @@ function resolveMemorialCore(
     }
   }
 
-  // ==== 2026-11-21 年二十未婚选妃奏请：准奏走海选，暂缓无罚 ====
+  // ==== 年二十未婚选妃奏请：准奏走海选，暂缓无罚 ====
   if (mem.kind === 'wedding_request') {
     if (choiceId === 'wedding_approve' && mem.marriagePrincessId) {
       orderMarriageSearch(state, mem.marriagePrincessId, rng);
@@ -3167,7 +3185,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== 2026-11-21 赐婚海选：钦点其一 / 令再选 / 指定官员（均无负面） ====
+  // ==== 赐婚海选：钦点其一 / 令再选 / 指定官员（均无负面） ====
   if (mem.kind === 'marriage_shortlist') {
     const princessId = mem.marriagePrincessId;
     if (choiceId === 'marriage_rechoose') {
@@ -3212,7 +3230,7 @@ function resolveMemorialCore(
     }
   }
 
-  // ==== 2026-11-21 登基首朝三事 ====
+  // ==== 登基首朝三事 ====
   if (mem.kind === 'accession_shiyi' && choiceId.startsWith('shiyi_') && mem.shiyiCandidates) {
     const char = choiceId.slice(6);
     const cand = mem.shiyiCandidates.find((c) => c.char === char) ?? mem.shiyiCandidates[0];
@@ -3246,7 +3264,7 @@ function resolveMemorialCore(
           state.officials[curHolder].status = 'reserve';
         }
         state.officials[bId].officeId = 'dianqiansi';
-        // 2026-12-15：用玉牒封号（如「靖安亲王」），不再写「皇弟亲王」身份泛称
+        // 用玉牒封号（如「靖安亲王」），不再写「皇弟亲王」身份泛称
         state.officials[bId].officeLabel = `殿前司都指挥使（${brother?.title || '亲王'}）`;
         state.centralOffices.dianqiansi = { officeId: 'dianqiansi', holderId: bId, vacantSeasons: 0 };
       }
@@ -3305,7 +3323,7 @@ function resolveMemorialCore(
       newlyEnthroned.push({ name: c.name, rank, id: created.id });
       addChronicle(state, '宗室', `帝册${c.name}为${rank}，${c.trait}。${FACTION_META[c.familyFaction].name}后族与有荣焉。`, rank === '皇后');
       recordPersonageEvent(state, created.id, `奉诏册为${rank}，${c.familyNote}。`, '册封');
-      // 2026-12-03：后族台账实体化；2026-12-12：确定后妃之父（同姓在册官，确定性选取）作为禁任判定锚点
+    // 后族台账实体化：确定后妃之父（同姓在册官）作为禁任判定锚点
       if (!state.consortClans) state.consortClans = {};
       const clanRecord = createConsortClan(created).clan;
       clanRecord.fatherOfficialId = designateConsortFather(state, created.name, c.familyFaction);
@@ -3323,15 +3341,6 @@ function resolveMemorialCore(
       });
       if (mem.kind === 'harem_expansion') state.emperor.haremExpanded = true;
       mem.resolutionNote = chosen.map((c) => `册${c.name}为${c.rank}（${FACTION_META[c.familyFaction].name}）`).join('；') + '。';
-    } else if (choiceId.startsWith('package_') && mem.consortPackages) {
-      // 旧档兼容：整套册立
-      const idx = Number(choiceId.slice('package_'.length));
-      const pkg = mem.consortPackages[idx];
-      if (pkg && pkg.length >= 3) {
-        pkg.forEach((c) => enthrone(c));
-        state.emperor.consortPackageChoice = idx;
-        mem.resolutionNote = pkg.map((c) => `册${c.name}为${c.rank}（${FACTION_META[c.familyFaction].name}）`).join('；') + '。';
-      }
     } else if (mem.consortCandidates) {
       // 补选散装路径：同号顶替，直接按候选位号册立
       const cand = mem.consortCandidates.find((c) => `consort_${c.id}` === choiceId);
@@ -3351,7 +3360,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // 2026-12-03：请立嫡长子折——准奏则正常立储，再观察则记录已奏请、转入季末持续压力
+  // 请立嫡长子折——准奏则正常立储，再观察则记录已奏请、转入季末持续压力
   if (mem.kind === 'heir_primary' && mem.targetRoyalId) {
     const prince = state.royals.find((r) => r.id === mem.targetRoyalId && r.alive);
     state.emperor.heirProposedIds = [...(state.emperor.heirProposedIds ?? []), mem.targetRoyalId];
@@ -3368,7 +3377,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== 2026-11-21：宗室赐名 / 辅臣谥议 / 三师荣养 ====
+  // ==== 宗室赐名 / 辅臣谥议 / 三师荣养 ====
   if (mem.kind === 'royal_naming') {
     // 赐名奏章以候选名回查待命名队列（生成时未绑定 targetOfficialId）
     const naming = state.pendingRoyalNaming?.find((p) => p.candidates.join('|') === (mem.namingCandidates ?? []).join('|'));
@@ -3385,13 +3394,13 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== 2026-11-26：宗室封爵折，留京亲王 / 食邑郡王 / 暂缓不封 ====
+  // ==== 宗室封爵折，留京亲王 / 食邑郡王 / 暂缓不封 ====
   if (mem.kind === 'royal_peerage') {
     const note = applyPeerageDecision(state, mem, choiceId);
     mem.resolved = true;
     mem.resolutionNote = note;
     state.toastMessage = note;
-    // 2026-12-05：十六岁只定爵位，不再当场派生就藩折；二十岁统一上"就藩/留京/暂缓"折。
+    // 十六岁只定爵位，不再当场派生就藩折；二十岁统一上"就藩/留京/暂缓"折。
     if (choiceId === 'peerage_fief') {
       const royal = state.royals.find((r) => r.id === mem.targetRoyalId);
       if (royal) pushSeasonNotice(state, `${royal.name}既封郡王，年二十时宗正寺将奏请定其居地。`);
@@ -3412,7 +3421,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== v2.5 宗藩异动折：一季处置窗口，有效处置化解、姑置保留隐患 ====
+  // ==== 宗藩异动折：一季处置窗口，有效处置化解、姑置保留隐患 ====
   if (mem.kind === 'royal_coup_warning') {
     const note = applyCoupWarningDecision(state, mem, choiceId, () => {
       // 整饬禁军优先择「非当事怨望宗室」的留京血亲，避免把掌军交给正被预警之人。
@@ -3431,7 +3440,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== 2026-12-05：二十岁定就藩/留京/暂缓折 ====
+  // ==== 二十岁定就藩/留京/暂缓折 ====
   if (mem.kind === 'residence_plan') {
     const { note, residenceMem } = applyResidencePlanDecision(state, mem, choiceId);
     mem.resolved = true;
@@ -3446,7 +3455,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== 2026-12-05：太子薨逝后继储折 ====
+  // ==== 太子薨逝后继储折 ====
   if (mem.kind === 'heir_succession') {
     if (choiceId === 'succeed_defer') {
       mem.resolved = true;
@@ -3504,7 +3513,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // v2.7 散官荣养：准奏则清实职、入册、加恩礼；满额则荣养未果，仍留原任。纯规则、不掷骰。
+  // 散官荣养：准奏则清实职、入册、加恩礼；满额则荣养未果，仍留原任。纯规则、不掷骰。
   if (mem.kind === 'honorary_promotion' && mem.targetOfficialId && mem.honoraryRank) {
     const off = state.officials[mem.targetOfficialId];
     if (off) {
@@ -3544,7 +3553,7 @@ function resolveMemorialCore(
           ? state.centralOffices[officeId as CentralOfficeId].holderId
           : state.localOffices[officeId]?.holderId;
         const prevHolderName = prevHolderId ? state.officials[prevHolderId]?.name : undefined;
-        // 先走真实任命链（原任者自动改入备选池、原阙销账、履历齐备），授职成功后才扣起复资/清虚衔，
+        // 先走真实任命链（原任者自动改入备选池、原阙销账、履历齐备），授职成功后才扣起复资/清虚衔
         // 避免授职失败时留下「钱扣了、虚衔清了、实职没拿到」的中间态。
         const restored = appointToOffice(state, officeId, targetId, true, true);
         Object.assign(state, restored);
@@ -3617,7 +3626,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== 监军争端：将领上奏 → 玩家裁决 → 将领按裁决反馈好恶（2026-11-21） ====
+  // ==== 监军争端：将领上奏 → 玩家裁决 → 将领按裁决反馈好恶 ====
   if (mem.kind === 'supervisor_dispute') {
     const genId = mem.reportingGeneralId;
     const general = genId ? state.officials[genId] : undefined;
@@ -3641,7 +3650,7 @@ function resolveMemorialCore(
     switch (choiceId) {
       case 'uphold':
         eunuchFavorDelta = 3;
-        // 2026-12-05：白名单反向埋点——复用监军，清零连续打压记录
+        // 白名单反向埋点——复用监军，清零连续打压记录
         noteEunuchAppeasement(state, 'reuse');
         note = `帝谓监军所行得体，敕将帅遵奉。${general?.name ?? '主帅'}默然而退，心滋怨望。`;
         break;
@@ -3675,7 +3684,7 @@ function resolveMemorialCore(
     adjustFavor(state, 'eunuch', eunuchFavorDelta);
     state.factions.xungui.favor = clamp(state.factions.xungui.favor + xunguiFavorDelta, 0, 100);
     if (choiceId === 'reprimand' || choiceId === 'replace' || choiceId === 'punish' || choiceId === 'execute') {
-      // v2.3 裁决后果落地：申斥/换人后中使收敛（本战役补给损耗再减、进度部分回复）；
+      // 裁决后果落地：申斥/换人后中使收敛（本战役补给损耗再减、进度部分回复）
       // 换人/严惩/处死则连将帅不和一并消解，让五选一有机制差异而非只动好感数字。
       const cmp = state.campaigns.find((c) => c.commanderId === genId && c.eunuchInterfered);
       if (cmp) {
@@ -3701,13 +3710,13 @@ function resolveMemorialCore(
     if (choiceId === 'approve') {
       if (county) {
         const isMarshal = mem.countySeat === 'marshal';
-        // v2.6 第13批：折上准奏仍须沿用出身权字口径；吏员权署知县、其余按候选时判定的条件。
+        // 折上准奏仍须沿用出身权字口径；吏员权署知县、其余按候选时判定的条件。
         const seatOfficeId = countySeatOfficeId(county.id, isMarshal ? 'marshal' : 'magistrate');
         const seatSource = cand.sourceOfficialId ? state.officials[cand.sourceOfficialId] : undefined;
         const seatActing = seatSource
           ? originAppointmentCheck(seatSource, seatOfficeId, state, { isCountySeat: true }).acting
           : false;
-        // 2026-12-09：县尉席位走独立写回分支（补 mar_* 平铺 + 建 countyRole='marshal' 实体）
+        // 县尉席位走独立写回分支（补 mar_* 平铺 + 建 countyRole='marshal' 实体）
         if (isMarshal) {
           county.marshalId = cand.id;
           county.marshalOfficialId = cand.id;
@@ -3716,18 +3725,15 @@ function resolveMemorialCore(
           county.marshalMilitary = cand.military;
           county.marshalCorruption = cand.corruption;
           county.marshalTenure = 0;
-          // v2.3.3：先照常 createOfficial 烧掉等量 RNG（用原始造人派系，零漂移）；
-          // 若折子来自考课优等既存官，则丢弃幽灵实体、复用原档案实授（不新增档案）。
-          const marshalOff = createOfficial(rng, cand.id, cand.rngFaction ?? cand.faction, collectUsedNames(state), state.emperor.surname, {
+          const reusedMarshal = cand.sourceOfficialId ? state.officials[cand.sourceOfficialId] : undefined;
+          const appointee = reusedMarshal ?? createOfficial(rng, cand.id, cand.faction, collectUsedNames(state), state.emperor.surname, {
             overrideName: cand.name,
             entryPath: cand.entryPath,
             age: cand.age,
             minAdmin: cand.admin,
-            // v2.6 第14批：县尉为武职，若系吏员迁转出身则归武英院武吏；零 RNG。
+            // 县尉为武职，若系吏员迁转出身则归武英院武吏。
             forcedClerkTrack: cand.entryPath === '吏员迁转' ? '武' : undefined,
           });
-          const reusedMarshal = cand.sourceOfficialId ? state.officials[cand.sourceOfficialId] : undefined;
-          const appointee = reusedMarshal ?? marshalOff;
           appointee.officeId = `county:${county.id}`;
           appointee.officeLabel = seatActing ? actingLabel(`${county.name}县尉`) : `${county.name}县尉`;
           appointee.status = 'active';
@@ -3752,20 +3758,18 @@ function resolveMemorialCore(
         county.magistrateTenure = 0;
         county.vacantSeasons = 0;
         county.underInvestigation = false;
-        // 2026-11-21：县级官员纳入 officials 档案池，绑定六性格与卷宗；
+        // 县级官员纳入 officials 档案池，绑定六性格与卷宗
         // 述职可发言表态（人微言轻、主动概率低），单独召见仍可发言。
         const magTitle = county.type === '寨' ? '寨主' : county.type === '堡' ? '堡监押' : '知县';
-        const countyOff = createOfficial(rng, cand.id, cand.rngFaction ?? cand.faction, collectUsedNames(state), state.emperor.surname, {
+        const reusedMagistrate = cand.sourceOfficialId ? state.officials[cand.sourceOfficialId] : undefined;
+        const appointee = reusedMagistrate ?? createOfficial(rng, cand.id, cand.faction, collectUsedNames(state), state.emperor.surname, {
           overrideName: cand.name,
           entryPath: cand.entryPath,
           age: cand.age,
           minAdmin: cand.admin,
-          // v2.6 第14批：知县为文职，若系吏员迁转出身则归县署文吏；零 RNG。
+          // 知县为文职，若系吏员迁转出身则归县署文吏。
           forcedClerkTrack: cand.entryPath === '吏员迁转' ? '文' : undefined,
         });
-        // v2.3.3：考课优等既存官复用原档案实授（幽灵实体已烧掉等量 RNG，丢弃）；旧折走原新建路径。
-        const reusedMagistrate = cand.sourceOfficialId ? state.officials[cand.sourceOfficialId] : undefined;
-        const appointee = reusedMagistrate ?? countyOff;
         appointee.officeId = `county:${county.id}`;
         appointee.officeLabel = seatActing ? actingLabel(`${county.name}${magTitle}`) : `${county.name}${magTitle}`;
         appointee.status = 'active';
@@ -3773,11 +3777,11 @@ function resolveMemorialCore(
         appointee.hometownDaoId = county.daoId;
         appointee.bio = `${cand.hometownNote}；${cand.reputationNote} 由${mem.senderName}举荐补任${county.name}${magTitle}。`;
         if (reusedMagistrate) { closeCareer(appointee, state.turn); appointee.appraisalPending = undefined; }
-        // 2026-12-05：县任写入履历，升迁后卷宗可续（原路径 createOfficial 未传 officeId 导致履历为空）
+        // 县任写入履历，升迁后卷宗可续（原路径 createOfficial 未传 officeId 导致履历为空）
         if (!appointee.careerHistory?.length) {
           openCareer(appointee, appointee.officeId!, appointee.officeLabel, state.turn, seatActing);
         }
-        // P2-①：凡经举荐折授官者一律绑定举主（用 patronId，荫补父祖链仍走 patronOfficialId），
+        // 凡经举荐折授官者一律绑定举主（用 patronId，荫补父祖链仍走 patronOfficialId）
         // 不按原本 entryPath 过滤——候选人原本科举/荫补出身，但举主仍须为其后考课/坐罪负信用之责。
         appointee.patronId = mem.recommenderId ?? mem.senderId;
         state.officials[appointee.id] = appointee;
@@ -3863,7 +3867,7 @@ function resolveMemorialCore(
         mem.resolutionNote = `已遣巡按御史当季访得${cand.name}公开乡评，隐案仍待深查。`;
         state.toastMessage = `御史当季回报${cand.name}家世乡评，请至紫宸殿阅览。`;
       } else if (method === 'zhongshi') {
-        // v2.7 第17批：中使查县官候选只影响被查县（county.underInvestigation 已于上方设置），不令全道停摆。
+        // 中使查县官候选只影响被查县（county.underInvestigation 已于上方设置），不令全道停摆。
         chargeZhongshiEunuchPower(state, resType === 'corrupt' || resType === 'nepotism');
         noteZhongshiDossier(state, {
           target: cand.name,
@@ -3879,19 +3883,11 @@ function resolveMemorialCore(
       }
       mem.resolved = true;
     }
-  } else if (mem.kind === 'county_promotion' && mem.countyId) {
-    // v2.3.2：升迁折已废止（县缺由举荐折补、下级擢升由考课优叙折实授）。
-    // 旧档存量未决折统一「留中归档」：不改官员状态、不腾县缺、不入候选池。
-    const county = state.counties[mem.countyId];
-    const name = county?.magistrateName ?? '原知县';
-    mem.resolutionNote = `朱批：留中。${name}仍任${mem.countyName}知县；升迁折旧制已废，秩满优等者改由考课优叙折铨补。`;
-    addChronicle(state, '人事', `留中${mem.countyName}知县${name}升迁折（旧制已废，改由考课优叙）。`);
-    mem.resolved = true;
   } else if (mem.kind === 'county_impeachment' && mem.countyId) {
     // 弹劾折：遣御史/中使核查，接既有核查链；查实后由 resolveInvestigation 罢免出缺
     const county = state.counties[mem.countyId];
     if (choiceId === 'refer_trial') {
-      // v2.7：县案付法司——沿用统一罪名/证据口径；派生种子仅给建案到期用，零主 RNG 漂移。
+      // 县案付法司——沿用统一罪名/证据口径；派生种子仅给建案到期用，零主 RNG 漂移。
       const targetId = county?.magistrateOfficialId ?? county?.magistrateId;
       const target = targetId ? state.officials[targetId] : undefined;
       if (target && target.status === 'active') {
@@ -3917,7 +3913,7 @@ function resolveMemorialCore(
     } else if (choiceId === 'yushi_check' || choiceId === 'zhongshi_check') {
       const method = choiceId === 'zhongshi_check' ? 'zhongshi' : 'yushi';
       if (county) county.underInvestigation = true;
-      // 复用 dispatchCountyInvestigation 的核查案生成，但此处直接构造核查案，避免入口重复扣费；
+      // 复用 dispatchCountyInvestigation 的核查案生成，但此处直接构造核查案，避免入口重复扣费
       // 回报在下季 STEP C1 生成，处置走 resolveInvestigation。
       const invRng = new SeededRng(state.rngSeed + state.turn * 17 + 3);
       const silverCost = method === 'zhongshi' ? 1200 * ECONOMY_SCALE : 0;
@@ -3940,8 +3936,8 @@ function resolveMemorialCore(
         dueTurn: method === 'zhongshi' ? state.turn : state.turn + 1,
         silverSpent: silverCost,
         status: method === 'zhongshi' ? 'reported' : 'in_progress',
-        // 2026-12-15：中使当季即回报，文案须当场生成；此前写死空串导致「查实却无文案」。
-        // 御史仍走下季 STEP C1 生成，与正常派使路径同源，不消费主 RNG。
+        // 中使当季即回报，文案须当场生成；此前写死空串导致「查实却无文案」。
+        // 御史仍走下季 STEP C1 生成，与正常派使路径同源。
         reportText: method === 'zhongshi' && county ? buildCountyIncumbentReport(county, 'zhongshi', resultType) : '',
         resultType,
       } as InvestigationCase;
@@ -3987,7 +3983,7 @@ function resolveMemorialCore(
       state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 7, 0, 100);
       state.factions.haoqiang.favor = clamp(state.factions.haoqiang.favor - 10, 0, 100);
       Object.values(state.counties).forEach((c) => {
-        // v2.3：军寨也是军管田亩，清丈一并入册；普通税粮/商税仍按军管旧例不另征。
+        // 军寨也是军管田亩，清丈一并入册；普通税粮/商税仍按军管旧例不另征。
         c.hiddenLandRate = clamp(c.hiddenLandRate - 0.02, 0.02, 0.55);
       });
       state.legacy.landSurveySuccesses += 1;
@@ -3995,7 +3991,7 @@ function resolveMemorialCore(
     } else {
       state.factions.haoqiang.eventModifier -= 8;
       Object.values(state.counties).forEach((c) => {
-        // v2.3：同上，中旨强推清丈亦覆盖军寨田册。
+        // 同上，中旨强推清丈亦覆盖军寨田册。
         c.hiddenLandRate = clamp(c.hiddenLandRate - 0.03, 0.02, 0.55);
       });
       state.legacy.landSurveySuccesses += 1;
@@ -4006,7 +4002,7 @@ function resolveMemorialCore(
     const off = state.officials[mem.targetOfficialId];
     if (off) {
       if (choiceId === 'allow_retire') {
-        // v2.5：冻结致仕前原职名义季俸的一半，status='retired' 期间每季发放，死亡即停。
+        // 冻结致仕前原职名义季俸的一半，status='retired' 期间每季发放，死亡即停。
         freezeRetirementHalfSalary(state, off);
         if (off.officeId && off.officeId in state.centralOffices) {
           state.centralOffices[off.officeId as CentralOfficeId].holderId = null;
@@ -4046,7 +4042,7 @@ function resolveMemorialCore(
       } else {
         off.retainedPastRetirement = (off.retainedPastRetirement ?? 0) + 1;
         off.loyalty = clamp(off.loyalty + 4, 0, 100);
-        // 2026-12-10：挽留即刻兑现隐性降效（县级官同步回写快照，中央官由各效率函数读实效）
+        // 挽留即刻兑现隐性降效（县级官同步回写快照，中央官由各效率函数读实效）
         syncCountyOfficialSnapshot(state, off);
         mem.resolutionNote = `下诏挽留${off.name}留任。然年高体衰、阻塞后进，衙门效能将暗中衰减。`;
       }
@@ -4082,7 +4078,7 @@ function resolveMemorialCore(
     }
     mem.resolved = true;
   } else if (mem.kind === 'rotation_report') {
-    // v2.1 全员轮转：整折裁决对调/短链/空阙方案，落地复用任命链的全部祖制红线。
+    // 全员轮转：整折裁决对调/短链/空阙方案，落地复用任命链的全部祖制红线。
     const entries = (mem.rotationEntries ?? []).map((e) => ({
       officialId: e.officialId, name: e.name, officeId: e.officeId, officeLabel: e.officeLabel,
       line: e.line, tenureSeasons: e.tenureSeasons, postWeight: e.postWeight,
@@ -4102,8 +4098,8 @@ function resolveMemorialCore(
     const r = outcome.resolution;
     if (rotatedMem) {
       rotatedMem.resolved = true;
-      // 2026-12-26：裁决说明只保留玩家可见摘要（实迁/暂留待阙/战事暂缓）。
-      // 内部回退明细、逐员「自某职调某职」、失败计数与折叠标记一律不外露；
+      // 裁决说明只保留玩家可见摘要（实迁/暂留待阙/战事暂缓）。
+      // 内部回退明细、逐员「自某职调某职」、失败计数与折叠标记一律不外露
       // 逐员调动由批阅台结构化方案区块呈现，不写进 resolutionNote。
       rotatedMem.resolutionNote = choiceId === 'hold_all'
         ? `奉旨本届秩满尽留：${r.retained}员未迁，久任之弊渐积。`
@@ -4116,8 +4112,8 @@ function resolveMemorialCore(
     );
     return rotated;
   } else if (mem.kind === 'merit_displacement') {
-    // v2.1 优等腾阙折：准奏后复用 appointToOffice 完成补入——
-    // 任命链自带的「被顶替者转候补 + 入待制录、同级阙优先起补」即降调腾位的既有语义，
+    // 优等腾阙折：准奏后复用 appointToOffice 完成补入——
+    // 任命链自带的「被顶替者转候补 + 入待制录、同级阙优先起补」即降调腾位的既有语义
     // 不在此另写一套清槽/安置逻辑。满 55 岁者另可先办提前致仕再补入。
     const entries = mem.displacementEntries ?? [];
     let cur = state;
@@ -4136,7 +4132,7 @@ function resolveMemorialCore(
       }
       if (choiceId === 'early_retire' && e.canRetireEarly && target.officeId) {
         const oid = target.officeId;
-        // v2.5：优等腾阙折提前告老同属致仕，冻结半俸；死亡即停。
+        // 优等腾阙折提前告老同属致仕，冻结半俸；死亡即停。
         freezeRetirementHalfSalary(cur, target);
         if (oid in cur.centralOffices) cur.centralOffices[oid as CentralOfficeId].holderId = null;
         else if (cur.localOffices[oid]) cur.localOffices[oid].holderId = null;
@@ -4149,7 +4145,7 @@ function resolveMemorialCore(
         retired += 1;
       }
       const next = appointToOffice(cur, e.targetOfficeId, e.meritOfficialId);
-      // 无论成败都同步 state 引用：任命失败时 appointToOffice 仍返回克隆态，
+      // 无论成败都同步 state 引用：任命失败时 appointToOffice 仍返回克隆态
       // 若丢弃它会导致本折的 resolved 标记写在旧对象上（折子永远挂着未决）。
       cur = next;
       if (cur.officials[e.meritOfficialId]?.officeId === e.targetOfficeId) {
@@ -4157,7 +4153,7 @@ function resolveMemorialCore(
         placed.appraisalPending = undefined;
         placed.consecutiveTopAppraisals = 0;
         filled += 1;
-        // v2.5：优等腾阙补入同属举荐褒扬，举主信用 +1；无举主则自然跳过。
+        // 优等腾阙补入同属举荐褒扬，举主信用 +1；无举主则自然跳过。
         adjustRecommendationCredit(cur, findRecommender(cur, placed)?.id, 1, '所荐优等腾阙补入');
         notes.push(`${placed.name}自${e.meritOfficeLabel}补入${e.targetOfficeLabel}`);
       } else {
@@ -4175,11 +4171,11 @@ function resolveMemorialCore(
       addChronicle(cur, '人事',
         `三载考课优等腾阙：补入${filled}员、提前致仕${retired}员（余者仍候铨选）。`, true);
     }
-    cur.rngSeed = state.rngSeed; // 本折不掷骰，RNG 零漂移
+    cur.rngSeed = state.rngSeed; // 本折不掷骰
     calculateAllFactionPowers(cur);
     return cur;
   } else if (mem.kind === 'appraisal_report' || mem.kind === 'appraisal_censure' || mem.kind === 'courtier_appraisal') {
-    // v2.2 优叙/劾处/近臣三折共用裁决路径；旧档单人折（无 entries）亦兼容。
+    // 优叙/劾处/近臣三折共用裁决路径；旧档单人折（无 entries）亦兼容。
     const entries = mem.appraisalEntries?.length
       ? mem.appraisalEntries
       : (mem.targetOfficialId && state.officials[mem.targetOfficialId]?.lastAppraisal
@@ -4216,7 +4212,7 @@ function resolveMemorialCore(
       let guardExemptCount = 0;
       let reprimandedCount = 0;
       const badEntries = entries.filter((e) => e.grade === '下下');
-      // v2.2 同届即时递补：优等若预判补本届下下官原职，先将下下官照章贬官（或亲择削职）腾位，
+      // 同届即时递补：优等若预判补本届下下官原职，先将下下官照章贬官（或亲择削职）腾位
       // 再把真阙提到队首供本折优等补入。只处理目标阙仍由本届下下官在任占据者，不误动旧阙。
       const plannedTargets = new Set(
         entries
@@ -4286,8 +4282,8 @@ function resolveMemorialCore(
       for (const entry of entries) {
         if (entry.grade === '下下') continue;
         const grade = state.officials[entry.officialId]?.lastAppraisal ?? entry.grade;
-        // 本届已预判无阙的地方优等，照章施行时不再二次择阙（与后台静默口径一致，
-        // 也保证详审开关只改变呈报方式、不改变铨选与 RNG 轨迹）；
+        // 本届已预判无阙的地方优等，照章施行时不再二次择阙（与后台静默口径一致
+        // 也保证详审开关只改变呈报方式、不改变铨选与 RNG 轨迹）
         // 「先罢后擢」只在此处之外的 dismiss_bad 分支腾阙后补人，不受此限。
         const noVacancyThisRound = choiceId === 'follow_libu'
           && entry.stream !== 'courtier'
@@ -4328,12 +4324,12 @@ function resolveMemorialCore(
     mem.resolved = true;
     mem.resolutionNote = `已裁定${zone?.name ?? '边疆'}战后区划处置。`;
   } else if (mem.kind === 'prefecture_lost') {
-    // 2026-12-05：失守急折的明确处置——朱批知悉并敕沿边戒备；失守事实与收复路径不变。
+    // 失守急折的明确处置——朱批知悉并敕沿边戒备；失守事实与收复路径不变。
     mem.resolved = true;
     mem.resolutionNote = '朱批知悉，敕沿边戒备、图谋收复；失守钱粮之册自此不入院司。';
     state.toastMessage = mem.resolutionNote;
   } else if (mem.kind === 'war_report') {
-    // 2026-12-07：军报知会折——御览存档，纯归档不改任何战果/数值
+    // 军报知会折——御览存档，纯归档不改任何战果/数值
     mem.resolved = true;
     mem.resolutionNote = '御览军报，存档备查。';
     state.toastMessage = '军报已御览存档。';
@@ -4364,7 +4360,7 @@ function resolveMemorialCore(
         const officialsMem = buildNewTerritoryOfficialMemorial(state, zone, pfId, chosenName, rng);
         if (officialsMem) state.memorials.unshift(officialsMem);
       }
-      // v2.3：善后折由主帅续奏，玩家钦定休养 1/2/3 年；旧档已建县而未定年数也会补出。
+      // 善后折由主帅续奏，玩家钦定休养 1/2/3 年；旧档已建县而未定年数也会补出。
       if (result && !state.memorials.some((m) => m.kind === 'new_territory_grace' && m.zoneId === zone.id)) {
         const county = state.counties[result.countyId];
         if (county && !county.newTerritoryGraceYears) {
@@ -4452,7 +4448,7 @@ function resolveMemorialCore(
       mem.resolutionNote = '朱批：风闻无据，勒令有司不必滋扰。士林窃议，清流怨望。';
     }
   } else if (mem.kind === 'crisis_event') {
-    // 2026-12-11：异族跨季围城急折三途（费用已在上方通用扣除）
+    // 异族跨季围城急折三途（费用已在上方通用扣除）
     if ((mem.eventTemplateId ?? '').startsWith('siege:')) {
       const siegeId = (mem.eventTemplateId ?? '').slice('siege:'.length);
       mem.resolutionNote = resolveSiegeChoice(state, siegeId, choiceId);
@@ -4460,21 +4456,21 @@ function resolveMemorialCore(
       state.toastMessage = mem.resolutionNote;
       return state;
     }
-    // 2026-12-11：西戎夺隘急折三途（费用已在上方通用扣除）
+    // 西戎夺隘急折三途（费用已在上方通用扣除）
     if (mem.eventTemplateId === 'pass_lost') {
       mem.resolutionNote = resolvePassDefenseChoice(state, choiceId);
       mem.resolved = true;
       state.toastMessage = mem.resolutionNote;
       return state;
     }
-    // 2026-12-11：玄朔关失守急折三途（费用已在上方通用扣除）
+    // 玄朔关失守急折三途（费用已在上方通用扣除）
     if (mem.eventTemplateId === 'wall_pass_lost') {
       mem.resolutionNote = resolveWallDefenseChoice(state, choiceId);
       mem.resolved = true;
       state.toastMessage = mem.resolutionNote;
       return state;
     }
-    // 2026-12-05 A2：京兆围城急折三途（费用已在上方通用扣除）
+    // A2：京兆围城急折三途（费用已在上方通用扣除）
     if (mem.eventTemplateId === 'capital_siege') {
       const fid = (mem.zoneId as FrontierFactionId | undefined) ?? 'beidi';
       mem.resolutionNote = resolveCapitalSiegeChoice(state, choiceId, fid);
@@ -4506,7 +4502,7 @@ function resolveMemorialCore(
           targetOff.loyalty = clamp(targetOff.loyalty - 15, 0, 100);
           targetOff.ambition = clamp(targetOff.ambition + 8, 0, 100);
         } else if (choiceId === 'transfer' && targetOff) {
-          // v2.7：贪腐案明升暗降接真虚衔荣养；不合例则只清原职、留候补待复，名实相符
+          // 贪腐案明升暗降接真虚衔荣养；不合例则只清原职、留候补待复，名实相符
           const def = eligibleHonoraryRank(state, targetOff);
           const promoted = def ? promoteToHonoraryRank(state, targetOff.id, def.rank) : false;
           if (promoted && def) {
@@ -4523,7 +4519,7 @@ function resolveMemorialCore(
             mem.resolutionNote = '本案结案：明升暗降未果，无合例虚衔，暂外放贬谪待复。';
           }
         } else if (choiceId === 'monitor' && targetOff) {
-          // v2.7：放置长期监视做实——列入皇城司重点关注并当季起一条关注密档
+          // 放置长期监视做实——列入皇城司重点关注并当季起一条关注密档
           markUnderLongTermWatch(state, targetOff);
           mem.resolutionNote = `本案结案：放置长期监视，皇城司已布耳目、留待后查。`;
         }
@@ -4537,7 +4533,7 @@ function resolveMemorialCore(
       }
     }
     if (choiceId.startsWith('brother_handover_to_prince:')) {
-      // 2026-12-07：钦点留京皇子接掌禁军——皇弟交权、皇子建官员身份（仅限殿前司）。
+      // 钦点留京皇子接掌禁军——皇弟交权、皇子建官员身份（仅限殿前司）。
       const royalId = choiceId.slice('brother_handover_to_prince:'.length);
       const prince = eligibleGuardPrinces(state).find((r) => r.id === royalId);
       if (!prince) {
@@ -4626,7 +4622,7 @@ function resolveMemorialCore(
       state.factions.xungui.favor = clamp(state.factions.xungui.favor + 8, 0, 100);
       mem.resolutionNote = '恩荫补录四名勋贵将才入候选池，边防稍安。';
     } else if (choiceId === 'strip_seat' && mem.crisisFaction) {
-      // v2.2 断然削夺：只罢可竞争要职，锁派职位任谁都同派，不进入削夺名单。
+      // 断然削夺：只罢可竞争要职，锁派职位任谁都同派，不进入削夺名单。
       const fid = mem.crisisFaction;
       const level = entrenchmentLevel(state, fid);
       const result = stripFactionPowerSeats(state, fid, level >= 2 ? 2 : 1);
@@ -4635,7 +4631,7 @@ function resolveMemorialCore(
       const memoryNote = factionMemorySentence(state, fid);
       mem.resolutionNote = `断然削夺${FACTION_META[fid].name}：${result.note}${memoryNote ? `${memoryNote}` : ''}`;
     } else if (mem.crisisFaction && (choiceId === 'entrench_crackdown' || choiceId === 'entrench_concede' || choiceId === 'entrench_gamble')) {
-      // v2.2 第5季质变折：三选一即时结算，不自动亡国；结算后连续越线计数重起一轮。
+      // 第5季质变折：三选一即时结算，不自动亡国；结算后连续越线计数重起一轮。
       const fid = mem.crisisFaction;
       const note = applyEntrenchmentCulmination(state, fid, choiceId);
       if (choiceId === 'entrench_concede') {
@@ -4655,7 +4651,7 @@ function resolveMemorialCore(
       state.factions[fid].eventModifier -= 20;
       state.factions[fid].favor = clamp(state.factions[fid].favor - Math.round(12 * rebound), 0, 100);
       noteFactionGrudge(state, fid, 'suppress');
-      // P2-④：打压使该派士风转持重；只写倾向配额，不碰 power / favor / eventModifier
+      // 打压使该派士风转持重；只写倾向配额，不碰 power / favor / eventModifier
       noteCrisisStanceTrend(state, fid, 'suppress');
       const memoryNote = factionMemorySentence(state, fid);
       mem.resolutionNote = `强力裁抑${FACTION_META[fid].name}势焰，暂缓越线危机。${memoryNote ? `${memoryNote}` : ''}`;
@@ -4666,7 +4662,7 @@ function resolveMemorialCore(
       state.factions[fid].favor = clamp(state.factions[fid].favor + Math.round(8 * gain), 0, 100);
       state.factions[fid].eventModifier -= 8;
       noteFactionGrudge(state, fid, 'appease');
-      // P2-④：安抚使该派多有躁进之论；只写倾向配额
+      // 安抚使该派多有躁进之论；只写倾向配额
       noteCrisisStanceTrend(state, fid, 'concede');
       const memoryNote = factionMemorySentence(state, fid);
       mem.resolutionNote = `暂予让步安抚${FACTION_META[fid].name}，危机暂熄，然皇权威信略损。${memoryNote ? `${memoryNote}` : ''}`;
@@ -4676,7 +4672,7 @@ function resolveMemorialCore(
     mem.resolved = true;
   } else if (mem.kind === 'tuntian_report' && mem.daoId) {
     // V1.2：屯田奏准——比例由朝廷裁定，即刻生效，扩田亩增秋税而损该道战力。
-    // 2026-12-10：改为「已施加比例锚点」净额换算——税基/隐田/仓储一律按 applied→target 的净差调整，
+    // 改为「已施加比例锚点」净额换算——税基/隐田/仓储一律按 applied→target 的净差调整
     //   清丈、水利、自然垦辟等非屯田增益得以保留；减半/驳回按同一系数对称回退；士气增减同为 ±26×Δ。
     const dao = state.daos[mem.daoId];
     const proposed = dao?.tuntianProposed ?? 0.3;
@@ -4685,7 +4681,7 @@ function resolveMemorialCore(
     else if (choiceId === 'raise') ratio = Math.min(0.6, proposed + 0.1);
     else if (choiceId === 'reject') ratio = 0;
     if (dao) {
-      // v2.5：屯田折与廷议事件共用同一净额真相源；旧档无锚点时仍按当前比例过渡。
+      // 屯田折与廷议事件共用同一净额真相源。
       const { nextRatio, deltaRatio } = applyTuntianDelta(state, dao, ratio);
       mem.resolutionNote = choiceId === 'reject'
         ? `驳回${dao.name}屯田之请，已垦田亩与仓储按净额复归，本道仍以战备为先。`
@@ -4697,7 +4693,7 @@ function resolveMemorialCore(
     }
     mem.resolved = true;
   } else if (mem.kind === 'tuntian_deploy') {
-    // 2026-12-10：镇军移屯实边——兵源道调兵、边道登记屯田兵，每季产粮、满期归还。
+    // 镇军移屯实边——兵源道调兵、边道登记屯田兵，每季产粮、满期归还。
     const from = mem.deployFromDaoId ? state.daos[mem.deployFromDaoId] : undefined;
     const to = mem.deployToDaoId ? state.daos[mem.deployToDaoId] : undefined;
     mem.resolved = true;
@@ -4714,8 +4710,8 @@ function resolveMemorialCore(
         mem.resolutionNote = `${from.name}镇军额不足守备，无可抽调，移屯作罢。`;
       } else {
         const seasons = clamp(mem.deploySeasons ?? 4, 1, 8);
-        // 2026-12-10：移屯兵口粮按边军实征口径补扣。
-        // 屯田毛产仍按全额口粮的 0.6 估；移屯兵在边道实征口粮按 0.42 口径回扣，
+        // 移屯兵口粮按边军实征口径补扣。
+        // 屯田毛产仍按全额口粮的 0.6 估；移屯兵在边道实征口粮按 0.42 口径回扣
         // 台账只登记净入边仓之粮，避免"增产不如吃掉"的口径失真。
         const fullRation = Math.round(troops * 0.055 * ECONOMY_SCALE);
         const deployedRation = Math.round(fullRation * BORDER_LOCAL_COLLECT_RATIO);
@@ -4752,23 +4748,8 @@ function resolveMemorialCore(
     mem.resolved = true;
     addChronicle(state, '政事', mem.resolutionNote, true);
     state.toastMessage = mem.resolutionNote;
-  } else if (mem.kind === 'court_event' && mem.eventTemplateId === 'yin_confucian_exception') {
-    // 旧档兼容：v0.35 已废止「荫子自请应举入清流」特例、不再新出此折；保留处理器以处置旧档未结折子
-    const hostFaction = mem.senderFaction;
-    if (choiceId === 'accept') {
-      state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 5, 0, 100);
-      state.factions[hostFaction].favor = clamp(state.factions[hostFaction].favor - 4, 0, 100);
-      mem.resolutionNote = `帝嘉其志，准${mem.senderName}之子归清流；家门微怨，士林称颂。`;
-      addChronicle(state, '人事', `恩荫子弟不乐荫补、自请应举成清流，帝嘉其志，家族风波暂息。`);
-    } else {
-      state.factions[hostFaction].favor = clamp(state.factions[hostFaction].favor + 3, 0, 100);
-      state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 3, 0, 100);
-      mem.resolutionNote = `帝申饬其背弃门风，家门稍安，然清流讥为桎梏人才。`;
-    }
-    mem.resolved = true;
-    state.toastMessage = mem.resolutionNote;
   } else if (mem.kind === 'court_event' && (mem.eventTemplateId ?? '').startsWith('summon_followup_')) {
-    // 2026-12-03 紫宸殿召对密参折：遣使覆核 / 下旨催办 / 留中备案（内廷独断，不经外朝）
+    // 紫宸殿召对密参折：遣使覆核 / 下旨催办 / 留中备案（内廷独断，不经外朝）
     const tpl = (mem.eventTemplateId ?? '').split(':')[1] ?? '';
     const speaker = mem.senderName;
     if (choiceId === 'investigate') {
@@ -4797,14 +4778,14 @@ function resolveMemorialCore(
     mem.resolved = true;
     state.toastMessage = mem.resolutionNote;
   } else if (mem.kind === 'court_event' && (mem.eventTemplateId ?? '').startsWith('audit_followup_')) {
-    // 2026-12-03 澄闻殿问对陈情折：遣使覆核 / 下旨催办 / 留中备案
+    // 澄闻殿问对陈情折：遣使覆核 / 下旨催办 / 留中备案
     const tpl = (mem.eventTemplateId ?? '').split(':')[1] ?? '';
     const countyId = mem.countyId;
     const daoId = mem.daoId;
     if (choiceId === 'investigate') {
       if (tpl === 'personnel') {
-        // v0.35 方案二：臧否同僚折按被评同僚立案核查（御史明察，下季回报），
-        // 使选项文案、核查事务、好感结算三者一致；旧档无被评身份时退回记名考察，不立案、不加好感。
+        // 方案二：臧否同僚折按被评同僚立案核查（御史明察，下季回报）
+        // 使选项文案、核查事务、好感结算三者一致，不立案、不加好感。
         const target = mem.peerTargetOfficialId ? state.officials[mem.peerTargetOfficialId] : undefined;
         if (target && target.status === 'active') {
           state.investigations.unshift({
@@ -4897,7 +4878,7 @@ function resolveMemorialCore(
     } else {
       const res = resolveCourtEventMemorial(state, mem, choiceId, rng);
       if (res) {
-        // 2026-12-03：中旨违制黑账按结果计——仅受挫（bad）记一次；成功/平妥不记，
+        // 中旨违制黑账按结果计——仅受挫（bad）记一次；成功/平妥不记
         // 但发令时的好感代价与朝中观望照旧保留，门下封驳的制度约束不因此落空。
         if (choice.requiresEdictBypass && res.tier === 'bad') {
           state.emperor.bypassedShizhongCount = (state.emperor.bypassedShizhongCount ?? 0) + 1;
@@ -4915,7 +4896,7 @@ function resolveMemorialCore(
     }
     recomputeNationalStats(state);
   } else if (mem.kind === 'imperial_disobedience' && mem.defiantOfficialId) {
-    // 2026-11-21 恕不奉诏裁决：强令执行 vs 收回成命
+    // 恕不奉诏裁决：强令执行 vs 收回成命
     const off = state.officials[mem.defiantOfficialId];
     const fac = mem.senderFaction;
     if (choiceId === 'force_execute') {
@@ -4951,7 +4932,7 @@ function resolveMemorialCore(
       mem.resolutionNote = '朱批"知道了"，抗旨疏留中。';
     }
   } else if (mem.kind === 'sinecure_recall') {
-    // v2.5 鼎甲外放特旨起复：回候选池而非直接授官，一生一次；驳回即终老县佐
+    // 鼎甲外放特旨起复：回候选池而非直接授官，一生一次；驳回即终老县佐
     const candidates = mem.sinecureRecallCandidates ?? [];
     if (choiceId.startsWith('recall:')) {
       const targetId = choiceId.slice('recall:'.length);
@@ -4994,7 +4975,7 @@ function resolveMemorialCore(
       state.toastMessage = mem.resolutionNote;
     }
   } else if (mem.kind === 'dali_review') {
-    // v2.6 大理寺覆核：追雪已死之人，减冤狱计数、安民心；维持则皇权稍张而清流失望。
+    // 大理寺覆核：追雪已死之人，减冤狱计数、安民心；维持则皇权稍张而清流失望。
     const targetId = mem.targetOfficialId;
     const off = targetId ? state.officials[targetId] : undefined;
     const who = off?.name ?? '故臣';
@@ -5015,7 +4996,7 @@ function resolveMemorialCore(
       state.toastMessage = `维持原判，冤狱之记不改。`;
     }
   } else if (mem.kind === 'eunuch_supplement' && mem.eunuchCandidates) {
-    // v2.9 内廷选补：朱批准奏后候选入内廷候补名录，派生 RNG 零主漂移
+    // 内廷选补：朱批准奏后候选入内廷候补名录，派生 RNG 零主漂移
     if (choiceId === 'approve') {
       const created = approveEunuchSupplement(state, mem.eunuchCandidates);
       mem.resolved = true;
@@ -5029,7 +5010,7 @@ function resolveMemorialCore(
       state.toastMessage = mem.resolutionNote;
     }
   } else if (mem.kind === 'yin_military_fallback' && mem.yinCandidate && mem.yinPatronId) {
-    // v2.5 武备缺员恩荫兜底：准奏按台账扣名额，造武官入候补名录；派生 RNG 零主漂移
+    // 武备缺员恩荫兜底：准奏按台账扣名额，造武官入候补名录；派生 RNG 零主漂移
     const patron = state.officials[mem.yinPatronId];
     const cand = mem.yinCandidate;
     if (choiceId === 'approve') {
@@ -5045,7 +5026,7 @@ function resolveMemorialCore(
         minMilitary: cand.military,
       });
       attachToPatronFamily(state, yinOff, mem.yinPatronId, mem.yinFamilyNote);
-      // v0.34：恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
+      // 恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
       if (cand.yinOffspringId) {
         const rec = (state.offspring ?? []).find((o) => o.id === cand.yinOffspringId);
         if (rec) rec.admittedOfficialId = yinOff.id;
@@ -5091,7 +5072,7 @@ function resolveMemorialCore(
         minMilitary: cand.military,
       });
       attachToPatronFamily(state, yinOff, mem.yinPatronId, mem.yinFamilyNote);
-      // v0.34：恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
+      // 恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
       if (cand.yinOffspringId) {
         const rec = (state.offspring ?? []).find((o) => o.id === cand.yinOffspringId);
         if (rec) rec.admittedOfficialId = yinOff.id;
@@ -5105,7 +5086,7 @@ function resolveMemorialCore(
         personality: yinOff.personality, entryYear: state.year,
       });
       state.factions[patron?.faction ?? cand.faction].favor = clamp(state.factions[patron?.faction ?? cand.faction].favor + 4, 0, 100);
-      // v0.35：原「荫子自请应举、中第后入清流」特例已废止；荫子承袭父祖派系，不再另生风波折
+  // 荫子承袭父祖派系，不另生风波折。
       mem.resolved = true;
       mem.resolutionNote = `朱批"准"：${cand.name}以恩荫入仕，起家府州属官。${mem.yinQuotaNote ?? ''}`;
       addChronicle(state, '人事', `恩荫${patron?.name ?? '某臣'}子弟${cand.name}入仕，出${FACTION_META[cand.faction].name}之门，履历只记"以恩荫入仕"。`);
@@ -5122,7 +5103,7 @@ function resolveMemorialCore(
       mem.resolved = true;
       // 家风核查：若查出劣迹则改报查核结果折；否则直接回报清白
       const foundVice = cand.corruption >= 45 || rng.chance(0.28);
-      // 2026-12-05：贪腐/才具属信息黑箱，只给定性档，不露内部数值
+      // 贪腐/才具属信息黑箱，只给定性档，不露内部数值
       const graftNote = cand.corruption >= 70 ? '贪墨昭著' : cand.corruption >= 50 ? '颇有贪墨之嫌' : cand.corruption >= 35 ? '小有贪心' : '操守尚可';
       const yinReportText = foundVice
         ? `中使密查${cand.name}家风：坊间颇有宴饮无度、私取财货之议，${graftNote}。`
@@ -5173,7 +5154,7 @@ function resolveMemorialCore(
         overrideName: cand.name, entryPath: '荫补', age: cand.age, minAdmin: cand.admin, minMilitary: cand.military,
       });
       attachToPatronFamily(state, yinOff, mem.yinPatronId, mem.yinFamilyNote);
-      // v0.34：恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
+      // 恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
       if (cand.yinOffspringId) {
         const rec = (state.offspring ?? []).find((o) => o.id === cand.yinOffspringId);
         if (rec) rec.admittedOfficialId = yinOff.id;
@@ -5240,7 +5221,7 @@ function resolveMemorialCore(
       }
     }
   } else if (mem.kind === 'paired_vacancy_emergency' && mem.pairedVacancyChoices) {
-    // 2026-12-07 文武并缺急折：逐职钦点，补完一职折仍留待续裁
+    // 文武并缺急折：逐职钦点，补完一职折仍留待续裁
     if (choiceId === 'self_appoint') {
       mem.resolved = true;
       mem.urgent = false;
@@ -5295,7 +5276,7 @@ function resolveMemorialCore(
       state.toastMessage = `优诏慰留${chief.name}，枢密院威望回补。`;
     } else if (choiceId === 'accept_resign') {
       const oid = chief.officeId;
-      // v2.5：枢密使乞休获准解印归第，按致仕冻结半俸；死亡即停。
+      // 枢密使乞休获准解印归第，按致仕冻结半俸；死亡即停。
       freezeRetirementHalfSalary(state, chief);
       if (oid && oid in state.centralOffices && state.centralOffices[oid as CentralOfficeId].holderId === chief.id) {
         state.centralOffices[oid as CentralOfficeId].holderId = null;
@@ -5331,7 +5312,7 @@ function resolveMemorialCore(
       mem.resolutionNote = '荐举留中，观风参议席位暂悬。';
     }
   } else if ((mem.kind === 'high_office_recommendation' || mem.kind === 'prefecture_recommendation' || mem.kind === 'long_vacancy_recommendation') && mem.targetOfficeId) {
-    // 2026-11-21 高层/2026-11-23 四级荐举：从荐举名单择人，或留中自择（均不减派系忠诚）
+  // 高层/四级荐举：从荐举名单择人，或留中自择（均不减派系忠诚）
     if (choiceId === 'self_appoint') {
       // 留中后折即 resolve，但名单外自择仍算违议：把主荐意见转存到 nominationWatch，待任命后判定
       if (!state.nominationWatch) state.nominationWatch = {};
@@ -5349,15 +5330,15 @@ function resolveMemorialCore(
       const nominee = mem.nominees.find((n) => n.candidateId === cid);
       if (nominee && state.officials[cid]) {
         const before = cloneState(state);
-        // v2.4：荐举名单中为退取的次等/无考等者，属破格，加「权」字暂署；上等者照常实授。
+        // 荐举名单中为退取的次等/无考等者，属破格，加「权」字暂署；上等者照常实授。
         const meritActing = !mem.targetOfficeId.startsWith('county:') && appraisalRank(state.officials[cid]) < 3;
         const appointed = appointToOffice(before, mem.targetOfficeId, cid, false, true, meritActing);
         const appointedOff = appointed.officials[cid];
         Object.assign(state, appointed);
-        // 2026-12-12：任命被红线拦下时，不得写"授X为…"的假成功朱批；折仍留未决，回显拒绝原因供另择。
-        // v2.7 第18批：拒绝原因改用任命链回显的具体中文定性（出身未合、同季已授、禁军分权、后族典兵等），
-        // 不再一律写"为祖制所格"（名实不符）；并把此人从折中 nominees/choices/acceptedCandidateIds 剔除，
-        // 避免"提示不合例、选项仍亮着可反复点"的矛盾。零新增字段、零主 RNG。
+        // 任命被红线拦下时，不得写"授X为…"的假成功朱批；折仍留未决，回显拒绝原因供另择。
+        // 拒绝原因改用任命链回显的具体中文定性（出身未合、同季已授、禁军分权、后族典兵等）
+        // 不再一律写"为祖制所格"（名实不符）；并把此人从折中 nominees/choices/acceptedCandidateIds 剔除
+        // 避免"提示不合例、选项仍亮着可反复点"的矛盾。零新增字段。
         const appointmentLanded = appointedOff?.officeId === mem.targetOfficeId;
         const freshMem = state.memorials.find((m) => m.id === memorialId) ?? mem;
         if (!appointmentLanded) {
@@ -5394,16 +5375,16 @@ function resolveMemorialCore(
       mem.resolutionNote = '朱批“知道了”，荐举留中。';
     }
   } else if (mem.kind === 'acting_review' && mem.targetOfficeId) {
-    // 权署复奏：改授合例者去权字，或留任权署者转正（v2.4 支持中央与道/府州槽位）
+    // 权署复奏：改授合例者去权字，或留任权署者转正（支持中央与道/府州槽位）
     const slot = state.centralOffices[mem.targetOfficeId as CentralOfficeId] ?? state.localOffices[mem.targetOfficeId];
     const actingOffId = mem.actingHolderId;
     if (choiceId === 'keep_acting' && slot && actingOffId && state.officials[actingOffId]) {
       slot.acting = false;
       const off = state.officials[actingOffId];
       off.officeLabel = dropActingLabel(off.officeLabel);
-      // v2.6 第14批：吏员经权署复奏留任亦视作转正，此后按常格铨选（仍守出身天花板）。
+      // 吏员经权署复奏留任亦视作转正，此后按常格铨选（仍守出身天花板）。
       if (officialOrigin(off) === '吏员') off.convertedFromClerk = true;
-      // v2.4：去权转正即销记名待擢，避免同一考等再次占阙
+      // 去权转正即销记名待擢，避免同一考等再次占阙
       off.appraisalPending = undefined;
       if (off.careerHistory) {
         const open = [...off.careerHistory].reverse().find((r) => r.endTurn === undefined);
@@ -5474,7 +5455,7 @@ export function resolveMemorial(
   overrideAmount?: number,
   inline = false,
 ): GameState {
-  // 2026-12-09：用布尔快照而非对象引用——inline 模式下 core 会原地改同一对象，
+  // 用布尔快照而非对象引用——inline 模式下 core 会原地改同一对象
   // 若持有引用则 before.resolved 会被同步改写，导致 noteDutyDeed 漏记、与 clone 版语义分叉。
   const beforeEntry = prevState.memorials.find((m) => m.id === memorialId);
   const wasResolved = beforeEntry ? !!beforeEntry.resolved : null;
@@ -5517,7 +5498,7 @@ function applyCampaignOutcome(
   const used = collectUsedNames(state);
 
   // 人口损耗：击溃削丁口、劫掠轻损；占领该部人口大减，王庭/盟城陷落另有全族斩首效应。
-  // v2.5：军报斩获作为下限传入，保证「歼敌若干、丁口必减不少于此数」，杜绝虚报军功。
+  // 军报斩获作为下限传入，保证「歼敌若干、丁口必减不少于此数」，杜绝虚报军功。
   let populationLoss = 0;
   if (choiceId === 'raid_only') populationLoss = applyPopulationLoss(state, zone, 'raid', 0, populationLossFloor);
   else if (choiceId === 'jimi' || choiceId === 'pacify') populationLoss = applyPopulationLoss(state, zone, 'crush', 0, populationLossFloor);
@@ -5540,7 +5521,7 @@ function applyCampaignOutcome(
   if (zone.factionId === 'nanman') {
     // 南蛮只有一条路：改土归流（或仅击溃招抚）
     if (choiceId === 'gaituguiliu') {
-      // 2026-12-09：与镇抚折编户共用同一函数；v2.3 拓地计数在此处只记一次，
+    // 与镇抚折编户共用同一函数；拓地计数在此处只记一次
       // 不再由 applyPostWarSettlement 重复累加（镇抚折路径不计拓地，沿用旧例）。
       gaituguiliuZone(state, zone);
       state.legacy.territoriesExpanded += 1;
@@ -5548,7 +5529,7 @@ function applyCampaignOutcome(
     } else {
       zone.status = 'pacified';
       frontier.threatLevel = Math.max(1, frontier.threatLevel - 1) as 1 | 2 | 3 | 4 | 5;
-      // v2.5：辎重折银已随胜利军报一次性入账，招抚不再另发固定银两。
+      // 辎重折银已随胜利军报一次性入账，招抚不再另发固定银两。
       addChronicle(state, '军务', `大破${zone.name}，招抚下属中峒，令其纳贡归顺。`);
     }
     return;
@@ -5560,7 +5541,7 @@ function applyCampaignOutcome(
     const drop = zone.tierLabel === '王庭' || zone.tierLabel === '盟城' ? 2 : 1;
     frontier.threatLevel = Math.max(1, frontier.threatLevel - drop) as 1 | 2 | 3 | 4 | 5;
     frontier.pressure = 10;
-    // v2.5：缴获已按本役实耗比例封顶、随军报入账，不再固定 +13 万银 / +16 万粮。
+    // 缴获已按本役实耗比例封顶、随军报入账，不再固定 +13 万银 / +16 万粮。
     addChronicle(state, '军务', `大破${frontier.name}${zone.name}，辎重已录军报，威震塞外而不留兵占地。`, true);
   } else if (choiceId === 'jimi') {
     zone.status = 'jimi';
@@ -5590,7 +5571,7 @@ function applyCampaignOutcome(
     frontier.threatLevel = Math.max(1, frontier.threatLevel - drop) as 1 | 2 | 3 | 4 | 5;
     frontier.pressure = 5;
     dao.troops += 4000; // 未赐名前先以征讨军留守
-    // v2.3：裁定阶段只标 pendingNaming；拓地/实土计数移到赐名建置完成时记一次（见 applyTerritoryNaming）。
+    // 裁定阶段只标 pendingNaming；拓地/实土计数移到赐名建置完成时记一次（见 applyTerritoryNaming）。
     state.legacy.notableAchievements.push(`${state.emperor.eraName}${formatYear(state.year)}犁庭扫穴破${zone.name}，地入版图，待陛下赐名`);
     addChronicle(state, '军务', `犁庭扫穴攻克${zone.name}，废其旧政。主帅奏请：新得一州之地，伏请陛下赐名以垂永久。`, true);
 
@@ -5604,12 +5585,12 @@ function applyCampaignOutcome(
     }
   }
 
-  // 2026-12-11 三隘收复：击溃暂安 / 羁縻 / 犁庭皆可，只要隘口不在敌手，瀚宁围城即解。
+  // 三隘收复：击溃暂安 / 羁縻 / 犁庭皆可，只要隘口不在敌手，瀚宁围城即解。
   if (zone.id === 'xr_passes') {
     const notes = onXirongPassRecovered(state);
     notes.forEach((n) => addChronicle(state, '军务', n, n === notes[0]));
   }
-  // 2026-12-11 玄朔关收复：三寨复闭、朔方围城尽解；关城残破须另行复修。
+  // 玄朔关收复：三寨复闭、朔方围城尽解；关城残破须另行复修。
   if (zone.id === 'bd_wall_pass') {
     const notes = onBeidiWallPassRecovered(state);
     notes.forEach((n) => addChronicle(state, '军务', n, n === notes[0]));
@@ -5642,7 +5623,7 @@ export function resolveInvestigation(
   if (inv.targetKind === 'candidate' && inv.candidateSnapshot && county) {
     const cand = inv.candidateSnapshot;
     if (action === 'approve' || action === 'monitor_approve') {
-      // 2026-12-09：反查原折席位，县尉折强授写 mar_* 并建县尉实体
+      // 反查原折席位，县尉折强授写 mar_* 并建县尉实体
       const sourceMem = inv.memorialId ? state.memorials.find((m) => m.id === inv.memorialId) : undefined;
       if (sourceMem?.countySeat === 'marshal') {
         county.marshalId = cand.id;
@@ -5663,7 +5644,7 @@ export function resolveInvestigation(
       county.magistrateTenure = 0;
       county.vacantSeasons = 0;
       county.underInvestigation = false;
-      // 2026-12-05：核查强授也补建县令实体，卷宗可查、升迁可续（无实体时按 county 字段确定性派生）
+      // 核查强授也补建县令实体，卷宗可查、升迁可续（无实体时按 county 字段确定性派生）
       ensureCountyOfficial(state, county);
       onCountyMagistrateAppointment(state, county, previousHolder);
       } // end seat branch
@@ -5710,7 +5691,7 @@ export function resolveInvestigation(
       county.vacantSeasons = 1;
       onCountyMagistrateVacated(county);
       county.hiddenLandRate = clamp(county.hiddenLandRate - 0.1, 0.03, 0.55);
-      // P2-②：主官坐罪/抄家是强冲击，跳过滞回立即重算乡绅格局
+      // 主官坐罪/抄家是强冲击，跳过滞回立即重算乡绅格局
       forceGentryPatternRefresh(state, county.id, 'magistrate_punished');
       state.legacy.corruptionCasesHandled += 1;
       if (oldFac) {
@@ -5728,15 +5709,15 @@ export function resolveInvestigation(
       county.monitoredByEunuch = true;
       state.factions.eunuch.eventModifier += 3;
     } else if (action === 'close_case') {
-      // 2026-12-05：查无实据/仅乡评时，允许销案了结——留任不动、不树耳目、不涨宦官权势，
+      // 查无实据/仅乡评时，允许销案了结——留任不动、不树耳目、不涨宦官权势
       // 也撤销既有监视（若此前已被密监），避免玩家为了"停查"而被迫罢免或养宦官。
-      // 2026-12-10：obstructed（地方抗查/套话）亦可销案——查无确据，疑点留存卷宗。
+      // obstructed（地方抗查/套话）亦可销案——查无确据，疑点留存卷宗。
       county.monitoredByEunuch = false;
       const closeReason = inv.resultType === 'obstructed' ? '查无确据、疑点存卷' : '查无实据';
       addChronicle(state, '人事', `核查${county.name}知县${county.magistrateName ?? ''}，${closeReason}，销案了结，留任如故。`);
     }
   } else if (inv.targetKind === 'official' && inv.targetOfficialId) {
-    // v0.35 方案二：臧否同僚覆核结案——按被评官员处置，纯写字段、零主 RNG 漂移。
+    // 方案二：臧否同僚覆核结案——按被评官员处置，纯写字段、零主 RNG 漂移。
     const target = state.officials[inv.targetOfficialId];
     if (target) {
       if (action === 'dismiss_incumbent') {
@@ -5767,7 +5748,7 @@ export function resolveInvestigation(
     : (inv.resultType === 'obstructed' ? '查无确据，暂予销案' : '查无实据，销案了结');
   inv.resolutionLabel = resolutionLabel;
   inv.status = 'closed';
-  // 两入口互斥闭环：核查面板已就地处置，则其关联的举荐折一并结案，
+  // 两入口互斥闭环：核查面板已就地处置，则其关联的举荐折一并结案
   // 避免玩家再到奏折台对同一案选另一种处置（或在已处置折上继续操作）。
   if (inv.memorialId) {
     const linked = state.memorials.find((m) => m.id === inv.memorialId && !m.resolved);
@@ -5810,7 +5791,7 @@ export function recoverPrefectureAction(prevState: GameState, pfId: string): Gam
 export function drillGuardAction(prevState: GameState): GameState {
   const state = cloneState(prevState);
   const guard = ensureImperialGuard(state);
-  // 2026-12-03：士气与兵额皆满时校阅无任何效果，不再扣银假报"整肃"
+  // 士气与兵额皆满时校阅无任何效果，不再扣银假报"整肃"
   if (guard.morale >= 100 && guard.troops >= GUARD_MAX_TROOPS) {
     state.toastMessage = '禁军士马已臻满额，无庸再阅，赏犒未发。';
     return state;
@@ -5821,7 +5802,7 @@ export function drillGuardAction(prevState: GameState): GameState {
   }
   noteBarrackDrill(state); // 第5项②：校阅向"重军纪"缓慢漂移
   drillImperialGuard(guard, state);
-  refreshPalaceSecurity(state); // 2026-12-03：兵额士气变动即刻反映到宫城防务
+  refreshPalaceSecurity(state); // 兵额士气变动即刻反映到宫城防务
   state.toastMessage = `殿前司校阅既毕，禁军士马整肃（${barrackMoodLabel(guard.barrackMood)}），在籍 ${guard.troops.toLocaleString()} 人。`;
   addChronicle(state, '军务', state.toastMessage);
   return state;
@@ -5838,7 +5819,7 @@ export function transferGuardTroopsAction(prevState: GameState, toGuard: boolean
       : '禁军不可低于六千额，或京畿已足，归建作罢。';
     return state;
   }
-  refreshPalaceSecurity(state); // 2026-12-03：调兵即刻影响宫城防务，不等季末
+  refreshPalaceSecurity(state); // 调兵即刻影响宫城防务，不等季末
   state.toastMessage = toGuard
     ? `京畿拨 ${GUARD_TRANSFER_BATCH.toLocaleString()} 人入殿前司禁军，在籍 ${guard.troops.toLocaleString()} 人。`
     : `殿前司放 ${GUARD_TRANSFER_BATCH.toLocaleString()} 人归京畿，在籍 ${guard.troops.toLocaleString()} 人。`;
@@ -5899,7 +5880,7 @@ export function launchCampaign(
     state.toastMessage = '已有大军正在征讨该目标，无需重复发兵。';
     return state;
   }
-  // 2026-12-10：禁军为皇帝直属、殿前司都指挥使统兵，不受枢密院管辖；道兵仍须枢密院签发。
+  // 禁军为皇帝直属、殿前司都指挥使统兵，不受枢密院管辖；道兵仍须枢密院签发。
   if (!guard && !getShumiChief(state)) {
     state.toastMessage = '枢密院两使并缺，无人签发调兵文书！宣政殿已下军国急递，请速补授。';
     return state;
@@ -5927,7 +5908,7 @@ export function launchCampaign(
     return state;
   }
   const rng = new SeededRng(state.rngSeed);
-  // v2.3：作战方式决定战期——rng.int 仍按原次数原区间抽一次 base，之后按方略确定性微调（主 RNG 零漂移）：
+  // 作战方式决定战期——rng.int 仍按原次数原区间抽一次 base，之后按方略确定性微调：
   // 强攻 −1 季（下限 1），长围 +2 季（上限 maxSeasons+2），野战为正保持 base。
   const baseTotalSeasons = rng.int(zone.minSeasons, zone.maxSeasons);
   const totalSeasons = siegeStrategy === '强攻'
@@ -5936,11 +5917,11 @@ export function launchCampaign(
       ? Math.min(zone.maxSeasons + 2, baseTotalSeasons + 2)
       : baseTotalSeasons;
 
-  // 2026-12-07：战后军报台账初始化。prepaid（枢密议事）时开拔费与规模银粮由 decideWarCouncilAction 回填，避免重复计入。
+  // 战后军报台账初始化。prepaid（枢密议事）时开拔费与规模银粮由 decideWarCouncilAction 回填，避免重复计入。
   const ledgerOpeningSilver = prepaid ? 0 : baseLaunchSilver;
 
-  // v2.7 第17批：锁定本道随军武官名单（府州兵官/县尉/寨堡），随主帅出征并计入战力与战损。
-  // 纯派生、零 RNG；禁军出征不抽调道兵武官。
+  // 锁定本道随军武官名单（府州兵官/县尉/寨堡），随主帅出征并计入战力与战损。
+  // 纯派生；禁军出征不抽调道兵武官。
   const subordinateIds = collectCampaignSubordinateIds(state, sourceDaoId, commander.id, guard ? 'guard' : 'dao');
   const subordinateNames = subordinateIds.map((id) => state.officials[id]?.name).filter(Boolean);
 
@@ -6053,7 +6034,7 @@ function recordKejuRecord(
   });
 }
 
-/** v2.9 武科登科录：武正科/武恩科放榜后记录派系分布并附登科录折（知会性质） */
+/** 武科登科录：武正科/武恩科放榜后记录派系分布并附登科录折（知会性质） */
 function recordWukejuRecord(
   state: GameState,
   kind: '武正科' | '武恩科',
@@ -6074,7 +6055,7 @@ function recordWukejuRecord(
     policyNote: '武科三载一科，取额从减；勋贵居多，清流与远支宗室从寡，宦官不预。',
   };
   state.wukejuRecords = [...(state.wukejuRecords ?? []), record];
-  // v2.9：武闱由礼部主持、枢密院评定三甲，登科录折由礼部尚书与枢密使联署；缺员按既有代署口径。
+  // 武闱由礼部主持、枢密院评定三甲，登科录折由礼部尚书与枢密使联署；缺员按既有代署口径。
   const libuHolderId = state.centralOffices.libu_rites?.holderId;
   const libuOff = libuHolderId ? state.officials[libuHolderId] : undefined;
   const libuActive = libuOff?.status === 'active' ? libuOff : undefined;
@@ -6116,8 +6097,8 @@ function recordWukejuRecord(
 }
 
 /**
- * v2.9 武科举正科放榜：三年一届、turn%12===11 触发（第11季，文举之后、考课之前）。
- * 派系配额按届确定性轮转；排名纯武略、零 RNG；全员派生 RNG 造人，主 RNG 零消耗。
+ * 武科举正科放榜：三年一届、turn%12===11 触发（第11季，文举之后、考课之前）。
+ * 派系配额按届确定性轮转；排名纯武略；全员派生 RNG 造人。
  * 武一甲免教习直接入池，二三甲入武英院待诏、枢密使（缺则佥书）执教。
  */
 function runWukejuExam(state: GameState, usedNames: Set<string>): void {
@@ -6125,7 +6106,7 @@ function runWukejuExam(state: GameState, usedNames: Set<string>): void {
   state.lastWukejuTurn = state.turn;
   if (!state.talentPool) state.talentPool = [];
   const plan = wukejuFactionPlan(state.turn, WUKE_ZHENG_QUOTA);
-  // v0.34：武举扩应试池 4 倍、子嗣至多三成、按武略择优；全派生 RNG、主 RNG 零消耗
+  // 武举扩应试池 4 倍、子嗣至多三成、按武略择优；全派生 RNG
   const wkPoolSize = WUKE_ZHENG_QUOTA * EXAM_POOL_MULTIPLIER;
   const wkLocalUsed = new Set(usedNames);
   const wkOffspring = pickExamOffspring(state, Math.floor(wkPoolSize * OFFSPRING_POOL_CAP_RATIO));
@@ -6191,7 +6172,7 @@ function runWukejuExam(state: GameState, usedNames: Set<string>): void {
   })));
   addChronicle(state, '军务',
     `枢密院武英院三年一科放榜，录武进士${WUKE_ZHENG_QUOTA}名：武一甲入武英院候缺，二三甲入武英院待诏，教习散馆后补官。`);
-  // 2026-12-23：宗支应试——武举届全员参加武举，按武略排名至多取2名，派生 RNG、零主漂移
+  // 宗支应试——武举届全员参加武举，按武略排名至多取2名，派生 RNG、零主漂移
   runDynasticKinExam(state, usedNames, '武');
 }
 
@@ -6210,7 +6191,7 @@ export type FinanceActionType =
   | 'sell_grain'    // 常平仓平粜：粮→银
   | 'recruit';      // 征兵：镇军募本道/跨道流民，边军禁军募良民（daoId 为目标道）
 
-/** 2026-12-10 征兵选项：source=来源，count=本次请求兵额（实际按三重约束裁剪） */
+/** 征兵选项：source=来源，count=本次请求兵额（实际按三重约束裁剪） */
 export interface RecruitOptions {
   source: import('../types/game').RecruitSource;
   count?: number;
@@ -6226,7 +6207,7 @@ export function performFinanceAction(
   const dao = daoId ? state.daos[daoId] : undefined;
 
   if (action === 'land_survey' && dao) {
-    // 2026-11-24：清丈改跨季工程——下令当季只扣银登记，次季季末统一结算成效
+    // 清丈改跨季工程——下令当季只扣银登记，次季季末统一结算成效
     const pending = state.pendingProjects ?? [];
     if (pending.some((p) => p.daoId === dao.id && p.status !== 'done')) {
       state.toastMessage = `${dao.name}已有在办工程，一季只可兴一项。`;
@@ -6337,7 +6318,7 @@ export function performFinanceAction(
         settled += s;
         c.morale = clamp(c.morale + 5, 0, 100);
         c.security = clamp(c.security + 5, 0, 100);
-        // v2.9：招抚归农即真正入册，入册丁口是本系统唯一新增来源；非军寨同时抬税基。
+        // 招抚归农即真正入册，入册丁口是本系统唯一新增来源；非军寨同时抬税基。
         c.registeredPop = (c.registeredPop ?? Math.round(c.taxBase * 12)) + s;
         if (!c.isFrontierFort) c.taxBase += Math.round(s * 0.08);
         if (c.manUnrest) c.manUnrest = Math.max(0, c.manUnrest - 22);
@@ -6355,7 +6336,7 @@ export function performFinanceAction(
     addChronicle(state, '政事', `司农寺于${dao.name}发粮招抚流民 ${settled} 人归农入册，渐充税基，朝廷威柄稍振。`);
     state.toastMessage = `已于${dao.name}招抚流民 ${settled} 人入册安居。`;
   } else if (action === 'register_population' && dao) {
-    // 2026-12-10：编审人丁改跨季工程——下令当季只扣银登记，届期季末统一结算隐丁入册。
+    // 编审人丁改跨季工程——下令当季只扣银登记，届期季末统一结算隐丁入册。
     const pending = state.pendingProjects ?? [];
     if (pending.some((p) => p.daoId === dao.id && p.status !== 'done')) {
       state.toastMessage = `${dao.name}已有在办工程，一季只可兴一项。`;
@@ -6378,7 +6359,7 @@ export function performFinanceAction(
     addChronicle(state, '政事', `敕司农寺于${dao.name}编审人丁（户部主议），工料已拨；${plan.distanceTier}道远，约${plan.seasons}季告成。`);
     state.toastMessage = `${dao.name}编审已兴工，${plan.distanceTier}工期${plan.seasons}季，届期季末隐丁入册。`;
   } else if (action === 'commercial_tax') {
-    // 常设收入一：商税榷课。每季一次（2026-12-10 通用节流），避免连点刷国库。
+    // 常设收入一：商税榷课。每季一次（通用节流），避免连点刷国库。
     const scopeKey = turnActionKey(state.turn, 'commercial_tax');
     if (isTurnActionUsed(state, scopeKey)) {
       state.toastMessage = '本季已于商埠榷课，商税须待来季再征。';
@@ -6389,7 +6370,7 @@ export function performFinanceAction(
     const taxBase = 52000 + merchantHubs * 840 + Math.round(state.nationalMorale * 160);
     // 豪强掌户部则税吏多为其所庇，实收打折；清流掌部则稽核较严（六部派系效率统一口径）
     const hubuFactor = hubuFactionFactor(state);
-    // 2026-12-03：商力疲劳只按最近四季计，停征后逐渐恢复（原累计总次数永不恢复，与设定矛盾）
+    // 商力疲劳只按最近四季计，停征后逐渐恢复（原累计总次数永不恢复，与设定矛盾）
     const recentTurns = (state.legacy.commercialTaxTurns ?? []).filter((t) => state.turn - t < 4);
     const fatigue = Math.max(0.45, 1 - recentTurns.length * 0.07);
     const collected = Math.max(12000, Math.round(taxBase * hubuFactor * fatigue));
@@ -6407,13 +6388,13 @@ export function performFinanceAction(
     addChronicle(state, '政事', `敕户部于商埠水陆要津榷课抽分，得商税 ${collected.toLocaleString()} 两；豪强怨望，商民略有烦言。`);
     state.toastMessage = `商税入库 ${collected.toLocaleString()} 两（豪强好感${getQualitativeFavorDelta(-5)}，民心微降，连征递减）。`;
   } else if (action === 'confiscate_corruption') {
-    // 常设收入二：查抄贪腐。每季一次（2026-12-10 通用节流），避免一季清空贪腐池。
+    // 常设收入二：查抄贪腐。每季一次（通用节流），避免一季清空贪腐池。
     const scopeKey = turnActionKey(state.turn, 'confiscate_corruption');
     if (isTurnActionUsed(state, scopeKey)) {
       state.toastMessage = '本季已行追赃，查抄须待来季再举。';
       return state;
     }
-    // v2.7：查抄贪腐接入统一证据口径——须有查实案、外朝硬据，或至少两条已移交法司的未过期密档。
+    // 查抄贪腐接入统一证据口径——须有查实案、外朝硬据，或至少两条已移交法司的未过期密档。
     const hasHardGraftEvidence = (o: Official): boolean => {
       if ((state.impeachments ?? []).some((c) => c.targetOfficialId === o.id && c.result === 'substantiated')) return true;
       const notes = [...(o.dossierNotes ?? []), ...(o.hiddenSecrets ?? [])].join(' ');
@@ -6462,7 +6443,7 @@ export function performFinanceAction(
     addChronicle(state, '人事', `据实查抄${targetName}贪墨家产，追赃 ${seized.toLocaleString()} 两入官；百官颇有寒心之议。`, true);
     state.toastMessage = `追赃 ${seized.toLocaleString()} 两入库（吏治加分，涉事派系与百官忠诚下降）。`;
   } else if (action === 'extra_levy') {
-    // 加征杂税每季一次（2026-12-10 通用节流），避免同季连点无限入银。
+    // 加征杂税每季一次（通用节流），避免同季连点无限入银。
     const scopeKey = turnActionKey(state.turn, 'extra_levy');
     if (isTurnActionUsed(state, scopeKey)) {
       state.toastMessage = '本季已加征杂税，苛敛不可再叠加。';
@@ -6476,7 +6457,7 @@ export function performFinanceAction(
       c.morale = clamp(c.morale - 7, 5, 100);
       c.refugees += 22;
     });
-    // 2026-12-05 平衡 C-甲：加征杂税叛乱增量 +10 → +6；附带后果（民心−7/流民+22/豪强好感−10）与赤字、季末回落均不变
+    // 平衡 C-甲：加征杂税叛乱增量 +10 → +6；附带后果（民心−7/流民+22/豪强好感−10）与赤字、季末回落均不变
     state.rebellionPressure = clamp(state.rebellionPressure + 6, 0, 100);
     state.factions.haoqiang.favor = clamp(state.factions.haoqiang.favor - 10, 0, 100);
     state.legacy.notableFaults.push(`${state.emperor.eraName}${formatYear(state.year)}滥征杂税以补国库`);
@@ -6485,8 +6466,8 @@ export function performFinanceAction(
     tagRecentChronicle(state, 'indiscretion', '加征杂税');
     state.toastMessage = `强征杂税得银 ${raised.toLocaleString()} 两，民心与流民态势恶化。`;
   } else if (action === 'green_sprout') {
-    // 2026-12-03 青苗法：春夏放贷给本道各县，秋税季连本带息收回，灾年豁免；豪强掌司则利息被截留。
-    // 2026-12-10：每季一次（通用节流），避免同季连点叠加贷款与派系好感。
+    // 青苗法：春夏放贷给本道各县，秋税季连本带息收回，灾年豁免；豪强掌司则利息被截留。
+    // 每季一次（通用节流），避免同季连点叠加贷款与派系好感。
     if (state.season === '秋' || state.season === '冬') {
       state.toastMessage = '青苗钱谷于春夏青黄不接时发放，秋冬不宜新放。';
       return state;
@@ -6509,7 +6490,7 @@ export function performFinanceAction(
     addChronicle(state, '政事', `司农寺于${dao.name}行青苗法，春贷本钱 ${principal.toLocaleString()} 两，秋税季连本带息收回。`, true);
     state.toastMessage = `${dao.name}青苗钱已放，本钱 ${principal.toLocaleString()} 两，秋后收息。`;
   } else if (action === 'buy_grain' || action === 'sell_grain') {
-    // 2026-12-10 常平仓本义：丰年谷贱则增价平籴，灾年谷贵则减价平粜；官价固定 3 两/石。
+    // 常平仓本义：丰年谷贱则增价平籴，灾年谷贵则减价平粜；官价固定 3 两/石。
     // 灾情须已奏报或勘实才可由朝廷据以开粜，避免瞒报灾情被玩家当作隐藏套利信息。
     const base = financeCost(action);
     const officialPrice = 3; // 两/石
@@ -6543,7 +6524,7 @@ export function performFinanceAction(
       state.toastMessage = `平粜告成：按官价出仓粮 ${grain.toLocaleString()} 石，得银 ${silver.toLocaleString()} 两，流民稍辑。`;
     }
   } else if (action === 'recruit' && dao && recruitOptions) {
-    // 2026-12-10 征兵入口：镇军募流民（本道优先，可跨道），边军/禁军只募良民。
+    // 征兵入口：镇军募流民（本道优先，可跨道），边军/禁军只募良民。
     // 三重约束：① 每季 ≤ 在册丁 0.5%；② 实际可募流民/丁口；③ 兵额上限缺口。
     const source = recruitOptions.source;
     const cap = dao.armyType === '边军' ? 60000 : dao.armyType === '禁军' ? 50000 : 40000;
@@ -6556,7 +6537,7 @@ export function performFinanceAction(
     if ((source === 'stream' || source === 'cross_stream') && dao.armyType !== '镇军') {
       state.toastMessage = '流民只能编入镇军；边军与禁军须募良民。'; return state;
     }
-    // 丁口约束：0.5% 在册丁（2026-12-11：含边地军管堡寨。军管非无人区，有丁可就地应募；兵籍仍归本道）
+    // 丁口约束：0.5% 在册丁（含边地军管堡寨。军管非无人区，有丁可就地应募；兵籍仍归本道）
     const localCounties = Object.values(state.counties).filter((c) => c.daoId === dao.id);
     const registeredPop = localCounties.reduce((a, c) => a + (c.registeredPop ?? 0), 0);
     const quota = Math.max(1, Math.round(registeredPop * 0.005));
@@ -6627,7 +6608,6 @@ export type RoyalActionType =
   | 'visit_consort'    // 临幸后宫（遵循生育窗口、胎次与6季冷却）
   | 'designate_heir'   // 宗正寺立储
   | 'educate_child'    // 为童子/少年皇子择师教养
-  | 'marry_princess'   // 皇女赐婚（旧：直接选派系，保留兼容）
   | 'request_marriage' // 下诏海选赐婚：宗正寺遍择良士，下季呈报名册由皇帝钦点
   | 'regency'          // 皇太子监国：每季一次，代阅常折
   | 'confine_royal'    // 圈禁宗室：压低夺嫡隐患
@@ -6710,7 +6690,7 @@ export function performRoyalAction(
       state.toastMessage = '皇子须年满十六岁成年后方可册立为皇太子。';
       return state;
     }
-    // 2026-12-10：幂等——已是太子则不再重复加好感/后族势力；且每季只立储一次，防反复改立刷好感。
+    // 幂等——已是太子则不再重复加好感/后族势力；且每季只立储一次，防反复改立刷好感。
     if (prince.isCrownPrince) {
       state.toastMessage = `${prince.name}已正位东宫，无须重复册立。`;
       return state;
@@ -6723,7 +6703,7 @@ export function performRoyalAction(
     markTurnAction(state, scopeKey);
     state.royals.forEach((r) => {
       if (r.isCrownPrince && r.id !== prince.id) {
-        // P2-⑤：易储是对旧太子潜邸的强冲击，直接破滞回
+        // 易储是对旧太子潜邸的强冲击，直接破滞回
         notePrincelyHouse(state, r.id, 'resentful', true);
         r.isCrownPrince = false;
         r.title = '亲王';
@@ -6732,15 +6712,15 @@ export function performRoyalAction(
         recordPersonageEvent(state, r.id, `被废太子之位，降为亲王，易储生夺嫡之隙。`, '封爵');
       }
     });
-    // 2026-12-05：新储若已就藩，召回京师并归还食邑。
+    // 新储若已就藩，召回京师并归还食邑。
     const recallNote = recallPrinceFromFief(state, prince);
     prince.isCrownPrince = true;
     prince.title = '皇太子';
     prince.portrait = pickPortrait(ROYAL_PORTRAITS['太子']);
     recordPersonageEvent(state, prince.id, `奉诏册立为皇太子，以定国本。`, '立储');
-    // P2-⑤：立储是新储潜邸的强冲击，直接破滞回
+    // 立储是新储潜邸的强冲击，直接破滞回
     notePrincelyHouse(state, prince.id, 'active', true);
-    // 2026-12-03：立嫡以长——皇后父族（后族）势力决定派系加成幅度
+    // 立嫡以长——皇后父族（后族）势力决定派系加成幅度
     const mother = state.consorts.find((c) => c.id === prince.motherId);
     const motherClan = mother ? state.consortClans?.[mother.id] : undefined;
     const clanPower = motherClan?.power ?? 0;
@@ -6751,12 +6731,12 @@ export function performRoyalAction(
       motherClan.power = clamp(motherClan.power + 5, 0, 100);
       addChronicle(state, '宗室', `嫡子${prince.name}正位东宫，外家${motherClan.name}与有荣焉，势焰稍长。`);
     }
-    // 2026-12-03 师承长线：储君师出某派，则该派因"帝师"之望额外结好，他派微妒
+    // 师承长线：储君师出某派，则该派因"帝师"之望额外结好，他派微妒
     if (prince.tutorFaction && prince.tutorFaction !== 'imperial') {
       state.factions[prince.tutorFaction].favor = clamp(state.factions[prince.tutorFaction].favor + 3, 0, 100);
       addChronicle(state, '宗室', `皇太子${prince.name}师出${FACTION_META[prince.tutorFaction].name}，东宫师承之谊直接影响朝局。`);
     }
-    // 2026-11-21 宗室共用六性格：强硬储君刚愎难制；未得立的强硬亲王滋生异动
+    // 宗室共用六性格：强硬储君刚愎难制；未得立的强硬亲王滋生异动
     if (prince.personality === 'strong') {
       state.legacy.royalStrifeOccurred = true;
       state.rebellionPressure = clamp(state.rebellionPressure + 4, 0, 100);
@@ -6780,7 +6760,7 @@ export function performRoyalAction(
       state.toastMessage = '皇嗣须满七岁进入童子期方可择师教养。';
       return state;
     }
-    // 2026-12-10：幂等——已择师则不再重复加资质/派系好感；同一皇嗣每季只择师一次。
+    // 幂等——已择师则不再重复加资质/派系好感；同一皇嗣每季只择师一次。
     if (child.tutorFaction) {
       state.toastMessage = `${child.name}已延师授业，无须重复择师。`;
       return state;
@@ -6792,23 +6772,12 @@ export function performRoyalAction(
     }
     markTurnAction(state, scopeKey);
     child.tutorFaction = extraFaction;
-    // P2-⑤：成年皇子就学属白名单输入；未成年不入潜邸层
+    // 成年皇子就学属白名单输入；未成年不入潜邸层
     notePrincelyHouse(state, child.id, 'active');
     child.talent = clamp(child.talent + rng.int(4, 9), 20, 99);
     state.factions[extraFaction].favor = clamp(state.factions[extraFaction].favor + 4, 0, 100);
     addChronicle(state, '宗室', `延请${FACTION_META[extraFaction].name}名宿为${child.name}讲学授业，资质渐长。`);
     state.toastMessage = `已为${child.name}延请${FACTION_META[extraFaction].name}名师教养。`;
-  } else if (action === 'marry_princess' && targetId && extraFaction) {
-    const princess = state.royals.find((r) => r.id === targetId && r.alive && r.relation === '皇女');
-    if (!princess || princess.age < 14 || princess.marriedFaction) {
-      state.toastMessage = '皇女须年满十四岁及笄且尚未出嫁方可赐婚。';
-      return state;
-    }
-    princess.marriedFaction = extraFaction;
-    state.factions[extraFaction].favor = clamp(state.factions[extraFaction].favor + 12, 0, 100);
-    addChronicle(state, '宗室', `赐婚${princess.name}公主下嫁${FACTION_META[extraFaction].name}重臣子弟，所出属外戚不入玉牒。`);
-    recordPersonageEvent(state, princess.id, `及笄赐婚，下嫁${FACTION_META[extraFaction].name}重臣子弟，所出属外戚。`, '婚配');
-    state.toastMessage = `已赐婚${princess.name}联姻${FACTION_META[extraFaction].name}，好感大增。`;
   } else if (action === 'regency' && targetId) {
     const prince = state.royals.find((r) => r.id === targetId && r.alive && r.isCrownPrince);
     if (!prince) {
@@ -6820,7 +6789,7 @@ export function performRoyalAction(
       return state;
     }
     prince.lastRegencyTurn = state.turn;
-    // P2-⑤：开启监国是对储君潜邸的强冲击，直接破滞回
+    // 开启监国是对储君潜邸的强冲击，直接破滞回
     notePrincelyHouse(state, prince.id, 'active', true);
     prince.talent = clamp(prince.talent + 2, 20, 99);
     const favorFaction = prince.tutorFaction ?? 'imperial';
@@ -6843,9 +6812,9 @@ export function performRoyalAction(
       return state;
     }
     royal.confined = confining;
-    // P2-⑤：圈禁/解禁均为潜邸强冲击，直接破滞回
+    // 圈禁/解禁均为潜邸强冲击，直接破滞回
     notePrincelyHouse(state, royal.id, confining ? 'resentful' : 'quiet', true);
-    // 2026-12-03：圈禁累积怨望，解禁保留一半（骨肉之伤不即消）
+    // 圈禁累积怨望，解禁保留一半（骨肉之伤不即消）
     royal.resentment = clamp((royal.resentment ?? 0) + (confining ? 12 : -6), 0, 100);
     state.rebellionPressure = clamp(state.rebellionPressure + (confining ? -6 : 3) + (royal.resentment >= 60 ? 2 : 0), 0, 100);
     if (confining && royal.commandsGuards) {
@@ -6883,7 +6852,7 @@ export function performRoyalAction(
     state.memorials.unshift(mem);
     state.toastMessage = `宗正寺已上${royal.name}封爵折，伏请钦定。`;
   } else if (action === 'arrange_residence' && targetId) {
-    // 2026-12-05 常设入口：留京/暂缓后仍可随时下旨安排就藩
+    // 常设入口：留京/暂缓后仍可随时下旨安排就藩
     const mem = arrangeResidence(state, targetId);
     if (mem) {
       state.memorials.unshift(mem);
@@ -6899,7 +6868,7 @@ export function performRoyalAction(
 }
 
 /**
- * 在办工程竣工结算（2026-11-24，2026-12-10扩编审）：清丈/编审/水利下令当季只登记，届期季末统一结算成效。
+ * 在办工程竣工结算（扩编审）：清丈/编审/水利下令当季只登记，届期季末统一结算成效。
  * 放在 advanceSeason STEP A0（税务之前），故竣工当季即享税基/粮储收益。
  */
 function settlePendingProjects(state: GameState, rng: SeededRng): void {
@@ -6910,7 +6879,7 @@ function settlePendingProjects(state: GameState, rng: SeededRng): void {
     const dao = state.daos[p.daoId];
     if (!dao) continue;
     p.status = 'done';
-    // 2026-12-08：中央官部务实绩——工程竣工按职能归工部/户部/礼部
+    // 中央官部务实绩——工程竣工按职能归工部/户部/礼部
     const projectOffice: CentralOfficeId =
       p.type === 'publish_classics' || p.type === 'found_school' || p.type === 'compile_history'
         ? 'libu_rites'
@@ -6927,7 +6896,7 @@ function settlePendingProjects(state: GameState, rng: SeededRng): void {
       // 竣工当季按户部派系与知县抵抗掷定，而非下单即锁死
       const hubuOff = state.centralOffices.hubu.holderId ? state.officials[state.centralOffices.hubu.holderId] : undefined;
       const baseEff = (hubuOff?.faction === 'shijia' ? 0.02 : hubuOff?.faction === 'haoqiang' ? 0.04 : 0.07)
-        * sinongQingFactor(state) * sinongOutlineActionFactor(state, 'land_survey');
+        * sinongQingFactor(state) * sinongOutlineActionFactor(state, 'land_survey')
       // 安抚使吏治决定地方配合程度：缺员或庸懦则清丈事倍功半
       const anfuEff = anfuAdminFactor(state, dao.id);
       const rngPenalty = rng.chance(0.2) ? 0.5 : 1; // 豪强暗中阻挠
@@ -6935,7 +6904,7 @@ function settlePendingProjects(state: GameState, rng: SeededRng): void {
       Object.values(state.counties).forEach((c) => {
         if (c.daoId === dao.id && !c.isFrontierFort) {
           const baseResistance = c.magistrateFaction === 'haoqiang' ? 0.45 : c.magistrateFaction === 'shijia' ? 0.65 : 1.0;
-          // P2-②：单族独大抱团抗清丈；2026-12-05：承办官可靠度只改上报精度，不改硬阈值
+    // 单族独大抱团抗清丈；承办官可靠度只改上报精度，不改硬阈值
           const resistance = clamp(
             baseResistance * (1 + clampP2Modifier(
               'clearLandResistance',
@@ -6970,7 +6939,7 @@ function settlePendingProjects(state: GameState, rng: SeededRng): void {
       // 编审竣工时按户部派系与寺卿吏治结算，隐丁入册、商税税源稍增；豪强世家好感按竣工一次扣减。
       const hubuOff = state.centralOffices.hubu.holderId ? state.officials[state.centralOffices.hubu.holderId] : undefined;
       const eff = (hubuOff?.faction === 'shijia' ? 0.03 : 0.11) * sinongQingFactor(state)
-        * sinongOutlineActionFactor(state, 'register_population');
+        * sinongOutlineActionFactor(state, 'register_population')
       let addedPop = 0;
       Object.values(state.counties).forEach((c) => {
         if (c.daoId !== dao.id || c.isFrontierFort) return;
@@ -7048,7 +7017,7 @@ function settlePendingProjects(state: GameState, rng: SeededRng): void {
       const factor = wenhuaOfficeFactor(state);
       const moodGain = Math.round(4 * factor);
       adjustScholarMood(state, moodGain);
-      // 2026-12-03：实录卷数按起居注笔削结果增益——直书者多则史笔详实，卷帙更丰
+      // 实录卷数按起居注笔削结果增益——直书者多则史笔详实，卷帙更丰
       const censure = Object.values(state.chronicleAnnals ?? {});
       const uprightCount = censure.filter((m) => m === '直书').length;
       const chapters = Math.max(1, Math.round((state.chronicle?.length ?? 0) / 12) + Math.floor(uprightCount / 2));
@@ -7065,7 +7034,7 @@ function settlePendingProjects(state: GameState, rng: SeededRng): void {
 }
 
 /**
- * 2026-12-10：镇军移屯实边季末结算。
+ * 镇军移屯实边季末结算。
  * 放在 STEP A0（税务之前）：每季先给边道入屯粮，满期归还兵源 troops。
  * 不消费 rng；到期记录清出台账；兵源/边道任一不存则直接清出，避免悬挂。
  */
@@ -7092,7 +7061,7 @@ function settleTuntianDeployments(state: GameState): void {
 }
 
 /**
- * 2026-12-11：玩家在枢密院主动调拨镇军赴围城协防（GameState wrapper，遵守不可变契约）。
+ * 玩家在枢密院主动调拨镇军赴围城协防（GameState wrapper，遵守不可变契约）。
  */
 export function dispatchReinforcementAction(
   prevState: GameState,
@@ -7106,7 +7075,7 @@ export function dispatchReinforcementAction(
 }
 
 /**
- * 2026-12-11：枢密院北境长城军事工程。四段独立下令、独立扣银，不占司农寺工程名额。
+ * 枢密院北境长城军事工程。四段独立下令、独立扣银，不占司农寺工程名额。
  * 关城段须待东/中/西三段结构完成后方可动工；已建成段不再重复拨款，受损段可拨款复修。
  */
 export function orderGreatWallSegmentAction(
@@ -7126,7 +7095,7 @@ export function orderGreatWallSegmentAction(
     state.toastMessage = `${spec.name}已经完固，无须再修。`;
     return state;
   }
-  // 2026-12-11 改：北境只开一役——任意一段在建时，其余段一律不得动工。
+  // 改：北境只开一役——任意一段在建时，其余段一律不得动工。
   const ongoing = GREAT_WALL_SEGMENT_ORDER.find((id) => wall.segments[id].status === 'building');
   if (ongoing) {
     state.toastMessage = `北境工役同时只开一段，${GREAT_WALL_SEGMENTS[ongoing].name}尚未告成，须待其完工再议下一段。`;
@@ -7176,7 +7145,7 @@ export function orderGreatWallSegmentAction(
 }
 
 /**
- * 2026-12-10：玩家在枢密院主动指定兵源道与边道，奏请镇军移屯实边。
+ * 玩家在枢密院主动指定兵源道与边道，奏请镇军移屯实边。
  * 有战事或抽调后留守不足一万二千人时，枢密使封驳概率显著提高。
  * 被封驳后同一兵源/边道组合本季不得重试，避免反复点击刷概率；换组合或下季可再议。
  */
@@ -7221,16 +7190,17 @@ export function requestTuntianDeployAction(
   const term = clamp(Math.round(seasons) || 4, 1, 8);
   const remaining = from.troops - troops;
   const assessment = tuntianDeployVetoAssessment(state, from, remaining);
-  const rng = new SeededRng((state.rngSeed ^ stableHash(`tuntian:${from.id}:${to.id}:${troops}:${term}:${state.turn}`)) >>> 0);
-  state.rngSeed = rng.seed;
-  const vetoed = rng.chance(assessment.risk);
-  // v0.35 枢密使为心腹近臣时拱卫圣意、不封驳移屯（保留原掷骰链，零主 RNG 漂移）
+  // 枢密使为心腹近臣时拱卫圣意，不封驳移屯
   const shumiConfidant = Boolean(getShumiChief(state)?.official.confidant);
-  if (vetoed && !shumiConfidant) {
-    state.tuntianDeployVetoLockedKeys = [...(state.tuntianDeployVetoLockedKeys ?? []), lockKey];
-    state.toastMessage = `枢密使封驳${from.name}赴${to.name}移屯之请：${assessment.reasons.join('、')}。本季不得再以此组合奏请。`;
-    addChronicle(state, '军务', `枢密使封驳${from.name}赴${to.name}移屯奏请（${assessment.reasons.join('、')}）。`);
-    return state;
+  if (!shumiConfidant) {
+    const rng = new SeededRng((state.rngSeed ^ stableHash(`tuntian:${from.id}:${to.id}:${troops}:${term}:${state.turn}`)) >>> 0);
+    state.rngSeed = rng.seed;
+    if (rng.chance(assessment.risk)) {
+      state.tuntianDeployVetoLockedKeys = [...(state.tuntianDeployVetoLockedKeys ?? []), lockKey];
+      state.toastMessage = `枢密使封驳${from.name}赴${to.name}移屯之请：${assessment.reasons.join('、')}。本季不得再以此组合奏请。`;
+      addChronicle(state, '军务', `枢密使封驳${from.name}赴${to.name}移屯奏请（${assessment.reasons.join('、')}）。`);
+      return state;
+    }
   }
 
   const holderId = state.localOffices[from.militaryOfficeId]?.holderId;
@@ -7274,7 +7244,7 @@ export type CultureActionId =
   | 'chronicle_censure';   // 起居注笔削：直书/讳书（chosenChar 传 '直书'/'讳书'，promoteOfficialId 传 turn 字符串）
 
 export interface CulturePolicyPatch {
-  /** v2.5 正科名额 6/8/10；恩科另用 enQuota 3/4/6，互不联动 */
+  /** 正科名额 6/8/10；恩科另用 enQuota 3/4/6，互不联动 */
   quota?: 6 | 8 | 10;
   enQuota?: 3 | 4 | 6;
   restrictYin?: boolean;
@@ -7294,7 +7264,7 @@ export function performCultureAction(
 ): GameState {
   const state = cloneState(prevState);
 
-  // v2.5 候补冗员外放：玩家主动办理，系统随机分县、每县限一员，满额即止。
+  // 候补冗员外放：玩家主动办理，系统随机分县、每县限一员，满额即止。
   if (action === 'settle_sinecure') {
     const exiledNames = settleSinecureAssignees(state);
     if (exiledNames.length > 0) {
@@ -7309,7 +7279,7 @@ export function performCultureAction(
     return state;
   }
 
-  // 2026-12-03 起居注笔削：直书抬士林与史评、降当事派系好感；讳书反之。每条目只可定一次。
+  // 起居注笔削：直书抬士林与史评、降当事派系好感；讳书反之。每条目只可定一次。
   if (action === 'chronicle_censure') {
     const turn = Number(promoteOfficialId);
     const mode = chosenChar === '讳书' ? '讳书' : '直书';
@@ -7350,7 +7320,7 @@ export function performCultureAction(
     );
     state.toastMessage = `已定先帝尊号为“${state.emperor.dynastyName}${state.emperor.predecessorTemple}${entry.char}皇帝”。`;
   } else if (action === 'expand_keju') {
-    // 2026-12-10：特开恩科每季一次，避免同季连点刷好感与人才池。
+    // 特开恩科每季一次，避免同季连点刷好感与人才池。
     const scopeKey = turnActionKey(state.turn, 'expand_keju');
     if (isTurnActionUsed(state, scopeKey)) {
       state.toastMessage = '本季恩科已开，取士须待来季。';
@@ -7361,11 +7331,11 @@ export function performCultureAction(
     const rng = new SeededRng(state.rngSeed);
     const used = collectUsedNames(state);
     if (!state.talentPool) state.talentPool = [];
-    // v2.5：恩科名额独立成 3/4/6 三档；旧档无 enQuota 按 4，行为与旧版一致
+  // 恩科名额分 3/4/6 三档，缺省 4。
     const enQuota = state.kejuPolicy?.enQuota ?? 4;
-    // v0.34：恩科扩应试池至 4 倍、子嗣至多三成、按才具择优；前 4 名主 RNG 逐位不变，扩池派生。
+    // 恩科扩应试池至 4 倍、子嗣至多三成、按才具择优；前 4 名主 RNG 逐位不变，扩池派生。
     const enPoolSize = enQuota * EXAM_POOL_MULTIPLIER;
-    // 主 RNG 恒定只消耗 min(enQuota,4) 人份（与旧版逐位一致；enQuota=3 时旧版仅 3 人份，不可硬编码 4）
+  // 恩科前 min(enQuota, 4) 人使用主 rng，其余使用派生 rng。
     const enMainRngCount = Math.min(enQuota, 4);
     const enExtraRng = new SeededRng(state.rngSeed + state.turn * 104729 + 31);
     const enScoreRng = examDerivedRng(state, 104729 + 37);
@@ -7416,7 +7386,7 @@ export function performCultureAction(
     state.factions.shijia.favor = clamp(state.factions.shijia.favor - 5, 0, 100);
     state.rngSeed = rng.seed;
     const enNames = `${enQuota}名`;
-    // v2.5：恩科当榜内按吏治排名分等，回写待诏条目、登科录按名次记录
+    // 恩科当榜内按吏治排名分等，回写待诏条目、登科录按名次记录
     const enRanked = rankKejuAdmitted(enRankCandidates);
     enRanked.forEach((r) => {
       const entry = state.talentPool?.find((t) => t.id === r.id);
@@ -7424,7 +7394,7 @@ export function performCultureAction(
       const jinshi = state.officials[r.id];
       if (jinshi) {
         jinshi.kejuTier = r.tier;
-        // v2.6 第13批：一甲为翰林院翰林，不设实体官、不必待诏散馆；二三甲仍为庶吉士待诏。
+        // 一甲为翰林院翰林，不设实体官、不必待诏散馆；二三甲仍为庶吉士待诏。
         if (r.tier === '一甲') {
           jinshi.hanlinWaiting = false;
           jinshi.officeLabel = '翰林院翰林·候选待缺';
@@ -7440,14 +7410,14 @@ export function performCultureAction(
     })));
     state.toastMessage = `已于崇文殿增录寒门进士${enNames}，鼎甲入翰林院候缺、余者入待诏，登科录已呈。`;
   } else if (action === 'promote_hanlin' && promoteOfficialId) {
-    // 2026-11-21：拔擢翰林待诏——须先拔擢，进士才进入可任命的候选池（不凭空上任）
+    // 拔擢翰林待诏——须先拔擢，进士才进入可任命的候选池（不凭空上任）
     const off = state.officials[promoteOfficialId];
     if (!off || !off.hanlinWaiting) {
       state.toastMessage = '该员并非翰林院待诏，无从拔擢。';
       return state;
     }
     const taught = off.hanlinTeachCount ?? 0;
-    // v2.6 第13批：散馆口径——一甲免教习，二甲一次、三甲两次；旧档无甲第按两次从严。
+    // 散馆口径——一甲免教习，二甲一次、三甲两次；旧档无甲第按两次从严。
     const need = teachingRequiredFor(off);
     if (!hasCompletedTeaching(off)) {
       state.toastMessage = need === 0
@@ -7475,7 +7445,7 @@ export function performCultureAction(
     const cost = changed.length * 800 * ECONOMY_SCALE;
     if (!paySilver(state, cost, '厘定取士国策')) return state;
     state.kejuPolicy = next;
-    // v2.5：恩科每季开科本身已有 +6/−5 好感，独立调额只改人数不再叠加派系好感
+    // 恩科每季开科本身已有 +6/−5 好感，独立调额只改人数不再叠加派系好感
     const affectsFavor = changed.some((k) => k !== 'enQuota');
     const quotaUp = affectsFavor && next.quota > prev.quota;
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + (affectsFavor ? (quotaUp ? 3 : next.quota < prev.quota ? -2 : 1) : 0), 0, 100);
@@ -7502,11 +7472,11 @@ export function performCultureAction(
       return state;
     }
     if (!paySilver(state, 500 * ECONOMY_SCALE, `教习${off.name}`)) return state;
-    // 2026-12-10：统一按 slot.holderId 取任，避免槽位已空但旧官 officeId 未清时误算「学士在任」
+    // 统一按 slot.holderId 取任，避免槽位已空但旧官 officeId 未清时误算「学士在任」
     const hanlinId = state.centralOffices.hanlin_xueshi?.holderId;
     const hanlinXueshi = hanlinId && state.officials[hanlinId]?.status === 'active'
       ? state.officials[hanlinId] : undefined;
-    // 2026-12-10：教习成效随当任翰林学士吏治分档（50→3，25→2，75→5），空缺仅 1
+    // 教习成效随当任翰林学士吏治分档（50→3，25→2，75→5），空缺仅 1
     const bonus = hanlinXueshi
       ? Math.round(clamp(3 + (effectiveStats(hanlinXueshi).admin - 50) * 0.06, 2, 5))
       : 1;
@@ -7539,7 +7509,7 @@ export function performCultureAction(
     state.factions.shijia.favor = clamp(state.factions.shijia.favor + (richer ? 3 : -2), 0, 100);
     state.factions.xungui.favor = clamp(state.factions.xungui.favor + (richer ? 2 : -1), 0, 100);
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + (richer ? -2 : 3), 0, 100);
-    // 2026-12-03：礼制隆盛则宗室勋贵称善（宗室怨望↓），简素则宗室谓其失仪（怨望↑）
+    // 礼制隆盛则宗室勋贵称善（宗室怨望↓），简素则宗室谓其失仪（怨望↑）
     state.rebellionPressure = clamp(state.rebellionPressure + (richer ? -2 : 2), 0, 100);
     recordCultureDeed(state, 'ritual_policy', 'instant',
       `更定礼制：祭祀${next.sacrifice}、朝仪${next.courtRitual}、服色${next.dressCode}，士林风向${scholarMoodLabel(state)}`);
@@ -7579,7 +7549,7 @@ export function performCultureAction(
   return state;
 }
 
-// v2.9 武科操作：武恩科（特开）、武科待诏教习与散馆
+// 武科操作：武恩科（特开）、武科待诏教习与散馆
 export type WukejuActionId = 'expand_wuke' | 'teach_wuke' | 'promote_wuke';
 
 export function performWukejuAction(
@@ -7600,7 +7570,7 @@ export function performWukejuAction(
     const used = collectUsedNames(state);
     if (!state.talentPool) state.talentPool = [];
     const plan = wukejuFactionPlan(state.turn, WUKE_EN_QUOTA);
-    // v0.34：武恩科扩池 4 倍、子嗣至多三成、按武略择优；全派生 RNG
+    // 武恩科扩池 4 倍、子嗣至多三成、按武略择优；全派生 RNG
     const wkePoolSize = WUKE_EN_QUOTA * EXAM_POOL_MULTIPLIER;
     const wkeLocalUsed = new Set(used);
     const wkeOffspring = pickExamOffspring(state, Math.floor(wkePoolSize * OFFSPRING_POOL_CAP_RATIO));
@@ -7718,10 +7688,9 @@ function recomputeNationalStats(state: GameState): void {
 }
 
 /**
- * 县级折生成（v2.3.2 起为两折）：
- * - 举荐折：只在真出缺（vacantSeasons>0）时生成，岗位有人且无罪绝不生成，不再回退到全部县、不再因任满10季触发。
- * - 弹劾折：知县贪腐/隐田率过高或不称职时，由本道监察御史主署上奏，接御史/中使核查链，查实罢免出缺。
- * - 秩满请升迁折（county_promotion）已于 v2.3.2 废止：知县升迁改由考课优叙折实授、县缺由举荐折补。
+ * 县级折生成（两折）：
+ * - 举荐折：只在真出缺（vacantSeasons>0）时生成。
+ * - 弹劾折：知县贪腐或不称职时，由本道监察御史主署上奏，接核查链。
  * 两类折都要求该县本季无其他未决县级折，避免刷屏。
  */
 function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Set<string>): void {
@@ -7733,7 +7702,7 @@ function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Se
   const allCounties = Object.values(state.counties).filter((c) => !c.underInvestigation && !busyCounties.has(c.id));
   if (allCounties.length === 0) return;
 
-  // 2026-12-03：久缺县（>4季）举荐强制置顶，不受三折总量上限与弹劾/升迁挤占。
+  // 久缺县（>4季）举荐强制置顶，不受三折总量上限与弹劾/升迁挤占。
   const longVacant = allCounties
     .filter((c) => c.vacantSeasons > 4)
     .sort((a, b) => b.vacantSeasons - a.vacantSeasons);
@@ -7747,7 +7716,7 @@ function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Se
     ['county_recommendation', 'county_impeachment'].includes(m.kind)).length;
   if (pending >= 2) return;
 
-  // —— 优先一：真出缺的县生成举荐折 ——
+  // — 优先一：真出缺的县生成举荐折 ——
   const vacant = allCounties.filter((c) => c.vacantSeasons > 0);
   if (vacant.length > 0 && rng.chance(0.7)) {
     const targetCounty = rng.pick(vacant);
@@ -7755,14 +7724,14 @@ function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Se
     return;
   }
 
-  // —— 优先一b：2026-12-09 县尉实体化后县尉会自然出缺，补县尉举荐折（不占知县缺额） ——
+  // 优先一b：县尉自然出缺时补县尉举荐折（不占知县缺额）
   const marshalVacant = allCounties.filter((c) => c.type === '县' && !c.marshalName);
   if (marshalVacant.length > 0 && rng.chance(0.45)) {
     emitCountyRecommendation(state, rng, usedNames, rng.pick(marshalVacant), false, 'marshal');
     return;
   }
 
-  // —— 优先二：贪腐/不称职的县生成弹劾折 ——
+  // — 优先二：贪腐/不称职的县生成弹劾折 ——
   const impeachable = allCounties.filter((c) =>
     c.magistrateName && (
       c.magistrateCorruption >= 58 ||
@@ -7780,14 +7749,10 @@ function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Se
     emitCountyImpeachment(state, target, cause);
     return;
   }
-
-  // v2.3.2：秩满请升迁折（county_promotion）已废止，不再生成。
-  // 知县升迁由考课优叙折（appraisal_report）经 findAppraisalVacancy 实授府州以上空阙；
-  // 县署出缺由举荐折（county_recommendation）补人。两条通道均已覆盖，此折不再需要。
 }
 
 /**
- * v2.4 县级派系优先举荐：县级是入仕第一步、不入考课，从合例候补名录中优先取与举主同派系者，
+ * 县级派系优先举荐：县级是入仕第一步、不入考课，从合例候补名录中优先取与举主同派系者
  * 同派系内按吏治/声望排序；无同派系者回退到池中考等或资历最高者（仍为既存官，避免凭空造人）。
  * 纯函数、不消费 RNG（eligibleCandidatesForOffice 与排序均只读）。
  */
@@ -7810,8 +7775,8 @@ function pickMeritCountyCandidate(
 }
 
 /**
- * v2.6 第13批：荫补出身特旨折。
- * - 文荫补：连续两考上上，方由吏部奏请越「不得升中央官」天花板；
+ * 荫补出身特旨折。
+ * - 文荫补：连续两考上上，方由吏部奏请越「不得升中央官」天花板
  * - 武荫补：亲历克捷录有战功，方得奏请越府州军上限、升道级武职或入佥书/枢密使链。
  * 仅生成折子，绝不自动任命；旧档无战功/考课计数者不会被误纳入。零 rng。
  */
@@ -7839,7 +7804,7 @@ function buildYinSpecialPromotionMemorial(state: GameState): Memorial | null {
       if (def?.lockedFaction && def.lockedFaction !== off.faction) return false;
       if (isFrontierCommandOffice(state, oid) && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
       if (yinMilitary !== isMilitaryTrackOffice(oid)) return false;
-      // 2026-12-26：特旨仅免出身上限，不越逐级阶梯；武荫补不得绕开佥书直升枢密使。
+      // 特旨仅免出身上限，不越逐级阶梯；武荫补不得绕开佥书直升枢密使。
       if (!isNextCareerStepOffice(off.officeId, oid, state)) return false;
       return hasGradeCredential(off, oid, state)
         && originAppointmentCheck(off, oid, state, { specialPromotion: true }).allowed;
@@ -7884,11 +7849,9 @@ function emitCountyRecommendation(
     : dao.civilOfficeId;
   const recId = state.localOffices[recOfficeId]?.holderId;
   const recOff = recId ? state.officials[recId] : undefined;
-  // v2.3.3：先照常造人，消费与原实现完全相同的 RNG（零漂移）；v2.4 若有合例既存官（举主同派系优先）再覆盖展示。
-  const phantom = createCountyCandidate(rng, recOff, usedNames, state.emperor.surname, targetCounty.isFrontierFort || seat === 'marshal');
+  // 有合例既存官（举主同派系优先）时直接复用其档案，否则新造候选。
   const meritOff = pickMeritCountyCandidate(state, targetCounty, seat, recOff?.faction);
   const cand = meritOff ? {
-    ...phantom,
     id: meritOff.id,
     name: meritOff.name,
     faction: meritOff.faction,
@@ -7897,7 +7860,6 @@ function emitCountyRecommendation(
     admin: meritOff.admin,
     military: meritOff.military,
     corruption: meritOff.corruption,
-    // 既存官的真实档案：姻亲/隐罪按原属性口径，不随机重掷
     isNepotism: false,
     hasHiddenCrime: meritOff.scandalFlag ?? false,
     hometownNote: `${meritOff.entryPath}出身，候补在籍`,
@@ -7906,14 +7868,13 @@ function emitCountyRecommendation(
     }治才${meritOff.admin >= 78 ? '优' : meritOff.admin >= 60 ? '稳' : '平'}，候补在籍堪任`,
     sourceOfficialId: meritOff.id,
     sourceGrade: meritOff.appraisalPending ?? meritOff.lastAppraisal,
-    rngFaction: phantom.faction,
-  } : phantom;
+  } : createCountyCandidate(rng, recOff, usedNames, state.emperor.surname, targetCounty.isFrontierFort || seat === 'marshal');
   const isMarshal = seat === 'marshal';
   const seatTitle = isMarshal ? '县尉' : targetCounty.isFrontierFort ? (targetCounty.type === '寨' ? '寨主' : '堡监押') : '知县';
 
   const intelLevel = state.intelligence?.level ?? 0;
   const intelBase = intelLevel === 0 ? 0 : intelLevel === 1 ? 0.35 : intelLevel === 2 ? 0.55 : 0.8;
-  // P2-①：举主信用越低，所荐名单自带疑点概率越高；所有源送统一出口整体钳位
+  // 举主信用越低，所荐名单自带疑点概率越高；所有源送统一出口整体钳位
   const intelChance = clamp(intelBase + clampP2Modifier('recommendDoubt', recommendationDoubtSource(recOff)), 0, 0.95);
   noteRecommendationIntel(state, {
     present: rng.chance(intelChance),
@@ -7954,7 +7915,7 @@ function emitCountyRecommendation(
   });
 }
 
-/** 2026-12-03：道府久不荐才的御史台风闻折，送紫宸殿给玩家信号，避免缺县无声卡死。 */
+/** 道府久不荐才的御史台风闻折，送紫宸殿给玩家信号，避免缺县无声卡死。 */
 function buildRecommendationNeglectRumor(state: GameState, daoId: DaoId): Memorial {
   const dao = state.daos[daoId];
   const yushiId = state.centralOffices.yushi_zhongcheng?.holderId;
@@ -8003,7 +7964,7 @@ function generateRecommendationNeglectMemorial(state: GameState): void {
 
 /**
  * 弹劾折：知县贪腐/隐田/不称职。
- * v2.3.1 署名口径：地方官案由本道监察御史主署（与三法司案卷一致），
+ * 署名口径：地方官案由本道监察御史主署（与三法司案卷一致）
  * 御史中丞于正文会签；本道监察御史缺员时回退中丞，再缺回退「御史台」。
  */
 function emitCountyImpeachment(state: GameState, county: CountyData, cause: 'corruption' | 'incompetent' | 'hidden_land'): void {
@@ -8020,7 +7981,7 @@ function emitCountyImpeachment(state: GameState, county: CountyData, cause: 'cor
     : cause === 'hidden_land'
     ? '田亩隐漏、赋额积亏，疑有庇纵豪强之弊'
     : '风闻贪墨、账目不清，民怨渐起';
-  // v2.7：县案罪名与证据并入统一口径；付法司后按正式罪名入三法司案。
+  // 县案罪名与证据并入统一口径；付法司后按正式罪名入三法司案。
   const crime = countyCrimeForCause(cause);
   state.memorials.unshift({
     id: `mem_impeach_cty_${state.turn}_${county.id}`,
@@ -8048,7 +8009,7 @@ function emitCountyImpeachment(state: GameState, county: CountyData, cause: 'cor
 }
 
 /**
- * 2026-12-05 A3：三族边患每季自然压力增量（纯函数，供专项诊断直接断言）。
+ * A3：三族边患每季自然压力增量（纯函数，供专项诊断直接断言）。
  * 守备虚弱 +4（原 +7）、守备森严 0、中间档 +2；难制 ×threatGrowth。
  */
 export function frontierPressureDelta(state: GameState, fid: FrontierFactionId): number {
@@ -8057,7 +8018,7 @@ export function frontierPressureDelta(state: GameState, fid: FrontierFactionId):
   const linkedDao = fid === 'beidi' ? state.daos.shuofang : fid === 'xirong' ? state.daos.hanning : state.daos.taining;
   const defenseWeak = linkedDao.fortification < 55 || linkedDao.armyMorale < 50;
   const defenseSolid = linkedDao.fortification >= 74 && linkedDao.armyMorale >= 68;
-  // 2026-12-11 B：守备强度改为连续量（含兵力/守将/兵种），高守备时边患净增长归零甚至回落，
+  // B：守备强度改为连续量（含兵力/守将/兵种），高守备时边患净增长归零甚至回落
   // 截断「失守→守备崩→边患涨→更易失守」的死亡螺旋。garrisonDefenseScore 满配约 100+。
   const garrison = garrisonDefenseScore(state, linkedDao.id);
   const garrisonRelief = garrison >= 100 ? 2 : garrison >= 78 ? 1 : garrison < 45 ? -1 : 0;
@@ -8071,7 +8032,7 @@ export function frontierPressureDelta(state: GameState, fid: FrontierFactionId):
   const bigDefeatThisTurn = f.bigDefeatTurn === state.turn;
   const campaignSuppress = !bigDefeatThisTurn && state.campaigns.some((c) => c.factionId === fid) ? 6 : 0;
   let delta = baseDelta + winterBonus - bufferReduction - campaignSuppress;
-  // 2026-12-11 三隘防线：隘口在手即省兵省饷（边患增长回落），失守则两军暴露、压力额外上行。
+  // 三隘防线：隘口在手即省兵省饷（边患增长回落），失守则两军暴露、压力额外上行。
   // 与 garrisonDefenseScore 的 ±守备折算叠加，构成「守隘省饷、失守增兵」的核心代价。
   if (fid === 'xirong') delta += isXirongPassHeld(state) ? -2 : 3;
   const diplo = state.diplomacy?.[fid];
@@ -8081,10 +8042,10 @@ export function frontierPressureDelta(state: GameState, fid: FrontierFactionId):
 }
 
 /**
- * 2026-12-08 A档（杠杆一）：边患降阶资格与概率（纯函数，供专项诊断直接断言）。
- * 守备森严或至少一处羁縻/改流时，压力降到 35 以下即可以 40% 概率降阶，
+ * A档（杠杆一）：边患降阶资格与概率（纯函数，供专项诊断直接断言）。
+ * 守备森严或至少一处羁縻/改流时，压力降到 35 以下即可以 40% 概率降阶
  * 让「修城练兵 + 羁縻绥靖」形成可感知的正反馈，避免高威胁阶永久锁定导致必亡。
- * 相对旧制（压力≤20、羁縻≥2、概率0.3）整体放宽，但降阶后压力重置到 40，
+ * 压力降低且羁縻达标时按概率降阶，降阶后压力重置到 40
  * 仍需重新经营才能再降一阶，不会一夜平推。
  */
 export function frontierDeescalationEligibility(
@@ -8103,7 +8064,7 @@ export function frontierDeescalationEligibility(
 }
 
 /**
- * 2026-12-11 西戎夺隘：概率纯函数，供专项诊断直接断言。
+ * 西戎夺隘：概率纯函数，供专项诊断直接断言。
  * 门槛：三隘仍在我手、威胁≥3阶、压力≥50；概率随压力与威胁升、随瀚宁守备降。
  * 5万/6万只是用户举例，不代表绑定数值；真实倍率按诊断回测配平。
  */
@@ -8183,9 +8144,9 @@ function settleGreatWallSeason(state: GameState): void {
 }
 
 /**
- * v0.35 第五年春「枢密兵部联名请筑北疆长城」折：
+ * 第五年春「枢密兵部联名请筑北疆长城」折：
  * 枢密使（有阙依次同知枢密院事、佥书枢密院事）＋兵部尚书（有阙则兵部侍郎）联名。
- * 纯读取在任槽位，不消费主 RNG、不写回存档。
+ * 纯读取在任槽位、不写回存档。
  */
 function buildGreatWallAdviceMemorial(state: GameState): Memorial | null {
   // 只触发一次：以固定折 ID 去重（含已裁决仍留在列表的旧折）
@@ -8239,7 +8200,7 @@ function buildGreatWallAdviceMemorial(state: GameState): Memorial | null {
 export function advanceSeason(prevState: GameState): GameState {
   const state = cloneState(prevState);
   if (state.phase !== 'PLAYING') return state;
-  // 2026-12-03：季末提示台账每季重置，结算框只显示刚过去这一季的奏报
+  // 季末提示台账每季重置，结算框只显示刚过去这一季的奏报
   state.seasonNotices = [];
 
   const diffCfg = getDifficultyConfig(state);
@@ -8247,33 +8208,33 @@ export function advanceSeason(prevState: GameState): GameState {
   const usedNames = collectUsedNames(state);
 
   // ==== 时序约定（用户确认）====
-  // 玩家在「季度初」操作；点进下一季时，先用本季（state.season）结算收支与事件，
+  // 玩家在「季度初」操作；点进下一季时，先用本季（state.season）结算收支与事件
   // 结算完成后才推进 turn/season/year。因此下面所有季末结算读到的都是"刚刚结束的这一季"。
   const isNewYear = state.season === '冬'; // 冬季结算完即跨入新年
   state.grainUsedForSilver = 0; // 每季重置粮折银额度
   state.councilResolvedThisTurn = 0;
   state.appointedOfficesThisTurn = []; // 每季重置：同一官职可重新授任
   tickCareerSeasons(state); // 累计本季在任官员的履历
-  // v2.6 岁务钦定：夏秋奉行在季末入账，玩家督责只是追加成效与课绩，不代替季末结算。
+  // 岁务钦定：夏秋奉行在季末入账，玩家督责只是追加成效与课绩，不代替季末结算。
   if (state.season === '夏' || state.season === '秋') settleMinistryAgendaStage(state);
   applySeasonalGroupPressure(state); // 群体态度事件的短期朝局承压，每季扣 0.5 分
 
   // 精力系统已移除，仅保留圣体脉案
   state.emperor.pulseNote = getPulseDiagnosis(state.emperor.health, state.emperor.age, state.emperor.consecutiveOverwork);
-  // 2026-12-03：士林风向真实影响朝臣归属心——归心则岁末少失人心，怨望则加速离散
+  // 士林风向真实影响朝臣归属心——归心则岁末少失人心，怨望则加速离散
   const moodDrift = scholarMoodLoyaltyDrift(state);
   if (moodDrift !== 0) {
     Object.values(state.officials).forEach((o) => {
       if (o.status === 'active') o.loyalty = clamp(o.loyalty + moodDrift, 0, 100);
     });
   }
-  // 2026-12-03：后妃怨望——久不临幸则怨望渐积，过高则可能卷入宫闱相构
+  // 后妃怨望——久不临幸则怨望渐积，过高则可能卷入宫闱相构
   state.consorts.forEach((c) => {
     if (!c.alive) return;
     const last = c.lastVisitTurn ?? 0;
     if (state.turn - last >= 3) c.resentment = clamp((c.resentment ?? 0) + 2, 0, 100);
   });
-  // 2026-12-03：后族专权——势力>70 时清流警惕、朝局承压；已裁抑者不重复
+  // 后族专权——势力>70 时清流警惕、朝局承压；已裁抑者不重复
   Object.values(state.consortClans ?? {}).forEach((clan) => {
     const consort = state.consorts.find((c) => c.id === clan.consortId && c.alive);
     if (!consort || clan.power <= 70) return;
@@ -8284,7 +8245,7 @@ export function advanceSeason(prevState: GameState): GameState {
       state.toastMessage = `外戚${clan.name}坐大，势焰熏天，清流深以为忧。`;
     }
   });
-  // 2026-12-03：嫡长未立压力——有嫡子成年而未立其为储（含立庶），每4季五派各-2；立庶则立即-4
+  // 嫡长未立压力——有嫡子成年而未立其为储（含立庶），每4季五派各-2；立庶则立即-4
   const heirPressure = settleHeirPressure(state);
   if (heirPressure !== 0) {
     const targetFactions: FactionId[] = ['qingliu', 'xungui', 'shijia', 'haoqiang', 'eunuch'];
@@ -8295,7 +8256,7 @@ export function advanceSeason(prevState: GameState): GameState {
       ? `嫡长已成而储位未正，朝议纷纷，诸派好感俱${getQualitativeFavorDelta(heirPressure)}。`
       : `既立嫡长，国本遂定，诸派称善。`);
   }
-  // 2026-12-03：先帝遗范庇佑——祭祀后四季内每季小幅安民、镇宗室（列祖法度面板的实效）。
+  // 先帝遗范庇佑——祭祀后四季内每季小幅安民、镇宗室（列祖法度面板的实效）。
   // 注意此时 turn 尚未 +1，消费的是上一季结算；庇佑到期后不再施加。
   const sac = state.templeSacrifice;
   if (sac && (sac.blessingUntilTurn ?? 0) >= state.turn && (sac.blessingMerit ?? 0) > 0) {
@@ -8303,7 +8264,7 @@ export function advanceSeason(prevState: GameState): GameState {
     state.rebellionPressure = clamp(state.rebellionPressure - sac.blessingMerit!, 0, 100);
   }
 
-  // 2026-12-10：季度结算前统一回写县级官实体属性到 county 快照，
+  // 季度结算前统一回写县级官实体属性到 county 快照
   // 覆盖教习/大朝会事件/抄没等所有改属性入口，确保计税与巡辑读到的是当期实效。
   Object.values(state.officials).forEach((off) => {
     if (off.officeId?.startsWith('county:')) syncCountyOfficialSnapshot(state, off);
@@ -8348,13 +8309,13 @@ export function advanceSeason(prevState: GameState): GameState {
     chengping: 0,
   };
 
-  // v2.2 内地观察使民情预警：按道缓存系数（吏治高则流民增长被抚平），只在新增流民处乘入，
+  // 内地观察使民情预警：按道缓存系数（吏治高则流民增长被抚平），只在新增流民处乘入
   // 不动田赋/途耗（转运使专责）、不动边境安抚使的清丈追征。
   const observerFactorByDao: Partial<Record<DaoId, number>> = {};
   (Object.keys(state.daos) as DaoId[]).forEach((did) => {
     observerFactorByDao[did] = observerIntelFactor(state, did).factor;
   });
-  // v2.3：府州知府/知州统筹系数按府缓存；纯函数零 RNG，「军」不设文官返回中性。
+  // 府州知府/知州统筹系数按府缓存；纯函数零 RNG，「军」不设文官返回中性。
   const prefCivilByPf: Partial<Record<string, ReturnType<typeof prefectureCivilEffect>>> = {};
   Object.keys(state.prefectures).forEach((pid) => {
     prefCivilByPf[pid] = prefectureCivilEffect(state, pid);
@@ -8375,7 +8336,7 @@ export function advanceSeason(prevState: GameState): GameState {
     maybeFlareCountyCases(state, c);
 
     // 改土归流怨恨衰减与叛乱风险
-    // v2.3：新附休养年数越多，反叛触发门槛与概率越低；沿用原有单次 rng.chance 调用骨架，不新增掷取。
+    // 新附休养年数越多，反叛触发门槛与概率越低；沿用原有单次 rng.chance 调用骨架，不新增掷取。
     const inGrace = isNewTerritoryInGrace(state, c);
     const graceYears = inGrace ? (c.newTerritoryGraceYears ?? 1) : 0;
     const unrestThreshold = graceYears ? Math.max(35, 60 - graceYears * 8) : 60;
@@ -8388,7 +8349,7 @@ export function advanceSeason(prevState: GameState): GameState {
       }
     }
 
-    // v2.3：休养期新县缓征田赋商税、不记积欠、不入考课；只做定性安辑，不扩大税基。
+    // 休养期新县缓征田赋商税、不记积欠、不入考课；只做定性安辑，不扩大税基。
     if (inGrace) {
       c.morale = clamp(c.morale + 1, 0, 100);
       c.security = clamp(c.security + 1, 0, 100);
@@ -8405,18 +8366,18 @@ export function advanceSeason(prevState: GameState): GameState {
         const leak = marshalCorruptionLeak(c);
         // 县尉巡辑独立于知县良劣生效：武略高则治安自增，贪腐侵蚀弓手粮饷
         if (secGain > 0 && c.security < 88) c.security = clamp(c.security + secGain, 10, 100);
-        // v2.3：府州知府/知州的抚辑成效叠加在本县良吏/贪庸判定之上，封顶仍为 ±1、保底 20 不变
+        // 府州知府/知州的抚辑成效叠加在本县良吏/贪庸判定之上，封顶仍为 ±1、保底 20 不变
         const civilRelief = prefCivilByPf[c.prefectureId]?.refugeeRelief ?? 0;
         if (c.vacantSeasons === 0 && c.magistrateAdmin >= 56 && c.magistrateCorruption < 54) {
           if (c.morale < 86) c.morale = clamp(c.morale + 1, 5, 100);
           if (c.refugees > 20) {
-            // 2026-12-10：流民规模上调后，良吏消化力度同比下调、保底抬到 20，避免流民被迅速吃光导致募兵无源
+            // 流民规模上调后，良吏消化力度同比下调、保底抬到 20，避免流民被迅速吃光导致募兵无源
             c.refugees = Math.max(20, c.refugees - Math.round(4 + (c.magistrateAdmin - 50) * 0.2) - Math.max(0, civilRelief));
           }
         } else if (c.vacantSeasons >= 2 || c.magistrateCorruption >= 62) {
           c.morale = clamp(c.morale - 1, 5, 100);
-          // P2-②：宗族衰弱放大流民压力（统一出口 +1 封顶，不改原有阈值）
-          // v2.2：再乘内地观察使民情预警系数（吏治高则早察觉、增长放缓；边境道 factor=1 不受影响）
+          // 宗族衰弱放大流民压力（统一出口 +1 封顶，不改原有阈值）
+          // 再乘内地观察使民情预警系数（吏治高则早察觉、增长放缓；边境道 factor=1 不受影响）
           const observerF = observerFactorByDao[c.daoId as DaoId] ?? 1;
           c.refugees += Math.max(1, Math.round((6 + clampP2Modifier(
             'localUnrest',
@@ -8431,7 +8392,7 @@ export function advanceSeason(prevState: GameState): GameState {
           c.security = clamp(c.security - 1, 10, 100);
           c.refugees += leak;
         }
-        // P2-②：多族互竞小概率治安轻摆，只 -1、不堆叠、不连锁触发其他事件
+        // 多族互竞小概率治安轻摆，只 -1、不堆叠、不连锁触发其他事件
         if (shouldGentrySecurityWobble(state, c)) c.security = clamp(c.security - 1, 10, 100);
       }
 
@@ -8439,18 +8400,18 @@ export function advanceSeason(prevState: GameState): GameState {
       // 理论额按"田亩出力 + 人丁出力"合成，再乘隐田/隐丁折损；清丈与编审直接抬高real税基。
       const registeredPop = c.registeredPop ?? Math.round(c.taxBase * 12);
       const hiddenPopRate = c.hiddenPopRate ?? 0.12;
-      // v2.3：抛荒之田当年不计田赋，随复垦渐复；荒芜率由 warFallowSystem 真相源维护。
+      // 抛荒之田当年不计田赋，随复垦渐复；荒芜率由 warFallowSystem 真相源维护。
       const landYield = c.taxBase * 23 * warFallowTaxFactor(c);
-      // 2026-12-10 方案B：普通县在册丁 ×8 后丁税系数按比例降至 0.07，逐县丁税精确不变；
+      // 方案B：普通县在册丁 ×8 后丁税系数按比例降至 0.07，逐县丁税精确不变
       // 寨/堡为纯军事据点、人丁未放大，仍用 0.56。可加性公式，仅改系数不影响清丈/编审的增量口径。
       const pollCoef = c.isFrontierFort ? 0.56 : 0.07;
       const pollYield = registeredPop * pollCoef;
       const theoretical = Math.round(landYield + pollYield);
       // 田亩与人丁随年岁自然演化（长期无战乱则增，边境战事则滞）：
-      // - 田亩：非边境、无灾荒、民心尚可之县每年自然垦辟 +0.5%；边境道不自然增长。
-      // - 人丁：基础 +1.2%+民心加成，再乘 (1 - 本道战事压力/100)，压力高时趋近持平。
+      // 田亩：非边境、无灾荒、民心尚可之县每年自然垦辟 +0.5%；边境道不自然增长。
+      // 人丁：基础 +1.2%+民心加成，再乘 (1 - 本道战事压力/100)，压力高时趋近持平。
       if (isNewYear && (!dao.disaster || dao.disasterRelieved)) {
-        // v2.3：兵燹荒芜每年复垦一次（民心/边境/灾情定快慢）；失守县在上方已 return，不复垦。
+        // 兵燹荒芜每年复垦一次（民心/边境/灾情定快慢）；失守县在上方已 return，不复垦。
         if ((c.warFallowRate ?? 0) > 0) {
           reclaimWarFallow(c, warFallowReclaimFactor(c, {
             isFrontier: !!dao.isFrontier,
@@ -8462,22 +8423,22 @@ export function advanceSeason(prevState: GameState): GameState {
         }
         const pressureFactor = 1 - warPressureForDao(state, dao.id) / 100;
         c.registeredPop = Math.round(registeredPop * (1 + (0.012 + c.morale / 12000) * pressureFactor));
-        // P2-②：宗族秩序崩坏则田册无人维持，隐田每年小幅滋生（硬上限仍 0.55）
+        // 宗族秩序崩坏则田册无人维持，隐田每年小幅滋生（硬上限仍 0.55）
         c.hiddenLandRate = clamp(c.hiddenLandRate + gentryHiddenLandGrowth(c), 0.02, 0.55);
       }
       theoreticalTax += theoretical;
       if (isTaxSeason) {
         const vacancyPenalty = c.vacantSeasons >= 3 ? 0.65 : c.vacantSeasons >= 1 ? 0.85 : 1.0;
-        // v2.7 第17批：查核导致的田赋减额由 0.78 调轻为 0.88（道级事件保留、影响不再过大）。
+        // 查核导致的田赋减额由 0.78 调轻为 0.88（道级事件保留、影响不再过大）。
         const stallPenalty = dao.stallSeasons > 0 || c.underInvestigation ? 0.88 : 1.0;
         const disasterPenalty = dao.disaster && !dao.disasterRelieved ? DISASTER_SEVERITY[severityOf(dao)].taxMultiplier : 1.0;
-        // 2026-12-10：户部尚书吏治/操守经部务效率进田赋实收（缺员仍按旧 0.88）
+        // 户部尚书吏治/操守经部务效率进田赋实收（缺员仍按旧 0.88）
         const hubuPenalty = hubuVacant ? 0.88 : clamp(hubuFactionFactor(state), 0.8, 1.15);
         const corruptLeak = 1 - Math.min(0.35, c.magistrateCorruption * 0.0028);
         // 隐田与隐丁双重漏税；清查田亩/人丁即降低这两项
         const hiddenLeak = 1 - c.hiddenLandRate * 0.7 - hiddenPopRate * 0.3;
         // 知县吏治：±10% 实收系数（贪腐≥60 者不给加成），与贪腐漏损叠加
-        // v2.3：再乘知府/知州统筹系数（属县钱粮稽核），两层独立；军不设文官者按中性 1
+        // 再乘知府/知州统筹系数（属县钱粮稽核），两层独立；军不设文官者按中性 1
         const prefTax = prefCivilByPf[c.prefectureId]?.taxFactor ?? 1;
         const collected = Math.max(
           0,
@@ -8510,19 +8471,19 @@ export function advanceSeason(prevState: GameState): GameState {
   // 商税与盐茶关市杂课：四季皆征（田赋为主力，商税为常设辅助税），由各道商业发展度、在册人丁、治安与互市决定。
   // V1.5：原仅冬春征收，与"商税为常设税"设定不符，改为四季征收；夏秋田赋仍为主力进项。
   {
-    // 2026-12-10：商税杂课同走户部效率，缺员仍按旧 0.84
+    // 商税杂课同走户部效率，缺员仍按旧 0.84
     const hubuFactor = hubuVacant ? 0.84 : clamp(hubuFactionFactor(state), 0.8, 1.15);
     let commercialDuty = 0;
     Object.values(state.counties).forEach((c) => {
       if (c.isFrontierFort) return;
-      if (isNewTerritoryInGrace(state, c)) return; // v2.3：休养期新附县缓征商税
+      if (isNewTerritoryInGrace(state, c)) return; // 休养期新附县缓征商税
       if (isCountyInOccupiedPrefecture(state, c.id)) return; // V1.4：失地无商税
       const commerce = c.commerce ?? 30;
       const pop = c.registeredPop ?? Math.round(c.taxBase * 12);
       // 商业越盛、人丁越众、治安越好，杂课越厚；民心低则商旅不前
-      // 2026-12-10 方案B：人丁 ×8 后杂课人丁项系数按比例降至 0.03，维持原商税基线
+      // 方案B：人丁 ×8 后杂课人丁项系数按比例降至 0.03，维持原商税基线
       const local = commerce * 8.4 + pop * 0.03 + c.security * 14 + c.morale * 5;
-      // v2.3：商税同乘知府/知州统筹系数，与田赋同源、不与转运使途耗重复
+      // 商税同乘知府/知州统筹系数，与田赋同源、不与转运使途耗重复
       const prefTax = prefCivilByPf[c.prefectureId]?.taxFactor ?? 1;
       const duty = Math.max(120, Math.round(local * (0.55 + state.nationalMorale / 220) * magistrateTaxFactor(c) * prefTax));
       const fiefRate = c.fiefOwnerRoyalId ? Math.min(0.5, c.fiefLeakRate ?? 0) : 0;
@@ -8566,7 +8527,7 @@ export function advanceSeason(prevState: GameState): GameState {
     state.legacy.taxCollectionRates.push((seasonRevenue + seasonGrainRevenue) / theoreticalTax);
     if (state.season === '秋') {
       // 秋税因粮食收割而征粮，全额入常平仓；经转运、入仓、保管，途中损耗由治安与户部是否空缺决定
-      // 2026-12-10：秋粮入仓损耗接户部效率；原 0.9 基准改为乘效率后再按原上下限夹
+      // 秋粮入仓损耗接户部效率；原 0.9 基准改为乘效率后再按原上下限夹
       const transferEfficiency = clamp(
         0.9 * (hubuVacant ? 1 : clamp(hubuFactionFactor(state), 0.8, 1.15))
           - (hubuVacant ? 0.08 : 0) - (state.nationalMorale < 55 ? 0.05 : 0),
@@ -8593,7 +8554,7 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   }
 
-  // 2026-12-03 青苗法回收：秋税季连本带息收回（20%息），灾年豁免本息并抬民心；
+  // 青苗法回收：秋税季连本带息收回（20%息），灾年豁免本息并抬民心
   // 豪强掌司农寺则利息被截留（只回本），清流掌寺则全额入官。
   if (state.season === '秋') {
     let greenPrincipal = 0, greenInterest = 0;
@@ -8639,10 +8600,10 @@ export function advanceSeason(prevState: GameState): GameState {
   }
 
   // Expenses: 三军粮饷 + 宗室俸禄 + 跨季远征追加补给 + 官俸（本折兼支）
-  // v2.1：原固定 5 万两行政池拆为「行政杂费 + 逐人品级俸禄（折色银）」；
+  // 原固定 5 万两行政池拆为「行政杂费 + 逐人品级俸禄（折色银）」
   // 本色禄米自国家仓廪支给，按抵支价 3 石=1 两在账本折银呈现（粮可直接折银）。
   const salaryBatch = calculateOfficialSalaries(state);
-  // v2.5：致仕半俸按季随俸禄批次发放，只计 status='retired' 且已冻结者，死亡转 dead 即停。
+  // 致仕半俸按季随俸禄批次发放，只计 status='retired' 且已冻结者，死亡转 dead 即停。
   const retirementPension = calculateRetirementPensions(state);
   const ADMIN_MISC_QUARTER = 500 * ECONOMY_SCALE; // 10,000 两/季，中枢与地方常规行政杂费
   let militaryExpense = 0;
@@ -8659,7 +8620,7 @@ export function advanceSeason(prevState: GameState): GameState {
     state.officialSalaryArrears = (state.officialSalaryArrears ?? 0) + salaryDeferred;
   }
   salarySilverExpense = salaryBatch.silverTotal - salaryDeferred;
-  // v2.5 候缺廪给：候补按县级六品三成（45 两/季）发放；亏空季与在任官同缓发三成记欠俸台账。
+  // 候缺廪给：候补按县级六品三成（45 两/季）发放；亏空季与在任官同缓发三成记欠俸台账。
   const reserveStipend = calculateReserveStipends(state);
   let reserveStipendDeferred = 0;
   if (isTreasuryDeficit(state) && reserveStipend.silverTotal > 0) {
@@ -8679,7 +8640,7 @@ export function advanceSeason(prevState: GameState): GameState {
   let seasonExpense = ADMIN_MISC_QUARTER + salarySilverExpense + retirementPension.silverTotal + stipendSilverExpense;
   Object.values(state.daos).forEach((dao) => {
     if (dao.stallSeasons > 0) dao.stallSeasons -= 1;
-    // v2.3：府州钤辖/都监/知军的军纪按分防兵额加权，季末只修正本道士气一次（±1），不改主将战力
+    // 府州钤辖/都监/知军的军纪按分防兵额加权，季末只修正本道士气一次（±1），不改主将战力
     const pfMilitary = prefectureMilitaryDaoFactor(state, dao.id);
     if (pfMilitary.moraleDelta) {
       dao.armyMorale = clamp(dao.armyMorale + pfMilitary.moraleDelta, 10, 100);
@@ -8687,7 +8648,7 @@ export function advanceSeason(prevState: GameState): GameState {
     if (dao.armyType === '禁军') {
       addMilitary(Math.round(dao.troops * 0.075 * ECONOMY_SCALE)); // 朝廷全额
     } else if (dao.armyType === '边军') {
-      // v2.7 方案C：边道转运使治才高者督运有方，朝廷所担银饷「暗补」稍省（封顶 8%，纯读零 RNG）；缺员不省。
+      // 方案C：边道转运使治才高者督运有方，朝廷所担银饷「暗补」稍省（封顶 8%，纯读零 RNG）；缺员不省。
       const subsidySaving = borderSubsidySavings(state, dao.id);
       addMilitary(Math.round(dao.troops * 0.044 * ECONOMY_SCALE * (1 - subsidySaving))); // 朝廷承担半数，另半数由安抚使自本道筹措
       const localShareNeeded = Math.round(dao.troops * 0.055 * ECONOMY_SCALE);
@@ -8761,9 +8722,9 @@ export function advanceSeason(prevState: GameState): GameState {
     state.factions.imperial.favor = clamp(state.factions.imperial.favor + stipend.favorDelta, 0, 100);
   }
 
-  // v2.2.2 绩优加俸：考课绩优而无阙者的名义季俸 20%/次加俸（至多两次）。
-  // 基数改用 salarySystem 的真实名义季俸（nominal），与朱批「加俸二成」口径一致；
-  // 旧版用虚构基数 (800-品级×90) 导致二级官仅加 124 两（应 440 两），名不副实。
+  // 绩优加俸：考课绩优而无阙者的名义季俸 20%/次加俸（至多两次）。
+  // 基数改用 salarySystem 的真实名义季俸（nominal），与朱批「加俸二成」口径一致
+  // 按真实品级基数计算俸禄增量。
   // 仅统计在任官、跳过夺俸者，避免与夺俸重复。
   const bonusBaseById = new Map(salaryBatch.lines.map((l) => [l.officialId, l.nominal]));
   Object.values(state.officials).forEach((off) => {
@@ -8775,19 +8736,19 @@ export function advanceSeason(prevState: GameState): GameState {
   });
   seasonExpense += bonusExpense;
 
-  // 跨季战事追加补给（v2.2 勋贵坐大：军费按坐大档上浮，不改战役本身的基础成本）
+  // 跨季战事追加补给（勋贵坐大：军费按坐大档上浮，不战役本身的基础成本）
   const entrenchSupplyFactor = xunguiSupplyCostFactor(state);
   state.campaigns.forEach((cmp) => {
     const supplyCost = Math.round(cmp.extraSupplyCostPerSeason * entrenchSupplyFactor);
     seasonExpense += supplyCost;
     campaignExpense += supplyCost;
-    // 2026-12-10：逐季军粮按实际出兵人数缩放（原固定 70000 石，大军小仗一个价）。
-    // 口径：每人每季 1.6 石（与开拔粮 0.38×ECONOMY_SCALE 同尺度），旧档无 committedTroops 时回退道兵/禁军兵力。
+    // 逐季军粮按实际出兵人数缩放（原固定 70000 石，大军小仗一个价）。
+    // 口径：每人每季 1.6 石（与开拔粮 0.38×ECONOMY_SCALE 同尺度）。
     const troopsForGrain = cmp.committedTroops
       ?? cmp.warLedger?.committedTroops
       ?? (cmp.armySource === 'guard' ? (state.imperialGuard?.troops ?? 30000) : (state.daos[cmp.daoId]?.troops ?? 40000));
     const seasonalGrain = Math.max(6000, Math.round(troopsForGrain * 1.6 / 100) * 100);
-    // 2026-12-07：军报台账逐季累计实际耗银/耗粮（按真实扣除，仓廪见底则不再虚记）
+    // 军报台账逐季累计实际耗银/耗粮（按真实扣除，仓廪见底则不再虚记）
     if (cmp.warLedger) {
       cmp.warLedger.silverSpent += supplyCost;
       const grainBefore = state.grain;
@@ -8798,7 +8759,7 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   });
 
-  // v2.3 新附善后：休养期新县不纳税反而耗国库——军饷、官员俸禄与归附民口粮一并计入边务支出。
+  // 新附善后：休养期新县不纳税反而耗国库——军饷、官员俸禄与归附民口粮一并计入边务支出。
   Object.values(state.counties).forEach((c) => {
     if (!isNewTerritoryInGrace(state, c)) return;
     const upkeep = newTerritoryGraceUpkeep(c);
@@ -8815,8 +8776,8 @@ export function advanceSeason(prevState: GameState): GameState {
 
   // 秋税征粮入仓而国库银不增，军饷宗俸仍需现银：银不足时按3石=1两折常平仓粮补银（粮可当银）。
   // 此举让"秋粮入仓"真正能撑起秋冬两季的开支，而非让秋季必陷赤字。
-  // 2026-12-05：折粮补银确实进了国库（府库增减含它），须同步计入"本季国库进项"，
-  // 否则结算框"进项−支出"与"府库增减"对不上（差额正是折粮银）。用独立变量累加，
+  // 折粮补银确实进了国库（府库增减含它），须同步计入"本季国库进项"
+  // 否则结算框"进项−支出"与"府库增减"对不上（差额正是折粮银）。用独立变量累加
   // 只在 lastSeasonRevenue 处并入，不污染 seasonRevenue 本体（年度税账仍按真实税银口径）。
   let grainSubstituteSilver = 0;
   const seasonNetNeed = seasonExpense - seasonRevenue - state.treasury;
@@ -8839,7 +8800,7 @@ export function advanceSeason(prevState: GameState): GameState {
         state.stipendArrears = arrears - repaid;
         state.treasury -= repaid;
       }
-      // v2.1：宗禄补清后仍有结余，则补发缓发的官俸（欠俸台账）
+      // 宗禄补清后仍有结余，则补发缓发的官俸（欠俸台账）
       const salaryOwed = state.officialSalaryArrears ?? 0;
       const cashLeft = Math.max(0, freeCash - Math.min(freeCash, arrears));
       if (salaryOwed > 0 && cashLeft > 0 && state.treasury > 0) {
@@ -8857,7 +8818,7 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   }
 
-  // 2026-12-03：宗室欠禄久积（连续6季以上）另起怨望线，不并入流民叛乱压力。
+  // 宗室欠禄久积（连续6季以上）另起怨望线，不并入流民叛乱压力。
   if ((state.stipendArrears ?? 0) <= 0) {
     state.stipendArrearsSeasons = 0;
   } else if ((state.stipendArrearsSeasons ?? 0) >= 6) {
@@ -8865,7 +8826,7 @@ export function advanceSeason(prevState: GameState): GameState {
     state.royals.forEach((r) => {
       if (!r.alive || r.isExternal) return;
       r.resentment = clamp((r.resentment ?? 0) + 3, 0, 100);
-      // P2-⑤：欠禄刚满 6 季为强冲击，直接破滞回；之后只维持候选
+      // 欠禄刚满 6 季为强冲击，直接破滞回；之后只维持候选
       notePrincelyHouse(state, r.id, 'resentful', before === 6);
     });
     if (before === 6) {
@@ -8878,7 +8839,7 @@ export function advanceSeason(prevState: GameState): GameState {
   state.lastSeasonGrainRevenue = seasonGrainRevenue;
 
   // 年度财政账累积（供年末大朝会汇总；均为平时结算的真实值）
-  // v2.1：支出分项单列；三师俸禄于季末 settleSanshiSalaries 单独扣银，此处按同口径计入账本
+  // 支出分项单列；三师俸禄于季末 settleSanshiSalaries 单独扣银，此处按同口径计入账本
   const sanshiQuarter = (state.sanshi?.length ?? 0) * SANSHI_QUARTERLY_SALARY;
   accumulateAnnualLedger(state, {
     seasonRevenue,
@@ -8923,26 +8884,26 @@ export function advanceSeason(prevState: GameState): GameState {
     state.legacy.deficitSeasons = 0;
   }
 
-  // P2-⑤：潜邸候选连续 2 季一致才切换正式标签；必须在 turn 推进前结算
+  // 潜邸候选连续 2 季一致才切换正式标签；必须在 turn 推进前结算
   settlePrincelyHouse(state);
 
-  // P2-④：本季埋点配额先做 ±0.5 硬限，再固定向 0 回落 0.1；必须在 turn 推进前结算
+  // 本季埋点配额先做 ±0.5 硬限，再固定向 0 回落 0.1；必须在 turn 推进前结算
   settleFactionStanceTrend(state);
 
-  // 2026-12-05：宦官连续打压断链——连续两季无白名单打压动作则清零；必须在 turn 推进前结算
+  // 宦官连续打压断链——连续两季无白名单打压动作则清零；必须在 turn 推进前结算
   settleEunuchSuppression(state);
 
-  // 2026-12-05 第3项：派系积怨只在搁置期自然回落；必须在 turn 推进前结算
+  // 第3项：派系积怨只在搁置期自然回落；必须在 turn 推进前结算
   settleFactionGrudge(state);
 
-  // v2.6 岁务钦定：冬终先成课、记功过，再封存年度档与翻入新岁。
+  // 岁务钦定：冬终先成课、记功过，再封存年度档与翻入新岁。
   if (state.season === '冬') settleMinistryAgendaReport(state);
   if (state.season === '冬') settleSinongOutlineReport(state);
 
   // === 本季结算完毕，此刻才真正跨入下一季 ===
   const seasonBeforeAdvance = state.season;
   state.turn += 1;
-  // v2.3：新附休养期满，自本季起照例起征；只写定性编年，不露年数与字段。
+  // 新附休养期满，自本季起照例起征；只写定性编年，不露年数与字段。
   Object.values(state.counties).forEach((c) => {
     if (!isNewTerritoryCounty(state, c) || typeof c.newTerritoryGraceEndTurn !== 'number') return;
     if (state.turn < c.newTerritoryGraceEndTurn) return;
@@ -8950,7 +8911,7 @@ export function advanceSeason(prevState: GameState): GameState {
     delete c.newTerritoryGraceYears;
     delete c.newTerritoryGraceEndTurn;
   });
-  // 2026-12-10：封驳回退目标锁与移屯组合锁只在本季有效，换季即清。
+  // 封驳回退目标锁与移屯组合锁只在本季有效，换季即清。
   settleTurnScopedLocks(state);
   state.season = SEASONS[(state.turn - 1) % 4];
   // 大朝会只在春季有效：一入夏即撤去旧朝会，宣政殿该页转历代岁计总录
@@ -8968,11 +8929,11 @@ export function advanceSeason(prevState: GameState): GameState {
     if (state.emperor.age >= 45) {
       state.emperor.health = clamp(state.emperor.health - rng.int(1, 3), 5, 100);
     }
-    // v2.6：新岁按翻年后局势重开六部一寺岁议；旧岁课报已留在 history 与卷宗中。
+    // 新岁按翻年后局势重开六部一寺岁议；旧岁课报已留在 history 与卷宗中。
     prepareMinistryAgenda(state);
     prepareSinongOutlineYear(state);
     const newYearNotices = [...(state.seasonNotices ?? []), '今岁岁议已开：宣政殿部寺岁务可钦定两项并择差遣使；司农寺岁计亦待订立。'];
-    // v2.6：候补积滞定性提醒——多年不作为时候补待缺者众，翻春提示擢补或外放，纯文案、不暴露人数、不掷骰。
+    // 候补积滞定性提醒——多年不作为时候补待缺者众，翻春提示擢补或外放，纯文案、不暴露人数、不掷骰。
     const reserveBacklog = Object.values(state.officials).filter((o) => o.status === 'reserve').length;
     if (reserveBacklog >= 60) {
       newYearNotices.push('铨政积滞：候补待缺者众，宜及时擢补实缺，或于崇文殿将久候者外放县佐，以纾廪给。');
@@ -8997,8 +8958,8 @@ export function advanceSeason(prevState: GameState): GameState {
       slot.vacantSeasons += 1;
       if (oid.includes(':expedition') || oid.includes(':defense')) {
         const daoId = oid.split(':')[1] as DaoId;
-        // 2026-11-30 平衡：切断"缺官→城防衰减→失守→再缺官"死亡螺旋。
-        // 原为每季-4、下限15，边职一空城防即锁死在15难以回补；
+        // 平衡：切断"缺官→城防衰减→失守→再缺官"死亡螺旋。
+        // 原为每季-4、下限15，边职一空城防即锁死在15难以回补
         // 改为空悬2季缓冲期后才衰减、每季-2、下限抬至25，给吏部补选留出窗口。
         if (state.daos[daoId]?.isFrontier && slot.vacantSeasons > 2) {
           state.daos[daoId].fortification = clamp(state.daos[daoId].fortification - 2, 25, 100);
@@ -9008,11 +8969,11 @@ export function advanceSeason(prevState: GameState): GameState {
       slot.vacantSeasons = 0;
     }
   });
-  // 2026-11-25：六部缺员各有实际代价（铨补/兵籍/刑狱/城防/科场），不止一句风闻
+  // 六部缺员各有实际代价（铨补/兵籍/刑狱/城防/科场），不止一句风闻
   applyMinistryVacancyPenalties(state);
-  // 2026-12-10：兵部尚书能力档位每年春季调边军士气一次（缺员已在上式每季扣，不重复）
+  // 兵部尚书能力档位每年春季调边军士气一次（缺员已在上式每季扣，不重复）
   if (state.season === '春') applyBingbuMoraleTier(state);
-  // v0.35：第五年春，若四段长城皆未兴筑，由枢密使（有阙递补同知/佥书）＋兵部尚书（有阙兵部侍郎）联名请筑
+  // 第五年春，若四段长城皆未兴筑，由枢密使（有阙递补同知/佥书）＋兵部尚书（有阙兵部侍郎）联名请筑
   if (state.year === 5 && state.season === '春') {
     const gwAdvice = buildGreatWallAdviceMemorial(state);
     if (gwAdvice) state.memorials.unshift(gwAdvice);
@@ -9030,7 +8991,7 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   }
   // 朝中观望随季缓释，避免中旨一次失当永久累积
-  // v2.3 第 5 批：三公坐议——高声望忠诚者助观望速释，贪鄙低声望者迟滞（观望值仍隐藏）
+  // 第 5 批：三公坐议——高声望忠诚者助观望速释，贪鄙低声望者迟滞（观望值仍隐藏）
   const sanshiCounsel = sanshiCounselEffect(state);
   state.courtEdictCaution = Math.max(0, (state.courtEdictCaution ?? 0) - (3 + sanshiCounsel.stabilizeDelta));
   // 部务指令在下一次结算（即所下令之季的后续一季）仍生效，再下一季清除；冷却保留
@@ -9063,16 +9024,15 @@ export function advanceSeason(prevState: GameState): GameState {
       } else if (inv.countyId && state.counties[inv.countyId]) {
         const county = state.counties[inv.countyId];
         const graftConfirmed = county.magistrateCorruption >= 55 || county.hiddenLandRate >= 0.24;
-        // 掷骰次数保持恒定：贪迹已确时旧逻辑本就不掷，此处也不额外掷，避免主 RNG 漂移
         const roll = graftConfirmed ? false : rng.chance(0.3);
         inv.resultType = graftConfirmed ? 'corrupt' : roll ? 'obstructed' : 'clean';
-        // v2.7 密监做实：密监期间贪迹虽未达常阈，也由耳目坐实，不被地方套话遮掩
+        // 密监做实：密监期间贪迹虽未达常阈，也由耳目坐实，不被地方套话遮掩
         if (county.monitoredByEunuch && !graftConfirmed && county.magistrateCorruption >= 45) {
           inv.resultType = 'corrupt';
         }
         inv.reportText = buildCountyIncumbentReport(county, 'yushi', inv.resultType);
       } else if (inv.targetKind === 'official' && inv.targetOfficialId) {
-        // v0.35 方案二：臧否同僚覆核按被评官员真实档案定性回报（纯读，不消费主 RNG）
+        // 方案二：臧否同僚覆核按被评官员真实档案定性回报（纯读，不消费主 RNG）
         const target = state.officials[inv.targetOfficialId];
         if (target) {
           const graft = (target.corruption ?? 0) >= 55 || target.hiddenTrait === '贪墨';
@@ -9089,7 +9049,7 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   });
 
-  // === v2.7 STEP C1：密监县贪迹密折——由皇城司耳目按派生种子主动密奏，不耗主 RNG ===
+  // === STEP C1：密监县贪迹密折——由皇城司耳目按派生种子主动密奏，不耗主 RNG ===
   emitMonitoredCountyIntel(state);
 
   // === STEP C2：赐婚海选——到期由宗正寺呈报名册奏折 ===
@@ -9154,7 +9114,7 @@ export function advanceSeason(prevState: GameState): GameState {
         off.admin = Math.max(25, off.admin - 2);
         off.military = Math.max(20, off.military - 2);
       }
-      // 2026-12-10：县级官老化后回写 county 快照，杜绝卷宗属性与计税/巡辑口径脱钩
+      // 县级官老化后回写 county 快照，杜绝卷宗属性与计税/巡辑口径脱钩
       if (off.officeId?.startsWith('county:')) syncCountyOfficialSnapshot(state, off);
     }
     if (off.status === 'active') {
@@ -9183,7 +9143,7 @@ export function advanceSeason(prevState: GameState): GameState {
       }
     }
 
-    // 2026-11-21：强硬官员多次被强压 → 提升主动求致仕概率（不受年龄限制）
+    // 强硬官员多次被强压 → 提升主动求致仕概率（不受年龄限制）
     const coercion = state.coercionPressure?.[off.id] ?? 0;
     if (
       coercion >= 3 &&
@@ -9211,7 +9171,7 @@ export function advanceSeason(prevState: GameState): GameState {
       });
     }
 
-    // 致仕请示（2026-11-23 新制：分级年龄 + 战争豁免 + 观风/三师例外；仅跨年判定一次）
+    // 致仕请示（新制：分级年龄 + 战争豁免 + 观风/三师例外；仅跨年判定一次）
     const hasOpenRetirement = state.memorials.some(
       (m) => !m.resolved && m.kind === 'retirement_request' && m.targetOfficialId === off.id
     );
@@ -9270,14 +9230,14 @@ export function advanceSeason(prevState: GameState): GameState {
         state.localOffices[off.officeId].holderId = null;
         registerVacancy(state, off.officeId, 'death');
       }
-      // 2026-12-09：县级官自然死亡同步清 county 平铺字段（此前只清实体，县里仍显示其在任）
+      // 县级官自然死亡同步清 county 平铺字段（此前只清实体，县里仍显示其在任）
       vacateCountySeat(state, off, 'death');
       closeCareer(off, state.turn);
       const oldLabel = off.officeLabel;
       off.officeId = null;
       off.status = 'dead';
       off.officeLabel = '已故';
-      // v2.5：外放县佐者身故即销去县里挂名，避免县况台账留下故人
+      // 外放县佐者身故即销去县里挂名，避免县况台账留下故人
       if (off.sinecureCountyId) {
         const sinecureCounty = state.counties[off.sinecureCountyId];
         if (sinecureCounty?.sinecureAssignees) {
@@ -9289,7 +9249,7 @@ export function advanceSeason(prevState: GameState): GameState {
       if (state.sanshi?.length) {
         state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
       }
-      // v0.34：编年按真实有无子嗣定性（动态名册在世男丁，或已入仕子嗣），不再依赖静态 hasHeir
+      // 编年按真实有无子嗣定性（动态名册在世男丁，或已入仕子嗣），不再依赖静态 hasHeir
       const hasRealSon =
         (state.offspring ?? []).some((o) => o.fatherId === off.id && o.alive && o.gender === '男') ||
         (off.childrenIds ?? []).some((cid) => Boolean(state.officials[cid]));
@@ -9306,44 +9266,24 @@ export function advanceSeason(prevState: GameState): GameState {
           rb.deathCause = '病逝';
         }
       }
-      // v2.9 续补十一：曾任正三品以上且终身无过者，在职或致仕后病逝皆议谥入《辅臣录》。
+      // 曾任正三品以上且终身无过者，在职或致仕后病逝皆议谥入《辅臣录》。
       const eligibleForShiyi =
         off.faction !== 'eunuch' && hasHighGradeService(state, off) && hasCleanRecord(state, off);
       if (eligibleForShiyi) {
         appendShiyiMemorial(state, off, highestOfficeLabel(state, off), '病逝', rng);
       } else if (off.pendingShame && off.faction !== 'eunuch') {
-        // v3.0 续补十二：犯罪削职者死后立恶谥折入《佞臣录》，用削职前官职与「削职」死因。
+        // 犯罪削职者死后立恶谥折入《佞臣录》，用削职前官职与「削职」死因。
         // 削职时已清履历，文武与品级须从标记回填，否则会被误判为文臣。
         appendShiyiMemorial(state, off, off.pendingShame.officeLabel, '削职后病逝', rng, {
           finalGrade: off.pendingShame.grade,
           finalMartial: off.pendingShame.martial,
         });
       }
-      // 荫子补入候补名录（v0.34：主 RNG 掷骰链原样烧除、零漂移；荫子以动态子嗣名册为准，不凭空造无血缘子弟）
+      // 荫子补入候补名录：仅以动态子嗣名册中的适龄成年未仕子为准，不凭空造人
       const carry = takeAdultOffspringOf(state, off.id);
-      let grantedHeir = false;
-      if (off.hasHeir && off.faction !== 'eunuch' && rng.chance(0.65)) {
+      if (carry && off.faction !== 'eunuch') {
         const heirId = `off_heir_${state.turn}_${rng.int(100, 999)}`;
-        const heir = createOfficial(rng, heirId, off.faction, usedNames, state.emperor.surname, {
-          age: rng.int(20, 28),
-          entryPath: '荫补',
-        });
-        if (carry) {
-          // 名册有适龄成年未仕子：以真实子嗣结转姓名/年龄，挂父族并标记已转正
-          heir.name = carry.name;
-          heir.age = carry.age;
-          carry.admittedOfficialId = heirId;
-          attachToPatronFamily(state, heir, off.id, `${off.name}之子，出自${off.officeLabel}门第`);
-          state.officials[heirId] = heir;
-          grantedHeir = true;
-        }
-        // 名册无适龄子：掷骰与造人已原样烧除，结果弃用，不凭空造荫子
-      }
-      // hasHeir=false（或当季未掷中）但名册确有成年未仕子：派生 RNG 补荫、主 RNG 零消耗
-      if (!grantedHeir && carry && off.faction !== 'eunuch') {
-        const dr = new SeededRng((state.rngSeed + state.turn * 7919 + 0x594952) | 0);
-        const heirId = `off_heir_${state.turn}_${dr.int(100, 999)}`;
-        const heir = createOfficial(dr, heirId, off.faction, collectUsedNames(state), state.emperor.surname, {
+        const heir = createOfficial(rng, heirId, off.faction, collectUsedNames(state), state.emperor.surname, {
           age: carry.age,
           entryPath: '荫补',
           overrideName: carry.name,
@@ -9391,7 +9331,7 @@ export function advanceSeason(prevState: GameState): GameState {
           c.cooldownSeasons = 6; // 架构书：每产一胎须经六个回合调养
           const isBoy = rng.chance(0.52);
           const childId = `royal_${state.turn}_${rng.int(100, 999)}`;
-          // 2026-11-21：宗室出生不立即取名，由宗正寺卿奏请皇帝赐名（三选一）
+          // 宗室出生不立即取名，由宗正寺卿奏请皇帝赐名（三选一）
           // 先用占位名，玉牒待钦定；皇子冠字辈、皇女不设字辈
           const placeholder = `${state.emperor.surname}${isBoy ? '某' : '氏'}`;
           const child: RoyalMember = {
@@ -9408,7 +9348,7 @@ export function advanceSeason(prevState: GameState): GameState {
             alive: true,
             motherId: c.id,
             birthTurn: state.turn,
-            // 2026-12-03：嫡庶出生固化——生母当季位号为皇后即嫡出，继后入宫/生母改封不追溯
+            // 嫡庶出生固化——生母当季位号为皇后即嫡出，继后入宫/生母改封不追溯
             isLegitimate: c.rank === '皇后',
             birthMotherRank: c.rank,
           };
@@ -9426,7 +9366,7 @@ export function advanceSeason(prevState: GameState): GameState {
             candidates: namingCandidates,
             motherName: c.name,
           });
-          // 赐名改为太监报喜弹窗（NamingPopup），不再生成奏章进待批列表。
+      // 赐名走太监报喜弹窗（NamingPopup），不生成奏章进待批列表。
           addChronicle(state, '宗室', `${c.name}诞育${isBoy ? '皇子' : '皇女'}，宗正寺拟名三帧，候陛下钦定。`, true);
           // 个人档案：生母与新生儿双方各记一笔
           recordPersonageEvent(state, c.id, `诞育${isBoy ? '皇子' : '皇女'}（第${c.births}胎），宗正寺奏请赐名。`, '诞育');
@@ -9468,7 +9408,7 @@ export function advanceSeason(prevState: GameState): GameState {
         const brother = state.royals.find((b) => b.id === 'royal_brother' && b.alive && b.commandsGuards);
         if (brother && !state.brotherHandoverTriggered) {
           state.brotherHandoverTriggered = true;
-          // 2026-12-07：交权折的目的是让留京皇子（非储君）接掌禁军，非"出缺任外臣"。
+          // 交权折的目的是让留京皇子（非储君）接掌禁军，非"出缺任外臣"。
           const princes = eligibleGuardPrinces(state);
           const princeChoices = princes.slice(0, 3).map((p, i) => ({
             id: `brother_handover_to_prince:${p.id}`,
@@ -9528,7 +9468,7 @@ export function advanceSeason(prevState: GameState): GameState {
         r.alive = false;
         r.deathCause = '病逝';
         r.commandsGuards = false;
-        // 2026-12-05：太子薨逝即空悬储位，季末续奏立储
+        // 太子薨逝即空悬储位，季末续奏立储
         clearFallenCrownPrince(state, r);
         addChronicle(state, '宗室', `${r.relation}${r.name}薨逝，享年${r.age}岁。`);
         recordPersonageEvent(state, r.id, `薨逝，享年${r.age}岁。`, '薨逝');
@@ -9536,7 +9476,7 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   });
 
-  // 兜底：皇城禁军不可无人统辖。2026-12-15 统一按祖制优先级安置：
+    // 兜底：皇城禁军不可无人统辖，按祖制优先级安置：
   // 留京皇子 → 起复皇弟 → 远支宗室权署 → 宿卫太监暂署。交权折未决时不动，保留玩家圣裁权。
   const holderId = state.centralOffices.dianqiansi?.holderId;
   const holder = holderId ? state.officials[holderId] : undefined;
@@ -9554,17 +9494,17 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   }
 
-  // === 2026-11-21 谱牒：年度宗支生育 + 年二十未婚选妃奏请 ===
+  // === 谱牒：年度宗支生育 + 年二十未婚选妃奏请 ===
   if (isNewYear) {
     advanceLineageBirths(state, rng);
-    // v0.34：官员动态子嗣后台生育（派生 RNG、主 RNG 零消耗）
+    // 官员动态子嗣后台生育（派生 RNG、主 RNG 零消耗）
     advanceOfficialBirths(state);
     generateWeddingRequests(state);
-    // 2026-12-23：宗正寺卿缺员且宗支暂乏时寻访宗支补员，杜绝无人可任
+    // 宗正寺卿缺员且宗支暂乏时寻访宗支补员，杜绝无人可任
     ensureZongzhengReserve(state);
   }
 
-  // === v0.35 心腹近臣季末结算：失眷退回本出派系，达标者循资渐转（纯写字段、零主 RNG）===
+  // === 心腹近臣季末结算：失眷退回本出派系，达标者循资渐转（纯写字段、零主 RNG）===
   {
     const res = settleConfidants(state);
     res.lost.forEach((item) => {
@@ -9581,7 +9521,7 @@ export function advanceSeason(prevState: GameState): GameState {
   }
 
   // === STEP E: 定期科举与考课（三载一举，错峰举行） ===
-  // v2.9 错峰：文举第9季（turn%12===9）、祭祀第10季、武举第11季、考课第12季、殿最第13季。
+  // 错峰：文举第9季（turn%12===9）、祭祀第10季、武举第11季、考课第12季、殿最第13季。
   // 先放榜取士入池，再考课黜陟，避免贬官无候选可用；相位判定 + lastKejuTurn 去重，旧档兼容。
   if (state.turn % 12 === 9 && state.lastKejuTurn !== state.turn) {
     state.lastKejuTurn = state.turn;
@@ -9589,19 +9529,19 @@ export function advanceSeason(prevState: GameState): GameState {
     const policy = state.kejuPolicy ?? { quota: 8 as const, enQuota: 4 as const, restrictYin: false, regionalQuota: false, examFocus: '经义' as const };
     const newCount = policy.quota;
     if (!state.talentPool) state.talentPool = [];
-    // v0.34：扩应试池至录取名额 4 倍（四取一），子嗣占池至多三成、平民始终占多数；
+    // 扩应试池至录取名额 4 倍（四取一），子嗣占池至多三成、平民始终占多数
     // 身份只影响才具分布（子嗣下限高、平民上限高），全员按才具降序取前 newCount，余者落第。
-    // 主 RNG 恒定只消耗前 4 人份且与旧版逐位一致；扩池与落第候选一律派生 RNG、不污染共享名字池。
+  // 前 4 人使用主 rng，扩池与落第候选使用派生 rng，不污染共享名字池。
     const poolSize = newCount * EXAM_POOL_MULTIPLIER;
     const kejuExtraRng = new SeededRng(state.rngSeed + state.turn * 7919 + 104729);
     const scoreRng = examDerivedRng(state, 104729 + 17);
     const localUsed = new Set(usedNames);
     const offspringPool = pickExamOffspring(state, Math.floor(poolSize * OFFSPRING_POOL_CAP_RATIO));
     let offspringCursor = 0;
-    // v0.34 同日：礼部尚书派系影响文举正科应试池门第构成——录取仍纯按才具、不设配额，
+    // 同日：礼部尚书派系影响文举正科应试池门第构成——录取仍纯按才具、不设配额
     // 只调入场考生的门第倾斜：清流掌礼部明显抬清流寒门，世家掌礼部明显抬世家/勋贵/豪强。
-    // 保留国策限荫、实务/策论、士林风向叠加；仅调 r.chance 阈值与 r.pick 数组内容，
-    // 调用次数与数组长度均不变，主 RNG 零漂移、旧档无感。
+    // 保留国策限荫、实务/策论、士林风向叠加；仅调 r.chance 阈值与 r.pick 数组内容
+    // 调用次数与数组长度均不变。
     const libuFaction = libuOff?.faction;
     const libuCommonerBase = libuFaction === 'qingliu' ? 0.90 : libuFaction === 'shijia' ? 0.40 : 0.82;
     const nonCommonerPool: FactionId[] = libuFaction === 'shijia'
@@ -9612,9 +9552,9 @@ export function advanceSeason(prevState: GameState): GameState {
       const r = i < 4 ? rng : kejuExtraRng;
       const nameSet = i < 4 ? usedNames : localUsed;
       const off = i >= 4 ? offspringPool[offspringCursor++] : undefined;
-      // 2026-11-21：世家、勋贵、豪强也可科举，但中第比例低于清流（清流正途占多数）
-      // 2026-11-24：国策影响构成——限荫则寒门清流比例上升，实务/策论偏清流，分道定额则杂派增多
-      // 2026-12-03：士林风向真实参与科场——风向归心则寒门多取，怨望则世家把持
+      // 世家、勋贵、豪强也可科举，但中第比例低于清流（清流正途占多数）
+      // 国策影响构成——限荫则寒门清流比例上升，实务/策论偏清流，分道定额则杂派增多
+      // 士林风向真实参与科场——风向归心则寒门多取，怨望则世家把持
       const commonerBias = (policy.restrictYin ? 0.10 : 0) + (policy.examFocus === '实务' ? 0.04 : policy.examFocus === '策论' ? 0.02 : 0) + scholarMoodCommonerBias(state);
       const shijiaPush = !off && libuOff?.faction === 'shijia' && i < 2 && !policy.restrictYin;
       const fid: FactionId = off
@@ -9623,8 +9563,8 @@ export function advanceSeason(prevState: GameState): GameState {
         ? 'shijia'
         : r.chance(Math.min(0.98, libuCommonerBase + commonerBias))
         ? 'qingliu'
-        // 2026-12-23：皇权势力（宗室/外戚）改由宗支应试链按才录取，抽签池不再设 imperial 名额；
-        // 仍保留原数组长度与 r.pick 一次调用，主 RNG 零漂移。
+        // 皇权势力（宗室/外戚）改由宗支应试链按才录取，抽签池不再设 imperial 名额
+        // 仍保留原数组长度与 r.pick 一次调用。
         : r.pick<FactionId>(policy.regionalQuota
           ? ['shijia', 'xungui', 'haoqiang', 'qingliu', 'shijia']
           : nonCommonerPool);
@@ -9663,16 +9603,16 @@ export function advanceSeason(prevState: GameState): GameState {
       });
       rankCandidates.push(w.entry);
     });
-    // v2.5：当榜内按吏治排名分一二三甲，回写待诏条目供卡片显示，登科录按名次记录
+    // 当榜内按吏治排名分一二三甲，回写待诏条目供卡片显示，登科录按名次记录
     const ranked = rankKejuAdmitted(rankCandidates);
     ranked.forEach((r) => {
       const entry = state.talentPool?.find((t) => t.id === r.id);
       if (entry) { entry.kejuRank = r.rank; entry.kejuTier = r.tier; }
       const jinshi = state.officials[r.id];
       if (!jinshi) return;
-      // v2.5：一甲身份随人留存，外放县佐后仍凭此获特旨起复资格
+      // 一甲身份随人留存，外放县佐后仍凭此获特旨起复资格
       jinshi.kejuTier = r.tier;
-      // v2.6 第13批：一甲即翰林院翰林，直接入候选池；二三甲为庶吉士，须教习散馆。
+      // 一甲即翰林院翰林，直接入候选池；二三甲为庶吉士，须教习散馆。
       if (r.tier === '一甲') {
         jinshi.hanlinWaiting = false;
         jinshi.officeLabel = '翰林院翰林·候选待缺';
@@ -9687,7 +9627,7 @@ export function advanceSeason(prevState: GameState): GameState {
     addChronicle(state, '政事', `崇文殿三年大比开科取士，录进士${newCount}名：鼎甲为翰林院翰林候缺，余为翰林院庶吉士，教习散馆后补官。`);
     recordKejuRecord(state, '正科', admitted);
     // 科场舞弊：按礼部尚书派系/贪腐掷定风闻折，复用 courtEvents 的严查/复试/掩盖处置链
-    // 2026-11-25：礼部派系效率与“贡院监临”部务指令并入舞弊系数
+    // 礼部派系效率与“贡院监临”部务指令并入舞弊系数
     const baseFraud = libuOff?.faction === 'shijia' ? 0.30 : libuOff?.faction === 'haoqiang' ? 0.25
       : libuOff?.faction === 'qingliu' && (libuOff?.corruption ?? 0) < 40 ? 0.08 : 0.15;
     const fraudChance = baseFraud * examFraudFactor(state);
@@ -9714,17 +9654,17 @@ export function advanceSeason(prevState: GameState): GameState {
         });
       }
     }
-    // 2026-12-23：宗支应试——文举届全员参加文举，按治才排名至多取2名，派生 RNG、零主漂移
+    // 宗支应试——文举届全员参加文举，按治才排名至多取2名，派生 RNG、零主漂移
     runDynasticKinExam(state, usedNames, '文');
   }
 
   if (state.turn - state.lastAppraisalTurn >= 12) {
     state.lastAppraisalTurn = state.turn;
-    // v2.2 三载考绩：五等评定后按「有无决策动作」分流，静默者不占批折队列。
+    // 三载考绩：五等评定后按「有无决策动作」分流，静默者不占批折队列。
     const result = runAnnualAppraisal(state);
-    // v2.6 第13批 + 第14批：吏员权署考得上上/上中即就地转正；文吏权署知县、武吏（武英院）权署初级武职，
+    // + 吏员权署考得上上/上中即就地转正；文吏权署知县、武吏（武英院）权署初级武职
     // 履历保留权署一段，写 convertedFromClerk 后按常格考课轮转，仍守各自出身天花板。
-    // v2.9：文/武吏员统一为「首次考课合格即转正」，不再要求权署满一考（4 季），先转正再按常格升迁。
+    // 文/武吏员统一为「首次考课合格即转正」，不再要求权署满一考（4 季），先转正再按常格升迁。
     const seenActingTurn = new Set<string>();
     for (const e of [...result.entries, ...result.silent]) {
       if (seenActingTurn.has(e.officialId)) continue;
@@ -9740,7 +9680,7 @@ export function advanceSeason(prevState: GameState): GameState {
         && (off.officeId.endsWith(':marshal') || off.officeId.startsWith('pf:')
           || (off.officeId.startsWith('county:') && state.counties[off.officeId.split(':')[1]]?.type !== '县'));
       if (!isMagistrateSeat && !isMartialSeat) continue;
-      // v2.9：本循环的官员已被 runAnnualAppraisal 过滤为本任满一年（tenureSeasons≥4）者，
+      // 本循环的官员已被 runAnnualAppraisal 过滤为本任满一年（tenureSeasons≥4）者
       // 故无需再用 careerHistory 起始季重复判「权署满一考」；首次考课达上上/上中即去权转正。
       const currentRecord = [...(off.careerHistory ?? [])].reverse()
         .find((r) => r.officeId === off.officeId && r.endTurn === undefined);
@@ -9763,8 +9703,8 @@ export function advanceSeason(prevState: GameState): GameState {
     // 后台静默：无缺高分照章加俸/留任；中下申饬写台账，均不出折。
     for (const e of result.silent) applySilentAppraisalConsequence(state, e.officialId, e.grade);
     if (result.admonished.length) {
-      // v2.1：中下虽不占批折，但「降等留任」是实质后果，必须在此静默落实
-      // （旧版中下仅申饬、无状态变更，才只写台账不执行；新制漏执行会使降等永远不生效）。
+      // 中下虽不占批折，但「降等留任」是实质后果，必须在此静默落实
+      // 中下含降等留任状态变更，须写台账并实际执行。
       for (const e of result.admonished) {
         applySilentAppraisalConsequence(state, e.officialId, e.grade);
       }
@@ -9868,21 +9808,21 @@ export function advanceSeason(prevState: GameState): GameState {
         ],
       });
     }
-    // v2.1 优等腾阙折：连续两考上上、本届仍无空阙者，请圣裁降调/致仕腾位。
+    // 优等腾阙折：连续两考上上、本届仍无空阙者，请圣裁降调/致仕腾位。
     // 不自动顶替在任官，与「重大人事皆圣裁」一致；无人可腾则不出折。
-    // 接任预检复用 appointToOffice 的全部祖制红线（克隆态试任命，不改原 state），
+    // 接任预检复用 appointToOffice 的全部祖制红线（克隆态试任命，不改原 state）
     // 确保折上拟腾之阙真能授给该优等官，避免"准奏却落不了地"。
     const canFillDisplacement = (officeId: string, meritId: string): boolean => {
       const probe = appointToOffice(state, officeId, meritId);
       return probe.officials[meritId]?.officeId === officeId;
     };
-    // v2.6 第13批：荫补特旨折与优等腾阙折同属非常铨政，同期互斥，避免两道折子抢同一批圣裁。
+    // 荫补特旨折与优等腾阙折同属非常铨政，同期互斥，避免两道折子抢同一批圣裁。
     const hasYinSpecialPending = (state.memorials ?? []).some((m) => !m.resolved && m.kind === 'yin_special_promotion');
     const displacementMem = hasYinSpecialPending ? null : buildDisplacementMemorial(
       state, result.displacement, libuName, canFillDisplacement);
     if (displacementMem) state.memorials.unshift(displacementMem);
-    // v2.1 全员轮转：与三载考课同期另出「秩满当迁」折。折上每一组在造折时均以克隆态
-    // 走一遍任命链做祖制预检，避免"准奏却落不了地"；预检本身不改原 state、不消费 RNG。
+    // 全员轮转：与三载考课同期另出「秩满当迁」折。折上每一组在造折时均以克隆态
+    // 走一遍任命链做祖制预检，避免"准奏却落不了地"；预检本身不改原 state。
     const canRotateInto: RotationAppointProbe = (officeId, officialId) =>
       appointRotationOffice(state, officeId, officialId).ok;
     const rotationMem = buildRotationMemorial(state, libuName, canRotateInto);
@@ -9892,10 +9832,10 @@ export function advanceSeason(prevState: GameState): GameState {
   // 基层武官积功擢升：来源三军战功，履历写明，不凭空刷新
   recruitMeritSoldier(state, rng, createOfficial, usedNames);
 
-  // v2.9 武科举：三年一届、第11季放榜（文举第9季之后、考课第12季之前），全派生 RNG、零主漂移
+  // 武科举：三年一届、第11季放榜（文举第9季之后、考课第12季之前），全派生 RNG、零主漂移
   runWukejuExam(state, usedNames);
 
-  // === STEP E2: 恩荫名额按年结算（2026-11-21 固定制度，按年份推进）与恩荫奏请 ===
+  // === STEP E2: 恩荫名额按年结算（固定制度，按年份推进）与恩荫奏请 ===
   if (state.lastYinSettlementYear === undefined) state.lastYinSettlementYear = state.year - 1;
   if (state.year > state.lastYinSettlementYear) {
     state.lastYinSettlementYear = state.year;
@@ -9904,14 +9844,14 @@ export function advanceSeason(prevState: GameState): GameState {
     // 每年至多一份恩荫奏请折（避免压垮节奏）
     const pendingYin = state.memorials.some((m) => !m.resolved && (m.kind === 'yin_petition' || m.kind === 'yin_investigation' || m.kind === 'yin_military_fallback'));
     if (!pendingYin) {
-      // v2.5：武备缺员且长期和平时，恩荫兜底折优先；否则仍走常例恩荫奏请
+      // 武备缺员且长期和平时，恩荫兜底折优先；否则仍走常例恩荫奏请
       const yinMem = generateYinMilitaryFallback(state) ?? generateYinPetition(state, rng);
       if (yinMem) state.memorials.unshift(yinMem);
     }
-    // v2.9 内廷选补：候补不足时岁首出折，玩家朱批后补足；派生 RNG 零主漂移
+    // 内廷选补：候补不足时岁首出折，玩家朱批后补足；派生 RNG 零主漂移
     const eunuchMem = generateEunuchSupplementMemorial(state);
     if (eunuchMem) state.memorials.unshift(eunuchMem);
-    // v2.5：外放改玩家在崇文殿主动办理（不再年初自动）；年初若有鼎甲沉沦仍上特旨起复折
+    // 外放改玩家在崇文殿主动办理（不再年初自动）；年初若有鼎甲沉沦仍上特旨起复折
     const recallMem = generateSinecureRecallMemorial(state);
     if (recallMem) state.memorials.unshift(recallMem);
   }
@@ -9923,13 +9863,13 @@ export function advanceSeason(prevState: GameState): GameState {
     const zone = state.frontierZones[cmp.zoneId];
     const cmd = state.officials[cmp.commanderId];
     const dao = state.daos[cmp.daoId];
-    // 2026-12-07：本季战死起算基线（战斗结算前的累计战死）
+    // 本季战死起算基线（战斗结算前的累计战死）
     const deathsAtSeasonStart = cmp.warLedger?.deaths ?? 0;
 
     // 夏营地/极西补给线衰减；兵种差异：镇军屯田就地补给省耗，禁军远征耗大
-    // v2.3 监督军需：有监军（督公非贪鄙）时堵住军需贪墨损耗，申斥/换人后中使收敛再减一档
+    // 监督军需：有监军（督公非贪鄙）时堵住军需贪墨损耗，申斥/换人后中使收敛再减一档
     const armyTrait = getArmyTrait(cmp);
-    // v2.3 第 4 批：同知枢密院事军费核销减免，与监军减免并列、不共用公式
+    // 第 4 批：同知枢密院事军费核销减免，与监军减免并列、不共用公式
     const supplyGraftRelief = fieldSupervisorBenefits(state, cmp).supplyGraftRelief + chastenedSupplyRelief(cmp) + shumiFushiAuditFactor(state).supplyRelief;
     const supplyDrain = Math.max(2,
       (zone?.seasonalType === 'summer_camp' ? 22 : zone?.id === 'xr_shazhou' ? 20 : 8) +
@@ -9937,7 +9877,7 @@ export function advanceSeason(prevState: GameState): GameState {
     cmp.supplyHealth = clamp(cmp.supplyHealth - supplyDrain + (state.grain > 800000 ? 6 : 0), 0, 100);
 
     // 监军掣肘判定（祖制默认随军；越权时由将领先上奏，玩家裁决后才反馈好恶）
-    // v2.3：掣肘概率改由监军督公素质决定（清正低/贪鄙高），rng.chance 仍在原位原次数，零漂移
+    // 掣肘概率改由监军督公素质决定（清正低/贪鄙高），rng.chance 仍在原位原次数，零漂移
     if (cmp.eunuchSupervisor && !cmp.eunuchInterfered && rng.chance(supervisorProfile(state).frictionChance)) {
       cmp.eunuchInterfered = true;
       cmp.progressScore -= 8; // 掣肘当下仅小挫战局，怨望留待玩家裁决
@@ -9951,7 +9891,7 @@ export function advanceSeason(prevState: GameState): GameState {
       const offense = rng.pick(offenses);
       const severity: '轻' | '中' | '重' = offense.includes('擅扣') || offense.includes('临阵') ? '重' : offense.includes('拘讯') ? '中' : '轻';
       const generalId = cmp.commanderId;
-      // v2.3 降噪：只有「擅扣军饷/临阵误报」这类重度掣肘才上奏请裁；轻/中度仅记军报日志，不生成折子
+      // 降噪：只有「擅扣军饷/临阵误报」这类重度掣肘才上奏请裁；轻/中度仅记军报日志，不生成折子
       if (severity === '重') {
         state.memorials.unshift({
           id: `mem_supervisor_${state.turn}_${cmp.id}`,
@@ -9992,21 +9932,21 @@ export function advanceSeason(prevState: GameState): GameState {
     const battle = resolveSeasonBattle(state, cmp, rng);
     const delta = battle.delta;
 
-    // 2026-12-10：惩创之战逐季削敌有生力量——每遇小胜/大胜即按 raid 档削当季据点丁口，
+    // 惩创之战逐季削敌有生力量——每遇小胜/大胜即按 raid 档削当季据点丁口
     // 让"限制其实力而不占地"在战事推进过程中即见效（打赢才削是征伐，逐季削是惩创）。
     if (cmp.purpose === 'punitive' && zone && (battle.tier === '大胜' || battle.tier === '小胜')) {
-      // v2.3 军功不虚报：监军随军核实战果，惩创削丁口加成略升（真相源给出，无监军为 0）
+      // 军功不虚报：监军随军核实战果，惩创削丁口加成略升（真相源给出，无监军为 0）
       const punitiveBonus = fieldSupervisorBenefits(state, cmp).punitiveLossBonus;
       const lost = applyPopulationLoss(state, zone, 'raid', punitiveBonus);
       if (lost > 0) cmp.logs.push(`${state.emperor.eraName}${formatYear(state.year)}${state.season}：【惩创】${battle.tier}，${zone.name}丁口折损约${lost.toLocaleString()}。`);
     }
 
-    // 2026-12-07：军报逐季战况（本季战死以季初/季后兵籍差计，含强攻伤亡）
+    // 军报逐季战况（本季战死以季初/季后兵籍差计，含强攻伤亡）
     if (cmp.warLedger) {
       cmp.warLedger.seasons.push({ turn: state.turn, tier: battle.tier, deaths: cmp.warLedger.deaths - deathsAtSeasonStart, note: battle.note });
     }
 
-    // 2026-12-07：主帅战死改为随战况浮动——大胜几乎不阵亡，大败/强攻/补给崩溃才显著提高
+    // 主帅战死改为随战况浮动——大胜几乎不阵亡，大败/强攻/补给崩溃才显著提高
     // 判定在 resolveSeasonBattle 之后，直接取本季 battle.tier；纯计算见 commanderDeath.ts。
     const deathRisk = cmd && cmd.status === 'active'
       ? commanderDeathRisk(state, cmd, cmp, battle.tier)
@@ -10016,7 +9956,7 @@ export function advanceSeason(prevState: GameState): GameState {
       cmp.progressScore -= 22;
       // 保留阵亡前的本职，供恤谥折与《辅臣录》显示，不以"阵亡殉国"覆盖官职
       const fallenOfficeLabel = cmd.officeLabel;
-      // 2026-12-07：中央官主帅（如殿前司）此前只清 localOffices，会留下"死人占职"。
+      // 中央官主帅（如殿前司）此前只清 localOffices，会留下"死人占职"。
       // 与任命/贬谪/致仕同口径：中央、地方一律清槽并登记死亡空缺。
       clearFallenCommanderSlot(state, cmd);
       cmd.officeId = null;
@@ -10036,8 +9976,8 @@ export function advanceSeason(prevState: GameState): GameState {
       if (!state.seasonNotices) state.seasonNotices = [];
       state.seasonNotices.push(`【主帅阵亡】${cmd.name}于${cmp.zoneName}力战殉国（${fallenCause}），其职已空出，请赴枢密院/吏部速补主将。`);
       state.toastMessage = `急报：主帅${cmd.name}于${cmp.zoneName}阵亡（${fallenCause}）！`;
-      // v2.9 续补十一：为国捐躯不限品级、不问贪腐忠诚，主帅与随军武官同入恤谥。
-      // v3.0 续补十二：zoneName 为敌方据点（如白草原/黑水峒），非我方兵源道，绝不可写「征朔方」。
+      // 为国捐躯不限品级、不问贪腐忠诚，主帅与随军武官同入恤谥。
+      // zoneName 为敌方据点（如白草原/黑水峒），非我方兵源道，绝不可写「征朔方」。
       appendShiyiMemorial(state, cmd, fallenOfficeLabel, '阵亡殉国', rng, { deathCampaignLabel: `征${cmp.zoneName}之役` });
     } else {
       cmp.logs.push(
@@ -10045,8 +9985,8 @@ export function advanceSeason(prevState: GameState): GameState {
       );
     }
 
-    // v2.7 第17批：随军武官分级战死——级别越低、战况越险，风险越高；
-    // 掷骰走独立散列（同季重放一致、跨季不同），主 RNG 零消耗，不动主帅战死链。
+    // 随军武官分级战死——级别越低、战况越险，风险越高
+    // 掷骰走独立散列（同季重放一致、跨季不同），不动主帅战死链。
     for (const sub of campaignSubordinates(state, cmp)) {
       const chance = subordinateDeathChance(sub, battle.tier);
       if (!independentPassChance(`sub_death:${cmp.id}:${sub.id}:${state.turn}`, chance)) continue;
@@ -10058,7 +9998,7 @@ export function advanceSeason(prevState: GameState): GameState {
       cmp.logs.push(`${state.emperor.eraName}${formatYear(state.year)}${state.season}：随军武官${sub.name}（原${fallenLabel}）力战阵亡。`);
       if (!state.seasonNotices) state.seasonNotices = [];
       state.seasonNotices.push(`【武官阵亡】随军${fallenLabel}${sub.name}于${cmp.zoneName}殉国，其职已空出。`);
-      // v2.9 续补十一：随军武官虽级别低，同为国捐躯，恤谥折走派生 RNG，主 RNG 零消耗。
+      // 随军武官虽级别低，同为国捐躯，恤谥折走派生 RNG。
       appendShiyiMemorial(state, sub, fallenLabel, '阵亡殉国', shiyiDerivedRng(state, sub.id, 'sub_shiyi'), { deathCampaignLabel: `征${cmp.zoneName}之役` });
     }
 
@@ -10093,15 +10033,15 @@ export function advanceSeason(prevState: GameState): GameState {
     // 战役完成结算
     if (cmp.elapsedSeasons >= cmp.totalSeasons) {
       finishedCampaignIds.add(cmp.id);
-      // v2.6：胜利线统一取 warfare 真相源，杜绝一季僵持躺赢。
+      // 胜利线统一取 warfare 真相源，杜绝一季僵持躺赢。
       const victory = cmp.progressScore >= CAMPAIGN_VICTORY_SCORE && !cmp.commanderKilled;
-      // 2026-11-21：中旨作战奖惩结算（胜负影响皇权威权、枢密使威望/封驳倾向、边将谨慎度）
+      // 中旨作战奖惩结算（胜负影响皇权威权、枢密使威望/封驳倾向、边将谨慎度）
       if (cmp.viaEdict) {
         const edictNotes = settleWarEdictOutcome(state, victory, cmp.zoneName, cmp.edictChiefId, cmp.edictChiefLabel);
         edictNotes.forEach((n) => cmp.logs.push(n));
       }
       if (victory && zone) {
-        // v2.3 胜仗政治回报：有监军且督公非贪鄙时，「天子耳目在军中」——皇权与宦官好感小幅上升
+        // 胜仗政治回报：有监军且督公非贪鄙时，「天子耳目在军中」——皇权与宦官好感小幅上升
         const fieldFx = fieldSupervisorBenefits(state, cmp);
         if (fieldFx.victoryAuthority > 0 || fieldFx.victoryEunuchFavor > 0) {
           state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + fieldFx.victoryAuthority, 0, 100);
@@ -10114,7 +10054,7 @@ export function advanceSeason(prevState: GameState): GameState {
           cmp.logs.push(`王师克复${state.prefectures[cmp.prefectureId].name}，州府复归版图。`);
         }
         state.legacy.battlesWon += 1;
-        // v2.5：胜利即刻结算军功与辎重——歼敌入军报、缴获按实耗封顶后入账，
+        // 胜利即刻结算军功与辎重——歼敌入军报、缴获按实耗封顶后入账
         // 所有胜利路径（击溃/羁縻/占领/改流/招抚/收复）共用此源，旧档无台账则跳过。
         const spoils = resolveVictorySpoils(cmp, zone, cmp.victoryTier ?? '小胜');
         if (cmp.warLedger) {
@@ -10128,7 +10068,7 @@ export function advanceSeason(prevState: GameState): GameState {
           `${state.emperor.eraName}${formatYear(state.year)}${state.season}：【军功录案】斩获约${spoils.enemyKills.toLocaleString()}人，` +
           `缴获折银${spoils.lootSilver.toLocaleString()}两、粮${spoils.lootGrain.toLocaleString()}石，仅抵军资之一部。`
         );
-        // 2026-12-08：枢密院战事实绩——克捷记功
+        // 枢密院战事实绩——克捷记功
         noteShumiDuty(state, {
           turn: state.turn,
           kind: 'battle',
@@ -10138,12 +10078,12 @@ export function advanceSeason(prevState: GameState): GameState {
         if (cmd && cmd.status === 'active') {
           cmd.prestige = clamp(cmd.prestige + 12, 0, 100);
           cmd.ambition = clamp(cmd.ambition + 6, 0, 100);
-          // v2.6 第13批：亲历克捷录战功；武荫补据此可特旨升道级武职并入佥书/枢密使链路。
+          // 亲历克捷录战功；武荫补据此可特旨升道级武职并入佥书/枢密使链路。
           cmd.warMerit = true;
         }
         state.factions.xungui.eventModifier += 8;
         if (!cmp.prefectureId) {
-        // 2026-12-10：惩创之战（未宣战）裁定只给击溃/招抚，不得羁縻/占领；征伐（已宣战）方有全选项。
+        // 惩创之战（未宣战）裁定只给击溃/招抚，不得羁縻/占领；征伐（已宣战）方有全选项。
         const isPunitive = cmp.purpose === 'punitive';
         const choices = isPunitive
           ? (zone.factionId === 'nanman'
@@ -10173,11 +10113,11 @@ export function advanceSeason(prevState: GameState): GameState {
           senderFaction: 'xungui',
           zoneId: zone.id,
           newTerritoryStrategy: cmp.siegeStrategy,
-          // v2.5：军报斩获即丁口折损下限，裁定削丁口时据此保底，杜绝虚报军功。
+          // 军报斩获即丁口折损下限，裁定削丁口时据此保底，杜绝虚报军功。
           populationLossFloor: spoils.populationLossFloor,
           urgent: true,
           body: `仰赖陛下天威，我军历经${cmp.totalSeasons}季苦战，终破${cmp.zoneName}！今前线待命，请陛下裁定战后区划处置之策。`,
-          // 枢密院录案：由主事者署名附处置建议，裁定权仍归宣政殿（2026-12-01）
+          // 枢密院录案：由主事者署名附处置建议，裁定权仍归宣政殿
           shumiDossierNote: (() => {
             const chief = getShumiChief(state);
             const label = chief?.label ?? '枢密院';
@@ -10201,7 +10141,7 @@ export function advanceSeason(prevState: GameState): GameState {
         );
       } else {
         state.legacy.battlesLost += 1;
-        // 2026-12-08：枢密院战事实绩——失利记过
+        // 枢密院战事实绩——失利记过
         noteShumiDuty(state, {
           turn: state.turn,
           kind: 'defeat',
@@ -10246,7 +10186,7 @@ export function advanceSeason(prevState: GameState): GameState {
     // 大败标记当季消费一次（大败当季不享征讨牵制抵扣）
     if (f.bigDefeatTurn === state.turn) f.bigDefeatTurn = undefined;
     f.pressure = clamp(f.pressure + delta, 0, 100);
-    // 2026-12-11 西戎夺隘：独立散列掷骰，不改主 rng 序列；夺隘当季为反应窗口，下一季才暴露宣威/威远。
+    // 西戎夺隘：独立散列掷骰，不改主 rng 序列；夺隘当季为反应窗口，下一季才暴露宣威/威远。
     if (fid === 'xirong') {
       if (independentPassChance(`pass_seize:${state.turn}`, passSeizureChance(state))) {
         const note = loseXirongPass(state);
@@ -10262,12 +10202,12 @@ export function advanceSeason(prevState: GameState): GameState {
         }
       }
     }
-    // 2026-12-11 玄朔关夺关：独立散列，不碰主 rng；当季反应窗口，下一季三寨才复开放。
+    // 玄朔关夺关：独立散列，不碰主 rng；当季反应窗口，下一季三寨才复开放。
     if (fid === 'beidi' && independentPassChance(`wall_pass_seize:${state.turn}`, greatWallSeizureChance(state))) {
       const note = loseBeidiWallPass(state);
       if (note) addRumor(state, '边塞急递', `急报：${note}`, 'xungui');
     }
-    // 2026-12-08 A档：资格判定须用本季更新后的压力，故置于压力结算之后
+    // A档：资格判定须用本季更新后的压力，故置于压力结算之后
     const deescalation = frontierDeescalationEligibility(state, fid);
     // 被击溃的游牧近塞冬营地隔年有小概率重新集结
     if (fid === 'beidi' && state.season === '冬' && state.frontierZones.bd_dongying?.status === 'raided' && rng.chance(0.18)) {
@@ -10280,14 +10220,14 @@ export function advanceSeason(prevState: GameState): GameState {
       addChronicle(state, '军务', `${f.name}边患升级至第${f.threatLevel}阶【${f.threatLabels[f.threatLevel - 1]}】！`, true);
       addRumor(state, '边塞急递', `急报：${f.name}动向剧变，已达【${f.threatLabels[f.threatLevel - 1]}】之势！`, 'xungui');
     } else if (f.pressure >= 100 && f.threatLevel >= 5) {
-      // V1.2平衡：满5阶且压力到顶——若边防巩固/邦交敦睦则勉强守住(回落至78留喘息)，
-      // v2.6：倾国之危不再由边患压力/威胁阶直接亡国；亡国见 STEP J——京兆府失守且围城满期。
+      // V1.2平衡：满5阶且压力到顶——若边防巩固/邦交敦睦则勉强守住(回落至78留喘息)
+      // 倾国之危不再由边患压力/威胁阶直接亡国；亡国见 STEP J——京兆府失守且围城满期。
       if (defenseSolid || appeased) {
         f.pressure = 78;
         addChronicle(state, '军务', `${f.name}举国来犯，赖边防坚固/邦交羁縻，京师暂保。`);
       }
     } else if (deescalation.eligible && rng.chance(deescalation.chance)) {
-      // 2026-12-08 A档（杠杆一）：门槛放宽至压力≤35、羁縻≥1 或守备森严，概率 0.3→0.4；
+      // A档（杠杆一）：门槛放宽至压力≤35、羁縻≥1 或守备森严，概率 0.3→0.4
       // 资格判定抽成纯函数供专项诊断断言，降阶后压力重置 40 仍需重新经营，不会一夜平推。
       f.threatLevel = (f.threatLevel - 1) as 1 | 2 | 3 | 4 | 5;
       f.pressure = 40;
@@ -10304,10 +10244,10 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   });
 
-  // 2026-12-11 北境长城：四段军事工程独立结算；遭袭顺延加钱，竣工合拢 Insert 玄朔关。
+  // 北境长城：四段军事工程独立结算；遭袭顺延加钱，竣工合拢 Insert 玄朔关。
   settleGreatWallSeason(state);
 
-  // 2026-12-09 南疆悉平：四峒编户后边患彻底锁死——压力归零、威胁阶锁 1；
+  // 南疆悉平：四峒编户后边患彻底锁死——压力归零、威胁阶锁 1
   // 置于升阶/降阶分支之后统一覆盖，避免降阶重置 pressure=40 又把数值抬回去（纯改数值，RNG 零漂移）。
   if (isNanmanPacified(state)) {
     state.frontiers.nanman.pressure = 0;
@@ -10327,7 +10267,7 @@ export function advanceSeason(prevState: GameState): GameState {
   settleFrontierMarkets(state, rng);
   resurgentRemnants(state, rng);
   recoverTroops(state, rng);
-  // 2026-12-10：新募流民逐季训练转正，drafteeRatio 每季 ×0.82（约4季降至三分之一）
+  // 新募流民逐季训练转正，drafteeRatio 每季 ×0.82（约4季降至三分之一）
   Object.values(state.daos).forEach((d) => {
     if (d.drafteeRatio && d.drafteeRatio > 0) {
       d.drafteeRatio = d.drafteeRatio * 0.82 < 0.005 ? 0 : Math.round(d.drafteeRatio * 0.82 * 10000) / 10000;
@@ -10345,7 +10285,7 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   }
   decayProbeMarks(state);
-  // 灾情三档（2026-11-24）：先结算上一季遗留灾情的多档损失与持续季数，再掷本季新灾。
+  // 灾情三档：先结算上一季遗留灾情的多档损失与持续季数，再掷本季新灾。
   // 新灾落地当季只写数据、不广播编年；是否奏报由地方官决断，皇城司密报按等级给线索。
   // 难度系数乘入流民基数：把 diffCfg 传入后统一在 disasterSystem 里按比例作用。
   const prevRefugeeScale = diffCfg.refugeeGrowth;
@@ -10384,7 +10324,7 @@ export function advanceSeason(prevState: GameState): GameState {
   // 皇城司按等级产出灾情密报（全部标急报）；连续两季未发现的瞒报灾由御史台出风闻折保底
   reportDisasterIntel(state, rng);
   Object.values(state.daos).forEach((dao) => {
-    // v2.6：累计与保底同在此处，不再依赖皇城司密报函数（情报等级 0 时它整段早退）。
+    // 累计与保底同在此处，不再依赖皇城司密报函数（情报等级 0 时它整段早退）。
     if (!dao.disasterConcealed || dao.disasterVerified) return;
     dao.disasterHiddenTurns = (dao.disasterHiddenTurns ?? 0) + 1;
     if ((dao.disasterHiddenTurns ?? 0) >= 2 &&
@@ -10398,7 +10338,7 @@ export function advanceSeason(prevState: GameState): GameState {
 
   // === STEP H: 清理逾两季未批的朝政议事折，生成新的县官举荐与每季朝政议事事件 ===
   state.memorials.forEach((m) => {
-    // 2026-12-02：勾当公事更替折为内廷知会，不涉地方迁延，逾季不批不按"留中失机"扣叛乱压力
+    // 勾当公事更替折为内廷知会，不涉地方迁延，逾季不批不按"留中失机"扣叛乱压力
     const isCourtNotice = m.eventTemplateId?.startsWith('goudang_rotation_');
     if (!m.resolved && m.kind === 'court_event' && state.turn - m.turn >= 2 && !isCourtNotice) {
       m.resolved = true;
@@ -10415,10 +10355,10 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   });
 
-  // 县级两折（v2.3.2）：举荐只在真出缺时生成；另生成贪腐/不称职弹劾折。升迁折已废止。
-  // 岗位有人且无罪 -> 不生成任何换人折（用户2026-11-23规则）。
+  // 县级两折：举荐只在真出缺时生成；另生成贪腐/不称职弹劾折。
+  // 岗位有人且无罪 -> 不生成任何换人折（用户规则）。
   generateCountyMemorials(state, rng, usedNames);
-  // 2026-12-03：连续多季缺县补一道御史风闻折，给玩家显式信号，避免无声卡死。
+  // 连续多季缺县补一道御史风闻折，给玩家显式信号，避免无声卡死。
   generateRecommendationNeglectMemorial(state);
 
   // 三法司：御史风闻自动纠劾中央/道级高官（每季至多一件，贪腐/劣迹为依据）
@@ -10471,8 +10411,7 @@ export function advanceSeason(prevState: GameState): GameState {
     }
   }
 
-  // 2026-12-10：镇军移屯实边改为玩家在枢密院主动指定兵源道与边道；
-  // 不再由系统按季度自动派单。旧档中已存在的 tuntian_deploy 折仍可照常批复。
+  // 镇军移屯实边由玩家在枢密院主动指定兵源道与边道。
 
   // 每季注入 1~2 份差异化朝政/边务/民生/密奏议事折，保持每季待批奏章在 2~4 份的充实节奏（零空转回合）
   const pendingTotalBeforeEvents = state.memorials.filter((m) => !m.resolved).length;
@@ -10489,14 +10428,14 @@ export function advanceSeason(prevState: GameState): GameState {
     const freshEvents = generateSeasonalCourtEvents(state, rng, newEventCount);
     freshEvents.forEach((ev) => state.memorials.unshift(ev));
   }
-  // 2026-12-05 民变预警：压力达档且无在途急折时，确定性生成戡抚急折并写入结算提示。
+  // 民变预警：压力达档且无在途急折时，确定性生成戡抚急折并写入结算提示。
   // 不掷新 rng，固定种子 AB 零漂移；季末亡国判定在下方，保证亡国前必有至少一次可见预警。
   const rebellionCrisis = maybeGenerateRebellionCrisis(state);
   if (rebellionCrisis) {
     state.memorials.unshift(rebellionCrisis.memorial);
     state.seasonNotices = [...(state.seasonNotices ?? []), rebellionCrisis.notice].slice(-8);
   }
-  // v2.5 宫变方向二：皇权低落 + 怨望宗室时，先上「宗藩异动」折给玩家一季处置窗口。
+  // 宫变方向二：皇权低落 + 怨望宗室时，先上「宗藩异动」折给玩家一季处置窗口。
   // 不掷新 rng、不改结局判定顺序；一季未有效处置才会在 STEP J 触发提前结局。
   const coupWarning = buildCoupWarningMemorial(state);
   if (coupWarning) {
@@ -10504,7 +10443,7 @@ export function advanceSeason(prevState: GameState): GameState {
     state.seasonNotices = [...(state.seasonNotices ?? []), coupWarning.notice].slice(-8);
     state.royalCoupAlert = { turn: state.turn, royalId: coupWarning.memorial.targetRoyalId ?? '' };
   }
-  // 2026-12-05 南蛮镇抚：势大（压力≥60或威胁≥3）且无在途折时，确定性生成镇抚急折。
+  // 南蛮镇抚：势大（压力≥60或威胁≥3）且无在途折时，确定性生成镇抚急折。
   // 不掷新 rng、3 季冷却；平时本道镇军自行截击小股山寇，不惊动圣听。
   const nanmanCrisis = maybeGenerateNanmanCrisis(state);
   if (nanmanCrisis) {
@@ -10517,16 +10456,16 @@ export function advanceSeason(prevState: GameState): GameState {
   // 监军督公定期密折：有边情每季一封、无事每两季一封（独立于随机事件池）
   const jianjunReport = generateJianjunPeriodicReport(state, rng);
   if (jianjunReport) state.memorials.unshift(jianjunReport);
-  // v2.3 兑现 staticData「干政致边镇怨」空头承诺：贪鄙督公在任时，边镇勋贵好感逐季下滑。
-  // 每季仅扣一次、共用 supervisorProfile 真相源，零 RNG、不动主循环其他派系演化。
+  // 兑现 staticData「干政致边镇怨」空头承诺：贪鄙督公在任时，边镇勋贵好感逐季下滑。
+  // 每季仅扣一次、共用 supervisorProfile 真相源、不动主循环其他派系演化。
   const supProfile = supervisorProfile(state);
   if (supProfile.nobleFavorDrain > 0) {
     state.factions.xungui.favor = clamp(state.factions.xungui.favor - supProfile.nobleFavorDrain, 0, 100);
   }
 
-  // 2026-12-07 文武主官并缺：生成急折不掷 rng，最后 unshift 置顶，勿让常规荐举抢先。
+  // 文武主官并缺：生成急折不掷 rng，最后 unshift 置顶，勿让常规荐举抢先。
   const pairedVacancyMem = generatePairedVacancyEmergency(state);
-  // ==== 高层官职空缺荐举折（2026-12-01：取消每季一份上限，边境缺官不限次数）与权署复奏 ====
+  // ==== 高层官职空缺荐举折（取消每季一份上限，边境缺官不限次数）与权署复奏 ====
   // 枢密院两使并缺兜底（旧存档/漏登记）：军国急递由三省联名荐补两职
   const shumiEmergency = generateShumiEmergency(state, rng);
   if (shumiEmergency) state.memorials.unshift(shumiEmergency);
@@ -10558,7 +10497,7 @@ export function advanceSeason(prevState: GameState): GameState {
     if (reviewMem) state.memorials.unshift(reviewMem);
   }
   if (pairedVacancyMem) state.memorials.unshift(pairedVacancyMem);
-  // 2026-12-07：久缺兜底——常规荐举折消化后仍有积压逾季的空阙，吏部上折请钦点（绝不自动任命）。
+  // 久缺兜底——常规荐举折消化后仍有积压逾季的空阙，吏部上折请钦点（绝不自动任命）。
   const longVacMem = generateLongVacancyRecommendation(state, rng);
   if (longVacMem) state.memorials.unshift(longVacMem);
 
@@ -10567,7 +10506,7 @@ export function advanceSeason(prevState: GameState): GameState {
   advanceHarem(state, rng);
   maybeGenerateHaremEvent(state, rng);
 
-  // ==== 2026-11-21 改版：述职 / 后妃补选 / 祭祀提醒 / 三省议处 ====
+  // ==== 改版：述职 / 后妃补选 / 祭祀提醒 / 三省议处 ====
   // 季末：本季未召见的述职官即离京返任所，不在京城积压（名单每季重生成）
   const unmetAudits = (state.currentAudits ?? []).filter((a) => !a.questioned);
   if (unmetAudits.length > 0) {
@@ -10578,14 +10517,14 @@ export function advanceSeason(prevState: GameState): GameState {
   // 每季地方官述职（七道依距离轮转、边境半年保底、每季必三人）
   state.currentAudits = generateQuarterlyAudits(state, rng);
 
-  // 宣召面圣：本季降旨者下季抵京。宣召亦属回京述职，只是不占每季三名轮番名额，
+  // 宣召面圣：本季降旨者下季抵京。宣召亦属回京述职，只是不占每季三名轮番名额
   // 故并入 currentAudits，与常例述职官同在澄闻殿接见。
   const arrivals = processAudienceArrivals(state);
   if (arrivals.length > 0) {
     const arrivalAudits: AuditVisit[] = arrivals.map((a) => ({
       id: `audit_summon_${a.orderedTurn}_${a.stableKey}`,
       level: a.countyType ? '县' : /知府|知州|钤辖|都监|知军/.test(a.officeLabel) ? '府' : '道',
-      // 2026-12-09：县级官已实体化，stableKey 即实体 id（mag_/mar_ 平铺 ID），直接填以复用真实卷宗
+      // 县级官已实体化，stableKey 即实体 id（mag_/mar_ 平铺 ID），直接填以复用真实卷宗
       officialId: a.stableKey,
       stableKey: a.stableKey,
       officialName: a.name,
@@ -10699,7 +10638,7 @@ export function advanceSeason(prevState: GameState): GameState {
   } else {
     // 无未决廷议：重置怠政计数，生成新一季廷议
     state.debateNeglectTurns = 0;
-    // 大朝会已移至春季，当季由大朝会自带 1 件待定夺事，不另生常驻廷议；
+    // 大朝会已移至春季，当季由大朝会自带 1 件待定夺事，不另生常驻廷议
     // 冬季无大朝会，照常由事件池抽题，避免一年少一季廷议。
     const grandCourtBlocking = state.season === '春' && state.grandCourt && !state.grandCourt.resolved;
     if (!grandCourtBlocking) {
@@ -10712,11 +10651,11 @@ export function advanceSeason(prevState: GameState): GameState {
       }
     }
   }
-  // 2026-12-03：后宫定额五人，缺位按原封号同号顶替；三十岁广选仅一次
+  // 后宫定额五人，缺位按原封号同号顶替；三十岁广选仅一次
   const livingConsorts = state.consorts.filter((c) => c.alive).length;
   const hasConsortMemorial = state.memorials.some((m) => !m.resolved && (m.kind === 'accession_consorts' || m.kind === 'harem_expansion'));
   if (livingConsorts < 5 && !hasConsortMemorial) {
-    // 2026-12-05：补选折只在「后妃薨逝、原封号悬缺」时发。
+    // 补选折只在「后妃薨逝、原封号悬缺」时发。
     // 开局三人未满五人的空位是三十岁广选预留的名额，不得提前拆成补选折发出。
     const aliveRanks = new Set(state.consorts.filter((c) => c.alive).map((c) => c.rank));
     const deadRanks = state.consorts.filter((c) => !c.alive).map((c) => c.rank);
@@ -10733,11 +10672,11 @@ export function advanceSeason(prevState: GameState): GameState {
   // 嫡长子成年：宗正寺奏请立储（每嫡子一次）
   const heirMem = buildHeirPrimaryMemorial(state, rng);
   if (heirMem) state.memorials.unshift(heirMem);
-  // 2026-12-05：皇子二十岁定就藩/留京/暂缓（每人一次，不掷 rng）
+  // 皇子二十岁定就藩/留京/暂缓（每人一次，不掷 rng）
   generateResidencePlanMemorials(state);
-  // 2026-12-05：太子薨逝后储位空悬，宗正寺续奏立储（不掷 rng）
+  // 太子薨逝后储位空悬，宗正寺续奏立储（不掷 rng）
   maybeGenerateHeirSuccessionMemorial(state);
-  // 祭期提醒（advisory，不占待办）：v2.9 错峰后仅第10季、此后每12季当季由礼部尚书上奏
+  // 祭期提醒（advisory，不占待办）：第 10 季起每 12 季当季由礼部尚书上奏
   if (canPerformSacrifice(state)) {
     const sacReminder = buildSacrificeReminder(state);
     if (sacReminder && !state.memorials.some((m) => m.id === sacReminder.id)) {
@@ -10747,7 +10686,7 @@ export function advanceSeason(prevState: GameState): GameState {
 
   // === STEP I: 派系势力重算、警戒线危机与风闻刷新 ===
   calculateAllFactionPowers(state);
-  // v2.2 坐大计数：在势力重算后按本季是否越线累计；overLineSeasons 只增不减另在下方累计。
+  // 坐大计数：在势力重算后按本季是否越线累计；overLineSeasons 只增不减另在下方累计。
   // 第3季起实祸修正/第5季起质变折据此生效；各通道修正自下一季结算起作用于财政与战事。
   (['qingliu', 'xungui', 'shijia', 'haoqiang', 'eunuch'] as FactionId[]).forEach((fid) => {
     advanceEntrenchmentStreak(state, fid, state.factions[fid]?.crisisStage === 2);
@@ -10763,7 +10702,7 @@ export function advanceSeason(prevState: GameState): GameState {
       if (fid === 'eunuch' && f.overLineSeasons >= 3) {
         state.legacy.eunuchIsolatedCourt = true;
       }
-      // v2.2 坐大实祸：第3季起改标题/正文/选项，第5季起质变三选一；旧折未决则就地升级，不另挂一件。
+      // 坐大实祸：第3季起改标题/正文/选项，第5季起质变三选一；旧折未决则就地升级，不另挂一件。
       const level = entrenchmentLevel(state, fid);
       const content = entrenchmentCrisisContent(state, fid, level);
       const memoryNote = factionMemorySentence(state, fid);
@@ -10830,7 +10769,7 @@ export function advanceSeason(prevState: GameState): GameState {
     );
   }
 
-  // 2026-12-03：皇弟典禁军且野心渐露时，给定性风闻预警（不出示野心数值）。
+  // 皇弟典禁军且野心渐露时，给定性风闻预警（不出示野心数值）。
   const royalBrother = state.royals.find((r) => r.id === 'royal_brother' && r.alive && r.commandsGuards);
   if (royalBrother && (state.officials.off_royal_brother?.ambition ?? 0) >= 70) {
     const warning = `近闻${royalBrother.name}府中时时聚饮，殿前司旧部往还甚密，禁军中渐有「旧部」之说，识者窃忧其结党。`;
@@ -10853,7 +10792,7 @@ export function advanceSeason(prevState: GameState): GameState {
   recomputeNationalStats(state);
   // 第5项②：营伍风气季末按宿卫贪腐/勋贵恩荫缓慢漂移，再重算宫城安全
   advanceBarrackMood(state);
-  // 2026-12-02：宫城安全按禁军兵额士气与宿卫三职在任重算，供宫变判定与终局军政分使用；
+  // 宫城安全按禁军兵额士气与宿卫三职在任重算，供宫变判定与终局军政分使用
   // 宿卫废弛（<40）每季微增叛乱压力，宫禁失序终将动摇国本。
   state.palaceSecurity = computePalaceSecurity(state);
   if (state.palaceSecurity < 40) {
@@ -10868,20 +10807,20 @@ export function advanceSeason(prevState: GameState): GameState {
     state.rebellionPressure = clamp(state.rebellionPressure - 2, 0, 100);
   }
 
-  // v2.9：季末只记流民依附大势，不扣县里流民、不进派系势力；未抚之众继续作民变燃料。
+  // 季末只记流民依附大势，不扣县里流民、不进派系势力；未抚之众继续作民变燃料。
   accrueRefugeeCurrents(state);
 
-  // P2-①：举荐信用每季向 0 慢衰减（褒扬/失察的增量扰动随季抹平，不永久固化）
+  // 举荐信用每季向 0 慢衰减（褒扬/失察的增量扰动随季抹平，不永久固化）
   decayRecommendationCredits(state);
 
   // === STEP J: 结局触发优先级检测（架构书第十二章第一节） ===
   // V1.4：异族灭国改由“京兆府失守”唯一触发（压力槽/威胁阶仅驱动州府攻势，不再直接亡国）。
   // 州府沿接壤逐府失守，京兆府为最后一关；南蛮按设定不北犯京畿。
-  // 2026-12-05 A2：doomTurns 已由 advanceOccupation 作为围城倒计时推进；
+  // A2：doomTurns 已由 advanceOccupation 作为围城倒计时推进
   // 京兆失守则锁定在缓冲档位以上（供三师危难起复），围城未解时不再在此清零。
   const foreignDoom = capitalHasFallen(state);
   if (foreignDoom) state.doomTurns = Math.max(state.doomTurns ?? 0, CAPITAL_SIEGE_TURNS_REQUIRED);
-  // v2.5 宫变方向二（宗室夺位、禁军护驾）：概率与护驾系数统一收口到 royalCoupSystem，
+  // 宫变方向二（宗室夺位、禁军护驾）：概率与护驾系数统一收口到 royalCoupSystem
   // 基准/储君折半/潜邸与藩王居地微调均沿用原口径，禁军护驾档位作乘数，一次 rng.chance 骨架不变。
   const coupChance = effectiveCoupChance(state);
   const coupReady = coupReadiness(state);
@@ -10893,7 +10832,7 @@ export function advanceSeason(prevState: GameState): GameState {
   if (foreignDoom) {
     endingTrigger = 'foreign_conquest';
   } else if (state.rebellionPressure >= diffCfg.rebellionDoom) {
-    // 2026-12-05：亡国前必须已有上一季的预警；同季才见急折不立刻亡国，留一季处置窗口。
+    // 亡国前必须已有上一季的预警；同季才见急折不立刻亡国，留一季处置窗口。
     const alreadyWarned = Boolean(state.rebellionAlert && state.rebellionAlert.turn < state.turn);
     if (alreadyWarned) {
       endingTrigger = 'rebellion_fall';
@@ -10901,7 +10840,7 @@ export function advanceSeason(prevState: GameState): GameState {
       rebellionDoomDeferred = true;
     }
   } else if (
-    // v2.5：皇权低落 + 怨望宗室 + 已过一季处置窗口；禁军护驾系数并入 coupChance。
+    // 皇权低落 + 怨望宗室 + 已过一季处置窗口；禁军护驾系数并入 coupChance。
     // 「姑置之」保留隐患但须过宽限季数方可再掷；有效处置已清预警则不入此支。
     coupReady.ready && coupWindowExpired && rng.chance(coupChance)
   ) {
@@ -10909,7 +10848,7 @@ export function advanceSeason(prevState: GameState): GameState {
   } else if (state.emperor.health <= 12 || (state.emperor.health <= 24 && rng.chance(0.22))) {
     endingTrigger = 'sudden_death';
   } else if (state.emperor.age >= 58 || state.turn > 120) {
-    // 2026-12-05 平衡补丁 A1：善终门槛由64岁/172季前移至58岁/120季（30年），
+    // 平衡补丁 A1：善终门槛由64岁/172季前移至58岁/120季（30年）
     // 大幅降低"必须几十年不间断盯边防"的硬性通关压力；30年足够走完储君/宗室/后妃/派系长期博弈。
     // 暴崩、宫变、亡国三条提前结局分支顺序不变，摆烂者仍会被边患/叛乱提前终结。
     endingTrigger = 'natural_end';
@@ -10917,7 +10856,7 @@ export function advanceSeason(prevState: GameState): GameState {
 
   // ==== 三师：每季俸禄（国库支出）+ 荣养机会 + 危难起复奏章 ====
   settleSanshiSalaries(state);
-  // v2.7 散官：每季厚禄（国库支出、账本单列），与三公/致仕半俸/候缺廪给互不重叠
+  // 散官：每季厚禄（国库支出、账本单列），与三公/致仕半俸/候缺廪给互不重叠
   settleHonorarySalaries(state);
   // 崇文殿待制：候缺满 12 季自动按才具改授低一级职
   autoReassignDaizhi(state);
@@ -10997,7 +10936,7 @@ export function advanceSeason(prevState: GameState): GameState {
   Object.assign(state, intelAfter);
   state.rngSeed = rng.seed;
 
-  // 2026-12-03：季末提示统一进 seasonNotices，由结算框逐条展示；
+  // 季末提示统一进 seasonNotices，由结算框逐条展示
   // 不再以单一 toastMessage 覆盖勾当公事更替、设司奏请、经费拖欠等内廷奏报。
   pushSeasonNotice(state, `已入${state.emperor.eraName}${formatYear(state.year)}${state.season}（第${state.turn}季），上一季收支已于换季时结算。`);
   if (rebellionDoomDeferred) {
@@ -11015,7 +10954,7 @@ export function advanceSeason(prevState: GameState): GameState {
   // 地方近事快照：供下一季召见地方官时作真实“较前季”定性对比
   recordLocalBriefSnapshots(state);
 
-  // 2026-12-05：开发态季末状态校验——只读告警，正式版完全短路；不改 state、不影响结果
+  // 开发态季末状态校验——只读告警，正式版完全短路；不改 state、不影响结果
   runSeasonValidation(state);
 
   return state;
@@ -11152,8 +11091,8 @@ export function recordOfficialStance(
 }
 
 /**
- * 2026-12-09 P1：从这次问对的实际内容派生"政策立场方向"与可回看的问答摘要。
- * direction 取官员真实派系（其答语按该立场措辞），context 取本次问答的题目标签，
+ * 从这次问对的实际内容派生"政策立场方向"与可回看的问答摘要。
+ * direction 取官员真实派系（其答语按该立场措辞），context 取本次问答的题目标签
  * 供 v12Systems 的"三度一致方解锁"机制使用——不再伪造固定的 stanceHistory。
  */
 function stanceFromDialogue(off: Official, dialogue: SummonDialogueExchange[]): { direction: FactionId | 'neutral'; context: string } {
@@ -11162,7 +11101,7 @@ function stanceFromDialogue(off: Official, dialogue: SummonDialogueExchange[]): 
   return { direction, context: labels.length ? `问对·${labels.slice(0, 2).join('与')}` : '一次召对' };
 }
 
-// ===== 2026-11-21 改版：登基首朝 / 崇元庙 / 述职 / 御寝 对外入口 =====
+// ===== 改版：登基首朝 / 崇元庙 / 述职 / 御寝 对外入口 =====
 
 /** 首次进入宣政殿上朝时生成"登基首朝三事"（幂等：handled 标记后不再生成） */
 export function ensureAccessionMemorials(prevState: GameState): GameState {
@@ -11177,14 +11116,14 @@ export function ensureAccessionMemorials(prevState: GameState): GameState {
   return state;
 }
 
-/** 崇元庙祭祀（App 崇元庙殿调用，2026-12-03 支持小/中/大祭规格） */
+/** 崇元庙祭祀（App 崇元庙殿调用，支持小/中/大祭规格） */
 export function performSacrificeAction(prevState: GameState, tier?: '小祭' | '中祭' | '大祭'): GameState {
   return performSacrifice(prevState, tier);
 }
 
 /**
  * 述职问询（澄闻殿·地方官）：问本职近况、施政建议、同僚臧否三事，另可问钱粮/盗贼/民情/边情专题。
- * 口径：澄闻殿接见地方述职官，问同僚为定性臧否（据实短评，不示精确数值）；
+ * 口径：澄闻殿接见地方述职官，问同僚为定性臧否（据实短评，不示精确数值）
  * 紫宸殿单独召见（summonOfficial）接见中央官与京畿长官，问同僚为私议且累计召见次数收窄掌握区间。
  * 两殿对象不同，问同僚各有其用，并非互斥。
  */
@@ -11194,10 +11133,7 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
   if (!audit || audit.questioned) return state;
 
   const rng = new SeededRng(state.rngSeed);
-  // 澄闻殿接见地方官：可问职掌、施政及同僚（上/同/下合并一问）。
-  // 采用累积问对：只问本次新勾选、且尚未问过的问题；三题全部问过才锁定。
-  // 注：澄闻殿 UI 仅提供 duty/advice/peer 三问，引擎口径须与之保持一致，
-  // 否则 askedQuestions 永远差 superior/subordinate 两题，questioned 永不置位、待办常驻。
+  // 澄闻殿接见地方官：可问职掌、施政及同僚（上/同/下合并一问），累积问对。
   const askedBefore: SummonQuestionId[] = audit.askedQuestions ?? [];
   const requested: SummonQuestionId[] = questions && questions.length ? questions : ['duty', 'advice', 'peer'];
   const askQuestions: SummonQuestionId[] = requested.filter((q) => !askedBefore.includes(q));
@@ -11222,12 +11158,12 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
       lastDialogue: freshDialogue,
       stanceHistory: [...(prevSummon?.stanceHistory ?? []), off.faction],
     };
-    // 2026-12-09 P1：澄闻殿问对同样落真实立场信号（与紫宸殿同口径）
+    // 澄闻殿问对同样落真实立场信号（与紫宸殿同口径）
     const stance = stanceFromDialogue(off, freshDialogue);
     recordStanceSignal(state, off.id, stance.direction, stance.context);
     off.intelLevel = count >= 2 ? 2 : 1;
   } else {
-    // 2026-12-09：县级官已实体化，正常路径走上方 off 真实体分支。此处仅作旧档兜底——
+    // 县级官已实体化，正常路径走上方 off 真实体分支。此处仅作旧档兜底——
     // 老存档里已生成的 currentAudits.officialId 为空、或实体意外缺失时，才用临时档案套对话模板。
     // 派系/数值按席位取（县尉 mar_*、知县 mag_*），不再一律用知县数据。
     const countyId = audit.countyId ?? audit.id.split('_')[2];
@@ -11296,7 +11232,7 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
     });
   }
 
-  // 2026-12-03 考课联动：按问对实况生成据实评语，写入述职条目并进官员档案，供三载考绩参酌。
+  // 考课联动：按问对实况生成据实评语，写入述职条目并进官员档案，供三载考绩参酌。
   const askedSet = new Set(audit.askedQuestions ?? []);
   const hasTopic = (['grain', 'bandits', 'people', 'border'] as SummonQuestionId[]).some((q) => askedSet.has(q));
   const exposedIssue = freshDialogue.some((d) => d.intel && /积欠|不靖|盗|流民|互异|尚薄|隐田|兵额/.test(d.intel.text));
@@ -11311,7 +11247,7 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
   }
 
   // 记录本次新问之题，累积已问清单。
-  // 2026-12-03 放宽题锁：原"三问齐全才锁"改为"问完全部可用题 或 达当季问对上限（4题）即锁"，
+  // 放宽题锁：原"三问齐全才锁"改为"问完全部可用题 或 达当季问对上限（4题）即锁"
   // 使四道专题问有机会问到，同时避免述职待办常驻不消。
   audit.askedQuestions = [...askedBefore, ...askQuestions];
   const AUDIT_QUESTION_LIMIT = 4;
@@ -11325,9 +11261,9 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
     .join('、');
   addRumor(state, '宦官密报', `澄闻殿接见${audit.officialName}（${audit.officeLabel}）：问以${askedLabels || '职掌诸事'}，对答详见述职问对卷宗。`);
 
-  // 2026-12-03 行动闭环：问答问出劣迹/高积欠/边患/人事臧否时，生成一份"澄闻殿问对陈情折"供朱批处置。
+  // 行动闭环：问答问出劣迹/高积欠/边患/人事臧否时，生成一份"澄闻殿问对陈情折"供朱批处置。
   // 每名述职官至多一份（以 eventTemplateId 去重），避免每次问对都刷折。
-  // 2026-12-08：陈情折题材改为跟本次问答走（原先写死取本地 brief，导致"问同僚"却出"案牍积压"折）。
+  // 陈情折题材改为跟本次问答走（原先写死取本地 brief，导致"问同僚"却出"案牍积压"折）。
   const followupId = `audit_followup_${audit.id}`;
   if (!state.memorials.some((m) => (m.eventTemplateId ?? '').startsWith(followupId))) {
     const brief = computeLocalBrief(state, audit.daoId);
@@ -11335,7 +11271,7 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
     let template = '';
     let peerTargetOfficialId: string | undefined;
     let peerTargetName: string | undefined;
-    // 优先：本次问对中"问其同僚"确有可查弊端/疑点或对质互异，才据实生成臧否折；
+    // 优先：本次问对中"问其同僚"确有可查弊端/疑点或对质互异，才据实生成臧否折
     // 纯称许、纯中性或全无实据的泛评不再出折，避免无端要求"参酌黜陟"。零主 RNG 漂移。
     const peerExchange = freshDialogue.find((d) => d.questionId === 'peer' && d.targetName);
     if (peerExchange && exchangeHasPublicIssue(peerExchange)) {
@@ -11424,7 +11360,7 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
 }
 
 /**
- * 2026-12-03 澄闻殿「宣付外朝」：把一条问答从留中改为公开。
+ * 澄闻殿「宣付外朝」：把一条问答从留中改为公开。
  * 公开后情报等级提升（朝议共见），按内容 impact 结算派系好感与官员声望；每问答只结算一次。
  */
 export function publishAuditExchangeAction(prevState: GameState, auditId: string, exchangeIndex: number): GameState {
@@ -11483,8 +11419,8 @@ export function publishAuditExchangeAction(prevState: GameState, auditId: string
 }
 
 /**
- * 2026-12-03 紫宸殿「宣付外朝」：把一条召见问答从留中改为公开。
- * 结算规则与澄闻殿 publishAuditExchangeAction 完全一致（卷宗升 L2 + 派系好感/声望），
+ * 紫宸殿「宣付外朝」：把一条召见问答从留中改为公开。
+ * 结算规则与澄闻殿 publishAuditExchangeAction 完全一致（卷宗升 L2 + 派系好感/声望）
  * 仅数据源改为 state.summons[officialId].lastDialogue；每问答只结算一次。
  */
 export function publishSummonExchangeAction(prevState: GameState, officialId: string, exchangeIndex: number): GameState {
@@ -11539,7 +11475,7 @@ export function publishSummonExchangeAction(prevState: GameState, officialId: st
 }
 
 /**
- * 2026-12-03 澄闻殿「互证对质」：问同僚时，若被评者亦在本季述职，可传其当殿自陈。
+ * 澄闻殿「互证对质」：问同僚时，若被评者亦在本季述职，可传其当殿自陈。
  * 两说互异则记高可信疑点入卷宗，为后续遣使覆核提供凭据。
  */
 export function confrontAuditExchangeAction(
@@ -11592,7 +11528,7 @@ export function confrontAuditExchangeAction(
 
 /** 御寝祖制弹窗：标记已看过 */
 /**
- * 2026-12-03 主动奏请转运：玩家在司农寺台账对缺粮道奏请中央调拨/邻道协济。
+ * 主动奏请转运：玩家在司农寺台账对缺粮道奏请中央调拨/邻道协济。
  * 不直接执行——生成转运折交紫宸殿朱批，与季末自动折同构、互斥去重。
  */
 export function requestTransportAction(prevState: GameState, daoId: DaoId): GameState {
@@ -11653,7 +11589,7 @@ export function markYuqinRulesSeen(prevState: GameState): GameState {
   return state;
 }
 
-// ===== 三师荣养 / 危难起复（2026-11-21 新增）对外入口 =====
+// ===== 三师荣养 / 危难起复对外入口 =====
 /** 玩家发起：拟升某重臣为三师，生成吏部奏章进入待批（不立即生效，需玩家批准） */
 export function proposeSanshiPromotionAction(prevState: GameState, officialId: string): GameState {
   const state = cloneState(prevState);
@@ -11677,7 +11613,7 @@ export function proposeSanshiPromotionAction(prevState: GameState, officialId: s
   return state;
 }
 
-// ===== v2.7 散官荣养 / 有阙起复 对外入口 =====
+// ===== 散官荣养 / 有阙起复 对外入口 =====
 /** 玩家发起：拟授某官散官虚衔（从二品/正三品/正四品），生成吏部奏章进待批，不立即生效。 */
 export function proposeHonoraryPromotionAction(prevState: GameState, officialId: string): GameState {
   const state = cloneState(prevState);
@@ -11736,7 +11672,7 @@ export function restoreHonoraryRankAction(prevState: GameState, officialId: stri
   return state;
 }
 
-// ===== 皇城司 / 内帑（2026-11-21 新增）对外入口 =====
+// ===== 皇城司 / 内帑对外入口 =====
 export type { IntelCommand } from './imperialIntelligence';
 export {
   upgradeIntelligence,
@@ -11745,10 +11681,10 @@ export {
   INTEL_UPGRADE_COST,
 } from './imperialIntelligence';
 
-// ===== 权力运行层：作战议事 / 廷议（2026-11-21 新增）对外入口 =====
+// ===== 权力运行层：作战议事 / 廷议对外入口 =====
 
 /**
- * 2026-12-05 枢密院常设戡抚入口：
+ * 枢密院常设戡抚入口：
  * 民情达骚动以上时可由玩家主动下旨生成戡抚急折；不掷新 rng，冷却与去重仍生效。
  */
 export function openRebellionCrisisAction(prevState: GameState): GameState {
@@ -11777,7 +11713,7 @@ export function openWarCouncilAction(
 ): GameState {
   const state = cloneState(prevState);
   const zone = state.frontierZones[zoneId];
-  // v2.3：未宣战不再挡住开议——野战惩创（逐季削敌、不占地）任何时节皆可。
+  // 未宣战不再挡住开议——野战惩创（逐季削敌、不占地）任何时节皆可。
   // 是否占地交由作战议事内的作战方式决定：强攻/长围方可占地，且须已宣战（弹窗禁用 + decide 层兜底）。
   if (armySource !== 'guard' && !getShumiChief(state)) {
     state.toastMessage = '枢密院两使并缺，无人签发调兵文书；宣政殿军国急递已催请补授。';
@@ -11808,7 +11744,7 @@ export function openWarCouncilAction(
 }
 
 /**
- * 2026-12-07 收复失地改走正常 campaign：为失守州府开作战议事，
+ * 收复失地改走正常 campaign：为失守州府开作战议事
  * 复用选兵/封驳/中旨/跨季推进/军报全流程；胜利时由战役结算调用 recoverPrefecture 落地。
  * 旧「即时收复」动作保留兼容旧档与既有诊断。
  */
@@ -11889,12 +11825,12 @@ export function decideWarCouncilAction(
   const state = cloneState(prevState);
   const council = state.warCouncil;
   if (!council || (council.status !== 'consulting' && council.status !== 'vetoed')) return state;
-  // 旧档兼容：guard 议事即使没有 authority 字段，也按御前定策处理。
+  // guard 议事即使没有 authority 字段，也按御前定策处理。
   const isPalaceCouncil = council.authority === 'palace' || council.armySource === 'guard';
 
-  // 2026-12-03：枢密院军权坐大——皇权-3、该派势焰+3。
-  // 2026-12-15 佥书甲：口径改为「同知（监督者）是否被枢密使/佥书武官集团同化」，三处判定共用 shumiFactionCollusion 单一真相源。
-  // 2026-12-10：禁军御前定策不经枢密院，不触发此军权坐大惩罚。
+  // 枢密院军权坐大——皇权-3、该派势焰+3。
+  // 佥书甲：口径改为「同知（监督者）是否被枢密使/佥书武官集团同化」，三处判定共用 shumiFactionCollusion 单一真相源。
+  // 禁军御前定策不经枢密院，不触发此军权坐大惩罚。
   if (!isPalaceCouncil) {
     const collusion = shumiFactionCollusion(state);
     if (collusion.colluded && collusion.faction) {
@@ -11924,14 +11860,14 @@ export function decideWarCouncilAction(
   const rng = new SeededRng(state.rngSeed + state.turn * 31 + scale.troops);
 
   // 若尚未封驳，先做封驳判定（侍中不介入军事命令；只由枢密使封驳）。
-  // 关键一致性：枢密使在便殿问策时明确主战（hawk）的，不得出尔反尔封驳；
+  // 关键一致性：枢密使在便殿问策时明确主战（hawk）的，不得出尔反尔封驳
   // 只有问策持重（cautious）者才按威望/好感/规模掷骰封驳；中立或缺员不封驳。
   if (!isPalaceCouncil && council.status === 'consulting') {
     const shumiOpinion = council.opinions?.find((o) => o.role === 'shumishi');
     const shumiStance = shumiOpinion?.stance ?? 'cautious';
     // 封驳权范围：廷议「约束枢密封驳」后，唯倾巢/亲定大规模出征可封驳
     const scopeAllows = !state.shumishiVetoScopeLimited || scaleId === 'allout' || scaleId === 'custom';
-    // 2026-12-03：与 UI/注释对齐——唯枢密使明言持重方可能封驳，中立不封驳
+    // 与 UI/注释对齐——唯枢密使明言持重方可能封驳，中立不封驳
     if (shumiStance === 'cautious' && scopeAllows) {
       const veto = shumishiWillVeto(state, rng, scaleId === 'custom' ? 'custom' : (scaleId as 'conservative' | 'normal' | 'allout'), shumiStance);
       if (veto) {
@@ -11963,7 +11899,7 @@ export function decideWarCouncilAction(
     Object.assign(state, edicted);
   }
 
-  // v2.3：作战方式决定战役性质——野战为正即惩创（不占地），强攻/长围方为征伐（可占地）。
+  // 作战方式决定战役性质——野战为正即惩创（不占地），强攻/长围方为征伐（可占地）。
   // core 兜底：未宣战者强攻/长围一律降级为惩创，杜绝绕过 UI 的占地。收复战役（recover）不走此限。
   const battleZone = state.frontierZones[council.zoneId];
   const canOccupy = council.purpose === 'recover' || (!!battleZone && isFactionAtWar(state, battleZone.factionId));
@@ -11977,14 +11913,14 @@ export function decideWarCouncilAction(
   if (cmp) {
     // 中旨 + 边将谨慎：实际投入兵力打折（进入战力计算）
     const factor = viaEdict ? warEdictExecutionFactor(state) : 1;
-    // v2.3 第 4 批：同知枢密院事核销兵籍——议事三档按核销成色微调实到之数；
+    // 第 4 批：同知枢密院事核销兵籍——议事三档按核销成色微调实到之数
     // 玩家亲定人数（custom）不折、尊重圣断；不改银粮预扣与封驳判定，零 RNG 漂移。
     const auditRoll = scaleId === 'custom' ? 1 : shumiFushiAuditFactor(state).troopRoll;
-    // v2.7 第17批：实到兵数恒不超过账面发兵数（审计成色上界曾使实到反超发兵，名实不符）。
+    // 实到兵数恒不超过账面发兵数（审计成色上界曾使实到反超发兵，名实不符）。
     // 只封顶不兜底：核销折损仍照常生效（factor/auditRoll<1），仅截去 >1 的溢出部分。
     const actualTroops = Math.min(scale.troops, Math.round(scale.troops * factor * auditRoll / 100) * 100);
     cmp.committedTroops = actualTroops;
-    // 2026-12-07：议事已预扣银粮，回填军报台账（含粮饷），避免与每季补给重复
+    // 议事已预扣银粮，回填军报台账（含粮饷），避免与每季补给重复
     if (cmp.warLedger) {
       cmp.warLedger.committedTroops = actualTroops;
       cmp.warLedger.silverSpent = scale.silverCost;
@@ -11995,8 +11931,8 @@ export function decideWarCouncilAction(
       cmp.edictChiefId = council.shumishiOfficialId;
       cmp.edictChiefLabel = council.shumishiLabel;
     }
-    // 围城两策（2026-12-01 接线）：此前 siegeStrategy 从未写入，攻坚/长围分支恒不触发。
-    // v2.3：以 effectiveStrategy 为准——未宣战已降级为野战，杜绝"惩创之名、占地之实"。
+    // 围城两策：此前 siegeStrategy 从未写入，攻坚/长围分支恒不触发。
+    // 以 effectiveStrategy 为准——未宣战已降级为野战，杜绝"惩创之名、占地之实"。
     if (effectiveStrategy) {
       cmp.siegeStrategy = effectiveStrategy;
       cmp.logs.push(`${isPalaceCouncil ? '御前' : '枢密院'}定攻取方略：${effectiveStrategy}${effectiveStrategy === '长围' ? '（缓攻城寨、以困守为上）' : '（亟攻拔栅、伤亡较众）'}。`);
@@ -12010,7 +11946,7 @@ export function decideWarCouncilAction(
     if (auditRoll < 1) {
       cmp.logs.push(`【军籍核销】同知枢密院事稽核不力，兵籍虚冒，实到${actualTroops.toLocaleString()}人。`);
     } else if (auditRoll > 1) {
-      // v2.7 第17批：审计上等只把兵籍虚冒核清、实到不越过账面发兵数；若另有中旨折损仍以实到为准。
+      // 审计上等只把兵籍虚冒核清、实到不越过账面发兵数；若另有中旨折损仍以实到为准。
       cmp.logs.push(actualTroops >= scale.troops
         ? '【军籍核销】同知枢密院事核清虚冒，实到足额。'
         : `【军籍核销】同知枢密院事核清虚冒，实到${actualTroops.toLocaleString()}人。`);
@@ -12036,7 +11972,7 @@ export function withdrawWarCouncilAction(prevState: GameState): GameState {
   if (!council || council.status !== 'vetoed') return state;
   council.status = 'resolved';
   council.resolvedNote = `帝从枢密使之议，收回成命，${council.zoneName}之征暂罢。`;
-  // 2026-12-10：未下中旨而收回成命，本季不得再议同一目标；换目标或下季不受限。
+  // 未下中旨而收回成命，本季不得再议同一目标；换目标或下季不受限。
   lockWarVetoTarget(state, council.zoneId);
   state.toastMessage = `${council.resolvedNote}本季不得再议征讨${council.zoneName}。`;
   return state;
@@ -12045,7 +11981,7 @@ export function withdrawWarCouncilAction(prevState: GameState): GameState {
 // 中旨执行系数（供 UI 展示边将谨慎度）
 
 /**
- * v2.2 大朝会直断议题的专题廷议：殿最/灾赈/边备等非事件题通用。
+ * 大朝会直断议题的专题廷议：殿最/灾赈/边备等非事件题通用。
  * 复用通用 buildCourtDebate 生成列席表态，但选项改为与大朝会圣断完全相同的
  * directChoices，避免"问灾赈、议加税"或"问考课、议它事"的错配。裁决走
  * resolveCourtDebateAction 的大朝会直断分支（与直接圣断共用 applyGrandCourtDirectChoice）。
@@ -12192,7 +12128,7 @@ function resolveNominationDebate(state: GameState, debate: CourtDebate, choiceId
 }
 
 /**
- * 逆势强推的收尾（v2.5 皇权闭环）：
+ * 逆势强推的收尾（皇权闭环）：
  * - 取消原无条件 +2，改为按执行前后国家实绩分档回补皇权（有成 +5 / 小成 +2 / 平妥 0 / 失当 −3）。
  * - 封驳仍照扣 authorityCost（强推代价），两者叠加后即为净额。
  * - 三项调用点都传裁决前快照 before；旧档/无快照兜底为中性。
@@ -12221,7 +12157,7 @@ function applyStrongPushAftermath(
   return veto.note ? `${note} ${veto.note}` : note;
 }
 
-/** v2.5：通用廷议好感改走席位立场单一真相源，折半向零取整；暂缓则反转立场方向。 */
+/** 通用廷议好感改走席位立场单一真相源，折半向零取整；暂缓则反转立场方向。 */
 function applyGenericDebateFavor(state: GameState, debate: CourtDebate, isDefer: boolean): void {
   for (const op of debate.debate ?? []) {
     const delta = debateFavorDelta(debate, op.officialId, isDefer);
@@ -12239,7 +12175,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
   const state = inline ? prevState : cloneState(prevState);
   const debate = state.courtDebate;
   if (!debate || debate.resolved) return state;
-  // v2.5 皇权闭环：裁决前记录国家实绩快照，供逆势强推按结果回补皇权（不纳入皇权自身，避免循环判定）
+  // 皇权闭环：裁决前记录国家实绩快照，供逆势强推按结果回补皇权（不纳入皇权自身，避免循环判定）
   const authorityBefore = snapshotAuthorityMetrics(state);
 
   // 廷议甲：势头取生成时锁定值（旧档按势均）；廷推与大朝会直断题不打折、不触发封驳
@@ -12261,7 +12197,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
   if (debate.nomination) {
     let note = resolveNominationDebate(state, debate, choiceId);
     if (note) {
-      // v2.5：人事任命逆势强推保留仪式性门下异议记录，但绝不阻却已经生效的任命。
+      // 人事任命逆势强推保留仪式性门下异议记录，但绝不阻却已经生效的任命。
       const ceremonial = resolveNominationCeremonialVeto(state, debate, band);
       if (ceremonial.fired) note = `${note} ${ceremonial.note}`;
       const current = state.courtDebate;
@@ -12287,7 +12223,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
       state.toastMessage = note;
       calculateAllFactionPowers(state);
     }
-    // 裁决后从待议队列取下件（2026-12-03：特召廷议排队时不覆盖常朝廷议，此处为正常续议路径）
+    // 裁决后从待议队列取下件（特召廷议排队时不覆盖常朝廷议，此处为正常续议路径）
     const next = (state.pendingDebates ?? []).shift();
     if (next) state.courtDebate = next;
     return state;
@@ -12302,7 +12238,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
     state.pendingDebates = state.pendingDebates ?? [];
   };
 
-  // v2.2 大朝会直断题廷议：殿最/灾赈/边备等与直接圣断共用同一结算入口，
+  // 大朝会直断题廷议：殿最/灾赈/边备等与直接圣断共用同一结算入口
   // 保证"发起廷议问众臣"后所选选项与所问议题一致、效果同源；殿最同时写三年窗口。
   if (debate.fromGrandCourtYear !== undefined && !debate.eventId && state.grandCourt?.year === debate.fromGrandCourtYear) {
     const court = state.grandCourt;
@@ -12329,7 +12265,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
       applyStanceFavor(state, event, choiceId, debate);
       debate.resolved = true;
       debate.resolutionNote = note;
-      // v2.5：顺议保底 +1 仅顺议给；逆势强推改由 applyStrongPushAftermath 按结果回补，避免双拿
+      // 顺议保底 +1 仅顺议给；逆势强推改由 applyStrongPushAftermath 按结果回补，避免双拿
       if (band !== 'against') state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 1, 0, 100);
       state.rngSeed = rng.seed;
       recordDebateChronicle(state, `廷议「${debate.topicTitle ?? debate.topic}」：${note}`);
@@ -12366,7 +12302,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
   }
   debate.resolved = true;
   debate.resolutionNote = applyStrongPushAftermath(state, debate.resolutionNote, getVeto(), band, authorityBefore);
-  // v2.5：顺议保底 +2 仅顺议给；逆势强推改由 applyStrongPushAftermath 按结果回补，避免双拿
+  // 顺议保底 +2 仅顺议给；逆势强推改由 applyStrongPushAftermath 按结果回补，避免双拿
   if (band !== 'against') state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 2, 0, 100);
   addChronicle(state, '政事', debate.resolutionNote, true);
   state.rngSeed = rng.seed;
@@ -12381,7 +12317,7 @@ export function resolveCourtDebateAction(prevState: GameState, choiceId: string,
   return state;
 }
 
-// ===== 朝仪系统对外入口（2026-11-21 新增）=====
+// ===== 朝仪系统对外入口=====
 
 /** 大朝会朝班公问：每人每场一题、整场最多六问；只记录已问，不改数值不写卷宗不消费 RNG */
 export function askGrandCourtAction(
@@ -12411,7 +12347,7 @@ export function askGrandCourtAction(
 
 /** 年末大朝会裁决：直接决定某事项，或发起廷议 */
 /**
- * P2-③ 国是大议裁决：只处理大朝会内的独立区块，
+ * 国是大议裁决：只处理大朝会内的独立区块
  * 不写 court.resolved，待定夺事仍按原流程强制圣断。
  */
 export function resolveNationalPolicyAction(
@@ -12432,7 +12368,7 @@ export function resolveNationalPolicyAction(
 }
 
 /**
- * v2.2 大朝会待定夺事的直接效果：直接圣断与「发起廷议」裁决共用同一入口，
+ * 大朝会待定夺事的直接效果：直接圣断与「发起廷议」裁决共用同一入口
  * 保证廷议选项与实际效果完全同源（杜绝"问考课、议它事"）；事件题仍走事件效果表。
  * 殿最裁决同时写入三年生效窗口，仅覆盖下一次三载考课。
  */

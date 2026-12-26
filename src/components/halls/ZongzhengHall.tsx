@@ -607,7 +607,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
               <div className="p-3 space-y-2">
                 {(state.externalRelatives ?? []).map((r) => {
                   const surname = r.surname ?? r.name.slice(0, 1);
-                  // v0.35：外戚册任官者优选官职相，与官员名录、卷宗同源；未任官者回落外戚立绘池
+                  // 外戚册任官者优选官职相，与官员名录、卷宗同源；未任官者回落外戚立绘池
                   const portraitSrc = getKinDisplayPortrait(state, r);
                   return (
                     <PersonCard

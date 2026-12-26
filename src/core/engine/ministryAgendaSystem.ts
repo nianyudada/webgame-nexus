@@ -1,5 +1,5 @@
 /**
- * 六部一寺岁务（v2.6）
+ * 六部一寺岁务
  * - 一次决策：春季从七项岁务中钦定两项，不再是每部按冷却点按钮。
  * - 差遣专使：钦定后可为每项岁务择一名重臣兼领，夏秋佐成、冬终并课；改派不重复收费。
  * - 两段奉行：夏、秋各入账一次，玩家可择机督责；阶段回报入部务面板与编年。
@@ -71,7 +71,7 @@ function topicFor(state: GameState, ministry: MinistryId): TopicDef {
   const disasterActive = Object.values(state.daos ?? {}).some((d) => Boolean(d.disaster) && !d.disasterRelieved && (d.disasterTurnsLeft ?? 0) > 0);
   const frontierHot = Object.values(state.frontiers ?? {}).some((f) => f.threatLevel >= 4);
   const unjust = state.emperor.unjustExecutions ?? 0;
-  // v2.6 修正：候补身份记在官员实体上，talentPool 条目本身没有 status 字段；
+  // 修正：候补身份记在官员实体上，talentPool 条目本身没有 status 字段
   // 与 militaryReserveFallback 同口径，避免「寒门擢补」永远不触发。
   const reserveMany = Object.values(state.talentPool ?? {}).filter((t) => state.officials[t.id]?.status === 'reserve').length >= 6;
 

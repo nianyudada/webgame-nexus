@@ -21,7 +21,7 @@ const TRIGGER_LABELS: Record<EndingTrigger, string> = {
   rebellion_fall: '民变叛军攻破京师，江山易主（亡国结局）',
   royal_coup: '宗室亲王宫变篡位，逼宫易君（篡位结局）',
   sudden_death: '圣躬骤损，中道崩殂',
-  // v2.6：善终门槛为 58 岁，旧文案「圣寿七秩」与实际年龄不符，改为不定龄表述；
+  // 善终门槛为 58 岁，旧文案「圣寿七秩」与实际年龄不符，改为不定龄表述
   // 具体寿数由下方本纪正文按 emperor.age 动态写出。
   natural_end: '天年善终，寿终归天',
 };
@@ -46,7 +46,7 @@ interface LegacyScoreContext {
 }
 
 /**
- * 七维评分统一口径：终局定评与御览本纪的中途史评共用此函数，
+ * 七维评分统一口径：终局定评与御览本纪的中途史评共用此函数
  * 避免两处各写一份算法导致中途看到的强弱与终局不一致。
  */
 function computeLegacyScoreContext(state: GameState, trigger: EndingTrigger): LegacyScoreContext {
@@ -103,7 +103,7 @@ function computeLegacyScoreContext(state: GameState, trigger: EndingTrigger): Le
 
   const hasHeir = royals.some((r) => r.alive && r.isCrownPrince);
   const livingPrinces = royals.filter((r) => r.alive && r.relation === '皇子').length;
-  // 2026-11-21：成年远支宗室（皇弟/封王皇子所出）计入宗室力量，最多 +3
+  // 成年远支宗室（皇弟/封王皇子所出）计入宗室力量，最多 +3
   const branchStrength = royals.filter((r) => r.relation === '远支宗室' && r.alive && r.age >= 16).length;
   const peeragePower = royalPowerScore(state);
   const zongshi = clamp(
@@ -129,9 +129,9 @@ function computeLegacyScoreContext(state: GameState, trigger: EndingTrigger): Le
         Math.min(4, legacy.battlesWon * 1.2) -
         Math.min(4, legacy.battlesLost * 1.2) -
         (legacy.guardsLostControl ? 4 : 0) -
-        // 2026-12-02：宫城安全纳入军政，禁军士气与宿卫三职缺位终于在终局可见
+        // 宫城安全纳入军政，禁军士气与宿卫三职缺位终于在终局可见
         Math.max(0, Math.round((65 - (state.palaceSecurity ?? 60)) / 15)) -
-        // 2026-12-05 平衡补丁 B5：foreign_conquest 军政修正由 -8 降为 -4，避免与 -15/-28 叠加成新天花板。
+        // 平衡补丁 B5：foreign_conquest 军政修正由 -8 降为 -4，避免与 -15/-28 叠加成新天花板。
         (trigger === 'foreign_conquest' ? 4 : 0) +
         groupDelta(state, 'junzheng')
     ),
@@ -170,7 +170,7 @@ export function evaluateEndgame(state: GameState, trigger: EndingTrigger): Endga
   const { dimensions, avgMorale, avgTaxRate, avgThreat, hasHeir, juannaStain, totalOverLine } =
     computeLegacyScoreContext(state, trigger);
   const { minsheng, caizheng, lizhi, paixi, zongshi, junzheng, zaiyi } = dimensions;
-  // 2026-12-05 平衡补丁 B4/B6：七维合计（满分100）作为"治理尚可"判据，
+  // 平衡补丁 B4/B6：七维合计（满分100）作为"治理尚可"判据
   // 供京师陷落扣分分档与「虽败犹荣」加分共用，避免在加减分段重复求和。
   const baseSum = minsheng + caizheng + lizhi + paixi + zongshi + junzheng + zaiyi;
   const wellGoverned = baseSum >= 70;
@@ -180,18 +180,18 @@ export function evaluateEndgame(state: GameState, trigger: EndingTrigger): Endga
   const penaltyPoints: { label: string; points: number }[] = [];
 
   // 善终本身是历经党争边患而全身而退的难得成就：给一档正分，让苦心经营的善终局
-  // 有机会入平谥/上谥。2026-12-05「苟活高分」修正：只活到 121 季而七维合计 <70 者
+  // 有机会入平谥/上谥；只活到 121 季而七维合计 <70 者不虚抬。
   // 不得白拿这 8 分，善终加分必须与最低治理质量挂钩；亡国重罚口径不变。
   if (trigger === 'natural_end' && baseSum >= 70) {
     bonusPoints.push({ label: '寿终正寝，崇元庙得安（善终·治理尚可）', points: 8 });
   }
-  // 2026-12-01 平衡（P2 守边贡献分）：胜仗在军政维度只占一席，亡国时又被 foreign_conquest -8 抵消，
+  // 平衡（P2 守边贡献分）：胜仗在军政维度只占一席，亡国时又被 foreign_conquest -8 抵消
   // 导致"力战而败"的努力在终局完全不可见。此处单列御边战功加分，让胜仗/羁縻守边的贡献可被度量。
   // 上限 6 分，与开疆(12)/收复(10)错开，避免同一批战绩被重复计分压平区分度。
   if (legacy.battlesWon > 0) {
     bonusPoints.push({ label: `御边战功（对外胜仗 ${legacy.battlesWon} 次）`, points: Math.min(6, legacy.battlesWon * 1.5) });
   }
-  // 2026-12-05「苟活高分」修正：羁縻只是册封，按每处 2 分；真正纳入版图的实土每处 4 分；
+  // 「苟活高分」修正：羁縻只是册封，按每处 2 分；真正纳入版图的实土每处 4 分
   // 上限由 12 降为 8，避免反复册封刷分。旧档无 territoriesAnnexed 时全部按羁縻保守计分。
   const annexedTerritories = Math.min(legacy.territoriesExpanded ?? 0, Math.max(0, legacy.territoriesAnnexed ?? 0));
   const jimiTerritories = Math.max(0, (legacy.territoriesExpanded ?? 0) - annexedTerritories);
@@ -201,7 +201,7 @@ export function evaluateEndgame(state: GameState, trigger: EndingTrigger): Endga
       points: Math.min(8, annexedTerritories * 4 + jimiTerritories * 2),
     });
   }
-  // 2026-12-05「苟活高分」修正：收复按净额计，反复失而复得不再双向刷分；
+  // 「苟活高分」修正：收复按净额计，反复失而复得不再双向刷分
   // 与「州府失守」扣分形成同一本账，净额为负时不给分。
   const netRecovered = Math.max(0, (legacy.prefecturesRecoveredTimes ?? 0) - (legacy.prefecturesLostTimes ?? 0));
   if (netRecovered > 0) {
@@ -210,7 +210,7 @@ export function evaluateEndgame(state: GameState, trigger: EndingTrigger): Endga
   if (legacy.gaituguiliuSuccesses > 0) {
     bonusPoints.push({ label: `南疆改土归流成功（${legacy.gaituguiliuSuccesses} 峒编户入册）`, points: Math.min(8, legacy.gaituguiliuSuccesses * 3) });
   }
-  // 2026-12-09 南疆悉平：四峒全部编户，边患永绝，另给一条终局判词
+  // 南疆悉平：四峒全部编户，边患永绝，另给一条终局判词
   if (isNanmanPacified(state)) {
     bonusPoints.push({ label: '南疆悉平（四峒编户，边患永绝）', points: 6 });
   }
@@ -220,7 +220,7 @@ export function evaluateEndgame(state: GameState, trigger: EndingTrigger): Endga
   if (legacy.maxNoCrisisStreak >= 24) {
     bonusPoints.push({ label: `朝野安宁，连续 ${Math.floor(legacy.maxNoCrisisStreak / 4)} 年无党祸`, points: 5 });
   }
-  // 2026-12-05 平衡补丁 B6「虽败犹荣」：治理尚可（七维合计≥70）且有对外抵抗/开疆者，
+  // 平衡补丁 B6「虽败犹荣」：治理尚可（七维合计≥70）且有对外抵抗/开疆者
   // 亡国时仍给一条正分，让"力战而亡"有进入平谥的空间；摆烂亡国（七维<70）不触发。
   if (wellGoverned && (legacy.battlesWon >= 3 || legacy.territoriesExpanded >= 1)) {
     bonusPoints.push({ label: '虽败犹荣，力战守土而国倾', points: 12 });
@@ -245,15 +245,15 @@ export function evaluateEndgame(state: GameState, trigger: EndingTrigger): Endga
     penaltyPoints.push({ label: `弃守边镇损国威（${emperor.abandonedFrontierCount} 次）`, points: -emperor.abandonedFrontierCount * 6 });
   }
   if ((legacy.prefecturesLostTimes ?? 0) > 0) {
-    // 2026-12-05 平衡补丁 B5：上限由 -18 下调至 -10，州府失守仍是污点但不再叠满压垮亡国局分数。
+    // 平衡补丁 B5：上限由 -18 下调至 -10，州府失守仍是污点但不再叠满压垮亡国局分数。
     penaltyPoints.push({ label: `州府失守（累计 ${legacy.prefecturesLostTimes} 州府次）`, points: -Math.min(10, legacy.prefecturesLostTimes! * 3) });
   }
   if (trigger === 'sudden_death' && !hasHeir) {
     penaltyPoints.push({ label: '中道崩殂而未立储君，致诸王争位', points: -10 });
   }
-  // 2026-12-05 平衡补丁 B4：京师陷落扣分按治理质量分档。
+  // 平衡补丁 B4：京师陷落扣分按治理质量分档。
   // 七维合计≥70（治理尚可）时 -15，否则维持原 -28；摆烂亡国依旧重罚。
-  // 历史：2026-11-30 曾由 -35 缓和至 -28；军政维度 foreign_conquest 修正同时由 -8 降至 -4（B5）。
+  // 亡国/军政败局基础扣分与 foreign_conquest 修正口径。
   if (trigger === 'foreign_conquest' || trigger === 'rebellion_fall') {
     penaltyPoints.push({
       label: `京师陷落，崇元庙失守${wellGoverned ? '（治理尚可，从轻论）' : ''}`,
@@ -269,14 +269,14 @@ export function evaluateEndgame(state: GameState, trigger: EndingTrigger): Endga
   const totalScore = baseSum + bonusSum + penaltySum;
 
   // 3. 定档区间（85+上谥，60-84平谥，<60下谥；不跨档借用）
-  // 鬻爵封顶（用户 2026-12-05 定稿）：juannaStain ≥ 1 默认触发封顶，
+  // 鬻爵封顶：juannaStain ≥ 1 默认触发封顶
   // 仅当每一笔鬻爵都有定向用途（juannaEarmarked ≥ juannaStain）才豁免封顶硬锁。
   // 污点本身不取消：每次捐纳照旧扣吏治、留史评讥刺、计入 juannaStain。
   const juannaBlocksUpper = isJuannaCapped(state) && totalScore >= 85;
-  // 2026-12-05「苟活高分」修正：朝局崩坏（paixi≤3）或七维合计<70 者，上谥封顶平谥。
+  // 「苟活高分」修正：朝局崩坏（paixi≤3）或七维合计<70 者，上谥封顶平谥。
   // 仿鬻爵封顶：只在够上谥线时压档，低分照旧下谥；分数照实显示，只是档位受限。
   const governanceBlocksUpper = (paixi <= 3 || baseSum < 70) && totalScore >= 85;
-  // 2026-12-05 用户拍板：亡国/失位结局（异族入主、民变破京、宗室宫变）最高平谥，不得上谥。
+  // 用户拍板：亡国/失位结局（异族入主、民变破京、宗室宫变）最高平谥，不得上谥。
   // 只在够上谥线时压档，平谥区间照旧；总分不扣、B6「虽败犹荣」与无庙号规则不变。
   const lostDynasty = trigger === 'foreign_conquest' || trigger === 'rebellion_fall' || trigger === 'royal_coup';
   const lostBlocksUpper = lostDynasty && totalScore >= 85;

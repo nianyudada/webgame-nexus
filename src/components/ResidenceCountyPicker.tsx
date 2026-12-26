@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { DaoId, GameState, Memorial } from '../core/types/game';
 
 /**
- * 2026-12-05：就藩折内「按道钦点就藩县」面板。
+ * 就藩折内「按道钦点就藩县」面板。
  * 候选县由 royalResidence.residenceCountyCandidates 全量落折，这里只负责按道分组呈现与点选落旨。
  */
 const ResidenceCountyPicker: React.FC<{

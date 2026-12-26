@@ -2,10 +2,10 @@ import { FACTION_META } from '../data/staticData';
 import { FactionId, GameState, MemoCategory, MemoEntry } from '../types/game';
 
 /**
- * 2026-12-05 御览备忘：纯 UI 辅助层。
- * 这里的所有函数只增删 GameState.memo 这一棵孤立的手记账，
+ * 御览备忘：纯 UI 辅助层。
+ * 这里的所有函数只增删 GameState.memo 这一棵孤立的手记账
  * 绝不读压力值、不写任何模拟状态，也禁止被 simulation / endgame 等判定模块调用。
- * 新增字段为 optional，旧档缺省按空账处理，schemaVersion 保持 7 不变。
+ * 新增字段为 optional，schemaVersion 保持 7 不变。
  */
 
 export type MemoGroup = 'official' | 'faction' | 'local' | 'misc';

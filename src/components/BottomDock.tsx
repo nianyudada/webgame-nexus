@@ -304,7 +304,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
           }}
           onFocusCapture={(e) => {
             const target = e.target as HTMLElement | null;
-            // 仅键盘聚焦（:focus-visible）锁住底栏，鼠标点击切殿不阻塞自动收起与下滑隐藏
+            // 仅键盘聚焦（focus-visible）锁住底栏，鼠标点击切殿不阻塞自动收起与下滑隐藏
             if (target?.matches?.(':focus-visible')) {
               isFocusWithinRef.current = true;
               clearHideTimer();

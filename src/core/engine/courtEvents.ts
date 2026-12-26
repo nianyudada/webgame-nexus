@@ -66,7 +66,7 @@ export interface CourtEventTemplate {
 
 /**
  * 统一三档结果掷骰：
- * 基础“上佳好结果”概率严格锚定在 ~20%（受主官能力与清廉度轻微修正，区间 12% ~ 26%），
+ * 基础“上佳好结果”概率严格锚定在 ~20%（受主官能力与清廉度轻微修正，区间 12% ~ 26%）
  * 平妥折中约 46% ~ 50%，受挫反噬约 28% ~ 38%，杜绝稳赚不赔按钮。
  */
 function rollCourtOutcome(
@@ -75,7 +75,7 @@ function rollCourtOutcome(
   mode: 'admin' | 'military' | 'balanced',
   baseGreat = 0.2,
   baseBad = 0.34,
-  /** v2.3 监军督公素质额外修正（反间/核勋贵专用）；缺省 0，其余调用零漂移 */
+  /** 监军督公素质额外修正（反间/核勋贵专用）；缺省 0，其余调用零漂移 */
   extraSkillAdj = 0
 ): OutcomeTier {
   const stat =
@@ -116,7 +116,7 @@ function adjustAllCivilCounties(
   });
 }
 
-// ==================== v0.33 门下折子「派系分流＋一门多题」 ====================
+// ==================== 门下折子「派系分流＋一门多题」 ====================
 // 仅扩展现有 shizhong_veto_reform 单模板，不新增模板条目（事件池长度不变、主 RNG 零漂移）。
 // 五类行政诏令确定性择一；正文与「准门下」后果随在任侍中派系分流：
 //   世家侍中 → 护旧制（封驳，旧制照旧）；清流及其他派系 → 请裁抑（准所请，对应数值改善）。
@@ -200,7 +200,7 @@ const SHIZHONG_VETO_TOPICS: Record<ShizhongVetoTopicId, ShizhongVetoTopic> = {
 };
 const SHIZHONG_VETO_TOPIC_ORDER: ShizhongVetoTopicId[] = ['财赋', '礼制', '刑狱', '营造', '任免'];
 
-/** 按季内恒定的 turn 散列＋在任侍中派系确定性择一；build/resolve 同源、零主 RNG、零字段 */
+/** 按季内恒定的 turn 散列＋在任侍中派系确定性择一；build/resolve 同源、零字段 */
 function pickShizhongVetoTopic(state: GameState): ShizhongVetoTopic {
   const holderId = state.centralOffices.shizhong?.holderId;
   const faction = holderId ? state.officials[holderId]?.faction : undefined;
@@ -706,7 +706,7 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
     resolve: (state, rng, choiceId, _daoId, minister) => {
       if (choiceId === 'cut_palace') {
         const tier = rollCourtOutcome(rng, minister, 'admin', 0.22, 0.3);
-        // 2026-12-05：白名单——裁抑宦司（裁减内廷用度）
+        // 白名单——裁抑宦司（裁减内廷用度）
         noteEunuchSuppression(state, 'curb_bureau');
         adjustFavor(state, 'eunuch', -8);
         state.factions.eunuch.eventModifier -= 5;
@@ -1537,7 +1537,7 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
     }),
     resolve: (state, rng, choiceId, _daoId, minister) => {
       if (choiceId === 'fund_scheme') {
-        // v2.3 共用监军督公真相源：清正者反间更易建功、贪鄙者更易败事（不改 rng 次数）
+        // 共用监军督公真相源：清正者反间更易建功、贪鄙者更易败事（不改 rng 次数）
         const tier = rollCourtOutcome(rng, minister, 'balanced', 0.21, 0.35, supervisorProfile(state).counterIntelAdj);
         if (tier === 'great') {
           state.frontiers.beidi.pressure = Math.max(0, state.frontiers.beidi.pressure - 28);
@@ -1885,7 +1885,7 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
     defaultFaction: 'shijia',
     build: (state, _rng, sender) => {
       const topic = pickShizhongVetoTopic(state);
-      // v0.35 侍中为心腹近臣时拱卫圣意，不行封驳
+      // 侍中为心腹近臣时拱卫圣意，不行封驳
       const protect = !sender?.confidant && (sender?.faction ?? 'shijia') === 'shijia';
       const name = sender?.name ?? '门下侍中';
       return {
@@ -2064,7 +2064,7 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
           : '【平妥】边军稍得慰勉，士气与勋贵好感略有回升。' };
       }
       if (choiceId === 'probe_nobles') {
-        // v2.3 共用监军督公真相源：清正者核勋贵更易得实、贪鄙者更易走漏（不改 rng 次数）
+        // 共用监军督公真相源：清正者核勋贵更易得实、贪鄙者更易走漏（不改 rng 次数）
         const tier = rollCourtOutcome(rng, minister, 'admin', 0.2, 0.34, supervisorProfile(state).counterIntelAdj);
         if (tier === 'great' && frontier) {
           frontier.pressure = Math.max(0, frontier.pressure - 10);
@@ -2083,7 +2083,7 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
 ];
 
 /**
- * 群体态度事件的延迟连锁（2026-11-23）：
+ * 群体态度事件的延迟连锁：
  * 由 ④清流讲学结社 / ⑧豪强承包盐井 按概率预约，到期生成专项奏折。
  * 连锁事件仍按【朝臣 / 群体态度】规则结算：只动七维指标，不加减五派好感。
  */
@@ -2111,7 +2111,7 @@ export const GROUP_CHAIN_TEMPLATES: CourtEventTemplate[] = [
     },
     resolve: (state, rng, choiceId) => {
       const idx = ({ disperse: 0, watch: 1, ignore: 2 } as Record<string, number>)[choiceId] ?? 0;
-      // v2.5：消费原事件埋下的 lecturePermitted flag——曾许讲学者，结社连锁的分量略重。
+      // 消费原事件埋下的 lecturePermitted flag——曾许讲学者，结社连锁的分量略重。
       const lecturePermitted = state.legacy.groupFlags?.lecturePermitted === true;
       const extra = lecturePermitted ? 0.5 : 0;
       const effects = [
@@ -2152,7 +2152,7 @@ export const GROUP_CHAIN_TEMPLATES: CourtEventTemplate[] = [
     },
     resolve: (state, rng, choiceId) => {
       const idx = ({ investigate: 0, fine: 1, revoke: 2 } as Record<string, number>)[choiceId] ?? 0;
-      // v2.5：消费原事件埋下的 saltContracted flag——曾准豪强承包者，盐课连锁的分量略重。
+      // 消费原事件埋下的 saltContracted flag——曾准豪强承包者，盐课连锁的分量略重。
       const saltContracted = state.legacy.groupFlags?.saltContracted === true;
       const extra = saltContracted ? 0.5 : 0;
       const effects = [
@@ -2181,8 +2181,8 @@ function hasBorderCrisis(state: GameState): boolean {
 
 /**
  * 监军督公定期密折（独立于随机事件池）：
- *  - 有边情：每季一封；
- *  - 无边情：距上次至少两季一封。
+ * 有边情：每季一封
+ * 无边情：距上次至少两季一封。
  * 内容用定性档，不出示精确数值；陈边情与边境勋贵势力。
  */
 export function generateJianjunPeriodicReport(state: GameState, rng: SeededRng): Memorial | null {
@@ -2277,7 +2277,7 @@ export function generateSeasonalCourtEvents(
     const targetDaoId = rng.pick(daoIds);
     const built = tpl.build(state, rng, sender, targetDaoId);
 
-    // 六性格差异化进言：每条事件模板都按上奏官性格追加进言（派系定立场、性格定表达），
+    // 六性格差异化进言：每条事件模板都按上奏官性格追加进言（派系定立场、性格定表达）
     // 并把客观话术记入档案 conductLog（不写性格标签，供玩家自行判断）。
     let finalBody = built.body;
     if (sender && sender.personality) {

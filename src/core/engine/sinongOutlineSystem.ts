@@ -1,9 +1,9 @@
 /**
- * 司农寺岁计纲目（v2.6 · 2026-12-18）
+ * 司农寺岁计纲目
  *
  * 司农寺本寺年度执行导向：春季立一主纲一协纲，夏季可补立，冬季按钱粮实绩课报。
  * 单一真相源：纲目定义、阶段、成效修正、课报判档均在此处；行局层只读结果。
- * 零主 RNG：不掷骰、不造人、不改官缺；旧档缺省按未立纲处理。
+ * 零主 RNG：不掷骰、不造人、不改官缺。
  */
 import {
   FactionId,
@@ -296,7 +296,7 @@ function applyReportConsequences(state: GameState, selection: SinongOutlineSelec
   }
 }
 
-/** 冬终岁计课报：只读当年实绩，零 RNG；旧档未立纲记「未立岁计」。 */
+/** 冬终岁计课报：只读当年实绩；旧档未立纲记「未立岁计」。 */
 export function settleSinongOutlineReport(state: GameState): void {
   prepareSinongOutlineYear(state);
   const current = currentSinongOutline(state);

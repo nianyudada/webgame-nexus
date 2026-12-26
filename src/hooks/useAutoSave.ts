@@ -8,8 +8,8 @@ const ERROR_THROTTLE_MS = 60_000;
 
 /**
  * 统一管理自动存档落盘：
- * - state 每次变更后经 300ms 防抖写入自动槽；
- * - 页面切后台（visibilitychange）或离开（pagehide）时用同步镜像立即落盘；
+ * - state 每次变更后经 300ms 防抖写入自动槽
+ * - 页面切后台（visibilitychange）或离开（pagehide）时用同步镜像立即落盘
  * - 写入失败时每分钟最多弹出一条警告提示，避免连环刷屏。
  */
 export function useAutoSave(

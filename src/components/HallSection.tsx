@@ -25,7 +25,7 @@ interface HallSectionProps {
 /**
  * 殿阁二级/三级语义分区统一容器：
  * 全站除宫城大图（HomeScreen）与枢密院舆图（StrategicMap）外，所有殿阁与子页签均按
- * 急报区（alert）/ 指标区（metrics）/ 功能区（action）/ 展示区（display）四类语义组织；
+ * 急报区（alert）/ 指标区（metrics）/ 功能区（action）/ 展示区（display）四类语义组织
  * 分区差异通过宣纸层次、边框与标题色区分，不在界面显式输出分区类型文字。
  */
 export const HallSection: React.FC<HallSectionProps> = ({

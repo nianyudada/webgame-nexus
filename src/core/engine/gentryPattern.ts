@@ -1,10 +1,10 @@
 /**
- * P2-② 乡评分层（2026-12-04 用户定稿）。
+ * 乡评分层。
  *
  * 设计边界：
  * - 不新增乡绅对象，只复用 CountyData 现有指标：hiddenLandRate / magistrateCorruption /
  *   morale / refugees（weak 另看 security），给每个县打一个定性标签。
- * - 每季度强制三选一：先算加权分，再按硬条件做互斥校验；得分最高者胜出，
+ * - 每季度强制三选一：先算加权分，再按硬条件做互斥校验；得分最高者胜出
  *   同分固定 contested > single > weak，杜绝随机。
  * - 标签切换要连续两季候选一致（滞回）；清丈竣工、抗税触发、主官坐罪/抄家
  *   三类强冲击可跳过滞回直接重算。
@@ -65,7 +65,7 @@ function clamp(v: number, lo: number, hi: number): number {
 
 /**
  * 乡评分层的掷骰走独立派生种子，不消耗全局 rng。
- * 否则每季新增上百次 chance() 会把基线/实验组的后续事件序列整体错开，
+ * 否则每季新增上百次 chance 会把基线/实验组的后续事件序列整体错开
  * 固定种子对照就测不出模块本身的真实影响。
  */
 function stableHash(text: string): number {
@@ -107,7 +107,7 @@ export interface GentryPatternDecision {
   conflict: boolean;
 }
 
-/** 读取判定因子，缺字段时给中性缺省值（旧档兼容） */
+/** 读取判定因子，缺字段时给中性缺省值 */
 function countyFactors(c: CountyData): Record<Factor, number> {
   return {
     hidden: c.hiddenLandRate ?? 0.12,
@@ -320,7 +320,7 @@ export function gentryTipText(county: CountyData): string {
   return `风闻：${county.name}县内大族互有嫌隙，传有隐匿田土情事，虚实未明。`;
 }
 
-/** 乡里三老定性句（v0.33 豪强地方三老）：只给定性中文，不露分值/权重/内部 ID */
+/** 乡里三老定性句（豪强地方三老）：只给定性中文，不露分值/权重/内部 ID */
 export const SANLAO_PATTERN_LINE: Record<GentryPattern, string> = {
   single: '三老把持乡里，田册难过',
   contested: '诸老分持，风闻易泄',
@@ -349,14 +349,14 @@ export function daoGentryPatternSummary(state: GameState, daoId: string): string
   return '宗族离散、乡老式微';
 }
 
-// ==================== v0.33 豪强「地方三老」势力动态项 ====================
+// ==================== 豪强「地方三老」势力动态项 ====================
 
 /**
  * 三老把持度对豪强势力的动态贡献（守恒平移，非平加）。
- * - 以隐田率 hiddenLandRate 为核心（豪强根基，清丈直接作用其上）；
+ * - 以隐田率 hiddenLandRate 为核心（豪强根基，清丈直接作用其上）
  *   gentryPattern 仅作定性外壳与分档微调，二者方向天然一致：清丈降隐田→豪强回落。
  * - 逐内地县（排除 isFrontierFort）汇总归一化并钳位；不设实体、不新增字段、
- *   纯函数、零主 RNG、旧档无感（旧档缺 gentryPattern 时按当前指标派生定性外壳，不写回）。
+ * 纯函数，不写回）。
  * - 与 BASE_POWER.haoqiang 的底盘拆分配合，使开局总量近似不变（≈70，不清丈不误压 100/118 线）。
  */
 const SANLAO_PATTERN_FACTOR: Record<GentryPattern, number> = {

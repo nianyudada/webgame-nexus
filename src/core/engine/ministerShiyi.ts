@@ -1,4 +1,4 @@
-// ===== 2026-11-21：辅臣录 / 佞臣录 与臣子谥法 =====
+// ===== 辅臣录 / 佞臣录 与臣子谥法 =====
 // 依据《逸周书·谥法解》与《明会典》文臣/武臣/通谥三类字表设计。
 // 与皇帝单字谥不同：臣谥为双字，文武分途，第二字有高下排序；恶谥另入《佞臣录》。
 import {
@@ -198,7 +198,7 @@ export function buildMinisterDossier(
     name: off.name,
     peakOfficeLabel: off.officeLabel,
     faction: off.faction,
-    // v3.0 续补十二：文武归属看最后官职（复用立绘真源），不再按武略属性/防御使标签粗判。
+    // 文武归属看最后官职（复用立绘真源），不再按武略属性/防御使标签粗判。
     isMartial: extra?.finalMartial ?? finalOfficeMartial(off),
     diedInBattle,
     deathTurn: state.turn,

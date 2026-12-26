@@ -1,7 +1,7 @@
 import { GameState } from '../types/game';
 
 /**
- * 2026-12-04：人员姓名 → 卷宗入口的统一解析层。
+ * 人员姓名 → 卷宗入口的统一解析层。
  * 只做只读解析，不改 GameState；无法唯一定位时返回 undefined，UI 保持纯文本。
  */
 export type PersonArchiveRef =

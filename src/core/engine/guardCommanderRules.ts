@@ -1,8 +1,8 @@
 /**
- * 皇城禁军祖制安置（2026-12-07）
+ * 皇城禁军祖制安置
  *
  * 用户拍板口径：
- * - 殿前司都指挥使只由皇室血亲掌；留京皇子（含暂缓不封、非储君）优先；
+ * - 殿前司都指挥使只由皇室血亲掌；留京皇子（含暂缓不封、非储君）优先
  *   皇子全就藩或无皇子时起复皇弟；连血亲都没有才由宿卫太监暂署。
  * - 皇子一旦入仕，只建殿前司这一处官员身份，不得被荐举/廷推/擢补为其他官职。
  * - 本模块只负责"安置"这一动作；候选资格判据在 royalPeerageSystem，避免循环依赖。
@@ -105,7 +105,7 @@ function seatGuardCommander(
   };
   off.officeId = GUARD_COMMANDER_OFFICE_ID;
   off.status = 'active';
-  // 2026-12-15：称谓一律用玉牒封号（如「靖安亲王」），不再写「皇弟亲王/皇子亲王」这类身份泛称。
+  // 称谓一律用玉牒封号（如「靖安亲王」），不再写「皇弟亲王/皇子亲王」这类身份泛称。
   off.officeLabel = acting
     ? `${GUARD_LABEL}（${actingLabel}）`
     : `${GUARD_LABEL}（${royal?.title || '皇子'}）`;
@@ -154,7 +154,7 @@ export function installEunuchActingGuard(state: GameState, rng: SeededRng, reaso
 }
 
 /**
- * 2026-12-15：远支宗室权署——皇子未成年/就藩且皇弟不可用时，先由在京成年远支宗室权署殿前司，
+ * 远支宗室权署——皇子未成年/就藩且皇弟不可用时，先由在京成年远支宗室权署殿前司
  * 避免直接落到太监掌兵。仅在无血亲（皇子/皇弟）可用时调用；不掷随机。
  */
 function eligibleGuardKin(state: GameState): RoyalMember[] {
@@ -213,7 +213,7 @@ export function installGuardCommander(
       note: `皇子皆已就藩（或无皇子），依祖制起复皇弟${brother.name}仍掌殿前司禁军。`,
     };
   }
-  // 2026-12-15：血亲皆不可用（皇子未成年/就藩、皇弟已罢或薨）时，先由远支宗室权署，
+  // 血亲皆不可用（皇子未成年/就藩、皇弟已罢或薨）时，先由远支宗室权署
   // 太监仅作最后兜底——避免「皇子未成年就直接给太监掌禁军」。
   const kin = installKinActingGuard(state, rng);
   if (kin) return kin;

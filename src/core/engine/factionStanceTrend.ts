@@ -1,17 +1,17 @@
 /**
- * P2-④ 派系倾向（stanceTrend，2026-12-04 用户定稿）。
+ * 派系倾向（stanceTrend）。
  *
  * 硬约束：
- * - 只给五派（清流/勋贵/世家/豪强/宦官）生成与计算，皇权 imperial 不参与；
- * - 不挂 eventModifier、不劫持 adjustFavor，只在白名单业务点显式埋点；
- * - 值域 [-2,2]，一位小数；每季净变化硬限 ±0.5，季末固定向 0 回落 0.1；
- * - 三通道（vetoChance / impeachmentHeat / appeaseGain）经 clampP2Modifier 与其他来源整体钳位；
- * - 不改 power / favor / warningThreshold / rebellionPressure 等原有数值；
+ * - 只给五派（清流/勋贵/世家/豪强/宦官）生成与计算，皇权 imperial 不参与
+ * - 不挂 eventModifier、不劫持 adjustFavor，只在白名单业务点显式埋点
+ * - 值域 [-2,2]，一位小数；每季净变化硬限 ±0.5，季末固定向 0 回落 0.1
+ * - 三通道（vetoChance / impeachmentHeat / appeaseGain）经 clampP2Modifier 与其他来源整体钳位
+ * - 不改 power / favor / warningThreshold / rebellionPressure 等原有数值
  * - 玩家侧只给定性文案，不暴露数值；开关关闭时全链路短路。
  *
  * 通道与派系对应（本模块内聚，调参只改映射表）：
- * - vetoChance：枢密使所属派系（非五派则回退勋贵）——封驳由枢密使执行；
- * - impeachmentHeat：清流——御史台风闻纠劾主导弹劾热度；
+ * - vetoChance：枢密使所属派系（非五派则回退勋贵）——封驳由枢密使执行
+ * - impeachmentHeat：清流——御史台风闻纠劾主导弹劾热度
  * - appeaseGain：勋贵——主战派态度决定求和盟约回升空间。
  */
 import { FactionId, FactionState, GameState } from '../types/game';

@@ -23,18 +23,18 @@ interface ChengwenHallProps {
   onQuestionAudit: (auditId: string, questions: SummonQuestionId[]) => void;
   /** 县级官卷宗（知县/寨主/堡监押不在 officials 字典，走专用抽屉） */
   onInspectCounty?: (countyId: string) => void;
-  /** v0.35：府州军台账（汇总下辖县寨堡） */
+  /** 府州军台账（汇总下辖县寨堡） */
   onInspectPrefecture?: (prefectureId: string) => void;
-  /** v0.35：道台账（汇总全部辖区，含府一级与县一级） */
+  /** 道台账（汇总全部辖区，含府一级与县一级） */
   onInspectDao?: (daoId: string) => void;
-  /** 2026-12-04：述职官与问对涉及人物可点卷宗（县级官仍走 onInspectCounty） */
+  /** 述职官与问对涉及人物可点卷宗（县级官仍走 onInspectCounty） */
   onInspectOfficial?: (officialId: string) => void;
   onInspectPersonage?: (personId: string) => void;
-  /** 2026-12-03：问出疑点后遣使覆核（兑现"疑点转紫宸殿核查"承诺） */
+  /** 问出疑点后遣使覆核（兑现"疑点转紫宸殿核查"承诺） */
   onInvestigateCounty?: (countyId: string, method: 'yushi' | 'zhongshi') => void;
-  /** 2026-12-03：一条问答改为宣付外朝（留中→公开，影响派系与声望） */
+  /** 一条问答改为宣付外朝（留中→公开，影响派系与声望） */
   onPublishExchange?: (auditId: string, exchangeIndex: number) => void;
-  /** 2026-12-03：传被评者当殿对质 */
+  /** 传被评者当殿对质 */
   onConfrontExchange?: (auditId: string, exchangeIndex: number, targetName: string) => void;
 }
 
@@ -44,7 +44,7 @@ const BASE_QUESTIONS: { id: SummonQuestionId; label: string }[] = [
   // 上/同/下三层合并为一问：一次回答在任的上官、同级与下属，无则跳过
   { id: 'peer', label: '问其同僚（上下同僚）' },
 ];
-/** 2026-12-03 地方专题问：依据当前道的情势动态给出针对性题目标签 */
+/** 地方专题问：依据当前道的情势动态给出针对性题目标签 */
 const TOPIC_QUESTIONS: { id: SummonQuestionId; baseLabel: string }[] = [
   { id: 'grain', baseLabel: '问钱粮积欠' },
   { id: 'bandits', baseLabel: '问盗贼治安' },
@@ -78,7 +78,7 @@ function optionsForAudit(
     return label ? { id: t.id, label } : null;
   }).filter(Boolean) as { id: SummonQuestionId; label: string }[];
   const base = [...BASE_QUESTIONS, ...topics];
-  // 2026-12-09 P3：卷宗已有问对疑点时才追加"问本季疑点"题，旧档无疑点不出现。
+  // 卷宗已有问对疑点时才追加"问本季疑点"题，旧档无疑点不出现。
   const doubts = a.officialId
     ? getOfficialQuestionDoubts(state, a.officialId)
     : a.countyId ? getCountyQuestionDoubts(state, a.countyId) : [];
@@ -102,7 +102,7 @@ function orderedAuditOptions(
 }
 
 /**
- * 澄闻殿（西列前列·考与问，2026-11-21 按宫城文档新设）
+ * 澄闻殿（西列前列·考与问）
  * 接见回京述职的地方官员，一问一答，不设朝会。
  * 官员在此所言比奏章近实情，亦更会藏私；疑点可转紫宸殿遣御史或中使核查。
  */
@@ -118,7 +118,7 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
   // 未问过的题才允许勾选；已问过的不可重复问
   const getAsked = (id: string): SummonQuestionId[] =>
     audits.find((a) => a.id === id)?.askedQuestions ?? [];
-  /** v0.35：默认预选满四题，边地官员默认把「问边情备战」选上 */
+  /** 默认预选满四题，边地官员默认把「问边情备战」选上 */
   const defaultQuestionsForAudit = (a: { id: string; daoId: string; isFrontier: boolean }): SummonQuestionId[] => {
     const available = optionsForAudit(a, state).map((q) => q.id);
     const wanted: SummonQuestionId[] = a.isFrontier

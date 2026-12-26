@@ -1,8 +1,8 @@
 import type { GameState } from '../types/game';
 
 /**
- * 玩家动作的「每季一次」通用节流（2026-12-10）。
- * 编码格式 `${turn}:${action}[:${scope}]`，换季由 settleTurnScopedActions 清理，
+ * 玩家动作的「每季一次」通用节流。
+ * 编码格式 `${turn}:${action}[:${scope}]`，换季由 settleTurnScopedActions 清理
  * 避免旧季台账无限增长。旧字段 warVetoLockedTargets / tuntianDeployVetoLockedKeys
  * 仍保留兼容，但新增动作统一写入 turnScopedActions。
  */
@@ -24,7 +24,7 @@ export function turnActionKey(turn: number, action: TurnScopedAction, scope?: st
   return scope ? `${turn}:${action}:${scope}` : `${turn}:${action}`;
 }
 
-/** 该动作本季是否已用过（旧档缺省为空即未用过） */
+/** 该动作本季是否已用过 */
 export function isTurnActionUsed(state: GameState, key: string): boolean {
   return (state.turnScopedActions ?? []).includes(key);
 }

@@ -1,12 +1,12 @@
 /**
- * 廷议甲：席位动态立场 / 选项势头 / 拉拢翻档 / 强推封驳 的单一真相源（2026-12-15）。
+ * 廷议甲：席位动态立场 / 选项势头 / 拉拢翻档 / 强推封驳 的单一真相源。
  *
  * 设计约束：
- * - 立场五档力主+2/附议+1/中立0/异议-1/力斥-2；UI 仍三档分组加强度字；
- * - 势头只看在席权重和（缺员朝廷不失真），≥+0.25 顺势、≤-0.25 逆势，其余势均；
- * - 拉拢次数按进场势锁定：逆势 2 / 势均 1 / 顺势 0，翻档后不追加不缩水；
- * - 逆势强推合法：收益七折、代价照付，力斥权重臣可触发封驳（复用既有 stanceTrend 的 vetoChance 通道，不另起第三套）；
- * - 所有新随机走 rngSeed + debate.id + officialId 的派生种子，绝不写回 state.rngSeed；
+ * - 立场五档力主+2/附议+1/中立0/异议-1/力斥-2；UI 仍三档分组加强度字
+ * - 势头只看在席权重和（缺员朝廷不失真），≥+0.25 顺势、≤-0.25 逆势，其余势均
+ * - 拉拢次数按进场势锁定：逆势 2 / 势均 1 / 顺势 0，翻档后不追加不缩水
+ * - 逆势强推合法：收益七折、代价照付，力斥权重臣可触发封驳（复用既有 stanceTrend 的 vetoChance 通道，不另起第三套）
+ * - 所有新随机走 rngSeed + debate.id + officialId 的派生种子，绝不写回 state.rngSeed
  * - 旧档缺 stanceLevel / choiceMomentum / reshapeCount 时按原稿 stance 与势均兜底。
  */
 import {
@@ -120,7 +120,7 @@ export function momentumText(band: MomentumBand): string {
   return band === 'with' ? '顺势' : band === 'against' ? '逆势' : '势均';
 }
 
-/** 进场按势锁定拉拢次数；旧档无 choiceMomentum 时按势均给 1 次 */
+/** 进场按势锁定拉拢次数 */
 export function reshapeBudget(band: MomentumBand): number {
   return band === 'against' ? 2 : band === 'even' ? 1 : 0;
 }
@@ -188,7 +188,7 @@ export function resolveSeatStance(
   tags: string[],
   anchor?: StanceLevel,
 ): SeatStance {
-  // v0.35 心腹近臣恒附议、拱卫圣意；宗室血亲／远支／外戚不投反对、最多中立
+  // 心腹近臣恒附议、拱卫圣意；宗室血亲／远支／外戚不投反对、最多中立
   const imperialRole = confidantStanceFor(actor);
   if (imperialRole === 'support') {
     return { level: 'support', score: LEVEL_VALUE.support / 2, motive: '拱卫圣意' };
@@ -254,7 +254,7 @@ function actorOf(state: GameState, op: DebateOpinion): StanceActor {
 }
 
 /**
- * v0.35：文案定方向、派系定强度——把重算后的五档立场钳制在原稿 stance 的方向内。
+ * 文案定方向、派系定强度——把重算后的五档立场钳制在原稿 stance 的方向内。
  * 事件数据里逐席写死的 publicText/privateText 是立场真相源，动态推导只决定同方向内的
  * 强度（附议↔力主、异议↔力斥），绝不跨过中立线翻到文案反面，保证 badge 与表态一致。
  * 仅作用于新生成的廷议；旧档已存 stanceLevel 不回溯。
@@ -275,7 +275,7 @@ export function applyDebateStanceLevels(
   debate.debate.forEach((op) => {
     const actor = actorOf(state, op);
     const imperialRole = confidantStanceFor(actor);
-    // v0.35 心腹近臣恒附议、拱卫圣意：不受原稿方向钳制，并改写表态文案为襄赞措辞，杜绝徽记与话术相左
+    // 心腹近臣恒附议、拱卫圣意：不受原稿方向钳制，并改写表态文案为襄赞措辞，杜绝徽记与话术相左
     if (imperialRole === 'support') {
       op.stanceLevel = 'support';
       op.motive = '拱卫圣意';
@@ -386,7 +386,7 @@ export function tryReshapeSeat(
     return { ok: false, note: `${op.name}具述其详，然本场劝改之机已尽。`, flipped: false };
   }
   const off = state.officials[officialId];
-  // v0.35 心腹近臣恒附议、拱卫圣意，不入拉拢翻档对象；宗室持中亦不翻档
+  // 心腹近臣恒附议、拱卫圣意，不入拉拢翻档对象；宗室持中亦不翻档
   if (confidantStanceFor(off)) {
     return { ok: false, note: `${op.name}志在拱卫圣意，此人不可干以私。`, flipped: false };
   }
@@ -444,7 +444,7 @@ function entrenchLevel(state: GameState, fid: FactionId): number {
 }
 
 /**
- * 逆势强推：力斥权重臣可封还诏书。合法不强阻，只收政治代价；
+ * 逆势强推：力斥权重臣可封还诏书。合法不强阻，只收政治代价
  * 躁进埋点走既有 stanceTrend 的 vetoChance 通道，不新起第三套封驳。
  */
 export function resolveStrongPushVeto(state: GameState, debate: CourtDebate): VetoResult {
@@ -457,8 +457,8 @@ export function resolveStrongPushVeto(state: GameState, debate: CourtDebate): Ve
   const lead = protesters[0];
   const level = entrenchLevel(state, lead.faction);
   const rng = derivedRng(state, debate, `veto:${lead.officialId}`);
-  // v2.5 皇权闭环修正：皇权低落时门下更易封还、稳固时稍敛，幅度走 imperialForceSystem 单一真相源；
-  // 仍走同一派生 RNG，主 RNG 零漂移。
+  // 皇权闭环修正：皇权低落时门下更易封还、稳固时稍敛，幅度走 imperialForceSystem 单一真相源
+  // 仍走同一派生 RNG。
   const authorityAdj = vetoChanceAuthorityAdj(state);
   const chance = clamp(
     0.22 + level * 0.18 + (seatWeight(lead) >= 2 ? 0.12 : 0) + (protesters.length > 1 ? 0.08 : 0) + authorityAdj,
@@ -479,9 +479,9 @@ export function resolveStrongPushVeto(state: GameState, debate: CourtDebate): Ve
 }
 
 /**
- * v2.5 人事任命廷推的仪式性门下异议：
+ * 人事任命廷推的仪式性门下异议：
  * 逆势强推时按折 ID 派生 RNG 决定是否留下封还记录，只扣皇权与领衔派系好感，任命仍照常生效。
- * 不走真封驳、不消费主 RNG、不阻断任命链。
+ * 不走真封驳、不阻断任命链。
  */
 export function resolveNominationCeremonialVeto(
   state: GameState,

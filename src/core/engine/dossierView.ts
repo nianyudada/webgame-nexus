@@ -1,5 +1,5 @@
 /**
- * 卷宗展示派生层（2026-12-03）
+ * 卷宗展示派生层
  *
  * 这里只从既有状态推导“证据链四态”和“已问出的疑点”，不改存档结构、不改判定数值。
  * 皇城司密档、三法司在案密档、移文折与问对疑点均以 turn|text 复合键互认。
@@ -239,7 +239,7 @@ function conductToScrutiny(rec: ConductRecord): DossierScrutinyEntry | null {
 
 /**
  * 嫌迹稽核派生层：只从既有 conductLog、皇城司密档与弹劾案抽取可处理线索。
- * 言行实录仍保留全量客观记录；此处不回写、不新增污点字段、不消费 RNG。
+ * 言行实录仍保留全量客观记录；此处不回写、不新增污点字段。
  */
 export function getOfficialDossierScrutiny(
   state: GameState,

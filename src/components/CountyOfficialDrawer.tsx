@@ -1,6 +1,6 @@
 /**
- * 县况台账（2026-12-09 重定位）：
- * 知县 / 县尉已实体化，人物卷宗（履历、立绘、问对疑点）统一走 OfficialDrawer，
+ * 县况台账：
+ * 知县 / 县尉已实体化，人物卷宗（履历、立绘、问对疑点）统一走 OfficialDrawer
  * 述职卡片与本台账的现任人名均可点开。本抽屉专司 county 平铺的县况数据
  * （民心、治安、人丁、流民、乡里格局、地方依附、案牍积压）、系于县的御览备忘、
  * 缺额前任追溯与县尉切换，不再重复人物立绘与卷宗内容。
@@ -31,9 +31,9 @@ interface CountyOfficialDrawerProps {
 export const CountyOfficialDrawer: React.FC<CountyOfficialDrawerProps> = ({ state, countyId, onClose, onInspectOfficial, onOpenMemo }) => {
   useEscapeClose(onClose);
   const county = state.counties[countyId];
-  // 2026-12-09：知县空缺但县尉在任时默认落在县尉 tab
+  // 知县空缺但县尉在任时默认落在县尉 tab
   const [tab, setTab] = React.useState<'magistrate' | 'marshal'>(county && !county.magistrateId && county.marshalName ? 'marshal' : 'magistrate');
-  // 2026-12-12：知县、县尉俱缺时也要能打开县况台账，否则缺阙台点「县况」会毫无反应。
+  // 知县、县尉俱缺时也要能打开县况台账，否则缺阙台点「县况」会毫无反应。
   if (!county) return null;
 
   const civilTitle = county.type === '寨' ? '寨主' : county.type === '堡' ? '堡监押' : '知县';
@@ -131,7 +131,7 @@ export const CountyOfficialDrawer: React.FC<CountyOfficialDrawerProps> = ({ stat
             )}
           </div>
 
-          {/* v2.5 冗员外放：只作去处挂名，无官缺、不支俸、不可点击任免 */}
+          {/* 冗员外放：只作去处挂名，无官缺、不支俸、不可点击任免 */}
           {county.sinecureAssignees && county.sinecureAssignees.length > 0 && (
             <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2">
               <div className="text-[11px] text-[var(--color-ink-muted)]">外放县佐（候缺挂名，不预县政）</div>

@@ -1,12 +1,12 @@
 /**
- * 第3项上半：派系长期记忆（2026-12-05 用户定稿）。
+ * 第3项上半：派系长期记忆。
  *
  * 硬约束：
- * - 积怨与 stanceTrend 严格分轨：前者是历史情绪，后者是士风倾向；互不读写；
- * - 只在派系危机「严加裁抑 / 暂予安抚」白名单点埋点，不产生独立事件、不自动生成弹劾；
- * - 只作用于安抚/裁抑的好感收益倍率，不改 power / eventModifier / stanceTrend / 危机阈值；
- * - 持续裁抑只增不减；搁置期（既不裁抑也不安抚）才按季小幅回落，下限 0；
- * - 连续安抚形成姑息惯性，只抬高下一次裁抑的反弹，不改其他通道；
+ * - 积怨与 stanceTrend 严格分轨：前者是历史情绪，后者是士风倾向；互不读写
+ * - 只在派系危机「严加裁抑 / 暂予安抚」白名单点埋点，不产生独立事件、不自动生成弹劾
+ * - 只作用于安抚/裁抑的好感收益倍率，不改 power / eventModifier / stanceTrend / 危机阈值
+ * - 持续裁抑只增不减；搁置期（既不裁抑也不安抚）才按季小幅回落，下限 0
+ * - 连续安抚形成姑息惯性，只抬高下一次裁抑的反弹，不改其他通道
  * - 玩家侧只给定性文案，不暴露内部数值；开关关闭时全链路短路。
  */
 import type { FactionId, FactionState, GameState } from '../types/game';
@@ -46,7 +46,7 @@ function isGrudgeFaction(fid: FactionId): boolean {
   return (GRUDGE_FACTIONS as readonly string[]).includes(fid);
 }
 
-/** 读取积怨值；开关关闭、旧档缺省、非法值一律按 0 处理。 */
+/** 读取积怨值；开关关闭、非法值一律按 0 处理。 */
 export function getFactionGrudge(state: GameState, fid: FactionId): number {
   if (!FACTION_MEMORY_FLAGS.factionGrudge || !isGrudgeFaction(fid)) return 0;
   const f = state.factions?.[fid];

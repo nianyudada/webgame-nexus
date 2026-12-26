@@ -1,7 +1,7 @@
 /**
- * 朝仪弹窗（2026-11-21 新增）
- *  - SummonDialogueModal：召见/述职问对的对话弹窗（逐条"上问—回奏"）
- *  - GrandCourtReminderModal：次年春大朝会太监催请提醒（结算属第四季，朝会在春，独立弹窗）
+ * 朝仪弹窗
+ * SummonDialogueModal：召见/述职问对的对话弹窗（逐条"上问—回奏"）
+ * GrandCourtReminderModal：次年春大朝会太监催请提醒（结算属第四季，朝会在春，独立弹窗）
  */
 import React, { useEffect } from 'react';
 import { X, ScrollText, Baby, AlertTriangle, ArrowRight, Check, Stamp, FileText } from 'lucide-react';
@@ -185,7 +185,7 @@ const SEASON_STYLE: Record<
 
 /**
  * 统一季度结算框：季末唯一入口。
- * 先展示刚结束一季的收支、民心与待办，并把大朝会催请整合在框内；
+ * 先展示刚结束一季的收支、民心与待办，并把大朝会催请整合在框内
  * 玩家确认后才提交换季，避免结算框与太监催请弹窗叠成多层提醒。
  */
 export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onNameRoyal, nextGrandCourt, checklistMandatory, checklistReadIds, onToggleChecklist, onGoHall }: SeasonSettlementModalProps) {
@@ -199,7 +199,7 @@ export function SeasonSettlementModal({ state, next, onConfirm, onCancel, onName
   ).length;
   const debateCount = (next.courtDebate && !next.courtDebate.resolved ? 1 : 0) + (next.pendingDebates?.length ?? 0);
   const auditCount = next.currentAudits?.length ?? 0;
-  // 2026-12-09：民心属隐性状态，季末只报倾向不露数值。
+  // 民心属隐性状态，季末只报倾向不露数值。
   const moraleTrend = (n: number) => n >= 8 ? '大振' : n >= 3 ? '稍安' : n <= -8 ? '大扰' : n <= -3 ? '浮动' : '如常';
   const moraleLabel = moraleTrend(next.nationalMorale - state.nationalMorale);
   const moraleStampClass =

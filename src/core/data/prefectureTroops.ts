@@ -1,11 +1,11 @@
 /**
- * 州府级分防驻军配置（2026-11-22 用户核定）
+ * 州府级分防驻军配置
  * 道兵额按州府分级：京畿禁军拱卫京师、边军抗外敌、有南蛮峒之内地镇军稍多、其余镇军从简。
  * 每州府数值加总 = 所在道 initialTroops；开局写入 stationedTroops 作为分防基数。
  * 旧档缺 stationedTroops 时，地图按旧公式（军事区78%/其余22%或均分）兜底。
  *
- * 2026-12-11：分防数字改为派生显示——兵籍归道、分驻州府，道兵额增减时地图同步缩放。
- * 仍不写回 stationedTroops，旧档零迁移风险。
+ * 分防数字改为派生显示——兵籍归道、分驻州府，道兵额增减时地图同步缩放。
+ * 仍不写回 stationedTroops。
  */
 import { RAW_GEO_TABLE } from './staticData';
 import { DaoData, PrefectureData } from '../types/game';

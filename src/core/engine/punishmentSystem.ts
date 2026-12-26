@@ -1,9 +1,9 @@
 /**
- * v2.7 统一量刑真源
+ * 统一量刑真源
  *
  * 主刑七阶：免罚 → 罚俸 → 贬官 → 削职 → 流放 → 赐死 → 株连。
  * 流放重于削职且永不复用；下狱改作程序，流放/抄没为附加处置；旧档 law_* 选择继续兼容。
- * 纯读推导，不消费 RNG、不新增存档字段。
+ * 纯读推导、不新增存档字段。
  */
 import type { GameState, ImpeachmentCase, Official } from '../types/game';
 import type { PunishmentType } from './simulation';
@@ -94,24 +94,14 @@ export type SentenceChoiceId =
   | 'sentence_recommended'
   | 'sentence_aggravate'
   | 'special_execute'
-  | 'special_implicate'
-  | 'law_dock'
-  | 'law_demote'
-  | 'law_dismiss'
-  | 'law_execute'
-  | 'law_implicate';
+  | 'special_implicate';
 
-const LEGACY_TIER: Partial<Record<SentenceChoiceId, SentenceTier>> = {
-  law_dock: 'fine',
-  law_demote: 'demote',
-  law_dismiss: 'dismiss',
-  law_execute: 'execute',
-  law_implicate: 'implicate',
+const SPECIAL_TIER: Partial<Record<SentenceChoiceId, SentenceTier>> = {
   special_execute: 'execute',
   special_implicate: 'implicate',
 };
 
-/** 旧档 law_* 保持原路径；新折按“建议量刑 + 加等/减等/免罚”解释。 */
+/** 依据“建议量刑 + 加等/减等/免罚”或特旨裁决解析量刑档位。 */
 export function sentenceTierForChoice(
   c: ImpeachmentCase,
   choiceId: string,
@@ -119,7 +109,7 @@ export function sentenceTierForChoice(
   state?: GameState,
 ): SentenceTier {
   const id = choiceId as SentenceChoiceId;
-  if (LEGACY_TIER[id]) return LEGACY_TIER[id]!;
+  if (SPECIAL_TIER[id]) return SPECIAL_TIER[id]!;
   const recommended = recommendSentence(c, target, state);
   if (id === 'sentence_exempt') return 'exempt';
   if (id === 'sentence_reduce') return shiftTier(recommended, -1);

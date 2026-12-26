@@ -1,10 +1,10 @@
 /**
- * 宗室谱牒系统（2026-11-21）
- *  - 谱牒树：先帝（虚拟根，用议谥结果命名）→ 今上/皇弟/皇妹 → 各支子嗣；
- *  - 皇弟选妃：宗正寺按派系推举世家女眷，复用赐婚跨季奏章流程；
- *  - 皇弟/皇妹（赐婚非和亲）及公主所出：皇弟子嗣入玉牒（远支宗室），
- *    公主所出属外戚，随驸马姓另册，不入谱牒树；
- *  - 宗室力量：成年在世远支宗室计入终局"宗室"维度。
+ * 宗室谱牒系统
+ * 谱牒树：先帝（虚拟根，用议谥结果命名）→ 今上/皇弟/皇妹 → 各支子嗣
+ * 皇弟选妃：宗正寺按派系推举世家女眷，复用赐婚跨季奏章流程
+ * 皇弟/皇妹（赐婚非和亲）及公主所出：皇弟子嗣入玉牒（远支宗室）
+ * 公主所出属外戚，随驸马姓另册，不入谱牒树
+ * 宗室力量：成年在世远支宗室计入终局"宗室"维度。
  * 用词提示：本游戏背景为唐宋，配偶称"驸马"（不用清代"额驸"）。
  */
 import {
@@ -60,7 +60,7 @@ export function collectLadyCandidates(state: GameState, rng: SeededRng): LadyCan
   return result;
 }
 
-/** 皇子/皇弟是否可再选妃（在世、未婚、16岁以上）。2026-12-05：皇子纳入，修宗正寺按钮断链。 */
+/** 皇子/皇弟是否可再选妃（在世、未婚、16岁以上）。 */
 export function isPrinceEligible(prince: RoyalMember | undefined): boolean {
   return Boolean(
     prince && prince.alive &&
@@ -91,7 +91,7 @@ export function solemnizePrinceWedding(
 }
 
 /**
- * 年度婚事提醒：皇弟/皇子年满二十仍未婚，由宗正寺卿上奏请选妃；
+ * 年度婚事提醒：皇弟/皇子年满二十仍未婚，由宗正寺卿上奏请选妃
  * 宗正寺卿缺额则由礼部尚书上奏。玩家准奏后走与主动选妃完全相同的海选流程。
  * 每人只上奏一次；未准不算逾期惩罚，仅记编年。
  */
@@ -149,7 +149,7 @@ export function generateWeddingRequests(state: GameState): void {
 }
 
 /**
- * 年度宗支生育：皇弟娶妃后诞育子女（远支宗室，国姓，入玉牒）；
+ * 年度宗支生育：皇弟娶妃后诞育子女（远支宗室，国姓，入玉牒）
  * 赐婚公主（非和亲）诞育子女（外戚，随驸马姓，入另册）。
  * 每年一胎上限，概率随年龄递减。
  */
@@ -201,7 +201,7 @@ export function advanceLineageBirths(state: GameState, rng: SeededRng): void {
     const isBoy = rng.chance(0.5);
     // 外戚随驸马姓；驸马姓氏从其姓名首字提取（单姓为主，复姓兜底取首字）
     const surname = p.spouseSurname ?? groom.name.slice(0, 1);
-    // 2026-12-04：外戚出生即真名，随父姓、男女分池，全局去重。
+    // 外戚出生即真名，随父姓、男女分池，全局去重。
     const externalName = generateExternalName(rng, surname, isBoy, collectAllUsedNames(state));
     const child: RoyalMember = {
       id: `external_${state.turn}_${rng.int(100, 999)}`,
@@ -231,7 +231,7 @@ export function advanceLineageBirths(state: GameState, rng: SeededRng): void {
     recordPersonageEvent(state, p.id, `与驸马${groom.name}诞育${isBoy ? '子' : '女'}，随${surname}姓，属外戚。`, '诞育');
   });
 
-  // v0.34：成年男性远支宗室后台添丁入玉牒（不设妻子、参照玩家生育窗口），
+  // 成年男性远支宗室后台添丁入玉牒（不设妻子、参照玩家生育窗口）
   // 天然接续 runDynasticKinExam 宗支应试链。独立派生 RNG，原有皇弟/皇子/公主段主 rng 调用零变动。
   const branchMen = state.royals
     .filter((r) => r.relation === '远支宗室' && r.gender === '男' && r.alive && r.age >= 22 && r.age <= 50)

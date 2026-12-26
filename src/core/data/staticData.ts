@@ -287,7 +287,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
   },
   zongzheng_qing: {
     id: 'zongzheng_qing',
-    // v2.2：宗正寺卿为皇帝直授的近臣职，只参与近臣考课、不生成常规荐举折；出缺由卷宗钦点。
+    // 宗正寺卿为皇帝直授的近臣职，只参与近臣考课、不生成常规荐举折；出缺由卷宗钦点。
     nominationRoute: 'none',
     name: '宗正寺卿',
     department: '宗正寺',
@@ -335,7 +335,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     riskNote: '祖制：同知以文臣充，武臣荐举须其附署；枢密使在，不得专断府议。',
     nominationRoute: 'military',
   },
-  // v2.2：佥书枢密院事——武官入枢正途的必经台阶（三品，与六部尚书同品、低于同知 2.5 品）。
+  // 佥书枢密院事——武官入枢正途的必经台阶（三品，与六部尚书同品、低于同知 2.5 品）。
   // 升迁链：边境经略使/京畿防御使(4) → 佥书(3) → 枢密使(2)；同知系文臣佐枢，禁升枢密使、不得转武职。
   shumi_qianshu: {
     id: 'shumi_qianshu',
@@ -351,7 +351,7 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
   },
   dianqiansi: {
     id: 'dianqiansi',
-    // v2.2：殿前司为皇室世掌的禁军职，只参与近臣考课、不生成常规荐举折；
+    // 殿前司为皇室世掌的禁军职，只参与近臣考课、不生成常规荐举折
     // 出缺走 guardCommanderRules 的皇子/皇弟/宿卫太监暂署独立安置链。
     nominationRoute: 'none',
     name: '殿前司都指挥使',
@@ -1062,7 +1062,7 @@ export const INITIAL_FRONTIER_ZONES: FrontierZone[] = [
 ];
 
 /**
- * 2026-12-11 北境玄朔关：开局不存在，四段长城合拢后才插入 state.frontierZones。
+ * 北境玄朔关：开局不存在，四段长城合拢后才插入 state.frontierZones。
  * 未建时期仅作为地图上的「规划关址」；失守后北狄三寨复开放。
  */
 export const GREAT_WALL_PASS_ZONE_TEMPLATE: FrontierZone = {
@@ -1147,7 +1147,7 @@ export function getAgeStage(age: number): AgeStage {
 }
 
 /**
- * 2026-12-03：圣体安康统一口径——与太医脉案 getPulseDiagnosis 的四档阈值（85/68/48/28）对齐。
+ * 圣体安康统一口径——与太医脉案 getPulseDiagnosis 的四档阈值（85/68/48/28）对齐。
  * 清宁殿与御览卷宗共用，避免同一 health 值三处说法打架。
  */
 export function getHealthLabel(health: number): '康泰' | '微有劳损' | '龙体违和' | '龙体告急' {
@@ -1213,7 +1213,7 @@ export function getQualitativeLoyalty(value: number, intelLevel: number): string
   return '怨望暗生';
 }
 
-/** 民心定性（2026-12-09）：县况台账只给倾向、不露数值，与乡评分层"玩家侧无分值"口径一致。 */
+/** 民心定性：县况台账只给倾向、不露数值，与乡评分层"玩家侧无分值"口径一致。 */
 export function getQualitativeMorale(value: number): string {
   if (value >= 80) return '归心向化';
   if (value >= 65) return '民心安堵';
@@ -1223,8 +1223,8 @@ export function getQualitativeMorale(value: number): string {
 }
 
 /**
- * 隐性状态定性档位（2026-12-09）：民心/治安/军心/民怨这类现实中无从精确统计的
- * "人心向背"，玩家侧一律只给倾向、不露数值。与 getQualitativeMorale 同风格，
+ * 隐性状态定性档位：民心/治安/军心/民怨这类现实中无从精确统计的
+ * "人心向背"，玩家侧一律只给倾向、不露数值。与 getQualitativeMorale 同风格
  * 供县况台账、战略地图、考课奏报、纪事文案共用，避免各处另造口径。
  * 注意：积欠(两)、流民(人)、银两、兵额等可统计硬数字仍照实显示；城防虽可统计，但玩家侧统一按守御态势定性展示，不露确切数值。
  */
@@ -1380,7 +1380,7 @@ export const GIVEN_NAMES = {
   ],
   consortSurnames: ['崔', '王', '萧', '谢', '裴', '卢', '郑', '柳', '林', '沈', '周', '郭', '杨'],
   consortTitles: ['淑仪', '婉容', '柔嘉', '清徽', '端静', '明慧', '德昭', '惠安'],
-  /** 2026-12-04：妃嫔/外戚女子名池（后妃不再只显示"某氏"）；古风女性双名为主 */
+  /** 妃嫔/外戚女子名池（后妃不再只显示"某氏"）；古风女性双名为主 */
   consortGivenNames: [
     '婉仪', '昭容', '令婉', '清漪', '若蘅', '知微', '静姝', '婉清', '雅琴', '若兰',
     '芷蕙', '明仪', '懿德', '仁安', '崇庆', '寿康', '延禧', '宁国', '嘉宁', '瑞安',

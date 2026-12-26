@@ -1,9 +1,9 @@
 import { DaoId, GameState } from '../types/game';
 
 /**
- * 流民流向账（v2.9）：
+ * 流民流向账：
  * 流民仍以 CountyData.refugees 为真相源，并继续计入民变热点；本账只记官府安置、豪右荫附、
- * 避役隐附与啸聚为乱的流向大势，不入 FactionId，也不进 calculateAllFactionPowers()。
+ * 避役隐附与啸聚为乱的流向大势，不入 FactionId，也不进 calculateAllFactionPowers。
  * 玩家可见界面只读取定性文案，不展示本账数量，更不得借此展示隐丁确数。
  */
 export type RefugeeCurrentKind = 'court' | 'private' | 'hidden' | 'rebel';
@@ -22,7 +22,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-/** 稳定散列：只用 state 已有种子与回合派生，不消费主 RNG。 */
+/** 稳定散列：只用 state 已有种子与回合派生。 */
 function stableHash(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i += 1) {
@@ -84,13 +84,6 @@ export function accrueRefugeeCurrents(state: GameState): void {
     ) {
       recordRefugeeCurrent(state, daoId, 'hidden', amount);
     }
-  }
-}
-
-/** 旧档补空账：不升 schemaVersion、不掷骰、不追溯既有流民。 */
-export function migrateRefugeeCurrents(state: GameState): void {
-  if (!state.refugeeCurrents || typeof state.refugeeCurrents !== 'object') {
-    state.refugeeCurrents = {};
   }
 }
 

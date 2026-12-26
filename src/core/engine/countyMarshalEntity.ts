@@ -1,9 +1,9 @@
 /**
- * 县尉实体化（2026-12-09）
+ * 县尉实体化
  *
  * 基线：
- * - 开局 73 个「县」设县尉，平铺字段 mar_* 有真名与 ID，但不在 officials 字典，
- *   导致卷宗无处可查、上下级关系缺一条线。本模块按 county 既有字段确定性补建 Official，
+ * - 开局 73 个「县」设县尉，平铺字段 mar_* 有真名与 ID，但不在 officials 字典
+ * 导致卷宗无处可查、上下级关系缺一条线。本模块按 county 既有字段确定性补建 Official
  *   不额外消耗 rng（id hash 派生，固定种子由生命周期新增县尉而变，见专项诊断说明）。
  * - 以 mar_marshal_${countyId} 作为 Official.id（沿用原 marshalId，保历史连续性）。
  * - officeId 用 county:${countyId} 与知县同前缀，命中全部县级别隔离：
@@ -49,7 +49,7 @@ export function buildCountyMarshal(state: Pick<GameState, 'turn'>, county: Count
     name: county.marshalName,
     faction,
     entryPath,
-    age: 36 + ((h >>> 13) % 27),          // 36–62，确定性（v0.34：久居原级者年岁可偏长，低于 65 必致线）
+    age: 36 + ((h >>> 13) % 27),          // 36–62，确定性（久居原级者年岁可偏长，低于 65 必致线）
     lifespan: 66 + ((h >>> 19) % 13),     // 66–78，确定性
     admin: 30 + ((h >>> 5) % 28),
     military,
@@ -95,13 +95,4 @@ export function ensureCountyMarshal(
   county.marshalOfficialId = id;
   county.marshalId = id;
   return true;
-}
-
-/**
- * 旧档迁移：为有县尉但无实体的县补建；跳过空缺县、寨堡，不覆盖既有实体。
- * 须在 migrateCountyMarshals（补平铺字段）之后调用。
- */
-export function migrateCountyMarshalsToOfficials(state: GameState): void {
-  if (!state.counties || !state.officials) return;
-  Object.values(state.counties).forEach((c) => ensureCountyMarshal(state, c));
 }

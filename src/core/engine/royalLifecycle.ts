@@ -1,11 +1,11 @@
 /**
- * 皇子生命周期：二十岁择居、太子薨逝继储（2026-12-05）
+ * 皇子生命周期：二十岁择居、太子薨逝继储
  *
  * 设定：
- * - 十六岁封爵（爵位三选一：留京亲王 / 出镇郡王 / 暂缓），此时**不**派生就藩折；
+ * - 十六岁封爵（爵位三选一：留京亲王 / 出镇郡王 / 暂缓），此时**不**派生就藩折
  * - 二十岁统一上「就藩 / 留京 / 暂缓」折。选就藩派生县级钦点折；留京/暂缓后
  *   仍可由玩家在宗正寺随时下旨安排就藩（常设入口，不随折子消失）。
- * - 太子薨逝：清除其储君标记，宗正寺当季上继储折，优先嫡子（年长、资质），
+ * - 太子薨逝：清除其储君标记，宗正寺当季上继储折，优先嫡子（年长、资质）
  *   无嫡子取庶子；被钦点者若已就藩，则召回京师、食邑归还朝廷。
  *
  * 硬边界：
@@ -34,7 +34,7 @@ function planPrompted(state: GameState, royalId: string): boolean {
 }
 
 /**
- * 生成二十岁择居折：在世皇子年二十、已封王（亲王/郡王皆可）、尚未定居地，
+ * 生成二十岁择居折：在世皇子年二十、已封王（亲王/郡王皆可）、尚未定居地
  * 且此前未上过本折、无在途同折。留京亲王也可选就藩（宗正寺常设入口兜底）。
  */
 export function buildResidencePlanMemorial(state: GameState, royal: RoyalMember): Memorial | null {
@@ -79,7 +79,7 @@ export function generateResidencePlanMemorials(state: GameState): void {
 
 /**
  * 裁决二十岁择居折：
- * - go：记 prompted、写 residencePlan，并返回需要派生的县级折（由 simulation 负责 unshift）；
+ * - go：记 prompted、写 residencePlan，并返回需要派生的县级折（由 simulation 负责 unshift）
  * - stay/defer：只记 prompted 与 residencePlan，不派生居地折，常设入口仍可安排。
  */
 export function applyResidencePlanDecision(
@@ -94,7 +94,7 @@ export function applyResidencePlanDecision(
 
   if (choiceId === `${PLAN_PREFIX}go`) {
     royal.peerage.residencePlan = 'go';
-    const residenceMem = buildResidenceMemorial(state, royal, new SeededRng(state.rngSeed));
+    const residenceMem = buildResidenceMemorial(state, royal);
     const note = residenceMem
       ? `钦定${royal.name}就藩，宗正寺续呈封地县名单，候陛下钦点。`
       : `钦定${royal.name}就藩，然无可封之县，宗正寺续议以闻。`;
@@ -119,16 +119,13 @@ export function applyResidencePlanDecision(
   return { note: '所奏居地与题意不合，未予施行。' };
 }
 
-/**
- * 常设入口：玩家在宗正寺主动为已封王、尚未定居的皇子安排就藩。
- * 与二十岁折独立：留京/暂缓者、旧档已成年未定居者均可随时下旨。
- */
+/** 常设入口：玩家在宗正寺主动为已封王、尚未定居的皇子安排就藩。 */
 export function arrangeResidence(state: GameState, royalId: string): Memorial | null {
   const royal = (state.royals ?? []).find((r) => r.id === royalId);
   if (!royal || !royal.alive || royal.relation !== '皇子' || !royal.peerage || royal.isCrownPrince) return null;
   if (royal.peerage.residenceCountyId || royal.peerage.residencePrefectureId) return null;
   if (state.memorials.some((m) => !m.resolved && m.kind === 'royal_residence' && m.targetRoyalId === royalId)) return null;
-  return buildResidenceMemorial(state, royal, new SeededRng(state.rngSeed));
+  return buildResidenceMemorial(state, royal);
 }
 
 /** 太子薨逝：清储君标记、记薨逝，置继储待办标记。 */

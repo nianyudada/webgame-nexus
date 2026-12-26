@@ -107,7 +107,7 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
     const censorOff = c.jurisdiction === 'local' && c.censorName
       ? resolveCaseOfficial(state, c.censorName, c.censorId)
       : undefined;
-    // v0.35：尚未回报的在审案卷按现任大理寺卿实时补署（立案时缺员者），已回报/已结案保留立案原署名
+    // 尚未回报的在审案卷按现任大理寺卿实时补署（立案时缺员者），已回报/已结案保留立案原署名
     const liveDali = liveDaliSignerForCase(state, c);
     const daliName = liveDali?.name ?? c.daliName;
     const daliStance = liveDali?.stance ?? c.daliStance;

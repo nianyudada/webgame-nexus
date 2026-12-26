@@ -1,15 +1,15 @@
 /**
- * 祖制任命红线单一真相源（2026-12-15）
+ * 祖制任命红线单一真相源
  *
  * 背景：荐举折候选池（nominationSystem）与正式任命链（simulation.appointToOffice）
  * 各自维护一套「谁能授此官」的祖制判定，口径分裂导致两类穿帮：
- *  1) 举荐折列出「后族」候选，玩家选了才在任命链被「后族不得典兵」打回；
- *  2) 边镇经略使（dao:*:expedition）的「须勋贵」红线只对中央官生效，
+ * 1) 举荐折列出「后族」候选，玩家选了才在任命链被「后族不得典兵」打回
+ * 2) 边镇经略使（dao:*:expedition）的「须勋贵」红线只对中央官生效
  *     清流武官混进候选，选后同样被拒。
  *
  * 本模块只放两条可共用的纯判定（读 state、不掷骰、不改状态）：
- *  - isMilitaryCommandOffice：是否军职/兵权岗位（含核心军职与一切边镇武职）；
- *  - isFrontierCommandOffice：是否边镇兵权岗位（须勋贵专任）。
+ * isMilitaryCommandOffice：是否军职/兵权岗位（含核心军职与一切边镇武职）
+ * isFrontierCommandOffice：是否边镇兵权岗位（须勋贵专任）。
  * 候选池与任命链同时调用，保证「折子里出现的人一定授得成」。
  */
 import type { GameState } from '../types/game';

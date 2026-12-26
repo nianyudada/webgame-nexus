@@ -1,35 +1,17 @@
 /**
- * 家族系统（2026-11-21）
- * 按姓氏建立"郡望—成员"的家族框架，并按派系权重生成在朝亲属关系。
- * 设计原则：
- *  - 勋贵、世家累世簪缨，亲属同朝比例高；清流多为寒门科举，亲属同朝比例低；
- *  - 皇权/豪强居中，宦官无子嗣不建父子关系；
- *  - 恩荫入仕者（带 patronOfficialId）据实登记父祖链，不参与随机配对；
- *  - 族中若仅其一人在朝，卷宗显示"该官员家族无他人任官"；
- *  - 任免家族联动另见 simulation.ts applyClanReaction。
+ * 家族系统
+ * 按姓氏建立「郡望—成员」的家族框架；恩荫入仕者据实登记父祖链，血缘关系随生育动态生长。
+ * 任免家族联动见 applyClanReaction。
  */
 import { Clan, FactionId, GameState, Official } from '../types/game';
 import { SURNAMES } from '../data/staticData';
 import { SeededRng } from './rng';
 
 /**
- * 家族亲属权重：勋贵/世家累世簪缨，同族在朝比例高；清流寒门科举，比例低。
- * 取值为"该官员与同族另一在朝官员建立父子/兄弟关系"的概率系数。
- */
-const CLAN_KIN_CHANCE: Record<FactionId, number> = {
-  xungui: 0.92,    // 勋贵：武勋世家，子弟遍布朝野
-  shijia: 0.88,    // 世家：门阀冠缨，族亲相援
-  haoqiang: 0.62,  // 豪强：地方大族，多数有亲
-  imperial: 0.52,  // 皇权：亲信宗族，居中
-  qingliu: 0.14,   // 清流：寒门进士居多，极少族亲同朝
-  eunuch: 0,       // 宦官无子嗣，不建父子
-};
-
-/**
  * 郡望雅称：给大姓一个门第感的名字，没有就统一“某氏”。
- * v2.7 第16批：地名前缀一律取自游戏内真实存在的州府/军（见 staticData.RAW_GEO_TABLE），
+ * 地名前缀一律取自游戏内真实存在的州府/军（见 staticData.RAW_GEO_TABLE）
  * 不用现实历史郡望，避免出现在游戏地图上不存在的地点。
- * 第17批：按姓氏“主场派系”分档——世家京畿最多、各道皆有分布、边境最少，
+ * 按姓氏“主场派系”分档——世家京畿最多、各道皆有分布、边境最少
  * 勋贵多在边境（少量京畿）、清流多在内地、豪强各道兼有（内地为主）、宦官专属姓（刘）门第未显。
  * 主场取该姓出现的派系池首个命中（shijia>xungui>qingliu>haoqiang>eunuch）；跨池大姓
  * 的 clan 主体由 dominantFaction 决定，门第不随宦官抹去，仅纯宦官姓标“某氏”。
@@ -84,17 +66,7 @@ function clanTitle(surname: string): string {
   return CLAN_TITLES[surname] ?? `${surname}氏`;
 }
 
-/** 是否观风参议：仅用于旧档迁移保护（旧档观风仍是旧年龄，可能已被认作子） */
-function isGuanfengOfficial(off: Official): boolean {
-  return Boolean(off.officeId?.startsWith('guanfeng_') || off.officeLabel?.includes('观风参议'));
-}
-
-/**
- * v2.7：父子/兄弟同籍——子（或弟）随父（或兄）籍贯。
- * 新档观风参议年龄下限 57（见 initGame.openingAgeRange），建族认父时只可能为父辈、
- * 不会被认作子，故无特例；本籍回避照常读最终 hometownDaoId 字段。
- * 纯字段赋值，不消费 rng，不改品级/铨选/本籍回避以外的任何机制。
- */
+/** 父子同籍：子随父籍贯。 */
 function syncHometown(heir: Official, elder: Official): void {
   if (elder.hometownDaoId) heir.hometownDaoId = elder.hometownDaoId;
 }
@@ -115,13 +87,13 @@ function dominantFaction(members: Official[]): FactionId {
 }
 
 /**
- * 开局建族：给在册官员分配 clanId，按派系权重生成父子/兄弟关系。
- * 幂等：若 state.clans 已存在则不重建。
+ * 开局建族：按姓氏分组分配 clanId 与郡望，并为恩荫入仕者据实登记父祖链。
+ * 其余血缘关系由运行时生育动态生长，不再在开局随机认父子或结对兄弟。
  */
-export function buildClans(state: GameState, rng: SeededRng): void {
+export function buildClans(state: GameState, _rng?: SeededRng): void {
   const clans: Record<string, Clan> = {};
 
-  // 1. 按姓氏分组，分配 clanId（家族系统的基础框架）
+  // 1. 按姓氏分组，分配 clanId
   const bySurname = new Map<string, Official[]>();
   Object.values(state.officials).forEach((off) => {
     const surname = extractSurname(off.name);
@@ -141,7 +113,7 @@ export function buildClans(state: GameState, rng: SeededRng): void {
     };
   });
 
-  // 2. 恩荫入仕者据实登记父祖链（不参与随机配对）
+  // 2. 恩荫入仕者据实登记父祖链
   Object.values(state.officials).forEach((off) => {
     if (off.faction === 'eunuch') return;
     const patron = off.patronOfficialId ? state.officials[off.patronOfficialId] : undefined;
@@ -152,72 +124,7 @@ export function buildClans(state: GameState, rng: SeededRng): void {
     syncHometown(off, patron);
   });
 
-  // v0.34 开局家族去绑定（方案甲）：保留同姓门第（clanId＋郡望）与第2步恩荫据实父祖链，
-  // 取消第3/4步随机认父子、结对兄弟的「关系写入」；一切血缘此后靠动态生育真实生长。
-  // 掷骰次数与顺序原样保留、结果弃用（沿用 createOfficial forcedEntryPath 烧骰先例），
-  // 影子表仅用于维持第4步 continue 判定与主 RNG 零漂移，绝不落到 Official 亲缘字段。
-  const shadowFather = new Map<string, string>();
-  const shadowSiblings = new Map<string, Set<string>>();
-  const effFather = (id: string): string | undefined =>
-    state.officials[id]?.fatherId ?? shadowFather.get(id);
-  const hasSibling = (a: string, b: string): boolean =>
-    Boolean(state.officials[a]?.siblingIds?.includes(b) || shadowSiblings.get(a)?.has(b));
-
-  // 3. 父子关系：掷骰链原样烧除，仅登记影子、不写 fatherId / childrenIds / 籍贯
-  Object.values(clans).forEach((clan) => {
-    const members = clan.memberIds.map((id) => state.officials[id]).filter(Boolean) as Official[];
-    const eligible = members.filter((m) => m.faction !== 'eunuch' && !m.fatherId);
-    eligible.forEach((child) => {
-      const chance = CLAN_KIN_CHANCE[child.faction] ?? 0.2;
-      if (chance <= 0 || !rng.chance(chance)) return;
-      const elders = eligible.filter(
-        (e) => e.id !== child.id && e.age - child.age >= 14 && e.age <= 70
-      );
-      if (elders.length === 0) return;
-      const father = rng.pick(elders);
-      shadowFather.set(child.id, father.id);
-    });
-  });
-
-  // 4. 兄弟关系：掷骰链原样烧除，仅登记影子、不写 siblingIds
-  Object.values(clans).forEach((clan) => {
-    const members = clan.memberIds.map((id) => state.officials[id]).filter(Boolean) as Official[];
-    const eligible = members.filter((m) => m.faction !== 'eunuch');
-    for (let i = 0; i < eligible.length; i++) {
-      for (let j = i + 1; j < eligible.length; j++) {
-        const a = eligible[i], b = eligible[j];
-        if (Math.abs(a.age - b.age) >= 12) continue;
-        const fa = effFather(a.id), fb = effFather(b.id);
-        if (fa && fa === fb) continue;
-        if (hasSibling(a.id, b.id) || hasSibling(b.id, a.id)) continue;
-        const chance = ((CLAN_KIN_CHANCE[a.faction] ?? 0.2) + (CLAN_KIN_CHANCE[b.faction] ?? 0.2)) / 2;
-        if (chance <= 0 || !rng.chance(chance)) continue;
-        if (!shadowSiblings.has(a.id)) shadowSiblings.set(a.id, new Set());
-        if (!shadowSiblings.has(b.id)) shadowSiblings.set(b.id, new Set());
-        shadowSiblings.get(a.id)!.add(b.id);
-        shadowSiblings.get(b.id)!.add(a.id);
-      }
-    }
-  });
-
   state.clans = clans;
-}
-
-/**
- * v2.7 读档迁移：把旧档已有父子/兄弟的籍贯拉齐（子随父、恩荫子随父祖、弟随兄）。
- * 幂等、零 RNG；新档在 buildClans 内已同步，此处只补旧档。
- * 旧档观风参议仍是旧年龄、可能已被认作子，同步会撞掉其开局分属三道的籍贯，故跳过维持现状。
- */
-export function migrateKinHometown(state: GameState): void {
-  const officials = state.officials ?? {};
-  const apply = (child: Official, elderId: string | undefined): void => {
-    const elder = elderId ? officials[elderId] : undefined;
-    if (elder && !isGuanfengOfficial(child)) syncHometown(child, elder);
-  };
-  Object.values(officials).forEach((off) => {
-    if (off.fatherId) apply(off, off.fatherId);
-  });
-  // 第16批：兄弟不再强制同籍（堂亲分家可不同籍），故无纯兄弟段的籍贯拉齐。
 }
 
 /** 供卷宗展示：取某官员的家族名 */
@@ -237,7 +144,7 @@ export function applyClanReaction(
   positive: boolean,
   excludeFaction?: FactionId,
 ): string {
-  // v0.34：仅直系亲缘（父/子/兄弟，据实 fatherId/childrenIds/siblingIds 链）纳入任免好感联动，
+  // 仅直系亲缘（父/子/兄弟，据实 fatherId/childrenIds/siblingIds 链）纳入任免好感联动
   // 不再按全 clan.memberIds 扩散，避免动态生育扩张后牵连面过大；旧档无亲缘链则空转。
   const directIds = new Set<string>();
   if (official.fatherId) directIds.add(official.fatherId);
@@ -265,10 +172,10 @@ export function applyClanReaction(
 }
 
 /**
- * 后族精确判定（替代旧「派系相同即后族」的过宽口径，2026-12-12）。
+ * 后族精确判定（替代旧「派系相同即后族」的过宽口径）。
  * 后族 = 册立时选定的后妃之父（ConsortClan.fatherOfficialId）及其同族成员（clanId 相同）。
  * 不构成同族的同派系官员、仅泛同姓者一律不算后族。
- * 旧档无 fatherOfficialId 时回退为「在世后妃的同姓近亲」不再可用——为避免误伤，
+ * 旧档无 fatherOfficialId 时回退为「在世后妃的同姓近亲」不再可用——为避免误伤
  * 旧档一律视为无后族成员（禁任红线不触发），待读档后首次册立后妃写入父亲字段即恢复。
  */
 export function isConsortClanMember(state: GameState, official: Official | null | undefined): boolean {
@@ -297,9 +204,9 @@ export function isConsortClanMember(state: GameState, official: Official | null 
 }
 
 /**
- * 后族坐大压力（终局宗室维度专用，2026-12-17）：
+ * 后族坐大压力（终局宗室维度专用）：
  * 只计在世后妃且有 fatherOfficialId 锚点的后族，按后族势力折算 0~3 的隐性扣分。
- * 不改继承玩法、不消费 RNG、不给玩家展示数值；旧档无父亲锚点一律视为 0。
+ * 不改继承玩法、不给玩家展示数值；旧档无父亲锚点一律视为 0。
  */
 export function consortClanPressure(state: GameState): number {
   const clans = Object.values(state.consortClans ?? {});

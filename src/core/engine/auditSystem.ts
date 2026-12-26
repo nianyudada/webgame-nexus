@@ -1,5 +1,5 @@
 /**
- * 地方官回京述职系统（2026-11-21 改版）
+ * 地方官回京述职系统
  *
  * 规则（用户确认）：
  *  1) 七道按距京兆府远近排序，依次轮转，每季沿序列推进指针、取三道。
@@ -82,7 +82,7 @@ function candidatesFor(state: GameState, daoId: DaoId, level: AuditVisit['level'
       }
     }
   } else {
-    // 2026-12-09：知县与县尉均已实体化进 officials（officeId=county:<countyId>，id 即平铺 mag_/mar_ ID）。
+    // 知县与县尉均已实体化进 officials（officeId=county:<countyId>，id 即平铺 mag_/mar_ ID）。
     // 候选池同时纳入两席，officialId 填真实 id，使述职问对复用真实卷宗（黑箱字段/立场信号/召见次数生效）。
     // stableKey 仍用平铺 ID 以保持 auditHistory 历史连续；县尉仅在普通县（寨/堡为武职、无县尉）纳入。
     for (const c of Object.values(state.counties)) {

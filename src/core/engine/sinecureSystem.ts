@@ -1,11 +1,11 @@
 /**
- * v2.5 候补冗员消化与鼎甲起复：候补五年未补缺外放为县佐挂名，
+ * 候补冗员消化与鼎甲起复：候补五年未补缺外放为县佐挂名
  * 一甲出身者放宽到八年并留一条特旨起复之路（一生一次）。
  *
  * 边界：
- * - 外放者无官员实体、不支俸、不占官缺、不参与铨选考课，仍计入自然死亡；
- * - 在册待制与武职候补不参与外放，避免打断待制链与武备兜底；
- * - 起复只回候选池，不直接授官，祖制红线与派系门槛照旧由任命链把关；
+ * - 外放者无官员实体、不支俸、不占官缺、不参与铨选考课，仍计入自然死亡
+ * - 在册待制与武职候补不参与外放，避免打断待制链与武备兜底
+ * - 起复只回候选池，不直接授官，祖制红线与派系门槛照旧由任命链把关
  * - 零 rng 消耗，玩家侧只显示中文去处与定性说明，不露年限阈值与内部状态名。
  */
 import { GameState, Memorial, TalentPoolEntry } from '../types/game';
@@ -51,8 +51,8 @@ export function sinecureAvailability(state: GameState): { eligible: number; capa
 
 /**
  * 玩家主动外放：把久候无缺的文职候补随机分派到尚空一员的县佐挂名。
- * - 每县限一名，所有县满额即止；单批至多四人，避免一次刷空；
- * - 具体县份由派生种子随机决定，零主 RNG 消耗、可复现；
+ * - 每县限一名，所有县满额即止；单批至多四人，避免一次刷空
+ * - 具体县份由派生种子随机决定，零主 RNG 消耗、可复现
  * - 返回本次外放者姓名（编年由调用方写，避免循环依赖）。
  */
 export function settleSinecureAssignees(state: GameState): string[] {
@@ -61,7 +61,7 @@ export function settleSinecureAssignees(state: GameState): string[] {
   const free = vacantSinecureCounties(state);
   if (free.length === 0) return [];
 
-  // 派生种子打乱空县顺序，零主 RNG；县份不暴露给玩家选择，系统随机分派
+  // 派生种子打乱空县顺序；县份不暴露给玩家选择，系统随机分派
   const rng = new SeededRng(state.rngSeed + state.turn * 7919 + candidates.length * 131);
   const shuffled = [...free];
   for (let i = shuffled.length - 1; i > 0; i--) {

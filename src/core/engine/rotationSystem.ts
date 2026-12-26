@@ -1,19 +1,19 @@
 /**
- * 地方官全员轮转系统（2026-12-13 重构，v2.1）
+ * 地方官全员轮转系统
  *
- * 目标：地方官不得久任一地。每届三载考课同期，所有秩满地方官全部入池，
- * 按考等与任地权重排出「两两对调优先、≤5 人短链兜底、空阙单补最后」的整组方案，
+ * 目标：地方官不得久任一地。每届三载考课同期，所有秩满地方官全部入池
+ * 按考等与任地权重排出「两两对调优先、≤5 人短链兜底、空阙单补最后」的整组方案
  * 由玩家对整道折子裁决，不在折上逐人拆批。
  *
- * 设计（用户 2026-12-13 拍板）：
- *  - 全员：取消旧 40 员单折上限，本届秩满官全数入池；战事暂缓仍按祖制单列。
- *  - 配对：两两对调为主，三至五人短链兜底，最后才用真实空阙单补。
- *  - 考等：上上/上中优先得同秩迁重；中档平调；中下/下下不享优先但照常轮转。
- *  - 地缘：平调与迁重均优先本道；本道无合例人选则全国范围查找。
- *  - 约束：本道已平调过一次仍无升官/迁重者，下届强制跨道（Official.rotationDaoLateralStreak）。
- *  - 红线：配对落地前由 simulation 注入的 appoint 回调做克隆态预检，复用全部祖制门槛。
+ * 设计（用户 拍板）：
+ * 全员：取消旧 40 员单折上限，本届秩满官全数入池；战事暂缓仍按祖制单列。
+ * 配对：两两对调为主，三至五人短链兜底，最后才用真实空阙单补。
+ * 考等：上上/上中优先得同秩迁重；中档平调；中下/下下不享优先但照常轮转。
+ * 地缘：平调与迁重均优先本道；本道无合例人选则全国范围查找。
+ * 约束：本道已平调过一次仍无升官/迁重者，下届强制跨道（Official.rotationDaoLateralStreak）。
+ * 红线：配对落地前由 simulation 注入的 appoint 回调做克隆态预检，复用全部祖制门槛。
  *
- * 本模块只做确定性规划与裁决统计，不消费 RNG。
+ * 本模块只做确定性规划与裁决统计。
  */
 import type {
   AppraisalGrade,
@@ -43,7 +43,7 @@ export function staggerOffset(officeId: string): number {
 
 /**
  * 京畿道四类长官席位：civil/defense/expedition/censor。
- * v2.1 定版：按惯例常驻、不主动平调；但外道同级官若考等达上等且更优，
+ * 定版：按惯例常驻、不主动平调；但外道同级官若考等达上等且更优
  * 可迁重入此席，原任随之调任外道（见 buildAdjacency 的迁重准入）。
  */
 export function isJingjiResidentSeat(officeId: string): boolean {
@@ -65,7 +65,7 @@ export function rotationLine(officeId: string, state?: GameState): 'civil' | 'mi
   if (/^dao:[^:]+:censor$/.test(officeId)) return 'censor';
   const militaryPattern = new RegExp(':expedition$|^dao:[^:]+:defense$|:mil$|^county:[^:]+:marshal$');
   if (militaryPattern.test(officeId)) return 'military';
-  // 县级主官 officeId 形如 county:ct_xxx：寨主/堡监押为武职、知县为文职；
+  // 县级主官 officeId 形如 county:ct_xxx：寨主/堡监押为武职、知县为文职
   // 须按 county.type 判定。无 state 时保守退回 civil（不误伤知县）。
   const cm = /^county:([^:]+)$/.exec(officeId);
   if (cm && state) {
@@ -270,7 +270,7 @@ function buildAdjacency(
 ): Map<string, RotationTarget[]> {
   const byId = new Map(nodes.map((n) => [n.entry.officialId, n]));
   const adj = new Map<string, RotationTarget[]>();
-  // 京畿四类长官常驻：默认不主动向外挑目标；仅当外道同级官考等达上等且更优时，
+  // 京畿四类长官常驻：默认不主动向外挑目标；仅当外道同级官考等达上等且更优时
   // 才作为"迁重目标"被对调顶替，其去向即对方的原任（下方 swap 互认自动成立）。
   const canDisplaceJingji = (challenger: RotationNode, resident: RotationNode): boolean => {
     if (!resident.entry.jingjiResident) return false;
@@ -298,7 +298,7 @@ function buildAdjacency(
         });
       }
     }
-    // 京畿官被动互认：任何达标的挑战者可顶替它时，给它一个指向该挑战者原任的目标，
+    // 京畿官被动互认：任何达标的挑战者可顶替它时，给它一个指向该挑战者原任的目标
     // 使 swap 的 mutual 检查成立（挑战者去京畿，京畿官去挑战者原任）。
     for (const challenger of nodes) {
       if (challenger.entry.officialId === node.entry.officialId) continue;
@@ -422,7 +422,7 @@ function findCycle(start: RotationNode, adj: Map<string, RotationTarget[]>, used
 }
 
 /**
- * 生成本届全员轮转方案。纯确定性、不消费 RNG，不修改传入 state。
+ * 生成本届全员轮转方案。纯确定性，不修改传入 state。
  * probe 由 simulation 注入，做祖制红线预检；返回 false 的组整组跳过、换下一组候选。
  */
 export function buildRotationPlans(
@@ -610,7 +610,7 @@ type RotationAppoint = (cur: GameState, officeId: string, candidateId: string) =
 
 /**
  * 整组预清：由 simulation 注入，先把同组官员原任全部腾空，再逐个任命。
- * 两两对调若按单人顺序落地，第一人会顶替第二人使其变候补，第二人便无法按原任赴新阙；
+ * 两两对调若按单人顺序落地，第一人会顶替第二人使其变候补，第二人便无法按原任赴新阙
  * 故裁决必须整组准备、整组成功才落库。
  */
 export type RotationPrepare = (cur: GameState, officialIds: string[]) => GameState;
@@ -652,7 +652,7 @@ function finalizeRotationVacancies(state: GameState, sourceIds: string[], target
 }
 
 /**
- * 执行整折裁决。对调与短链是「整组」：先在克隆态腾空全组原任，再逐人赴新阙；
+ * 执行整折裁决。对调与短链是「整组」：先在克隆态腾空全组原任，再逐人赴新阙
  * 任一步失败则整组回退，避免第一人顶替第二人造成半组落地。appoint/prepare 均由 simulation 注入。
  */
 export function resolveRotation(
@@ -667,8 +667,8 @@ export function resolveRotation(
   const res: RotationResolution = { moved: 0, retained: 0, exempt: 0, failed: 0, notes: [] };
   let cur = cloneGame(state);
 
-  // v2.5：造折后若有人已离原任（荐举/廷推补缺、弹劾、去世等），整组提前撤出规划。
-  // 旧版在裁决时才发现并记「整组未成」，玩家会看到必然失败的组；现在只作本届免调，不记失败。
+  // 造折后若有人已离原任（荐举/廷推补缺、弹劾、去世等），整组提前撤出规划。
+      // 预先剔除必然冲突的调动组，仅作本届免调，不记失败。
   const activePlans = plans.filter((plan) => {
     const stale = plan.moves.some((m) => {
       const off = cur.officials[m.officialId];
@@ -701,7 +701,7 @@ export function resolveRotation(
       // 造折后可能有荐举/廷推先落同一阙；目标已被组外人占据或本季已下敕，整组暂缓，绝不顶替外人。
       // 组内互易的目标席位由 prepareRotationGroup 统一腾空，不属于"被外人占据"：
       // 若目标正是本组某人的原任，则无论当前 holder 读数如何都放行。
-      // （县级 holder 读平铺 magistrateOfficialId=mag_xxx，与本组 officialId=mar_xxx 分属两套 ID，
+      // （县级 holder 读平铺 magistrateOfficialId=mag_xxx，与本组 officialId=mar_xxx 分属两套 ID
       //   旧判定用不相等误判为外人占位，砍掉约半数对调组——此处按"组内目标"豁免。）
       const groupSourceOfficeIds = new Set(plan.moves.map((m) => m.fromOfficeId));
       const groupSourceOfficialIds = new Set(plan.moves.map((m) => m.officialId));
@@ -712,7 +712,7 @@ export function resolveRotation(
         return Boolean(holder && !groupSourceOfficialIds.has(holder)); // 组外人才算占位
       });
       if (targetBlocked) {
-        // 2026-12-26：整组暂缓属内部回退，不向玩家展示失败明细；仅留在统计里，摘要只报实迁/暂留/暂缓。
+        // 整组暂缓属内部回退，不向玩家展示失败明细；仅留在统计里，摘要只报实迁/暂留/暂缓。
         continue;
       }
 

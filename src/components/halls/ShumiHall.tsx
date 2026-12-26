@@ -23,32 +23,32 @@ import { HallSection } from '../HallSection';
 interface ShumiHallProps {
   state: GameState;
   onInspectOffice: (officeId: string) => void;
-  /** 2026-12-04：枢密院主官、主帅、问策班底姓名可点官员卷宗 */
+  /** 枢密院主官、主帅、问策班底姓名可点官员卷宗 */
   onInspectOfficial?: (officialId: string) => void;
   onOpenMarket: (factionId: FrontierFactionId) => void;
   onSowDiscord: (spendSilver: number) => void;
   onOpenWarCouncil: (zoneId: string, sourceDaoId: DaoId, armySource?: 'dao' | 'guard', purpose?: 'punitive' | 'conquest') => void;
-  /** 2026-12-10：宣战/议和 */
+  /** 宣战/议和 */
   onDeclareWar?: (factionId: FrontierFactionId) => void;
   onMakePeace?: (factionId: FrontierFactionId) => void;
-  /** 2026-12-10：征兵（枢密院军务页） */
+  /** 征兵（枢密院军务页） */
   onRecruit?: (daoId: DaoId, source: 'stream' | 'cross_stream' | 'civilian', count?: number) => void;
-  /** 2026-12-07：收复失地改走作战议事，复用 campaign 出兵流程 */
+  /** 收复失地改走作战议事，复用 campaign 出兵流程 */
   onOpenRecoverCouncil: (pfId: string, sourceDaoId: DaoId) => void;
   onDrillGuard: () => void;
   onTransferGuard: (toGuard: boolean) => void;
-  /** 2026-12-10：玩家指定兵源道与边道，奏请镇军移屯实边 */
+  /** 玩家指定兵源道与边道，奏请镇军移屯实边 */
   onRequestTuntianDeploy: (fromDaoId: DaoId, toDaoId: DaoId, troops: number, seasons: number) => void;
-  /** 2026-12-11：玩家主动调拨镇军赴围城协防 */
+  /** 玩家主动调拨镇军赴围城协防 */
   onDispatchReinforcement?: (siegeId: string, fromDaoId: DaoId) => void;
-  /** 2026-12-11：枢密院北境长城四段军事工程 */
+  /** 枢密院北境长城四段军事工程 */
   onOrderGreatWallSegment?: (segmentId: GreatWallSegmentId) => void;
-  /** 2026-12-05：枢密院常设民变戡抚入口 */
+  /** 枢密院常设民变戡抚入口 */
   onOpenRebellionCrisis?: () => void;
   onGuardRally: (pfId: string) => void;
   /** 内廷事务引导（宦官任免须往紫宸殿，外朝枢密院不得除授） */
   onGoHall?: (hall: 'zichen' | 'xuanzheng') => void;
-  /** 2026-12-05 御览备忘角标：州府政区批注入口 */
+  /** 御览备忘角标：州府政区批注入口 */
   onOpenMemo?: (target: MemoTarget) => void;
   /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
   focusView?: string | null;
@@ -58,7 +58,7 @@ interface ShumiHallProps {
   /** 枢密院面板「于舆图查看」：打开全局舆图并定位到对应道/据点，纯 UI 不改存档 */
   onOpenMap?: (focus?: MapJumpFocus) => void;
   onSubViewChange?: (view: string) => void;
-  /** v2.9 武科举操作：武恩科、武科待诏教习与散馆 */
+  /** 武科举操作：武恩科、武科待诏教习与散馆 */
   onWukeAction?: (action: WukejuActionId, officialId?: string) => void;
 }
 

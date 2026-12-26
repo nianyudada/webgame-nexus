@@ -96,11 +96,6 @@ export const CoronationModal: React.FC<CoronationModalProps> = ({ state, onCompl
               transition={{ duration: 0.45 }}
               className="min-h-[220px]"
             >
-              {line.scene && (
-                <p className="font-serif text-sm leading-7 text-[#9d927d] italic mb-5 border-l border-[#5c5547] pl-4">
-                  （{line.scene}）
-                </p>
-              )}
               <p className="font-serif text-xl md:text-2xl leading-[2.1] tracking-wide text-[#e8e0cf]">
                 {displayText}
               </p>

@@ -1,17 +1,17 @@
 /**
- * v2.6 第13批：官员「出身身份」与出身铨选资格单一真相源。
+ * 官员「出身身份」与出身铨选资格单一真相源。
  *
  * 出身在入仕时即固定，玩家授官只是从候选池挑选，不改变出身。
- * 纯派生自 entryPath + kejuTier + faction + 已有经历字段，不新增 RNG，旧档自动兼容。
+ * 纯派生自 entryPath + kejuTier + faction + 已有经历字段，不新增 RNG。
  *
  * 出身层级：
- *  - 翰林：科举一甲（翰林院翰林），免教习，优先正授知县或留翰林院；
- *  - 庶吉士：科举二三甲（翰林院庶吉士），二甲教习一次、三甲两次，散馆后正授知县；
- *  - 荫补：荫补/宗室授爵（含原「举荐」兜底入仕者），可正授知县但有官职上限；
- *  - 军功：三军战功入仕的武官，配 meritTier 首功/次功/积功；
- *  - 吏员：吏员迁转分两轨——文吏（县署）只可权署知县、武吏（武英院）只可权署初级武职；考课合格后转正入常格；
- *  - 内廷：宦官，独立序列，不走外朝铨选；
- *  - 举荐：仅枚举保留供旧档读取；新口径统一归入荫补或军功，不再作为入仕来源。
+ * 翰林：科举一甲（翰林院翰林），免教习，优先正授知县或留翰林院
+ * 庶吉士：科举二三甲（翰林院庶吉士），二甲教习一次、三甲两次，散馆后正授知县
+ * 荫补：荫补/宗室授爵（含原「举荐」兜底入仕者），可正授知县但有官职上限
+ * 军功：三军战功入仕的武官，配 meritTier 首功/次功/积功
+ * 吏员：吏员迁转分两轨——文吏（县署）只可权署知县、武吏（武英院）只可权署初级武职；考课合格后转正入常格
+ * 内廷：宦官，独立序列，不走外朝铨选
+ * 举荐：仅枚举保留供旧档读取；新口径统一归入荫补或军功，不再作为入仕来源。
  *
  * 注意：特简是「从候选池简授」的任命渠道，不是出身；此处不设特简身份。
  */
@@ -24,13 +24,13 @@ export type OfficialOrigin = '翰林' | '庶吉士' | '武科' | '荫补' | '军
 
 export function officialOrigin(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'wukeTier'>): OfficialOrigin {
   if (off.faction === 'eunuch' || off.entryPath === '内廷选入') return '内廷';
-  // v2.9：武科举人以 wukeTier 标记（与文科举同用 entryPath='科举'），优先识别为武科、走武轨
+  // 武科举人以 wukeTier 标记（与文科举同用 entryPath='科举'），优先识别为武科、走武轨
   if (off.wukeTier) return '武科';
   if (off.entryPath === '科举') return off.kejuTier === '一甲' ? '翰林' : '庶吉士';
   if (off.entryPath === '军功') return '军功';
   if (off.entryPath === '荫补' || off.entryPath === '宗室授爵') return '荫补';
   if (off.entryPath === '吏员迁转') return '吏员';
-  // 旧档兜底：举荐只是授官动作，旧版以此入池者归根结底归入荫补；
+  // 旧档兜底：举荐只是授官动作，旧版以此入池者归根结底归入荫补
   // 其中武功显著者按军功轨处理，避免文武分轨误伤存量武候补。
   if (off.entryPath === '举荐') return (off.military ?? 0) >= 55 ? '军功' : '荫补';
   return '举荐';
@@ -43,16 +43,16 @@ export function clerkTrackOf(off: Pick<Official, 'military' | 'clerkTrack'>): '�
 
 /** 玩家可见的出身称谓（不暴露内部字段） */
 export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string; kinClass?: Official['kinClass'] }): string {
-  // v2.7 第17批：皇室宗亲非臣僚，不写荫补/科举等出身，只标身份（不改 officialOrigin 内部归类，避免牵动铨选）。
+  // 皇室宗亲非臣僚，不写荫补/科举等出身，只标身份（不改 officialOrigin 内部归类，避免牵动铨选）。
   if (off.kinClass === 'blood') return '皇室宗亲';
   if (off.kinClass === 'consort') return '外戚';
-  // v0.35：「宗室远支」是身份（kinClass）而非入仕途径；入仕途径按实——直授官记「宗室授爵」，自行应举者按科举出身记
+  // 「宗室远支」是身份（kinClass）而非入仕途径；入仕途径按实——直授官记「宗室授爵」，自行应举者按科举出身记
   if (off.entryPath === '宗室授爵') return '宗室授爵';
   if (off.kinClass !== 'clan' && (off.royalMemberId || off.id === 'off_royal_brother')) return '皇室宗亲';
   const origin = officialOrigin(off);
   switch (origin) {
     case '翰林': return '翰林院翰林出身';
-    // v2.9：武科一甲「武英院翊麾郞」、二三甲「武英院宣节郞」，对齐文科翰林/庶吉士；
+    // 武科一甲「武英院翊麾郞」、二三甲「武英院宣节郞」，对齐文科翰林/庶吉士
     // 称谓本身已含甲第，originDetailLabel 不再另缀「（武科X甲）」。
     case '武科': return off.wukeTier === '一甲' ? '武英院翊麾郞出身' : '武英院宣节郞出身';
     case '庶吉士': return '翰林院庶吉士出身';
@@ -64,16 +64,16 @@ export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuT
   }
 }
 
-/** 军功候选在展示层保留的功绩档位后缀；旧档无固化档位时不显示，由滚动榜派生。 */
+/** 军功候选在展示层保留的功绩档位后缀，由滚动榜派生。 */
 export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string; kinClass?: Official['kinClass'] }): string {
   if (off.kinClass === 'blood') return '皇室宗亲';
   if (off.kinClass === 'consort') return '外戚';
   const base = originLabel(off);
-  // v2.9：武科称谓（翊麾郞/宣节郞）已按甲第区分，不再另缀甲第，避免与军功后缀口径冲突。
+  // 武科称谓（翊麾郞/宣节郞）已按甲第区分，不再另缀甲第，避免与军功后缀口径冲突。
   return off.entryPath === '军功' && off.meritTier ? `${base}（${off.meritTier}）` : base;
 }
 
-/** v2.7 第14批：三军战功功绩档→候补品级（与展示档位标签同源，避免旧档滚动派生时错配）。 */
+/** 三军战功功绩档→候补品级（与展示档位标签同源，避免旧档滚动派生时错配）。 */
 export function meritTierPinLabel(tier?: '首功' | '次功' | '积功'): string {
   if (tier === '首功') return '秩同从六品';
   if (tier === '次功') return '秩同正七品';
@@ -81,14 +81,14 @@ export function meritTierPinLabel(tier?: '首功' | '次功' | '积功'): string
 }
 
 /**
- * v2.7 第14批：无实职候补/待诏/待复者的玩家可见品级（「秩同X品」）。
+ * 无实职候补/待诏/待复者的玩家可见品级（「秩同X品」）。
  * 场景：卷宗与三个候补名录对无 officeId 的候补改用本函数，避免 classify 兜底误显「正三品」。
  * 判定顺序：
- *  - 待制（displacedFromOfficeId）：原任官品级；
- *  - 贬谪待复（status='demoted'）：贬后品级＝原品降一等（demotedFromGrade+1，封顶六级）；
- *  - 科举一甲/二甲/三甲：从六品/正七品/从七品；
- *  - 三军战功首功/次功/积功：从六品/正七品/从七品；
- *  - 荫补：从七品；吏员：正八品。
+ * 待制（displacedFromOfficeId）：原任官品级
+ * 贬谪待复（status='demoted'）：贬后品级＝原品降一等（demotedFromGrade+1，封顶六级）
+ * 科举一甲/二甲/三甲：从六品/正七品/从七品
+ * 三军战功首功/次功/积功：从六品/正七品/从七品
+ * 荫补：从七品；吏员：正八品。
  * 有实职（officeId 非空）者返回空串，由 getOfficialPinLabel 按实职派生。纯只读、零 rng。
  */
 export function getCandidatePinLabel(off: Official, state: GameState): string {
@@ -108,7 +108,7 @@ export function getCandidatePinLabel(off: Official, state: GameState): string {
   }
   const origin = officialOrigin(off);
   if (origin === '翰林') return '秩同从六品';
-  // v2.9 武科三甲与文举同秩：从六/正七/从七
+  // 武科三甲与文举同秩：从六/正七/从七
   if (origin === '武科') {
     if (off.wukeTier === '一甲') return '秩同从六品';
     if (off.wukeTier === '二甲') return '秩同正七品';
@@ -153,7 +153,7 @@ export function magistrateModeFor(
     if (off.hanlinWaiting) return 'waiting';
     return hasCompletedTeaching(off) ? 'direct' : 'teaching';
   }
-  // v2.6 第14批：文吏权署知县，转正后按常格正授；武吏（武英院）不补文县，只走武职序列。
+  // 文吏权署知县，转正后按常格正授；武吏（武英院）不补文县，只走武职序列。
   if (origin === '吏员') {
     if (clerkTrackOf(off) === '武') return 'forbidden';
     return off.convertedFromClerk ? 'direct' : 'acting';
@@ -212,7 +212,7 @@ const ACTING = (reason: string): OriginAppointmentCheck => ({ allowed: true, act
 
 /**
  * 出身铨选硬门槛与权字判定。硬门槛只在这里集中表达，候选池与任命链共用。
- * 文荫补升中央官、武荫补越府州军、文武互串均为硬禁；
+ * 文荫补升中央官、武荫补越府州军、文武互串均为硬禁
  * 只有「有阙而资历/出身次序不足」才标权署，不绕过硬禁。
  */
 export function originAppointmentCheck(
@@ -276,7 +276,7 @@ export function originAppointmentCheck(
     return hasGradeCredential(off, officeId, state) ? ALLOWED : ACTING('武英院吏员资序未足，权署以俟考课。');
   }
 
-  // v2.9 武科举人：只入武职；待诏未散馆者禁任，散馆后按武科资序铨选（品级不足者权署）
+  // 武科举人：只入武职；待诏未散馆者禁任，散馆后按武科资序铨选（品级不足者权署）
   if (origin === '武科') {
     if (!isMil) return { allowed: false, acting: false, reason: '武科举人不入文职铨选。' };
     if (off.wukeWaiting) return { allowed: false, acting: false, reason: '武进士尚在武英院待诏，未散馆。' };
@@ -289,7 +289,7 @@ export function originAppointmentCheck(
   }
 
   if (origin === '荫补') {
-    // 皇权势力（宗室血亲/远支/外戚）的「宗室授爵」按文轨荫补论，不因宗室武略下限≥55被误判为武职荫补；
+    // 皇权势力（宗室血亲/远支/外戚）的「宗室授爵」按文轨荫补论，不因宗室武略下限≥55被误判为武职荫补
     // 直授近臣的出身天花板另在上方按身份豁免，身份权限与外戚典兵红线仍由 isDynasticKinAllowed 把关。
     const isImperialKin = Boolean(off.kinClass);
     const yinMilitary = !isImperialKin && (off.faction === 'xungui' || (off.military ?? 0) >= 55);

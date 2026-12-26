@@ -27,7 +27,7 @@ interface HuangchengsiHallProps {
   onIntelCommand: (cmd: IntelCommand, targetId?: string) => void;
   onBribeOfficial: (officialId: string) => void;
   onInspectOffice?: (officeId: string) => void;
-  /** 2026-12-04：宿卫三职现任姓名可点官员卷宗 */
+  /** 宿卫三职现任姓名可点官员卷宗 */
   onInspectOfficial?: (officialId: string) => void;
   onDisasterInquiry?: (daoId: DaoId, method: 'yushi' | 'zhongshi') => void;
 }
@@ -40,7 +40,7 @@ const CAT_LABEL: Record<string, string> = {
 };
 
 /**
- * 皇城司（西列后列·察，2026-11-21 按宫城文档单列）
+ * 皇城司（西列后列·察）
  * 宫城宿卫、官员卷宗与缉察。开局已置提举，属官密探未备；满八季且内帑足额后由提举奏请置察微局募密探。
  * 与紫宸殿探查事务互为表里：紫宸殿派出密查所得归入卷宗；卷宗旧账又是下次探查起点。
  */
@@ -58,12 +58,12 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
   const [cmdTargets, setCmdTargets] = useState<Partial<Record<IntelCommand, string>>>({});
   /** 密档分层：历史区默认折叠，避免常态条目淹没急递 */
   const [historyLogOpen, setHistoryLogOpen] = useState(false);
-  /** v2.5 密档减负：单条默认只显示核心一句，全文与差异标签按需展开 */
+  /** 密档减负：单条默认只显示核心一句，全文与差异标签按需展开 */
   const [expandedLogs, setExpandedLogs] = useState<Record<string, boolean>>({});
   const intel = state.intelligence;
   const guardTroops = state.imperialGuard?.troops ?? GUARD_INITIAL_TROOPS;
   const guardMorale = state.imperialGuard?.morale ?? 74;
-  // 2026-12-03：宫城安全实时口径，任免/校阅/调兵后即时更新，不必等季末
+  // 宫城安全实时口径，任免/校阅/调兵后即时更新，不必等季末
   const palaceSecurity = computePalaceSecurity(state);
   const activeOfficials = Object.values(state.officials).filter((o) => o.status === 'active');
   const frontierList = (Object.keys(state.frontiers) as ('beidi' | 'xirong' | 'nanman')[]).map((fk) => ({
@@ -75,7 +75,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
   const logs = intel?.surveillanceLog ?? [];
   const urgentLogs = logs.filter((l) => l.urgent);
   const normalLogs = logs.filter((l) => !l.urgent);
-  // 2026-12-08 密档分层：近3季常备案 vs 历史案（历史默认折叠）
+  // 密档分层：近3季常备案 vs 历史案（历史默认折叠）
   // turn 换季中途可能递增，用 >= 比较避免当季案误判为历史
   const recentLogs = normalLogs.filter((l) => l.turn >= state.turn - 2);
   const historyLogs = normalLogs.filter((l) => l.turn < state.turn - 2);
@@ -91,7 +91,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
     const reporter = l.reporterName ? state.intelligence?.gouDangOfficers?.find((o) => o.name === l.reporterName) : undefined;
     const reporterRel = reporter?.reliability ?? 'normal';
     const lowReliability = (l.reliability ?? 0) < 62;
-    // v2.5 减负：差异标签只在确有差异时出现，常态不堆叠整行标签
+    // 减负：差异标签只在确有差异时出现，常态不堆叠整行标签
     const diffTags: { text: string; tone: string }[] = [];
     if (hasOfficialRef) {
       const statusTone = status === '核验不符作废'

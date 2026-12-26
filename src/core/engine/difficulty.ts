@@ -13,7 +13,7 @@ export interface DifficultyConfig {
   refugeeDoom: number;         // 触发叛乱压力累积的流民门槛
   moraleDoom: number;          // 触发叛乱压力累积的民心门槛
   rebellionDoom: number;       // 叛乱亡国压力门槛
-  // v2.6：已移除 pressureDoom / doomTurnsRequired —— 异族亡国改为京兆府失守 + 围城倒计时唯一通道，
+  // 已移除 pressureDoom / doomTurnsRequired —— 异族亡国改为京兆府失守 + 围城倒计时唯一通道
   // 这两个字段曾只有定义与赋值、全项目无消费点；难度差异改由开局储积/威胁阶/灾异/流民/叛乱门槛体现。
 }
 

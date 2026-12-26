@@ -1,15 +1,15 @@
 /**
  * 《御衡》人物立绘映射配置
- * 设计原则：官职一致、换人不换立绘——立绘绑定官职(CentralOfficeId)，
+ * 设计原则：官职一致、换人不换立绘——立绘绑定官职(CentralOfficeId)
  * 无论谁出任该官职，均显示对应的固定立绘。皇帝立绘固定，大臣立绘按官职区分。
  *
  * 素材来源：残祚项目立绘（绢本古画风格，AI生成）。
- * 已有8张大臣立绘按历史人物原型气质映射到8个核心中枢官职；
+ * 已有8张大臣立绘按历史人物原型气质映射到8个核心中枢官职
  * 其余官职待补立绘（见 PENDING_OFFICES），在补齐前以占位/通用图显示。
  */
 
 /**
- * 皇帝立绘：按圣寿分段（2026-11-21）
+ * 皇帝立绘：按圣寿分段
  * 20-44 青年 / 45-59 中年 / 60-70 老年。开局固定 20 岁，故登基过场恒为青年。
  */
 export const EMPEROR_PORTRAIT = '/portraits/emperor.webp';
@@ -27,8 +27,8 @@ export function getEmperorPortrait(age: number): string {
 }
 
 /**
- * 后妃 / 宗室立绘池（2026-11-21）
- * 同一身份多张候选，开新局时随机取其一、存档后固定；
+ * 后妃 / 宗室立绘池
+ * 同一身份多张候选，开新局时随机取其一、存档后固定
  * 素材为成年人容貌，故女性满14岁、男性满16岁方才示人。
  */
 // 注意：路径须写成完整字面量，单文件打包脚本按字符串匹配内联；模板拼接会导致漏图。
@@ -81,9 +81,9 @@ export const ROYAL_PORTRAITS: Record<string, string[]> = {
 };
 
 /**
- * 宗室远支 / 外戚男性立绘池（v0.32 续补二十一）
+ * 宗室远支 / 外戚男性立绘池
  * 参照皇子立绘风格，华贵度按「宗室远支 > 外戚」且整体低于皇子：
- * - 宗室远支：绛紫暗花袍＋黑梁冠银饰＋银带，无团龙纹；
+ * - 宗室远支：绛紫暗花袍＋黑梁冠银饰＋银带，无团龙纹
  * - 外戚：绯／青素袍＋软脚幞头，无补子无龙纹。
  * 女性远支宗室与外戚不任官、无实际作用，不制作立绘（一律不示人像）。
  * 路径须写成完整字面量，单文件打包脚本按字符串匹配内联。
@@ -138,7 +138,7 @@ export function hasAdultPortrait(gender: '男' | '女', age: number): boolean {
 }
 
 /**
- * 统一取像：未成年返回 undefined（UI 不显示立绘），
+ * 统一取像：未成年返回 undefined（UI 不显示立绘）
  * 已有 stored 用存档值（当局固定），老存档按 id 稳定兜底。
  */
 export function resolvePersonagePortrait(
@@ -162,10 +162,10 @@ export function getKinPortraitPool(relation: string, gender: '男' | '女'): str
 
 /**
  * 人物（后妃／宗室／外戚）统一取像：
- * - 远支宗室、外戚女性一律不显示立绘（无实际作用，不制作女性像）；
- * - 远支宗室、外戚男性分别走宗室远支池／外戚池；
+ * - 远支宗室、外戚女性一律不显示立绘（无实际作用，不制作女性像）
+ * - 远支宗室、外戚男性分别走宗室远支池／外戚池
  * - 其余皇室血亲（太子／皇子／皇弟／皇女／皇妹）沿用 ROYAL_PORTRAITS。
- * 纯展示函数，零 RNG、旧档无感（old stored 仍优先）。
+ * 纯展示函数、旧档无感（old stored 仍优先）。
  */
 export function resolveKinPortrait(
   r: { id: string; relation: string; gender: '男' | '女'; age: number; portrait?: string; isCrownPrince?: boolean },
@@ -203,7 +203,7 @@ export function isCurrentZongzhengQingRoyal(
 export const BACKGROUNDS = {
   palace: '/portraits/bg_palace.webp',
   frontier: '/portraits/bg_frontier.webp',
-  /** 2026-11-21：宫城全景俯瞰图，主页八殿分布用 */
+  /** 宫城全景俯瞰图，主页八殿分布用 */
   palaceMap: '/portraits/bg_palace_map.webp',
   hallZichen: '/portraits/bg_hall_zichen.webp',
   hallDasinong: '/portraits/bg_hall_dasinong.webp',
@@ -230,7 +230,7 @@ export function getSanshiPortrait(title: string): string {
 }
 
 /**
- * 地方述职官立绘（2026-11-21 新增，用户确认 7 张细分方案）
+ * 地方述职官立绘（用户确认 7 张细分方案）
  * 沿用"官职一致、换人不换图"原则：按官职名称绑定，不按具体道/府/县拆分。
  * 文官：观察使/安抚使/知府/知州/知县；武职：寨主/堡监押（勋贵任，与文官气质不同）。
  */
@@ -298,21 +298,21 @@ export function getLocalOfficePortrait(officeLabel: string, countyType?: string)
  * 前8张源自残祚项目素材（按历史人物原型气质映射），后12张按同风格生成补齐。
  */
 export const OFFICE_PORTRAITS: Record<string, string> = {
-  // —— 残祚素材（8张）——
+  // — 残祚素材（8张）——
   shangshuling: '/portraits/m_li_deyu.webp',       // 尚书令：李德裕，紫袍仙鹤宰辅
   zhongshuling: '/portraits/m_pei_du.webp',        // 中书令：裴度，白须老宰辅
   xingbu: '/portraits/m_lu_qi.webp',               // 刑部尚书：陆贽，清瘦阴鸷紫袍
   hubu: '/portraits/m_cui_jue.webp',               // 户部尚书：崔珏，绿袍圆脸财臣
   libu_rites: '/portraits/m_wang_ya.webp',         // 礼部尚书：王涯，绯袍持笏
   yushi_zhongcheng: '/portraits/m_han_shan.webp',  // 御史中丞：韩山，素袍竹林清流
-  // v2.6 大理寺卿：绯袍文臣持律卷，清癯肃穆、持法公允；同品级刑名官，参考刑部尚书立绘风格生成
+  // 大理寺卿：绯袍文臣持律卷，清癯肃穆、持法公允；同品级刑名官，参考刑部尚书立绘风格生成
   dali_qing: '/portraits/m_dali_qing.webp',
   shumishi: '/portraits/m_gao_pian.webp',          // 枢密使：高骈，黑漆札甲团龙护心、龙纹凤翅兜鍪、绛紫内衬佩剑
   shumi_fushi: '/portraits/m_shumi_fushi.webp',    // 同知枢密院事：青袍文臣持笏，制衡枢密使
-  // v2.2：佥书枢密院事（三品武职副贰）——仿枢密使立绘风格，去龙纹（上位规格）、改绯袍、持军籍文书，规格低于枢密使
+  // 佥书枢密院事（三品武职副贰）——仿枢密使立绘风格，去龙纹（上位规格）、改绯袍、持军籍文书，规格低于枢密使
   shumi_qianshu: '/portraits/m_shumi_qianshu.webp',
   hanlin_xueshi: '/portraits/m_zheng_zhu.webp',    // 翰林学士：郑注，青袍年轻文士
-  // —— 同风格生成补齐（12张）——
+  // — 同风格生成补齐（12张）——
   shizhong: '/portraits/m_shizhong.webp',          // 侍中：绿袍圆脸文臣持笏
   libu_personnel: '/portraits/m_libu_personnel.webp', // 吏部尚书：绯袍威严文臣持文书
   bingbu: '/portraits/m_bingbu.webp',              // 兵部尚书：绿袍刚毅文臣
@@ -332,9 +332,6 @@ export const OFFICE_PORTRAITS: Record<string, string> = {
   xuncha_zhongshi: '/portraits/m_jianjun_dugong.webp',
 };
 
-/** 尚无专属立绘的中央官职（全部已补齐，保留空数组以兼容接口） */
-export const PENDING_OFFICES: { id: string; name: string; type: '文官' | '武官' | '宦官' | '虚职'; fallback: string }[] = [];
-
 /** 取某官职的立绘路径（有专属则用专属，否则按类型/派系取通用占位） */
 export function getOfficePortrait(officeId: string): string {
   if (officeId.startsWith('dao:') && officeId.endsWith(':transport')) return LOCAL_OFFICE_PORTRAITS.transportshi;
@@ -348,7 +345,7 @@ export function hasDedicatedPortrait(officeId: string): boolean {
 }
 
 /**
- * 统一"官员卷宗"取像（2026-11-23）：修复地方官/三公卷宗 fallback 到郑注占位的问题。
+ * 统一"官员卷宗"取像：修复地方官/三公卷宗 fallback 到郑注占位的问题。
  * - 三公（officeId 为空、honoraryTitle 为太尉/司徒/司空）：按荣誉虚衔取三公立绘
  * - 中央官（含皇城司/内侍）：按 officeId 取专属立绘
  * - 京畿道道级文武：走京畿口径（观察使/防御使规格）
@@ -384,7 +381,7 @@ export function getOfficialDossierPortrait(opts: {
 }
 
 /**
- * 无实任人物通用立绘（v2.9）：只分文武、不着官袍。
+ * 无实任人物通用立绘：只分文武、不着官袍。
  * 用于候选池、荐举折、翰林院与武英院名录；有实任低阶官仍保留现任官职像。
  * 路径须为完整字面量，单文件打包脚本按字符串匹配内联。
  */
@@ -392,7 +389,7 @@ export const GENERIC_SCHOLAR_PORTRAIT = '/portraits/m_candidate_scholar.webp';
 export const GENERIC_WARRIOR_PORTRAIT = '/portraits/m_candidate_warrior.webp';
 
 /**
- * 有官身而无实任的状态立绘（v2.9 同日续补五）：只分文武，路径须为完整字面量供单文件内联。
+ * 有官身而无实任的状态立绘：只分文武，路径须为完整字面量供单文件内联。
  * 散官退居华服像：华贵便服、无官帽无补子，用于优礼荣养、夺实权而存恩礼的散官。
  * 待制去冠官服像：官服有补子、无官帽，用于以原官身份候缺的待制，与在任官（有官帽）区分。
  */
@@ -442,11 +439,11 @@ export interface UnassignedOfficialHint {
 
 /**
  * 无实任人物取像：
- * - 在任（status 非候补/冗员/削职/身故且占着 officeId）：按官职取像，换人不换图；
- * - 三公虚衔：按荣誉虚衔取三公像；
+ * - 在任（status 非候补/冗员/削职/身故且占着 officeId）：按官职取像，换人不换图
+ * - 三公虚衔：按荣誉虚衔取三公像
  * - 丁忧、停职、削职、候补及候选池无实任者：按目标职位文武、出身与军功线索取素服文士/武士像。
  *   丁忧、停职均已解任清缺、officeId 为空，不再按官职取像。
- * 纯展示函数，零字段、零 RNG、旧档无感。
+ * 纯展示函数，零字段。
  */
 export function getUnassignedPortrait(
   off?: UnassignedOfficialHint | null,
@@ -469,10 +466,10 @@ export function getUnassignedPortrait(
 }
 
 /**
- * 列表与卷宗统一的展示取像入口（v0.35）：
- * 有实任者按官职取像（与卷宗取像等价），无实任者按文武线索取素服文士/武士像，
+ * 列表与卷宗统一的展示取像入口：
+ * 有实任者按官职取像（与卷宗取像等价），无实任者按文武线索取素服文士/武士像
  * 并合并人才库中仅存于名册条目的武备/吏员分轨标记，保证同一人物在名录与卷宗恒为同一张立绘。
- * 纯展示函数，零字段、零 RNG、旧档无感。
+ * 纯展示函数，零字段。
  */
 export function getOfficialDisplayPortrait(
   state: { talentPool?: { id: string; militaryReserve?: boolean; clerkTrack?: '文' | '武'; source?: string }[] } | undefined,
@@ -538,10 +535,10 @@ export function getDebateOpinionPortrait(state: DebatePortraitState, op: {
 }
 
 /**
- * 玉牒／外戚册展示取像（v0.35）：
- * 该成员若已任实职（按 royalMemberId 关联官员实体），优选官职相，与官员名录、卷宗同源；
+ * 玉牒／外戚册展示取像：
+ * 该成员若已任实职（按 royalMemberId 关联官员实体），优选官职相，与官员名录、卷宗同源
  * 否则回落人物专属立绘池（远支宗室池／外戚池／皇室池）。
- * 纯展示函数，零 RNG、旧档无感。
+ * 纯展示函数。
  */
 export function getKinDisplayPortrait(
   state: {

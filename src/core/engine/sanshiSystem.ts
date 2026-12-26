@@ -1,17 +1,17 @@
-// ===== 2026-11-21：三师（太尉/司徒/司空）荣养虚衔系统 =====
+// ===== 三师（太尉/司徒/司空）荣养虚衔系统 =====
 // 只拿俸禄、可议政、无实权；不听其言不影响派系；危难可起复。
 import { GameState, Memorial, Official, SanshiRecord, SanshiTitle } from '../types/game';
 import { SeededRng } from './rng';
 import { FACTION_META, CENTRAL_OFFICES } from '../data/staticData';
 import { ECONOMY_SCALE, formatSilver } from './economyScale';
-import { namedOfficeSender } from './officeLabel';
+import { namedOfficeSender, tuituiOfficeLabel } from './officeLabel';
 import { registerVacancy } from './nominationSystem';
 
 export const SANSHI_TITLES: SanshiTitle[] = ['太尉', '司徒', '司空'];
 
 /**
  * 三师资格（单一真相源，界面不示）：仅二品官员——三省长官与枢密使。
- * 2026-12-15 三公甲：剔除同知枢密院事（2.5 品文臣，不合「仅二级」，且文臣不当授太尉）。
+ * 三公甲：剔除同知枢密院事（2.5 品文臣，不合「仅二级」，且文臣不当授太尉）。
  * 文武对应：太尉限武（枢密使）、司徒/司空限文（尚书令/中书令/侍中）。
  */
 const ELIGIBLE_OFFICES = ['shangshuling', 'zhongshuling', 'shizhong', 'shumishi'];
@@ -161,10 +161,7 @@ export function sanshiRestoreOptions(state: GameState, officialId: string): Arra
     if (!isCentral && !state.localOffices[oid]) return;
     const def = isCentral ? CENTRAL_OFFICES[oid as keyof typeof CENTRAL_OFFICES] : undefined;
     if (def?.lockedFaction && def.lockedFaction !== off.faction) return; // 专属官职不合出身
-    const localLabel = oid.startsWith('dao:')
-      ? `${state.daos[oid.split(':')[1] as keyof typeof state.daos]?.name ?? ''}${oid.endsWith(':civil') ? '观察使' : '防御使'}`
-      : oid;
-    const label = def?.name ?? localLabel;
+    const label = def?.name ?? tuituiOfficeLabel(state, oid);
     seen.add(oid);
     out.push({ officeId: oid, label, incumbentName: holderOf(oid), note });
   };

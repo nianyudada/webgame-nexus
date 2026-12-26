@@ -19,7 +19,7 @@ import { fieldSupervisorBenefits } from './supervisorEffect';
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 /**
- * v2.6 战役胜利线：开局战局分 50、僵持每季 +2，旧线 52 使一季拉锯即胜。
+ * 战役胜利线：开局战局分 50、僵持每季 +2，旧线 52 使一季拉锯即胜。
  * 抬到 58 后纯僵持须至少四季；胜势档位（大胜 +22 / 小胜 +13）仍可一战而定。
  */
 export const CAMPAIGN_VICTORY_SCORE = 58;
@@ -38,7 +38,7 @@ export interface CombatPower {
 
 /**
  * 出征时扫描本道境内随军武职并锁定名单（纯派生、零 RNG）。
- * 条件同 campaignSubordinates：pf:*:mil、县尉（countyRole='marshal'）、寨堡（县 type 非'县'），
+ * 条件同 campaignSubordinates：pf:*:mil、县尉（countyRole='marshal'）、寨堡（县 type 非'县'）
  * 排除主帅本人、只取在任实职。禁军出征不抽调道兵武官，返回空名单。
  */
 export function collectCampaignSubordinateIds(
@@ -66,8 +66,8 @@ export function collectCampaignSubordinateIds(
 }
 
 /**
- * v2.7 第17批：随军武官（纯派生、零 RNG、零新增存档字段除参战名单本身）。
- * 从出征时锁定的 campaignOfficerIds 读取当前仍在任的武职；旧档无名单时返回空数组。
+ * 随军武官（纯派生、零新增存档字段除参战名单本身）。
+ * 从出征时锁定的 campaignOfficerIds 读取当前仍在任的武职。
  */
 export function campaignSubordinates(state: GameState, cmp: ActiveCampaign): Official[] {
   const ids = cmp.campaignOfficerIds ?? [];
@@ -105,7 +105,7 @@ export function subordinateCommanderFactor(staff: Official[]): number {
 }
 
 /**
- * 随军武官本季战死基数：级别越低、亲冒矢石越深，风险越高——府州军中级将佐 < 县尉/寨堡低级武官，
+ * 随军武官本季战死基数：级别越低、亲冒矢石越深，风险越高——府州军中级将佐 < 县尉/寨堡低级武官
  * 且均高于主帅同级战况基数（主帅有精锐护帅、善兵知进退，级别越高越不易死）。随战况档位浮动。
  */
 const SUBORDINATE_TIER_MULT: Record<BattleTier, number> = {
@@ -136,7 +136,7 @@ export function computeCombatPower(
   let effectiveTroops = cmp.committedTroops && cmp.committedTroops > 0
     ? Math.min(troops, cmp.committedTroops)
     : troops;
-  // 2026-12-10：新募流民"人多但弱"——按 drafteeRatio 折减可战之兵（35% 满折），每季 ×0.82 训练转正
+  // 新募流民"人多但弱"——按 drafteeRatio 折减可战之兵（35% 满折），每季 ×0.82 训练转正
   // 只折战力、不折兵额，体现流民兵虚耗粮饷而难当大用；禁军为精锐不募流民，无此折减
   const drafteeRatio = guard ? 0 : (dao?.drafteeRatio ?? 0);
   if (drafteeRatio > 0) effectiveTroops = Math.round(effectiveTroops * (1 - Math.min(0.5, drafteeRatio) * 0.35));
@@ -147,15 +147,15 @@ export function computeCombatPower(
   const military = cmd?.military ?? 50;
   const commanderFactor = clamp(0.5 + (military / 10) * 0.1, 0.5, 1.5);
 
-  // 军械：兵部军械储备（以国库银两近似），缺口三成以上战力减两成；
-  // 2026-12-10：兵部尚书兵略/操守经部务效率再作 ±15% 成色修正（军粮军饷固定公式不动）
-  // v2.2 枢密使军议方略：兵略高的枢密使调度军械更有方，军械成色再作微调；
+  // 军械：兵部军械储备（以国库银两近似），缺口三成以上战力减两成
+  // 兵部尚书兵略/操守经部务效率再作 ±15% 成色修正（军粮军饷固定公式不动）
+  // 枢密使军议方略：兵略高的枢密使调度军械更有方，军械成色再作微调
   // 只改军械/士气、不碰 commanderFactor（主将兵略），枢密使仍无统兵权（调兵统兵分离）。
   const baseArmory = isTreasuryDeficit(state) || state.treasury <= 0 ? 0.7 : state.treasury < 160000 ? 0.85 : 1;
   const strategy = shumishiStrategyFactor(state).factor;
-  // v2.2 佥书兵籍稽核/军械采办：吏治高则军械账清、操守差则虚冒成色下降（旧档无此职返回 1）
+  // 佥书兵籍稽核/军械采办：吏治高则军械账清、操守差则虚冒成色下降（旧档无此职返回 1）
   const armoryFactor = baseArmory * clamp(getMinistryEfficiency(state, 'bingbu').factor, 0.85, 1.15)
-    * strategy * xunguiArmoryFactor(state) * qianshuArmoryAuditFactor(state);
+    * strategy * xunguiArmoryFactor(state) * qianshuArmoryAuditFactor(state)
 
   // 士气：低于40减三成，低于20溃散；禁军军心较稳，镇军遇挫更易溃
   const morale = guard ? guard.morale : (dao?.armyMorale ?? 60);
@@ -164,7 +164,7 @@ export function computeCombatPower(
   if (morale < 20) moraleFactor = 0.5;
   else if (morale < 40) moraleFactor = 0.7;
   moraleFactor = clamp(moraleFactor + (morale < 40 ? trait.lowMoraleBonus : 0), 0.4, 1.1);
-  // v2.2 枢密使军议方略：提出有利方略有助出师士气（同样不改主将兵略系数）
+  // 枢密使军议方略：提出有利方略有助出师士气（同样不改主将兵略系数）
   moraleFactor = clamp(moraleFactor * strategy, 0.4, 1.1);
 
   // 地形与天时：草原利骑、山地利步、城寨利守；冬季粮道损耗加倍
@@ -179,7 +179,7 @@ export function computeCombatPower(
   const armyFit = armyTerrainFactor(cmp, zone as { seasonalType?: string; nature?: string } | undefined, cmp.factionId);
   terrainFactor *= armyFit.factor;
 
-  // v2.7 第17批：随军武官战力并入主将项（每名武略折算、合计封顶 ±20%），零新增 rng；
+  // 随军武官战力并入主将项（每名武略折算、合计封顶 ±20%），零新增 rng
   // 旧档无参战名单时 staff 为空、系数为 1，既有战力基线不变。
   const staff = campaignSubordinates(state, cmp);
   const staffFactor = subordinateCommanderFactor(staff);
@@ -202,8 +202,8 @@ export function judgeBattleTier(powerRatio: number): BattleTier {
 }
 
 /**
- * 2026-12-08 通用野战伤亡率：每季无论战法/胜负皆按兵籍计基础折损。
- * 旧制只有强攻/补给崩溃/战败才扣兵，"野战为正"大捷可全季零伤亡，与"歼敌主力"严重不符。
+ * 通用野战伤亡率：每季无论战法/胜负皆按兵籍计基础折损。
+ * 野战/强攻/围城按实际战果扣减双方兵力。
  * 数值保守：大捷也有约 1.5% 折损，体现"杀敌一千自损八百"，不撼动难度曲线。
  */
 const TIER_BASE_LOSS_RATE: Record<BattleTier, number> = {
@@ -250,8 +250,8 @@ export function resolveSeasonBattle(
   const troopsFactor = zone ? enemyTroopFactor(zone, state) : 0.55;
   const battleFactor = enemyBattleFactor(cmp.factionId, cmp.siegeStrategy, zone);
   const terrainBonus = zone ? enemyTerrainFactor(zone) : 1;
-  // v2.3 监军探报：有监军（督公清正/循职）时敌方扰动半幅收窄，体现「敌情更明」；
-  //  rng.next() 仍在原位原次数，主 RNG 零漂移，仅以真相源系数替换 0.16。
+  // 监军探报：有监军（督公清正/循职）时敌方扰动半幅收窄，体现「敌情更明」
+  // rng.next 仍在原位原次数，仅以真相源系数替换 0.16。
   const enemyNoiseSpan = fieldSupervisorBenefits(state, cmp).enemyNoiseSpan;
   const enemy = troopsFactor * battleFactor.factor * terrainBonus * (0.92 + rng.next() * enemyNoiseSpan);
 
@@ -273,7 +273,7 @@ export function resolveSeasonBattle(
     case '小败': delta = -9; break;
     case '大败': delta = -18; break;
   }
-  // 2026-12-08：通用野战伤亡——每季按档位×兵种计基础折损，野战为正的大捷亦不免伤亡。
+  // 通用野战伤亡——每季按档位×兵种计基础折损，野战为正的大捷亦不免伤亡。
   // 与下方强攻追加伤亡共用同一兵籍写入，先后相承、各自只扣自己的差额，不重复计。
   const guard = cmp.armySource === 'guard' ? ensureImperialGuard(state) : undefined;
   const dao = guard ? undefined : state.daos[cmp.daoId];
@@ -292,8 +292,8 @@ export function resolveSeasonBattle(
     applyLoss(clamp(1 - trait.casualtyRate, 0, 0.25));
   } else if (cmp.siegeStrategy === '长围') {
     delta = Math.round(delta * 0.8) + 2; // 慢但伤亡小
-    // 2026-12-03：长围旷日费饷，银耗按财政尺度计；库银不足则记入亏空、补给恶化。
-    // v2.3：长围费随据点难度上浮（9000+难度*1500），硬骨头长围更费钱，与"稳而贵"定位相称。
+    // 长围旷日费饷，银耗按财政尺度计；库银不足则记入亏空、补给恶化。
+    // 长围费随据点难度上浮（9000+难度*1500），硬骨头长围更费钱，与"稳而贵"定位相称。
     const upkeep = (9000 + (zone?.difficulty ?? 5) * 1500) * ECONOMY_SCALE;
     if (state.treasury >= upkeep) {
       state.treasury -= upkeep;
@@ -304,7 +304,7 @@ export function resolveSeasonBattle(
       cmp.supplyHealth = clamp(cmp.supplyHealth - 8, 0, 100);
       cmp.logs.push('长围粮饷不继，士心稍懈，补给线受损。');
     }
-    // 2026-12-07：长围费计入军报耗银（实际支出，含转入亏空部分）
+    // 长围费计入军报耗银（实际支出，含转入亏空部分）
     if (cmp.warLedger) cmp.warLedger.silverSpent += upkeep;
   }
 
@@ -339,7 +339,7 @@ export function resolveSeasonBattle(
 }
 
 /**
- * v2.5 战后军功与辎配平真相源。
+ * 战后军功与辎配平真相源。
  * - 歼敌数取「据点丁口按胜档折损」为基准，再受我方战死数 1.1~5 倍钳位，杜绝我寡敌惨的荒诞比。
  * - 缴获按本役实耗银粮封顶（银 25%、粮 30%，大胜满额、小胜六成），只补军资，不成盈利。
  * - 返回 populationLossFloor：战后裁定削丁口不得低于军报歼敌数，保证「歼敌不虚报」。
@@ -394,7 +394,7 @@ export function applyPostWarSettlement(
       d.grudge = Math.max(0, d.grudge - 5);
       return '羁縻：扶立亲我首领、恢复朝贡，成本最低，然部众记仇，十数年后仍可能再叛。';
     case 'occupy':
-      // v2.3：拓地/实土计数只在凯旋裁定 annex_frontier 处记一次（南蛮由 gaituguiliuZone 记）；
+      // 拓地/实土计数只在凯旋裁定 annex_frontier 处记一次（南蛮由 gaituguiliuZone 记）
       // 本函数只管外交记仇与改流实绩，不再重复 +1，避免一次占领计作两至四处。
       // 南蛮改流不再结怨，切断「越平定越复起」的悖论。
       if (factionId !== 'nanman') {
@@ -403,7 +403,7 @@ export function applyPostWarSettlement(
       }
       return '占领：纳入版图、设官置守、改土归流，前三年年年有叛，成功则为长久之利。';
     case 'raid':
-      // v2.5：辎重缴获已在战役胜利时一次性入账；此处只结怨，不再重复发固定横财。
+      // 辎重缴获已在战役胜利时一次性入账；此处只结怨，不再重复发固定横财。
       d.grudge = clamp(d.grudge + 35, 0, 100);
       return '劫掠撤兵：缴获已录军报，然仇恨拉满，报复必至。';
   }
@@ -435,7 +435,7 @@ export function resurgentRemnants(state: GameState, rng: SeededRng): void {
     const d = state.diplomacy[fid];
     // 王庭被破/盟城被占后，残部退入远牧，若干回合推举新首领
     if (f.threatLevel === 1 && d.grudge > 25 && rng.chance(0.04)) {
-      // 2026-12-09 南疆悉平：骰子照掷（RNG 序列零漂移），但平定后不再复起
+      // 南疆悉平：骰子照掷，但平定后不再复起
       if (fid === 'nanman' && isNanmanPacified(state)) return;
       f.threatLevel = 2;
       d.hawkPower = clamp(d.hawkPower + 10, 5, 95);

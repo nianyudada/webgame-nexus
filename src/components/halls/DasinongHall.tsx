@@ -33,9 +33,9 @@ interface DasinongHallProps {
   onInspectOffice: (officeId: string) => void;
   /** 遣使勘灾：御史下季回报 / 中使当季得实据（抬宦官势力） */
   onDisasterInquiry?: (daoId: DaoId, method: 'yushi' | 'zhongshi') => void;
-  /** 2026-12-03：主动奏请转运（生成转运折交紫宸殿朱批） */
+  /** 主动奏请转运（生成转运折交紫宸殿朱批） */
   onRequestTransport?: (daoId: DaoId) => void;
-  /** v2.6：订立/补立司农寺岁计纲目 */
+  /** 订立/补立司农寺岁计纲目 */
   onSetSinongOutline?: (mainId: SinongOutlineId, supportId: SinongOutlineId) => void;
 }
 
@@ -320,7 +320,7 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
           </button>
         </div>
 
-        {/* v2.6：司农寺岁计纲目——一年一主一协，春夏可立，冬终课报 */}
+        {/* 司农寺岁计纲目——一年一主一协，春夏可立，冬终课报 */}
         <HallSection
         zone="action"
         title="本寺岁计纲目"

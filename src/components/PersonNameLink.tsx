@@ -23,7 +23,7 @@ interface PersonNameLinkProps {
 }
 
 /**
- * 2026-12-04：可点击人员姓名。
+ * 可点击人员姓名。
  * 用 span 而非 button，避免在奏章列表 / 官职卡片等已有 button 内造成嵌套交互元素。
  */
 export const PersonNameLink: React.FC<PersonNameLinkProps> = ({

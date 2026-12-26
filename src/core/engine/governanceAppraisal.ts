@@ -1,8 +1,8 @@
 /**
- * 三载考绩与辖区实绩（2026-12-07）
+ * 三载考绩与辖区实绩
  *
  * 设计基线（用户拍板 1-4 项一起改，后改三年一考）：
- * - 考课由"每 4 季抽 1 名在任官"改为"每 12 季（三年）对全部在任官内部评定"，只有上上/下下两极端上折呈报；
+ * - 考课由"每 4 季抽 1 名在任官"改为"每 12 季（三年）对全部在任官内部评定"，只有上上/下下两极端上折呈报
  *   三年周期与知县秩满、科举正科对齐，三年实绩较一年更能反映真实治理。
  * - 评分接入辖区实绩（治安/民心/赋税积欠/流民/狱讼），使奏报文案"核赋税完欠、盗贼多寡、户口增减"与实现一致。
  * - 考等(lastAppraisal)从"几乎恒为 undefined"变为全员普及，并作为荐举折与廷推的评分权重。
@@ -37,9 +37,9 @@ import { displayOfficialLabel } from './officeLabel';
 import { findAppraisalVacancy } from './appraisalPlacement';
 
 /**
- * v2.6 第16批：三载考课的在任季数门槛——本任未满一年（4 季）者不考。
+ * 三载考课的在任季数门槛——本任未满一年（4 季）者不考。
  * 避免考课前一季才上任的官员背前任辖区存量锅（治安/积欠/流民等），使高才被误贬。
- * 未达门槛者本届不评分、不写回考等、不入任何决策折，其记名待擢与连考计数原样保留，
+ * 未达门槛者本届不评分、不写回考等、不入任何决策折，其记名待擢与连考计数原样保留
  * 留待下一届满一年再评；轮转/秩满另按 tenureSeasons 自判，不受本门槛影响。
  */
 export const APPRAISAL_MIN_TENURE_SEASONS = 4;
@@ -51,7 +51,7 @@ export function isAppraisalTenureEligible(off: Pick<Official, 'tenureSeasons'>):
 
 /**
  * 考等对铨选评分的加减分：优等加分、下等减分，未考课者中性。
- * v2.3.3：考优无阙留任者的 appraisalPending 与本届考等同权取高档，
+ * 考优无阙留任者的 appraisalPending 与本届考等同权取高档
  * 使「三年考课记名→日后有阙优先」在荐举折、廷推、候补排序中一致生效。
  */
 export function appraisalScoreBonus(off: Official): number {
@@ -66,14 +66,14 @@ export function appraisalScoreBonus(off: Official): number {
 }
 
 /**
- * 考等档位：供「升迁优先按考课」统一作第一排序关键字（v2.3.3）。
+ * 考等档位：供「升迁优先按考课」统一作第一排序关键字。
  * 上上 > 上中 > 中/未考课（中性同档，不歧视新官与旧档）> 中下 > 下下。
  */
 export function appraisalRank(off: Pick<Official, 'lastAppraisal' | 'appraisalPending'>): number {
-  // v2.3.3：在任优等无阙留任者记名待擢（appraisalPending），日后入池仍享优先。
+  // 在任优等无阙留任者记名待擢（appraisalPending），日后入池仍享优先。
   // 取 lastAppraisal 与待擢等的较高档（max），保证「考课优等→有缺优先」跨时点成立。
-  // v2.1 方案B：本届考为「中/中下/下下」时写回处即清待擢，
-  // 故 max() 只会让「本届仍是优等」或「上届优等本届尚未重考」成立，不会旧优等压本届平庸。
+  // 方案B：本届考为「中/中下/下下」时写回处即清待擢
+  // 故 max 只会让「本届仍是优等」或「上届优等本届尚未重考」成立，不会旧优等压本届平庸。
   const of = (g?: AppraisalGrade) => {
     switch (g) {
       case '上上': return 4;
@@ -89,7 +89,7 @@ export function appraisalRank(off: Pick<Official, 'lastAppraisal' | 'appraisalPe
 
 /**
  * 铨选通用排序：先按考等档位降序，同档再按调用方给的 tiebreak（原评分）。
- * 纯函数、不消费 RNG；供荐举折、廷推、县席候选、UI 共用同一「考课优先」口径。
+ * 纯函数；供荐举折、廷推、县席候选、UI 共用同一「考课优先」口径。
  */
 export function appraisalFirstSort<T>(
   pool: readonly T[],
@@ -108,7 +108,7 @@ function inverseScore(value: number, perUnit: number): number {
 function countiesOf(state: GameState, off: Official): CountyData[] {
   const oid = off.officeId;
   if (!oid) return [];
-  // v2.3：休养期新附县不纳赋、不入考课，故不纳入辖区实绩证据，回退到官员本等口径。
+  // 休养期新附县不纳赋、不入考课，故不纳入辖区实绩证据，回退到官员本等口径。
   const assessable = (cs: CountyData[]): CountyData[] => cs.filter((c) => !isNewTerritoryInGrace(state, c));
   if (oid.startsWith('county:')) {
     const c = state.counties[oid.slice('county:'.length)];
@@ -231,7 +231,7 @@ export function appraisalScore(state: GameState, off: Official): number {
   const military = isMilitaryLine(state, off);
   const base = (military ? off.military : off.admin) + (100 - off.corruption) * 0.4;
   // 无辖区/无任职道者维持原口径，不因"无实绩可查"被系统性压低。
-  // 2026-12-08：中央官无辖区时，改看近三年部务实绩（奏章/赈济/工程/战事）；
+  // 中央官无辖区时，改看近三年部务实绩（奏章/赈济/工程/战事）
   // 无台账者仍返回 0 修正，与旧档逐分一致。
   const delta = military
     ? (() => {
@@ -252,9 +252,9 @@ export function appraisalScore(state: GameState, off: Official): number {
 export type AppraisalStrictness = 'strict' | 'lenient' | 'maintain';
 
 /**
- * 大朝会殿最宽严裁决对考课阈值的温和修正（2026-12-10）：
- * - 严考课：上上门槛抬高、下下门槛抬高（好评更难、差评更易）；
- * - 从宽殿最：上上门槛降低、下下门槛降低（差评更少）；
+ * 大朝会殿最宽严裁决对考课阈值的温和修正：
+ * - 严考课：上上门槛抬高、下下门槛抬高（好评更难、差评更易）
+ * - 从宽殿最：上上门槛降低、下下门槛降低（差评更少）
  * - 仍旧贯/旧档缺省：阈值不变。
  * 偏移量 ±5 分，避免两极分布崩坏；只影响上下两端，中段不动。
  */
@@ -265,7 +265,7 @@ export function strictnessShift(strictness: AppraisalStrictness | undefined): nu
 }
 
 /**
- * v2.2 殿最政策的"三年生效窗口"：大朝会在考课后紧接的春季裁决宽严，
+ * 殿最政策的"三年生效窗口"：大朝会在考课后紧接的春季裁决宽严
  * 写入 [appraisalStrictnessStartTurn, appraisalStrictnessUntilTurn]，仅覆盖下一次三载考课。
  * 窗口外一律按"仍旧贯"处理；旧档缺窗口字段时按旧行为永久生效，零回归。
  */
@@ -285,23 +285,23 @@ export function scoreToGrade(score: number, military: boolean, strictness: Appra
 export function scoreToGrade(score: number, military = false, strictness?: AppraisalStrictness): AppraisalGrade {
   const shift = strictnessShift(strictness);
   if (military) {
-    // v2.4 校准（种子 20261212，武官 126 人）：实测 p50=111.8、p75=120、p90=125.4。
+    // 校准（种子 20261212，武官 126 人）：实测 p50=111.8、p75=120、p90=125.4。
     // 旧上中门槛 105 使武官 77% 列上等，「优先上等」形同虚设；抬到 120 后上等约 25%。
     // 上上仍 ≥125（约 12%）、下下 <70 不变；殿最宽严仍只移两极，中段阈值不动。
-    // v2.6 修正：从宽殿最 shift=-5 时旧 upper=120 恰与上中门槛相等，武官上中档成空集；
+    // 修正：从宽殿最 shift=-5 时旧 upper=120 恰与上中门槛相等，武官上中档成空集
     // 此处保底 121，使宽严只压低端不吞掉上中档。
     const upper = Math.max(121, 125 + shift);
     const lower = 70 + shift;
-    // v2.4 五等：上上≥125、上中120~124、中90~119、中下70~89、下下<70。
+    // 五等：上上≥125、上中120~124、中90~119、中下70~89、下下<70。
     return score >= upper ? '上上' : score >= 120 ? '上中'
       : score >= 90 ? '中' : score >= lower ? '中下' : '下下';
   }
-  // v2.4 校准（文官 125 人）：实测 p50=100.6、p75=109.8、p90=118.2。
+  // 校准（文官 125 人）：实测 p50=100.6、p75=109.8、p90=118.2。
   // 旧上中门槛 105 使文官 44% 列上等；抬到 115 后上等约 16%，上上仍 ≥125（约 1%）。
-  // v2.6 同口径保护：文官上中门槛 115，上上保底 116，避免宽严极端时两极阈值贴合。
+  // 同口径保护：文官上中门槛 115，上上保底 116，避免宽严极端时两极阈值贴合。
   const upper = Math.max(116, 125 + shift);
   const lower = 75 + shift;
-  // v2.4 五等：上上≥125、上中115~124、中90~114、中下75~89、下下<75。
+  // 五等：上上≥125、上中115~124、中90~114、中下75~89、下下<75。
   return score >= upper ? '上上' : score >= 115 ? '上中'
     : score >= 90 ? '中' : score >= lower ? '中下' : '下下';
 }
@@ -310,12 +310,12 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-/** v2.2 分流：普通地方文武 / 皇帝直领近臣 / 观风参议列席 */
+/** 分流：普通地方文武 / 皇帝直领近臣 / 观风参议列席 */
 export type AppraisalStream = 'local' | 'courtier' | 'guanfeng';
 
 /** 近臣/观风参议名单收敛至 directAppointmentOffices，与考课择阙排除表共用单一真相源 */
 
-/** v2.2 单官分流判定：三公荣养者无实职，天然不在在任名单内，无需特判豁免 */
+/** 单官分流判定：三公荣养者无实职，天然不在在任名单内，无需特判豁免 */
 export function appraisalStreamOf(off: Official): AppraisalStream {
   const oid = off.officeId ?? '';
   if (GUANFENG_OFFICES.has(oid)) return 'guanfeng';
@@ -331,18 +331,18 @@ export interface AppraisalEntry {
   grade: AppraisalGrade;
   score: number;
   evidence: GovernanceEvidence | null;
-  /** 2026-12-07：武官分轨条目，文官条目为空 */
+  /** 武官分轨条目，文官条目为空 */
   militaryEvidence?: MilitaryEvidence | null;
   line?: 'civil' | 'military';
   /** 下下官员任职地正有战事/被占领：削职议处暂缓（与致仕战争豁免同口径） */
   warExempt?: boolean;
-  /** 2026-12-07：宗室血亲掌殿前司，按祖制硬性免贬议 */
+  /** 宗室血亲掌殿前司，按祖制硬性免贬议 */
   guardExempt?: boolean;
-  /** 2026-12-08：中央官部务实绩，辖区证据为 null 时以此说明考分 */
+  /** 中央官部务实绩，辖区证据为 null 时以此说明考分 */
   dutyEvidence?: CentralDutyEvidence | null;
-  /** v2.2 分流类别，旧档缺省按地方官 */
+  /** 分流类别 */
   stream?: AppraisalStream;
-  /** v2.2 本届预判可补之阙（仅提报与诊断用，裁决时仍按实况择阙） */
+  /** 本届预判可补之阙（仅提报与诊断用，裁决时仍按实况择阙） */
   vacancyOfficeId?: string;
 }
 
@@ -352,26 +352,26 @@ export interface AnnualAppraisal {
   promoted: AppraisalEntry[];
   demoted: AppraisalEntry[];
   allGrades: Array<{ officialId: string; grade: AppraisalGrade }>;
-  /** v2.2 优叙折：有缺可迁的地方上上/上中（开关打开时含无缺者） */
+  /** 优叙折：有缺可迁的地方上上/上中（开关打开时含无缺者） */
   merit: AppraisalEntry[];
-  /** v2.2 后台静默：无缺可迁的地方上上/上中（默认加俸留任） */
+  /** 后台静默：无缺可迁的地方上上/上中（默认加俸留任） */
   silent: AppraisalEntry[];
-  /** v2.2 诫勉台账：地方中下，不占批折 */
+  /** 诫勉台账：地方中下，不占批折 */
   admonished: AppraisalEntry[];
-  /** v2.2 劾处折：地方下下，需圣裁 */
+  /** 劾处折：地方下下，需圣裁 */
   censured: AppraisalEntry[];
-  /** v2.2 近臣考课小折：直领官有动作者，自行成折 */
+  /** 近臣考课小折：直领官有动作者，自行成折 */
   courtier: AppraisalEntry[];
-  /** v2.2 观风参议附记：不入决策折 */
+  /** 观风参议附记：不入决策折 */
   guanfengNotes: AppraisalEntry[];
-  /** v2.1 连续两考上上、本届仍无空阙者：供「优等腾阙折」提请圣裁 */
+  /** 连续两考上上、本届仍无空阙者：供「优等腾阙折」提请圣裁 */
   displacement: AppraisalEntry[];
 }
 
 /** 全员三载考绩：写回每个在任官的 lastAppraisal，并按决策动作分组 */
 export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
-  // v2.6 第16批：本任未满一年（<4 季）者不参与本届考课。
-  // 新官接手的是前任治理的存量辖区，用当期快照评分等于替前任背锅；此处整体排除，
+  // 本任未满一年（<4 季）者不参与本届考课。
+  // 新官接手的是前任治理的存量辖区，用当期快照评分等于替前任背锅；此处整体排除
   // 不评分、不写回 lastAppraisal、不入 entries/allGrades，连考与记名计数亦不动。
   const active = Object.values(state.officials).filter(
     (o) => o.status === 'active' && o.officeId && isAppraisalTenureEligible(o)
@@ -386,9 +386,9 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
     return { off, military, score, grade };
   }).sort((a, b) => b.score - a.score || a.off.id.localeCompare(b.off.id));
 
-  // v2.2 同届即时递补：本届下下官（战地/宗室禁军免议者除外）照章贬官必腾出原职，
+  // 同届即时递补：本届下下官（战地/宗室禁军免议者除外）照章贬官必腾出原职
   // 预判阶段把这些原职当作「预期可用阙」喂给优等择阙，使「上级下下、下级上上」同届即可配对成折。
-  // 不写 state、不消费 RNG；真正授任仍由裁决时先落实贬官腾阙完成。
+  // 不写 state；真正授任仍由裁决时先落实贬官腾阙完成。
   const anticipatedVacancies = rated
     .filter(({ off, grade }) => grade === '下下' && Boolean(off.officeId)
       && !isStationInWar(state, off) && !isGuardBloodExemptFromDismissal(state, off))
@@ -399,12 +399,12 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
   const reserved = new Set<string>();
   for (const { off, military, score, grade } of rated) {
     off.lastAppraisal = grade;
-    // v2.9 续补十一：下下为终身劣迹，勿被后续考等覆盖，供辅臣录判定。
+    // 下下为终身劣迹，勿被后续考等覆盖，供辅臣录判定。
     if (grade === '下下') off.everLowestAppraisal = true;
-    // v2.1 方案B：本届考等为中/中下/下下时，旧「记名待擢」立即失效。
+    // 方案B：本届考等为中/中下/下下时，旧「记名待擢」立即失效。
     // 这样 appraisalRank 的 max(lastAppraisal, appraisalPending) 不再让上届优等压本届考等。
     if (grade !== '上上' && grade !== '上中') off.appraisalPending = undefined;
-    // v2.1 连续两考上上计数：仅「上上」累加，其余一律清零（上中不算）。
+    // 连续两考上上计数：仅「上上」累加，其余一律清零（上中不算）。
     off.consecutiveTopAppraisals = grade === '上上' ? (off.consecutiveTopAppraisals ?? 0) + 1 : 0;
     allGrades.push({ officialId: off.id, grade });
     // 中等：原地留任，只写考等，不出条目、不占折。
@@ -440,7 +440,7 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
         : {}),
     };
     entries.push(entry);
-    // v2.1 优等腾阙：连续两届上上、本届仍无合例空阙的地方官，另出折请圣裁腾位。
+    // 优等腾阙：连续两届上上、本届仍无合例空阙的地方官，另出折请圣裁腾位。
     // 近臣/观风参议不入（无地方升迁线路可让位），已有阙者不提（避免无谓挤兑）。
     if (grade === '上上' && !vacancyOfficeId && stream === 'local'
       && (off.consecutiveTopAppraisals ?? 0) >= 2) {
@@ -509,19 +509,19 @@ export function appraisalReportBody(result: AnnualAppraisal): string {
   return lines.join('\n');
 }
 
-/** v2.2 观风参议附记行：豪强列席只附记考等，不参与铨选裁决 */
+/** 观风参议附记行：豪强列席只附记考等，不参与铨选裁决 */
 function guanfengNoteLines(notes: AppraisalEntry[]): string[] {
   if (!notes.length) return [];
   return [`【列席附记】观风参议${notes.map((e) => `${e.name}${e.grade}`).join('、')}；系豪强列席，无实权无兵财，附记考等不入铨选。`];
 }
 
-/** v2.2 优叙折正文：只列有阙可迁者，无缺高分者后台静默加俸不占折 */
+/** 优叙折正文：只列有阙可迁者，无缺高分者后台静默加俸不占折 */
 export function meritAppraisalBody(state: GameState, result: AnnualAppraisal, silentCount: number): string {
   const lines: string[] = [];
   lines.push(`三载考绩已毕，任职满一年之在任诸臣${result.allGrades.length}员一体评定（新授未及一年者不考，留俟下届）。本届优叙${result.merit.length}员，皆朝有实阙可补（含本届下下官照章腾出之阙），故具名上达；其余循职留任者吏部自行记档，不复渎听。`);
   const ups = result.merit.filter((e) => e.grade === '上上');
   const mids = result.merit.filter((e) => e.grade === '上中');
-  // 2026-12-15：拟补/拟调之阙的槽位内部 ID 须经统一显示名口径译中文，避免拼音 ID 泄露。
+  // 拟补/拟调之阙的槽位内部 ID 须经统一显示名口径译中文，避免拼音 ID 泄露。
   const vacancyName = (id: string) => displayOfficeText(state, id, '该职');
   if (ups.length) {
     lines.push('', '【上上·应擢】');
@@ -542,7 +542,7 @@ export function meritAppraisalBody(state: GameState, result: AnnualAppraisal, si
   return lines.join('\n');
 }
 
-/** v2.2 劾处折正文：只列下下等，申饬或削职由圣裁 */
+/** 劾处折正文：只列下下等，申饬或削职由圣裁 */
 export function censureAppraisalBody(entries: AppraisalEntry[]): string {
   const lines: string[] = [];
   lines.push(`三载考绩，得下下${entries.length}员。罪状据实列左，按例降一级或二级实职留用，无合例下位阙则入候选池待复（非削职不必自县职起复）；欲加削职为民（十二季后起复须自县职始）者，悉候圣裁。`);
@@ -553,7 +553,7 @@ export function censureAppraisalBody(entries: AppraisalEntry[]): string {
   return lines.join('\n');
 }
 
-/** v2.2 近臣考课折正文：殿前司/皇城司/宗正/内侍自成一折，不与地方官同表 */
+/** 近臣考课折正文：殿前司/皇城司/宗正/内侍自成一折，不与地方官同表 */
 export function courtierAppraisalBody(entries: AppraisalEntry[]): string {
   const lines: string[] = [];
   lines.push(`殿前司、皇城司、宗正寺与内侍诸臣共${entries.length}员，系皇帝直领，本届考课另为一折，不与地方文武同列。`);
@@ -572,7 +572,7 @@ export function courtierAppraisalBody(entries: AppraisalEntry[]): string {
   return lines.join('\n');
 }
 
-/** v2.2 诫勉清单文案：台账与编年各用一份，不生成批折 */
+/** 诫勉清单文案：台账与编年各用一份，不生成批折 */
 export function admonitionLines(entries: AppraisalEntry[]): string[] {
   return entries.map((e) => `${e.officeLabel}${e.name}${entryEvidenceText(e)}：中下，降等留任（原职不动、品级俸禄降一等）、以观后效。`);
 }

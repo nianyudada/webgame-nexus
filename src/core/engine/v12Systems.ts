@@ -78,7 +78,7 @@ export function applyProbeBacklash(
       state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 3, 0, 100);
       state.behaviorTags.重用宦官 += 1;
     } else {
-      // 2026-12-03：未被察觉的中使暗查属御前私藏，须经移交法司方为证据
+      // 未被察觉的中使暗查属御前私藏，须经移交法司方为证据
       off.secretNotes = [...(off.secretNotes ?? []), '曾受密折暗查（未被察觉）。'].slice(-8);
       note = '中使密查未被引发觉察，底细尽入密档。';
     }
@@ -109,7 +109,7 @@ export function applyProbeBacklash(
 export function getFactionLabel(off: Official): string {
   if (off.isLoneOfficial && off.dossierUnlocked) return '无派系（孤臣）';
   if (!off.dossierUnlocked) return '底细不明';
-  // 2026-12-09：解锁后返回中文派系名（旧版返回英文 id，泄漏内部枚举）
+  // 解锁后返回中文派系名
   return FACTION_META[off.faction]?.name ?? '该派';
 }
 
@@ -391,7 +391,7 @@ const CATEGORY_BODY: Record<HaremEvent['category'], string> = {
 };
 
 /**
- * 2026-12-03：调整后族台账数值。
+ * 调整后族台账数值。
  * 让外戚事件裁决真正改变势力/官职/田产，而非只写文案。
  */
 function adjustClan(
@@ -441,7 +441,7 @@ export function resolveHaremEvent(
       break;
     case '相构':
       if (choiceId === 'investigate') {
-        // 2026-12-03：怨望高的后妃更易被构陷坐实（宫闱积怨成祸）
+        // 怨望高的后妃更易被构陷坐实（宫闱积怨成祸）
         const frameChance = 0.5 + Math.min(0.25, (consort?.resentment ?? 0) / 400);
         if (rng.chance(frameChance) && consort) {
           consort.alive = false;

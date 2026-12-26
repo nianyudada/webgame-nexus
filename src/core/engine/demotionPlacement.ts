@@ -1,12 +1,12 @@
 /**
- * v2.2 贬官择阙（口径统一）：弹劾贬官 `punishOfficial('demote')` 与考课下下
+ * 贬官择阙（口径统一）：弹劾贬官 `punishOfficial('demote')` 与考课下下
  * `applyAppraisalConsequence('下下')` 共用本函数，杜绝两条链条各写一套降幅规则。
  *
- * 规则基线（用户拍板 2026-12-14）：
- * - 贬官 = 降 1~2 级使用，从 `pendingVacancies` 找原职低 1~2 级的真实空阙直接降补、留官身；
+ * 规则基线（用户拍板）：
+ * - 贬官 = 降 1~2 级使用，从 `pendingVacancies` 找原职低 1~2 级的真实空阙直接降补、留官身
  *   无合例下位阙才清实职入候选池待复。
  * - 只有「削职为民」才写 `wasCommoner=true`、起复须自县职始；普通贬官不起用该限制。
- * - 排除县/三师/皇城司/内廷等专门通路与禁军祖制限制；不消费 RNG、不改传入 state。
+ * - 排除县/三师/皇城司/内廷等专门通路与禁军祖制限制、不改传入 state。
  */
 import { CentralOfficeId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
@@ -28,7 +28,7 @@ export function findDemotionVacancy(
 ): string | null {
   for (const v of state.pendingVacancies ?? []) {
     if (DEMOTION_EXCLUDED_PREFIXES.some((p) => v.officeId.startsWith(p))) continue;
-    // v2.5 修「二品官贬成太监/观风参议」：内廷近臣、观风参议、殿前司、宗正寺卿等皇帝直授职
+    // 修「二品官贬成太监/观风参议」：内廷近臣、观风参议、殿前司、宗正寺卿等皇帝直授职
     // 只由卷宗钦点/祖制安置，不进常规铨选；贬官同样不得降补入此列，否则二品长官降 1~2 级
     // 正好命中三品直授职，出现「贬为宦官/豪强代表」的荒诞结果。与考课择阙共用单一真相源。
     if (DIRECT_APPOINT_OFFICE_IDS.has(v.officeId)) continue;

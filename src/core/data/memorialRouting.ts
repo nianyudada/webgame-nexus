@@ -1,10 +1,10 @@
 /**
- * 奏章分流（2026-11-21）
+ * 奏章分流
  *
  * 宣政殿：军国大事、急递、不办有后果者。朝臣在侧，以备咨询。
  * 紫宸殿：常规折子、密折与内廷私事。人不在殿，直接落笔。
  *
- * 本模块只做「归类」，两殿各自按归类过滤 state.memorials，
+ * 本模块只做「归类」，两殿各自按归类过滤 state.memorials
  * 避免在任何一处写死白名单导致两边遗漏或重复。
  */
 import { Memorial } from '../types/game';
@@ -12,7 +12,7 @@ import { Memorial } from '../types/game';
 /** 归宣政殿面议的奏章类型（其余全部归紫宸殿） */
 export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<Memorial['kind']>([
   'accession_shiyi',              // 先帝拟谥
-  // v2.7 第16批：皇后册立折回归宣政殿（两殿现共用 MemorialDesk，分组册立 UI 已可用）；
+  // 皇后册立折回归宣政殿（两殿现共用 MemorialDesk，分组册立 UI 已可用）
   // 具体按位号在 isXuanzhengMemorial 中区分：仅皇后档走此殿，贵妃/淑妃等补选仍留紫宸殿。
   'accession_guards',             // 皇弟典禁军
   'minister_shiyi',               // 辅臣谥议
@@ -40,7 +40,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'purser_grant',                 // 户部请拨内帑济国用：国用大事，朝臣在侧面议
   'shumi_emergency',              // 枢密院两使并缺军国急递（宣政殿有专用处置席）
   'shumi_resign',                 // 枢密使乞休：军国中枢去留，宣政殿面议
-  // v2.7 第16批补：治所迁移与州府失守急递，虽为 advisory 仅告知，仍属边防军国动态，归宣政殿面议
+  // 治所迁移与州府失守急递，虽为 advisory 仅告知，仍属边防军国动态，归宣政殿面议
   'seat_relocation',              // 治所迁移急递
   'prefecture_lost',              // 州府失守急递
 ]);
@@ -63,7 +63,7 @@ export const XUANZHENG_COURT_EVENT_IDS: ReadonlySet<string> = new Set([
   'secret_sect',               // 秘密教门，不办易酿民变
   'canal_silt',                // 漕渠淤塞，军国转输
   'border_horse_market',       // 边贸马市，关涉边防战马
-  // v2.7 第16批补：叛乱/南蛮平定为军国戡乱大事，边饷转运/边谍/空饷/科场舞弊涉边防与铨政，归宣政殿面议
+  // 叛乱/南蛮平定为军国戡乱大事，边饷转运/边谍/空饷/科场舞弊涉边防与铨政，归宣政殿面议
   'rebellion_crisis',          // 叛乱戡乱危机
   'nanman_pacification',       // 南蛮平定
   'border_supply_convoy',      // 边饷转运
@@ -73,9 +73,9 @@ export const XUANZHENG_COURT_EVENT_IDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * 立后妃折按位号分流（v2.7 第16批）：皇后册立是国本大事，归宣政殿面议；
+ * 立后妃折按位号分流：皇后册立是国本大事，归宣政殿面议
  * 贵妃、淑妃、德妃、贤妃等妃嫔补选与三十岁广选仍属内廷私事，留紫宸殿。
- * 判位号优先看候选/分组的 rank；旧档迁移可能给补选折补上三档分组，
+ * 判位号优先看候选/分组的 rank；旧档迁移可能给补选折补上三档分组
  * 故有 consortCandidates 时以其 rank 为准，避免妃嫔补选被误判成皇后。
  */
 function consortsMemorialInvolvesEmpress(m: Memorial): boolean {
@@ -111,14 +111,14 @@ export function getMemorialVenue(m: Memorial): '宣政殿' | '紫宸殿' {
 }
 
 /**
- * 奏章排序优先级（单一数据源，2026-12-01 统一）。
+ * 奏章排序优先级（单一数据源）。
  * 此前宣政殿 XuanzhengHall 与批阅台 MemorialDesk 各存一张、口径分叉：
- * 后者多列 guanfeng_recommendation / marriage_shortlist / wedding_request，
+ * 后者多列 guanfeng_recommendation / marriage_shortlist / wedding_request
  * 致同类折在两殿排序不同。现统一于此，急递置顶、礼仪例行在后。
  */
 export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   imperial_disobedience: 0,
-  royal_coup_warning: 0.5, // v2.5 宗藩异动急折：紧随抗旨之后，宫变前的处置窗口
+  royal_coup_warning: 0.5, // 宗藩异动急折：紧随抗旨之后，宫变前的处置窗口
   crisis_event: 1,
   campaign_settlement: 2,
   war_report: 2.1, // 战后军报：紧随凯旋裁定之后
@@ -148,12 +148,12 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   elder_return: 9.5,
   minister_shiyi: 10,
   yin_investigation: 11,
-  yin_military_fallback: 11.8, // v2.5 武备缺员恩荫兜底：紧随常例恩荫折
-  eunuch_supplement: 11.9, // v2.9 内廷选补：紧随恩荫补武折
-  wukeju_record: 12.15, // v2.9 武科登科录：知会折，随人事折之后
+  yin_military_fallback: 11.8, // 武备缺员恩荫兜底：紧随常例恩荫折
+  eunuch_supplement: 11.9, // 内廷选补：紧随恩荫补武折
+  wukeju_record: 12.15, // 武科登科录：知会折，随人事折之后
   yin_petition: 12,
-  sinecure_recall: 12.1, // v2.5 鼎甲特旨起复：人事折，先于县级荐举
-  dali_review: 12.2, // v2.6 大理寺覆核追雪：紧随起复折之后
+  sinecure_recall: 12.1, // 鼎甲特旨起复：人事折，先于县级荐举
+  dali_review: 12.2, // 大理寺覆核追雪：紧随起复折之后
   county_recommendation: 13,
   county_impeachment: 12.5,
   recommendation_neglect: 12.2, // 道府怠于荐才风闻折：紫宸殿优先于县级弹劾
@@ -162,10 +162,10 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   tuntian_report: 15,
   tuntian_deploy: 15.2, // 镇军移屯实边折：紧随屯田比例折之后
   appraisal_report: 16,
-  appraisal_censure: 16.1,   // v2.2 劾处折紧随优叙折
-  courtier_appraisal: 16.2,  // v2.2 近臣考课小折
-  rotation_report: 16.3,     // v2.1 秩满当迁折（补齐优先级）
-  merit_displacement: 16.4,  // v2.1 优等腾阙折：随考课三折之后
+  appraisal_censure: 16.1,   // 劾处折紧随优叙折
+  courtier_appraisal: 16.2,  // 近臣考课小折
+  rotation_report: 16.3,     // 秩满当迁折（补齐优先级）
+  merit_displacement: 16.4,  // 优等腾阙折：随考课三折之后
   retirement_request: 17,
   mourning_notice: 17,
   royal_naming: 18,

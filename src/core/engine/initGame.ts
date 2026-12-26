@@ -20,7 +20,6 @@ import { getDifficultyConfig } from './difficulty';
 import { lockedFactionOfOffice } from './factionOfficeLock';
 import { CONSCRIPTION_RATE } from './frontierPopulationSystem';
 import { ECONOMY_SCALE } from './economyScale';
-import { POP_SCALE_VERSION } from './populationScaleMigration';
 import { installPredecessorElder } from './predecessorElder';
 import { markDaizhi, markDemotedDaizhi } from './daizhiSystem';
 import {
@@ -93,7 +92,7 @@ function pickUniqueName(
 }
 
 export function generateOfficialName(rng: SeededRng, faction: FactionId, usedNames: Set<string>, royalSurname: string): string {
-  // v0.35：新档起皇权势力仅宗室血亲/远支/外戚，宗室用国姓、外戚从驸马姓，均由玉牒/另册定名。
+  // 新档起皇权势力仅宗室血亲/远支/外戚，宗室用国姓、外戚从驸马姓，均由玉牒/另册定名。
   // 此处保留旧派系抽名链（含国姓分支）以维持主 RNG 零漂移；无玉牒身份者在造人阶段纯写字段重定。
   const rawSurnamePool =
     faction === 'eunuch'
@@ -111,7 +110,7 @@ export function generateOfficialName(rng: SeededRng, faction: FactionId, usedNam
       ? GIVEN_NAMES.martial
       : GIVEN_NAMES.scholar;
 
-  // 皇族宗亲（imperial）有 45% 概率用国姓，仍需先耗尽未用的名；
+  // 皇族宗亲（imperial）有 45% 概率用国姓，仍需先耗尽未用的名
   // 固定国姓只掷名不掷姓，沿用旧 40 次抽取，保证主 RNG 零漂移。
   if (faction === 'imperial' && rng.chance(0.45)) {
     const royalName = tryPickFixedSurnameName(rng, royalSurname, GIVEN_NAMES.martial, usedNames, 40);
@@ -121,14 +120,14 @@ export function generateOfficialName(rng: SeededRng, faction: FactionId, usedNam
 }
 
 /**
- * 开局官员年龄梯度（2026-11-23 用户确认·不越致仕线）：
- * 按职级主区间逐级递减，中央二/三级留少量老臣交叉，整体压在致仕线（中央/道65、地方60）以下，
+ * 开局官员年龄梯度（用户确认·不越致仕线）：
+ * 按职级主区间逐级递减，中央二/三级留少量老臣交叉，整体压在致仕线（中央/道65、地方60）以下
  * 使开局几乎不触发致仕/死亡，后续随年份自然增长才出现。
  * 二级50-62 / 三级45-58 / 四级38-52 / 五级(县级不走此表)28-45。
  */
 function openingAgeRange(officeId?: string | null): [number, number] {
   if (!officeId) return [26, 48]; // 候补名录
-  // v2.7 第16批：观风参议秩同正三品，为地方豪望宿老，非青壮可任。
+  // 观风参议秩同正三品，为地方豪望宿老，非青壮可任。
   // 年龄下限抬到 57（>70−14），使其在建族认父时找不到年长 14 岁以上的同族，只可能为父辈、
   // 不会被认作子，从而不必在 syncHometown 里为它开跳过特例；上限 62 仍在中央致仕线 65 之下。
   if (officeId.startsWith('guanfeng_')) return [57, 62];
@@ -140,8 +139,8 @@ function openingAgeRange(officeId?: string | null): [number, number] {
 }
 
 /**
- * v2.7 第15批：升迁阶梯伪 ID 的实职品级。
- * careerLadderFor 用 ladder:county / pf:ladder:gov 等占位 ID 表达层级，主要由标签辨识；
+ * 升迁阶梯伪 ID 的实职品级。
+ * careerLadderFor 用 ladder:county / pf:ladder:gov 等占位 ID 表达层级，主要由标签辨识
  * 此处按标签归位，仅用于四级及以下截断前资（纯只读、零 RNG）。
  */
 const LADDER_GRADE_BY_LABEL: Record<string, number> = {
@@ -168,7 +167,7 @@ function daoHasFortDivisions(daoId: string): boolean {
 /**
  * 开局本任是否具备「军寨堡前资」资格（用于武官前资改走寨主/堡监押、知军线）。
  * 严格条件：本任系道级/府州武职 + 所属道实际设有军/寨/堡区划 + 本官为勋贵。
- * 边境道武官限勋贵，非勋贵内地武官绝不会得到军寨堡履历；边境道武官改任内地者，
+ * 边境道武官限勋贵，非勋贵内地武官绝不会得到军寨堡履历；边境道武官改任内地者
  * 其真实边地任职由引擎逐季 push 进 careerHistory 保留，不受本开局逆推影响。
  */
 function fortLadderEligible(officeId: string | null, faction: FactionId): boolean {
@@ -184,7 +183,7 @@ function fortLadderEligible(officeId: string | null, faction: FactionId): boolea
 }
 
 /**
- * v0.34：豪强出身确定性派生（不消耗主 RNG，零漂移）。
+ * 豪强出身确定性派生（不消耗主 RNG，零漂移）。
  * 豪强为地方乡绅大族，既可凭门第荫补，亦可科举入仕；按稳定散列约半数归科举、
  * 半数归荫补，与开局候补名录 haoqiang 的 2 科举 / 2 荫补口径一致。
  */
@@ -198,8 +197,8 @@ function deriveHaoqiangEntryPath(salt: string): EntryPath {
 }
 
 /**
- * v0.34：开局履历「三年一考、平缓递增」确定性派生（不消耗主 RNG，零漂移）。
- * 前资各级任期取 12 季（一考）整数倍，非降、相邻差≤一考、每级 1~4 考；
+ * 开局履历「三年一考、平缓递增」确定性派生（不消耗主 RNG，零漂移）。
+ * 前资各级任期取 12 季（一考）整数倍，非降、相邻差≤一考、每级 1~4 考
  * 以入仕年龄（18~24，贴近 20 浮动）吸收余数，使累计年资对齐现年。
  * 部分优秀者（id 确定性派生）可有一考上上拔擢的台阶，普通者尽量 2 考起、平缓迁转。
  */
@@ -268,25 +267,14 @@ export function createOfficial(
     minAdmin?: number;
     minMilitary?: number;
     hometownDaoId?: DaoId;
-    /** v2.3：限定籍贯候选池；仍只调用一次 rng.pick，主 RNG 次数不变 */
+    /** 限定籍贯候选池；仍只调用一次 rng.pick，主 RNG 次数不变 */
     forcedHometownDaoIds?: readonly DaoId[];
-    /** v2.3：排除籍贯候选池；开局观风三席据此来自不同道 */
+    /** 排除籍贯候选池；开局观风三席据此来自不同道 */
     forbiddenHometownDaoIds?: readonly DaoId[];
-    /**
-     * v2.6 第13批：开局确定性预设出身（科举/荫补/吏员/军功等）。
-     * 仅覆盖掷骰结果、不跳过掷骰链，主 RNG 次数与顺序零漂移。
-     * opts.entryPath 仍保持既有短路语义（传了就不掷骰）；此参数用于开局造人。
-     */
-    forcedEntryPath?: EntryPath;
-    /** v2.6 第14批：吏员迁转分轨（文=县署、武=武英院）；仅吏员出身生效，零 RNG */
+    /** 吏员迁转分轨（文=县署、武=武英院）；仅吏员出身生效 */
     forcedClerkTrack?: '文' | '武';
     overrideName?: string;
     royalMemberId?: string;
-    /**
-     * v0.35：新档起皇权势力只含宗室血亲/远支/外戚，开局无玉牒身份者改归此派系。
-     * 掷骰链仍按原 faction 走完（零主 RNG 漂移），仅在物名/出身/派系/履历/志文上纯写字段重定。
-     */
-    openingImperialReassign?: FactionId;
   }
 ): Official {
   const name = opts?.overrideName ?? generateOfficialName(rng, faction, usedNames, royalSurname);
@@ -295,13 +283,12 @@ export function createOfficial(
     // 既有调用点（科举录取/三军战功/恩荫折等）：保持短路，不掷骰，序列不变。
     entryPath = opts.entryPath;
   } else {
-    // 掷骰链次数与顺序完全保留；开局预设出身时以 forcedEntryPath 覆盖结果。
     const rolled: EntryPath = faction === 'eunuch'
       ? '内廷选入'
       : faction === 'imperial'
       ? name.startsWith(royalSurname)
         ? '宗室授爵'
-        : rng.chance(0.6) ? '荫补' : '荫补' // 保留掷骰，v2.6 起两枝均归荫补
+        : '荫补'
       : faction === 'qingliu'
       ? rng.chance(0.78)
         ? '科举'
@@ -311,13 +298,11 @@ export function createOfficial(
         ? '荫补'
         : '科举'
       : faction === 'xungui'
-      ? rng.chance(0.75)
-        ? '荫补'
-        : '荫补' // 保留掷骰，v2.6 起两枝均归荫补
+      ? '荫补'
       : faction === 'haoqiang'
-      ? deriveHaoqiangEntryPath(`haoqiang_entry:${id}`) // v0.34：豪强亦可科举入仕，确定性派生、主 RNG 零消耗
+      ? deriveHaoqiangEntryPath(`haoqiang_entry:${id}`)
       : '荫补';
-    entryPath = opts?.forcedEntryPath ?? rolled;
+    entryPath = rolled;
   }
 
   // 职级梯度：有实职者按职位定档（低于致仕线）；荫补略年轻、科举略长，但都收在区间内。
@@ -366,7 +351,7 @@ export function createOfficial(
       : rng.int(10, 52);
 
   const daoIds: DaoId[] = ['jingji', 'shuofang', 'hanning', 'qinglan', 'xuanhe', 'taining', 'chengping'];
-  // v2.3：开局观风三席分道、换届候选承主荐人本籍，都通过过滤候选池实现；
+  // 开局观风三席分道、换届候选承主荐人本籍，都通过过滤候选池实现
   // 无论是否过滤，仍只掷一次 rng.pick，避免主 RNG 次数漂移。
   const forcedHometown = opts?.forcedHometownDaoIds;
   const forbiddenHometown = opts?.forbiddenHometownDaoIds;
@@ -377,38 +362,14 @@ export function createOfficial(
     : daoIds;
   const hometownDaoId = opts?.hometownDaoId ?? rng.pick(hometownPool.length ? hometownPool : daoIds);
 
-  // v2.7 第15批：本任季数与履历季数共用同一次掷骰，消除开局「本任N季/履历M季」错位。
-  // 三次掷骰（本任 / 性情 / 履历）次数与顺序保持原样，主 RNG 序列零漂移；旧档不追溯。
+  // 本任季数与履历季数共用同一次掷骰。
   const hasPost = Boolean(opts?.officeId);
   const tenureSeasons = hasPost ? rng.int(1, 7) : 0;
   const personality = generatePersonality(rng);
-  if (hasPost) rng.int(1, 7); // 原履历季数掷骰保留次数、结果弃用（本任与履历共用 tenureSeasons）
 
-  // v0.35：新档起皇权势力仅宗室血亲/远支/外戚；开局无玉牒身份者改归指定派系。
-  // 以上掷骰链全部按原 faction 走完、分毫未动，以下只做纯写字段重定：去国姓、去宗室出身、改派系与志文。
-  const reassignFaction =
-    faction === 'imperial' && !opts?.royalMemberId && opts?.openingImperialReassign
-      ? opts.openingImperialReassign
-      : undefined;
-  let finalName = name;
-  let finalEntryPath = entryPath;
-  if (reassignFaction) {
-    if (finalName.startsWith(royalSurname)) {
-      const pool = SURNAMES.xungui.filter((s) => s !== royalSurname);
-      const hash = [...id].reduce((a, c) => a + c.charCodeAt(0), 0);
-      for (let k = 0; k < pool.length; k++) {
-        const candidate = pool[(hash + k) % pool.length] + finalName.slice(royalSurname.length);
-        if (!usedNames.has(candidate)) {
-          usedNames.delete(finalName);
-          usedNames.add(candidate);
-          finalName = candidate;
-          break;
-        }
-      }
-    }
-    if (finalEntryPath === '宗室授爵') finalEntryPath = '荫补';
-  }
-  const finalFaction = reassignFaction ?? faction;
+  const finalName = name;
+  const finalEntryPath = entryPath;
+  const finalFaction = faction;
   const official: Official = {
     id,
     name: finalName,
@@ -442,22 +403,22 @@ export function createOfficial(
     scandalFlag: corruption > 60 && rng.chance(0.45),
     cliqueTag: rng.pick(['同乡故旧', '座师门生', '世姻联宗', '旧部同袍']),
   };
-  // v2.0（2026-12-12）：三品以上高官按升迁路线逆推完整履历，使开局卷宗与升迁设定自洽。
-  // v2.7 第15批：四级及以下同样补齐前资，按升迁阶梯顺序截断，只留低于本任及同秩迁重前一阶的档位；
+  // 三品以上高官按升迁路线逆推完整履历，使开局卷宗与升迁设定自洽。
+  // 四级及以下同样补齐前资，按升迁阶梯顺序截断，只留低于本任及同秩迁重前一阶的档位
   //   六级知县/县尉本任即起授，截断后无前资，仅一条本任履历（出身栏已说明其来路）。
-  // 用 id 派生每级任职季数（确定性、不消费 RNG，避免影响历史 AB 基线），末级年龄与季数相符。
+  // 用 id 派生每级任职季数（确定性，避免影响历史 AB 基线），末级年龄与季数相符。
   // 此处只需按 officeId 的前缀/正则判品级，不依赖具体 state，故传最小空壳。
   const gradeProbe = {} as import('../types/game').GameState;
   // 观风参议是地方豪强列席朝廷，不走文官铨选升迁，故不逆推任何履历。
   const isGuanfengSeat =
     official.officeId?.startsWith('guanfeng_') || official.officeLabel?.includes('观风参议');
-  // v2.7 第17批：皇室宗亲非臣僚，除殿前司本任外不编造任职履历（皇子成年掌兵同理）。
+  // 皇室宗亲非臣僚，除殿前司本任外不编造任职履历（皇子成年掌兵同理）。
   const isRoyalMember = Boolean(official.royalMemberId) || official.id === 'off_royal_brother';
   if (official.officeId && !isGuanfengSeat && !isRoyalMember) {
     const postGrade = gradeOfOffice(official.officeId, gradeProbe);
     const fullLadder = careerLadderFor(official.officeId, gradeProbe, fortLadderEligible(official.officeId, official.faction));
-    // 三品以上维持原完整链；六级本任即起授、无前资；
-    // 四五级截断到「本任在阶梯中的对应项」之前（剔除本任及同秩后续台阶），
+    // 三品以上维持原完整链；六级本任即起授、无前资
+    // 四五级截断到「本任在阶梯中的对应项」之前（剔除本任及同秩后续台阶）
     // 再只保留品级不低于本任的档位，使防御使→经略使、观察使→安抚使、知州→知府、
     // 都监/知军→钤辖等同秩迁重前一阶不断档，且不把知府误带进知州履历。
     let ladder: typeof fullLadder;
@@ -471,9 +432,9 @@ export function createOfficial(
       ladder = prefix.filter((step) => ladderStepGrade(step) >= postGrade);
     }
     if (ladder.length) {
-      // v0.34：统一「三年一考、平缓递增」开局履历——以入仕年龄（18~24 浮动贴近 20）吸收余数，
+      // 统一「三年一考、平缓递增」开局履历——以入仕年龄（18~24 浮动贴近 20）吸收余数
       // 使各级任期皆为 12 季整数倍、逐级不降、累计年资对齐现年；部分优秀者一考上上拔擢。
-      // 替换旧版「均分 + 0~2 季扰动 + 中低层封顶 16 季」，纯 id 派生、零主 RNG 消耗。
+  // 按职级确定性派生初始履历季数。
       const tenure = Math.max(1, official.tenureSeasons);
       const plan = deriveOpeningCareerPlan(official.age, ladder.length, tenure, official.id);
       if (plan) {
@@ -496,17 +457,17 @@ export function createOfficial(
       }
     }
   }
-  // 2026-12-05：内部反侦察特质由 id 确定性派生，不额外消耗 rng，旧档自然缺省。
+  // 内部反侦察特质由 id 确定性派生，不额外消耗 rng，旧档自然缺省。
   official.counterIntel = deriveCounterIntelTrait(official.id, official.personality, official.corruption, official.faction);
-  // 2026-12-09：隐秘特质/隐秘记录由 id 确定性派生，不消耗 rng，旧档自然缺省（供澄闻殿逐问递进披露）。
+  // 隐秘特质/隐秘记录由 id 确定性派生，不消耗 rng，旧档自然缺省（供澄闻殿逐问递进披露）。
   const hiddenTrait = deriveHiddenTrait(official.id, official.corruption, official.admin, official.military, official.personality);
   if (hiddenTrait) official.hiddenTrait = hiddenTrait;
   const hiddenSecrets = deriveHiddenSecrets(official.id, official.corruption, official.scandalFlag, official.ambition);
   if (hiddenSecrets) official.hiddenSecrets = hiddenSecrets;
-  // 2026-12-05 第3项：科举同年批次同样从 id 派生，不额外消耗 rng，避免影响历史 AB 基线。
+  // 第3项：科举同年批次同样从 id 派生，不额外消耗 rng，避免影响历史 AB 基线。
   const cohort = deriveExamCohort(official.id, official.entryPath);
   if (cohort !== undefined) official.examCohort = cohort;
-  // v2.6 第14批：吏员迁转分轨写入；仅吏员出身落值，其余出身不写旧档兼容字段。
+  // 吏员迁转分轨写入；仅吏员出身落值，其余出身不写旧档兼容字段。
   if (official.entryPath === '吏员迁转') {
     official.clerkTrack = opts?.forcedClerkTrack ?? ((official.military ?? 0) >= 55 ? '武' : '文');
   }
@@ -569,14 +530,14 @@ export function createCountyCandidate(
 /** 锁派职位不计官职权重：这类职位（内廷诸职/边境武职/观风参议/皇城司）无论任谁都只能是该派、
  *  罢免也只能补同派，计入势力只会让警戒线成为玩家无法通过人事改变的死数。
  *  改由「制度性固定基数 + 可竞争职位权重 + 行为修正(eventModifier)」驱动：
- *  固定基数代表该派不可撼动的基本盘（不随单个任命浮动），可竞争职位的增减仍能推动越线，
+ * 固定基数代表该派不可撼动的基本盘（不随单个任命浮动），可竞争职位的增减仍能推动越线
  *  玩家「断然削夺」罢免可竞争要职即可真正降低势力。 */
 const BASE_POWER: Partial<Record<FactionId, number>> = {
   eunuch: 30,   // 内廷四职制度性常设岗
   xungui: 60,   // 边境武职（经略/防御/府州武官/县尉/边县）制度性基本盘
-  // v0.33 豪强地方三老：原 50 拆为「固定底盘 31 + 三老动态贡献」，
-  // 由 sanlaoPowerContribution 逐内地县按隐田率派生，开局总量近似平移（≈70），
-  // 清丈降隐田则势力真实回落；三老不设实体、不新增字段、零主 RNG。
+  // 豪强地方三老：原 50 拆为「固定底盘 31 + 三老动态贡献」
+  // 由 sanlaoPowerContribution 逐内地县按隐田率派生，开局总量近似平移（≈70）
+  // 清丈降隐田则势力真实回落；三老不设实体、不新增字段。
   haoqiang: 31, // 乡绅基层固定底盘（动态部分见第 4 步三老贡献）
 };
 
@@ -592,14 +553,14 @@ export function calculateAllFactionPowers(state: GameState): void {
   };
 
   // 1. Central offices weight
-  // v2.2：锁派职位（观风参议/四宦官/皇城司等）不计势力——任谁都只能是该派、罢免也只能补同派，
+  // 锁派职位（观风参议/四宦官/皇城司等）不计势力——任谁都只能是该派、罢免也只能补同派
   // 计入只会让警戒线成为玩家无法通过人事改变的死数；宦官另走固定基数，口径一致。
   (Object.keys(state.centralOffices) as CentralOfficeId[]).forEach((oid) => {
     const slot = state.centralOffices[oid];
     if (slot.holderId) {
       const off = state.officials[slot.holderId];
       if (off && off.status === 'active') {
-        // 皇权势力（血亲/远支/外戚）与皇帝心腹近臣不计入任何派系势力值，避免顶高警戒线；
+        // 皇权势力（血亲/远支/外戚）与皇帝心腹近臣不计入任何派系势力值，避免顶高警戒线
         // 心腹转出原派系时原派系少一份职位权重、皇权不涨，五派配平守恒
         if (off.kinClass || off.confidant) return;
         if (lockedFactionOfOffice(oid, state)) return;
@@ -640,7 +601,7 @@ export function calculateAllFactionPowers(state: GameState): void {
     // 锁派职位已在 1~3 步排除；totals 只剩可竞争职位权重。
     // eunuch 仍完全不看职位权重（内廷职全锁），只用固定基数；勋贵/豪强用固定基数 + 可竞争职位权重。
     const base = BASE_POWER[fid] ?? 0;
-    // v0.33 豪强地方三老动态贡献：以隐田率派生、随清丈起伏，与底盘 31 守恒平移
+    // 豪强地方三老动态贡献：以隐田率派生、随清丈起伏，与底盘 31 守恒平移
     const sanlaoBonus = fid === 'haoqiang' ? sanlaoPowerContribution(state) : 0;
     const competitive = fid === 'eunuch' ? 0 : totals[fid];
     const computed = Math.max(0, Math.round(base + sanlaoBonus + competitive + f.eventModifier));
@@ -660,12 +621,12 @@ export function calculateAllFactionPowers(state: GameState): void {
 }
 
 /**
- * 开局预置缺额（2026-11-23 用户确认）：让新君一开局即见各级荐举机制。
+ * 开局预置缺额（用户确认）：让新君一开局即见各级荐举机制。
  * 分级总数：二级1 / 三级1 / 四级2 / 五级1（另有青澜、宣和两县教学缺额，县级合计3）。
- * v2.7 第18批：二级、三级中央官开局全部满员（高层只留大理寺卿一缺）；原腾缺掷骰照常消耗、
- * 结果弃用，主 RNG 零漂移。四级2 / 五级1 + 两县教学缺照旧。
+ * 二级、三级中央官开局全部满员（高层只留大理寺卿一缺）；原腾缺掷骰照常消耗、
+ * 开局预置四级 2 / 五级 1 缺额及两县教学缺额。
  * 地点与人选每局随机，只固定数量；原任官按 death/retirement/mourning 转非在任状态。
- * 反馈：二/三级 vacancy.turn=1 当季即折；四级 turn=1 隔1季（出折条件 v.turn<state.turn）；
+ * 反馈：二/三级 vacancy.turn=1 当季即折；四级 turn=1 隔1季（出折条件 v.turn<state.turn）
  *       五级靠县级举荐折既有 0.7 概率、延迟数季自然出现。
  */
 function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
@@ -691,22 +652,7 @@ function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
     return true;
   };
 
-  // v2.7 第18批：高层中央官开局满员，取消二级、三级腾缺。
-  // 掷骰次数与顺序照旧消耗、结果弃用（二级 1 选职+1 原因；三级 2×(选职+原因)），主 RNG 序列零漂移。
-  // 二级：三省长官与枢密院两使（不取殿前司=皇弟，不动观风/内廷）
-  const rank2 = ['shangshuling', 'zhongshuling', 'shizhong', 'shumishi', 'shumi_fushi'];
-  rng.pick(rank2);
-  rng.pick(reasonPool); // 原 vacateSlot 内原因掷骰
-
-  // 三级：六部尚书+御史中丞+翰林+宗正，以及道级文武
-  const rank3Central = ['libu_personnel', 'hubu', 'libu_rites', 'bingbu', 'xingbu', 'gongbu', 'yushi_zhongcheng', 'hanlin_xueshi', 'zongzheng_qing'];
-  const rank3Local = Object.keys(state.localOffices).filter((id) => /^dao:[^:]+:(civil|defense|expedition)$/.test(id));
-  const rank3Pool = [...rank3Central.map((id) => ({ id, isCentral: true })), ...rank3Local.map((id) => ({ id, isCentral: false }))];
-  for (let i = 0; i < 2 && rank3Pool.length > 0; i++) {
-    rng.int(0, rank3Pool.length - 1); // 原选职掷骰
-    rng.pick(reasonPool);            // 原原因掷骰
-    rank3Pool.splice(0, 1);
-  }
+  // 二、三级中央与道级官开局满员（高层仅留大理寺卿一缺）；此处仅随机腾出四级与五级缺额。
 
   // 四级：府州长官与府州武官随机取2
   const rank4Pool = Object.keys(state.localOffices).filter((id) => /^pf:[^:]+:(gov|mil)$/.test(id));
@@ -726,20 +672,18 @@ function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
   for (let i = 0; i < 1 && rank5Pool.length > 0; i++) {
     const idx = rng.int(0, rank5Pool.length - 1);
     const c = rank5Pool.splice(idx, 1)[0];
-    const reason = rng.pick(reasonPool);
     c.magistrateName = null;
     c.magistrateFaction = null;
     c.magistrateId = null;
     c.magistrateOfficialId = undefined;
     c.vacantSeasons = 1;
-    void reason; // 县级缺口原因不必单列，举荐折生成时以"出缺待补"叙述
   }
 }
 
 /**
- * v2.7 第18批：大理寺卿两名「崇文殿待制」接任者（演示合例实授与加权署理两途）。
+ * 大理寺卿两名「崇文殿待制」接任者（演示合例实授与加权署理两途）。
  * - 清流：原御史中丞（正三品），无过被腾阙入录 → 秩同正三品，补大理寺卿（三品）合例实授、不加权。
- * - 世家：原翰林学士（正三品），考课下下、无合例下位阙，降一等入录 → 秩同正四品，
+ * - 世家：原翰林学士（正三品），考课下下、无合例下位阙，降一等入录 → 秩同正四品
  *   补大理寺卿时资序未足，须加「权」字署理（hasGradeCredential 按降后品判，不新增字段）。
  * - 用独立派生 RNG 造人（不碰主 rng）、共享 usedNames 避免撞名；待制为 reserve，不计开局派系势力。
  */
@@ -763,7 +707,7 @@ function installDaliSuccessors(
       intelLevel: 1,
       minAdmin: 70,
       minMilitary: 20,
-      forcedEntryPath: '科举', // 科举文轨，避开「文荫补不得升中央官」
+      entryPath: '科举',
     });
     if (spec.demoted) {
       off.bio = `前朝${spec.fromLabel}，考课下下而无合例下位阙，降一等入崇文殿待制候缺；秩同正四品，补三品阙须权署。`;
@@ -793,7 +737,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   const counties: Record<string, CountyData> = {};
 
   // 1. Imperial brother (开局即由皇弟领殿前司、掌皇城禁军，首皇子成年时触发交权)
-  // 2026-12-04：皇弟名也须全局去重，避免与后续官员/宗室撞名。
+  // 皇弟名也须全局去重，避免与后续官员/宗室撞名。
   let brotherGiven = rng.pick(GIVEN_NAMES.royalMale);
   if (usedNames.has(`${config.surname}${brotherGiven}`)) {
     brotherGiven = GIVEN_NAMES.royalMale.find((g) => !usedNames.has(`${config.surname}${g}`)) ?? brotherGiven;
@@ -815,7 +759,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   });
   brotherOfficial.loyalty = 82;
   brotherOfficial.ambition = 54;
-  // 皇室掌京城禁军：开局即由皇弟暂领殿前司都指挥使，登基首朝吏部奏请追认册封；
+  // 皇室掌京城禁军：开局即由皇弟暂领殿前司都指挥使，登基首朝吏部奏请追认册封
   // 待首皇子十六岁成年按制交还兵权。唯皇弟身故且无成年皇子时，方由宦官暂署。
   brotherOfficial.bio = `先帝次子、当今御弟，封靖安亲王，年十八。皇室世掌皇城禁军，登基之初由其暂领殿前司都指挥使，待首皇子十六岁成年，按制交还兵权。`;
   officials[brotherOfficial.id] = brotherOfficial;
@@ -849,8 +793,8 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     xuncha_zhongshi: 'eunuch',
   };
 
-  // v2.6 第13批：开局中央官出身预设——文官多数科举，少数荫补（两考上上特旨拔擢的先例，≤5人），
-  // 武官按军功/内廷，宦官内廷。未列者一律科举。仅覆盖掷骰结果、掷骰链照常消耗，主 RNG 零漂移。
+  // 开局中央官出身预设——文官多数科举，少数荫补（两考上上特旨拔擢的先例，≤5人）
+  // 武官按军功/内廷，宦官内廷。未列者一律科举。仅覆盖掷骰结果、掷骰链照常消耗。
   const centralEntryPath: Partial<Record<CentralOfficeId, EntryPath>> = {
     shizhong: '荫补',          // 世家文官：荫补两考上上特旨拔擢先例
     hanlin_xueshi: '荫补',     // 世家翰林学士：荫补特旨先例
@@ -863,7 +807,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     xuncha_zhongshi: '内廷选入',
   };
 
-  // v2.3：开局三名观风参议来自不同道，避免「三方同籍」破坏本籍互护的可玩性。
+  // 开局三名观风参议来自不同道，避免「三方同籍」破坏本籍互护的可玩性。
   const guanfengOpeningDaoIds: DaoId[] = [];
   (Object.keys(CENTRAL_OFFICES) as CentralOfficeId[]).forEach((oid) => {
     if (oid === 'dianqiansi') {
@@ -873,7 +817,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       return;
     }
     if (oid === 'dali_qing') {
-      // v2.6：大理寺卿开局留缺，由常规荐举补入——不为造人额外消耗主 RNG，保持开局序列零漂移。
+      // 大理寺卿开局留缺，由常规荐举补入——不为造人额外消耗主 RNG，保持开局序列零漂移。
       // 缺员期间三法司复核票暂缺，正好体现"此缺有人则复核、无人则缺位"的实体价值。
       centralOffices[oid] = { officeId: oid, holderId: null, vacantSeasons: 0 };
       return;
@@ -889,9 +833,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       minAdmin: def.isMilitary ? 45 : 64,
       minMilitary: def.isMilitary ? 68 : 25,
       forbiddenHometownDaoIds: isGuanfeng ? [...guanfengOpeningDaoIds] : undefined,
-      // 未列者：武职（含同知系文臣佐枢、观风、三公）按科举记，保持「文官多数科举」；
-      // 实际武职（枢密使/佥书）已在 centralEntryPath 覆盖为军功。
-      forcedEntryPath: centralEntryPath[oid] ?? '科举',
+      entryPath: centralEntryPath[oid] ?? '科举',
     });
     if (isGuanfeng && off.hometownDaoId && !guanfengOpeningDaoIds.includes(off.hometownDaoId as DaoId)) {
       guanfengOpeningDaoIds.push(off.hometownDaoId as DaoId);
@@ -900,7 +842,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     centralOffices[oid] = { officeId: oid, holderId: offId, vacantSeasons: 0 };
   });
 
-  // 提举皇城司：皇帝爪牙，不列入 centralOffices（故不上朝、不属内廷），
+  // 提举皇城司：皇帝爪牙，不列入 centralOffices（故不上朝、不属内廷）
   // 仅由 intelligence.chiefId 指向，只有到皇城司才能见到其卷宗。副手勾当皇城司公事另在 intelligence.gouDangOfficers。
   const hcsChief = createOfficial(rng, 'off_c_chenghuangsi', 'imperial', usedNames, config.surname, {
     officeId: 'chenghuangsi',
@@ -931,14 +873,13 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     officials[civilOff.id] = civilOff;
     localOffices[civilOfficeId] = { officeId: civilOfficeId, holderId: civilOff.id, vacantSeasons: 0 };
 
-    const defenseFaction: FactionId = rawDao.isFrontier ? 'xungui' : rng.chance(0.55) ? 'imperial' : 'xungui';
+    // 皇权势力仅宗室血亲/远支/外戚；内地防御使直接归勋贵
+    const defenseFaction: FactionId = 'xungui';
     const defenseOff = createOfficial(rng, `off_${milOfficeId}`, defenseFaction, usedNames, config.surname, {
       officeId: milOfficeId,
       officeLabel: `${rawDao.name}防御使`,
       hometownDaoId: rawDao.id,
       minMilitary: 65,
-      // v0.35：皇权势力仅宗室血亲/远支/外戚；无玉牒身份的内地防御使改归勋贵，掷骰链不变
-      openingImperialReassign: 'xungui',
     });
     officials[defenseOff.id] = defenseOff;
     localOffices[milOfficeId] = { officeId: milOfficeId, holderId: defenseOff.id, vacantSeasons: 0 };
@@ -965,7 +906,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     officials[transportOff.id] = transportOff;
     localOffices[transportOfficeId] = { officeId: transportOfficeId, holderId: transportOff.id, vacantSeasons: 0 };
 
-    // v2.0 监察御史：每道一员，清流/世家清望之臣，行政直属御史中丞，监察本道从县至道所有文武官。
+    // 监察御史：每道一员，清流/世家清望之臣，行政直属御史中丞，监察本道从县至道所有文武官。
     const censorOfficeId = `dao:${rawDao.id}:censor`;
     const censorFaction: FactionId = rng.chance(0.7) ? 'qingliu' : 'shijia';
     const censorOff = createOfficial(rng, `off_${censorOfficeId}`, censorFaction, usedNames, config.surname, {
@@ -991,7 +932,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       armyType: rawDao.armyType,
       armyMorale: rng.int(74, 86),
       grainStock: (rawDao.isFrontier ? 18000 : 24000) * ECONOMY_SCALE,
-      // 2026-12-08 A档（杠杆三）：京兆为帝都坚城，初始城防 72→85，高于边道 80
+      // A档（杠杆三）：京兆为帝都坚城，初始城防 72→85，高于边道 80
       fortification: rawDao.id === 'jingji' ? 85 : rawDao.isFrontier ? 80 : 72,
       tuntianRatio: 0,
       tuntianProposed: undefined,
@@ -1019,14 +960,12 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       }
 
       const pfMilTitle = rawPf.type === '军' ? '知军' : rawPf.type === '府' ? '兵马钤辖' : '兵马都监';
-      const pfMilFaction: FactionId = rawDao.isFrontier ? 'xungui' : rng.chance(0.55) ? 'imperial' : 'xungui';
+      const pfMilFaction: FactionId = 'xungui';
       const pfMilOff = createOfficial(rng, `off_${pfMilOfficeId}`, pfMilFaction, usedNames, config.surname, {
         officeId: pfMilOfficeId,
         officeLabel: `${rawPf.name}${pfMilTitle}`,
         hometownDaoId: rawDao.id,
         minMilitary: 55,
-        // v0.35：皇权势力仅宗室血亲/远支/外戚；无玉牒身份的内地府州武官改归勋贵，掷骰链不变
-        openingImperialReassign: 'xungui',
       });
       officials[pfMilOff.id] = pfMilOff;
       localOffices[pfMilOfficeId] = { officeId: pfMilOfficeId, holderId: pfMilOff.id, vacantSeasons: 0 };
@@ -1066,7 +1005,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
           taxBase: rawC.baseTax,
           hiddenLandRate: isFort ? 0 : magFaction === 'haoqiang' ? rng.int(16, 30) / 100 : magFaction === 'shijia' ? rng.int(12, 24) / 100 : rng.int(4, 14) / 100,
           // V1.2：人丁与商业发展度——清丈田亩、编审人丁、商埠发育皆动态影响税入
-          // 2026-12-10 方案B：所有普通县（含边境军管道）人丁 ×8，与兵额相称；寨/堡为纯军事据点，人丁保持原值。
+          // 方案B：所有普通县（含边境军管道）人丁 ×8，与兵额相称；寨/堡为纯军事据点，人丁保持原值。
           // 边境道实行军管（不设文官）而非无人区：有平民、有田、有丁税，兵丁比偏高是战略重地驻军比例所致。
           // RNG 调用次数不变（仍是一次 rng.int），随机序列零漂移；丁税系数按人口尺度下调，见 simulation.ts。
           registeredPop: isFort ? rng.int(800, 2200) : Math.round(rawC.baseTax * rng.int(9, 15) * 8),
@@ -1078,7 +1017,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
             : rng.int(22, 48),
           security: rng.int(68, 86),
           morale: rng.int(66, 84),
-          // 2026-12-10：流民规模上调（原 10~65 太少，与放大后的人丁/兵额体系失衡）
+          // 流民规模上调（原 10~65 太少，与放大后的人丁/兵额体系失衡）
           // 仍是单次 rng.int，RNG 调用次数不变、随机序列零漂移
           refugees: isFort ? 0 : rng.int(60, 220),
           magistrateId: `mag_${countyId}`,
@@ -1123,10 +1062,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     eunuch: 4,
     imperial: 4,
   };
-  // v2.6 第14批：开局出身确定性配比——科举20 / 荫补11 / 文吏2 / 武吏2 / 内廷4（总数仍39，主 RNG 零漂移）。
-  // 勋贵池原5荫补改为3荫补+2吏员迁转（武英院武吏）；荫补中仍留勋贵武荫补，开局武官候选不被清空。
-  // 按派系+能力预设：清流多为科举、世家勋贵宗室科举荫补兼有、豪强纳入科举、宦官内廷。
-  // 仅覆盖掷骰结果（forcedEntryPath），掷骰链照常消耗，主 RNG 零漂移。
+  // 开局候补出身按派系确定性配比：科举20 / 荫补11 / 文吏2 / 武吏2 / 内廷4。
   const openingReserveEntry: Record<FactionId, EntryPath[]> = {
     qingliu: [...Array<EntryPath>(9).fill('科举'), '吏员迁转', '吏员迁转'],
     xungui: [...Array<EntryPath>(4).fill('科举'), ...Array<EntryPath>(3).fill('荫补'), '吏员迁转', '吏员迁转'],
@@ -1139,24 +1075,23 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     for (let i = 0; i < reserveCounts[fid]; i++) {
       const id = `off_res_${fid}_${i + 1}`;
       const forced = openingReserveEntry[fid][i];
-      officials[id] = createOfficial(rng, id, fid, usedNames, config.surname, {
+      // 皇权势力仅宗室血亲/远支/外戚；原预留候补直接归入勋贵/世家
+      const actualFaction: FactionId = fid === 'imperial' ? (i < 2 ? 'xungui' : 'shijia') : fid;
+      officials[id] = createOfficial(rng, id, actualFaction, usedNames, config.surname, {
         officeId: null,
         officeLabel: '待缺候补',
         age: rng.int(24, 48),
-        forcedEntryPath: forced,
-        // v2.6 第14批：开局吏员分轨——清流2名县署文吏、勋贵2名武英院武吏；确定性、零 RNG。
+        entryPath: forced,
         forcedClerkTrack: forced === '吏员迁转' ? (fid === 'xungui' ? '武' : '文') : undefined,
-        // v0.35：皇权势力仅宗室血亲/远支/外戚；原皇权候补改归勋贵/世家，名额与主掷骰链不变。
-        openingImperialReassign: fid === 'imperial' ? (i < 2 ? 'xungui' : 'shijia') : undefined,
       });
     }
   });
-  // v2.6 第13批：对开局科举出身候补按吏治确定性分甲第（一甲翰林、二三甲庶吉士）。
-  // 复用科场当榜分档规则 kejuTierForRank，按 admin 降序；不掷骰、不改主 RNG。
+  // 对开局科举出身候补按吏治确定性分甲第（一甲翰林、二三甲庶吉士）。
+  // 复用科场当榜分档规则 kejuTierForRank，按 admin 降序；不掷骰。
   const openingKeju = (Object.values(officials) as Official[])
     .filter((o) => o.status === 'reserve' && o.entryPath === '科举')
     .sort((a, b) => b.admin - a.admin || a.id.localeCompare(b.id));
-  // v0.31：开局分甲第时同步记当榜名次，透传进人才库，避免登科录显示「第undefined名」。
+  // 开局分甲第时同步记当榜名次，透传进人才库，避免登科录显示「第undefined名」。
   const openingKejuRank = new Map<string, number>();
   openingKeju.forEach((o, idx) => {
     o.kejuTier = kejuTierForRank(idx + 1, openingKeju.length);
@@ -1203,7 +1138,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   });
 
   // ==== V1.2：异族外交三项状态（盟约值/内部派系/记仇值） ====
-  // v2.3：开局战和分族——南蛮山峒久不编户，自开局即处征讨；北狄、西戎为异族，须外交/廷议决定是否开战。
+  // 开局战和分族——南蛮山峒久不编户，自开局即处征讨；北狄、西戎为异族，须外交/廷议决定是否开战。
   // 旧档无 warState 者由 isFactionAtWar 按"已在战争"兜底，不动老进度。
   const diplomacy: Record<FrontierFactionId, DiplomacyState> = {
     beidi: {
@@ -1244,7 +1179,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   });
 
   // 6. Royal Family & Consorts
-  // 2026-11-21 改版：开局无后妃，登基首朝由宗正寺卿奏请、玩家从候选名单中立后妃，维持三人。
+  // 改版：开局无后妃，登基首朝由宗正寺卿奏请、玩家从候选名单中立后妃，维持三人。
   const consorts: Consort[] = [];
 
   const princessYoungNames = GIVEN_NAMES.royalFemale;
@@ -1270,7 +1205,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       alive: true,
       commandsGuards: true, // 皇室世掌禁军：开局即由皇弟暂领殿前司，登基首朝奏请追认册封
     },
-    // 2026-11-21 新增：两名皇妹公主（14、16岁），供皇女未成年时和亲之用
+    // 新增：两名皇妹公主（14、16岁），供皇女未成年时和亲之用
     {
       id: 'royal_sister_1',
       name: pickPrincessName(),
@@ -1302,7 +1237,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       motherId: undefined,
     },
   ];
-  // 开局宗室立绘：按身份随机取一帧，同身份不撞脸（两名皇妹必为不同立绘）；
+  // 开局宗室立绘：按身份随机取一帧，同身份不撞脸（两名皇妹必为不同立绘）
   // 存档后固定，重开新局重新抽取。
   const usedRoyalPortraits: string[] = [];
   royals.forEach((r) => {
@@ -1335,11 +1270,11 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   const countyList = Object.values(counties);
   const sampleCounty1 = countyList.find((c) => c.daoId === 'qinglan')!;
   const sampleCounty2 = countyList.find((c) => c.daoId === 'xuanhe')!;
-  // 2026-12-08：教学缺额保留，但记下前任真名供卷宗显示，避免「未详」突兀
+  // 教学缺额保留，但记下前任真名供卷宗显示，避免「未详」突兀
   sampleCounty1.formerMagistrateName = sampleCounty1.magistrateName ?? undefined;
   sampleCounty1.magistrateName = null;
   sampleCounty1.magistrateFaction = null;
-  // 2026-12-09：同步清 id，避免空缺看板按 magistrateId 误判为在任（前任真名已存 formerMagistrateName）
+  // 同步清 id，避免空缺看板按 magistrateId 误判为在任（前任真名已存 formerMagistrateName）
   sampleCounty1.magistrateId = null;
   sampleCounty1.magistrateOfficialId = undefined;
   sampleCounty1.vacantSeasons = 1;
@@ -1349,10 +1284,10 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   sampleCounty2.magistrateId = null;
   sampleCounty2.magistrateOfficialId = undefined;
   sampleCounty2.vacantSeasons = 1;
-  // 2026-12-05：县令实体化放在教学清缺之后——空缺县无 name，自然不建实体、不留悬空 ID。
+  // 县令实体化放在教学清缺之后——空缺县无 name，自然不建实体、不留悬空 ID。
   // 由 county 既有字段确定性派生，不额外掷骰（固定种子 AB 零漂移）。
   Object.values(counties).forEach((c) => ensureCountyOfficial({ officials, turn: 1 }, c));
-  // 2026-12-09 县尉实体化：教学清缺只清知县字段、县尉字段保留，故此处可补建。
+  // 县尉实体化：教学清缺只清知县字段、县尉字段保留，故此处可补建。
   // 由 mar_* 平铺字段确定性派生，不掷骰。
   Object.values(counties).forEach((c) => ensureCountyMarshal({ officials, turn: 1 }, c));
 
@@ -1505,10 +1440,10 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       else if (o.entryPath === '吏员迁转') source = '吏员迁转';
       else if (o.entryPath === '军功') source = '三军战功';
       else source = '举荐';
-      // v2.6 第13批：一甲=翰林院翰林免教习、直接入候选池；二三甲=庶吉士入待诏层，须教习散馆方授官。
-      // 旧口径（admin>=70）作废，改按 kejuTier 定性；未分档科举者从严按庶吉士处理。
+      // 一甲=翰林院翰林免教习、直接入候选池；二三甲=庶吉士入待诏层，须教习散馆方授官。
+  // 按 kejuTier 定性；未分档科举者按庶吉士处理。
       const inHanlin = source === '科举进士' && o.kejuTier !== '一甲';
-      // BUGFIX 2026-11-21：须同步写回官员本体，否则崇文殿拔擢时
+      // BUGFIX 须同步写回官员本体，否则崇文殿拔擢时
       // performCultureAction 查 officials[id].hanlinWaiting 为 false，误报"并非翰林院待诏"。
       if (inHanlin) {
         o.hanlinWaiting = true;
@@ -1527,7 +1462,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
         entryYear: 1,
         kejuTier: o.kejuTier,
         kejuRank: openingKejuRank.get(o.id),
-        // v2.6 第14批：吏员分轨透传到人才库——武英院武吏（clerkTrack='武'）据此入武备名录。
+        // 吏员分轨透传到人才库——武英院武吏（clerkTrack='武'）据此入武备名录。
         clerkTrack: o.entryPath === '吏员迁转' ? (o.clerkTrack ?? ((o.military ?? 0) >= 55 ? '武' : '文')) : undefined,
       } as import('../types/game').TalentPoolEntry;
     });
@@ -1571,8 +1506,6 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     stipendArrears: 0,
     stipendArrearsSeasons: 0,
     grain: difficultyConfig.initialGrain,
-    economyScaleVersion: ECONOMY_SCALE,
-    popScaleVersion: POP_SCALE_VERSION,
     nationalMorale: totalMorale,
     totalRefugees,
     refugeeCurrents: {},
@@ -1671,7 +1604,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       letterArchived: false,
       letterSkipped: false,
     },
-    // ==== 2026-11-21 改版新增 ====
+    // ==== 改版新增 ====
     accessionFirstCourtHandled: false,
     predecessorAnnals: null,
     templeSacrifice: { lastSacrificeYear: 0, lastSacrificeTurn: 0, totalSacrifices: 0 },
@@ -1695,14 +1628,14 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       totalBribes: 0,
       bribeCount: 0,
     },
-    // ==== 2026-11-21：三师 / 辅臣录·佞臣录 / 宗室赐名 ====
+    // ==== 三师 / 辅臣录·佞臣录 / 宗室赐名 ====
     sanshi: [],
     ministerDossiers: {},
     starchives: [],
     shameArchives: [],
     generationName: { heirGenerationChar: chooseGenerationChar(rng) },
     pendingRoyalNaming: [],
-    // ==== 2026-11-21：权力运行层（命令—封驳—中旨 / 廷议 / 作战议事） ====
+    // ==== 权力运行层（命令—封驳—中旨 / 廷议 / 作战议事） ====
     shumishiVetoBias: 12,
     shumishiPrestige: 55,
     frontierEdictCaution: 0,
@@ -1714,7 +1647,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     warCouncil: null,
     pendingVacancies: [],
     nominatedVacancies: [],
-    // ==== 2026-11-21：人才库 / 翰林待诏 / 恩荫固定制度 ====
+    // ==== 人才库 / 翰林待诏 / 恩荫固定制度 ====
     talentPool: talentPoolFromReserves,
     yinLedger: yinLedgerInitial,
     lastYinSettlementYear: 1,
@@ -1726,14 +1659,14 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   installPredecessorElder(state, rng);
   // 开局预置各级缺额（年龄梯度已在 createOfficial 中按职级落地）
   applyOpeningVacancies(state, rng);
-  // v2.7 第17批：给开局留缺的大理寺卿登记待补队列（否则高层荐举折不带此缺），并造两名崇文殿待制候补。
+  // 给开局留缺的大理寺卿登记待补队列（否则高层荐举折不带此缺），并造两名崇文殿待制候补。
   // pendingVacancies 为旧档兼容 optional，新局这里首次写入前显式兜底。
   const openingPending = state.pendingVacancies ?? (state.pendingVacancies = []);
   if (!openingPending.some((v) => v.officeId === 'dali_qing')) {
     openingPending.push({ officeId: 'dali_qing', reason: 'retirement', turn: state.turn });
   }
   installDaliSuccessors(state, seed, usedNames, config.surname);
-  // v2.9 内廷选补：开局把宦官候补补足到下限，派生 RNG 不碰主序列，开局便有充足替换人选
+  // 内廷选补：开局把宦官候补补足到下限，派生 RNG 不碰主序列，开局便有充足替换人选
   ensureEunuchReserve(state, usedNames, config.surname);
   // 当季即生成一份高层荐举折，让新君开局便见三级以上出缺机制；其余缺额换季后逐季补折
   const openingHighNom = generateHighOfficeRecommendation(state, rng);
@@ -1744,9 +1677,9 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   state.marriageSearches = [];
   buildClans(state, rng);
 
-  // v2.6 岁务钦定：开局春季先立六部一寺提案，玩家在宣政殿钦定两项；不造人、不掷骰。
+  // 岁务钦定：开局春季先立六部一寺提案，玩家在宣政殿钦定两项；不造人、不掷骰。
   prepareMinistryAgenda(state);
-  // v2.6 司农岁计：开局春留待立纲；不造人、不掷骰。
+  // 司农岁计：开局春留待立纲；不造人、不掷骰。
   prepareSinongOutlineYear(state);
 
   // 开局首季（春）即从 200 条事件池抽取 1~3 件廷议，避免第一季无廷议可议。
@@ -1758,19 +1691,19 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   }
   // 回写 rng：使首季廷议（及此前的 buildClans）消耗的随机推进反映到存档种子，保证读档后续可复现
   state.rngSeed = rng.seed;
-  // 2026-12-23 皇权势力做实：开局远支长辈/先帝外戚/州府宗室官预置。
-  // 放在全部主 RNG 消耗之后，全程派生 RNG，主序列零漂移；旧档不追溯。
+  // 皇权势力做实：开局远支长辈/先帝外戚/州府宗室官预置。
+  // 放在全部主 RNG 消耗之后，全程派生 RNG，主序列零漂移。
   installOpeningDynasticKin(state, usedNames, seed);
   return state;
 }
 
 /**
- * 开局预置皇权势力（2026-12-23 用户定版，主 RNG 零漂移）：
- * - 玉牒支册新增 1 位成年远支长辈（任宗正寺卿，先帝从兄弟之后）＋2~3 名成年远支（未任官，参加科举）；
- * - 外戚另册新增 2~3 名先帝皇妹所出之子（未任官，其中 1 位任提举皇城司），
- *   其母为先帝皇妹（国姓、女名、已故公主），其父为驸马（异姓、男名、已故），子辈从驸马姓、在世；
- * - 另择一内地府州，将该知府/知州改为远支宗室（开局州府级宗室地方官）；
- * - 仅改身份标签与玉牒挂载，全程派生 RNG，不新增主 RNG 消耗；改造后重算势力值，旧档无感。
+ * 开局预置皇权势力（用户定主 RNG 零漂移）：
+ * - 玉牒支册新增 1 位成年远支长辈（任宗正寺卿，先帝从兄弟之后）＋2~3 名成年远支（未任官，参加科举）
+ * - 外戚另册新增 2~3 名先帝皇妹所出之子（未任官，其中 1 位任提举皇城司）
+ * 其母为先帝皇妹（国姓、女名、已故公主），其父为驸马（异姓、男名、已故），子辈从驸马姓、在世
+ * - 另择一内地府州，将该知府/知州改为远支宗室（开局州府级宗室地方官）
+ * - 仅改身份标签与玉牒挂载，全程派生 RNG，不新增主 RNG 消耗；改造后重算势力值。
  */
 function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, seed: number): void {
   const derive = new SeededRng((seed ^ 0x4b494e53) | 0); // 'KINS' 派生盐，独立序列
@@ -1806,13 +1739,13 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
     off.clanId = `clan_${surnameOf(name)}`;
     if (opts?.examEntry) {
       // 州府宗室官：远支宗室须经科举入仕升迁，非直授。明确科举出身（原 createOfficial 按派系掷骰
-      // 可能落荫补/吏员迁转），保留反推地方任职履历，清吏员分轨并补科举同年批次；纯写字段、零主 RNG。
+      // 可能落荫补/吏员迁转），保留反推地方任职履历，清吏员分轨并补科举同年批次；纯写字段。
       off.entryPath = '科举';
       off.clerkTrack = undefined;
       off.bio = `宗室远支，科举出身，籍贯${RAW_GEO_TABLE.find((d) => d.id === off.hometownDaoId)?.name ?? '京畿道'}，累迁${off.officeLabel}。`;
       if (off.examCohort === undefined) off.examCohort = deriveExamCohort(off.id, '科举');
     } else {
-      // 宗正寺卿/提举皇城司：宗室远支/外戚直授近臣，非臣僚不编造地方任职履历，
+      // 宗正寺卿/提举皇城司：宗室远支/外戚直授近臣，非臣僚不编造地方任职履历
       // 收敛 careerHistory 为仅本任一条（与主 RNG 零漂移：此处在主序列全消耗之后、纯写字段）
       off.entryPath = '宗室授爵';
       off.bio = kinClass === 'clan'
@@ -1858,7 +1791,7 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
 
   // 3. 先帝皇妹所出之子（外戚，未任官，参加科举；其中一位任提举皇城司）
   //    母亲与今上同国姓、取女名、已故公主；父亲为异姓驸马、取男名、已故；子辈从驸马姓、在世。
-  //    全程派生 RNG，主序列零漂移；旧档不追溯。
+  // 全程派生 RNG，主序列零漂移。
   state.externalRelatives = state.externalRelatives ?? [];
   const motherName = generateExternalName(derive, state.emperor.surname, false, localUsed);
   localUsed.add(motherName);
@@ -1872,8 +1805,8 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
     localUsed.add(name);
     const member: RoyalMember = {
       id: `external_pred_${i + 1}`, name, relation: '外戚', gender: '男',
-      // v0.35：首位外戚即开局提举皇城司，年龄收年轻（22~28），避免大龄早卒致其他外戚未成年而空挡；
-      // 仍为一次 derive.int 调用，派生种子、主 RNG 零漂移；其余外戚年龄区间不变。
+      // 首位外戚即开局提举皇城司，年龄收年轻（22~28），避免大龄早卒致其他外戚未成年而空挡
+      // 仍为一次 derive.int 调用，派生种子；其余外戚年龄区间不变。
       age: i === 0 ? derive.int(22, 28) : derive.int(20, 42),
       health: derive.int(70, 90), talent: derive.int(46, 80),
       title: '外戚', isCrownPrince: false, childrenCount: 0, alive: true,
@@ -1885,7 +1818,7 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
   const hcsOff = state.officials['off_c_chenghuangsi'];
   if (hcsOff && state.externalRelatives[0]) {
     retag(hcsOff, state.externalRelatives[0].name, 'consort', state.externalRelatives[0].id);
-    // v0.35：提举皇城司年龄与外戚册首位同步取年轻值，并延寿以免早卒留空挡；纯写字段、零主 RNG。
+    // 提举皇城司年龄与外戚册首位同步取年轻值，并延寿以免早卒留空挡；纯写字段。
     hcsOff.age = state.externalRelatives[0].age;
     hcsOff.lifespan = Math.max(hcsOff.lifespan, hcsOff.age + 45);
   }
@@ -1922,7 +1855,7 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
 }
 
 /**
- * v2.9 内廷选补：把 reserve 宦官补足到下限，开局与旧档读档共用。
+ * 内廷选补：把 reserve 宦官补足到下限，开局与旧档读档共用。
  * 派生 RNG（种子 rngSeed + turn），主 RNG 序列与开局属性零漂移；不新增必填字段。
  * 新补宦官治才按选补口径 55–80，高于开局宦官 48–76、仍低于清流 64–90。
  */

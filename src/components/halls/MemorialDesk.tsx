@@ -362,7 +362,7 @@ interface MemorialDeskProps {
   emptyHint?: string;
   onResolveMemorial: (memorialId: string, choiceId: string, amount?: number) => void;
   onInspectOffice: (officeId: string) => void;
-  /** 2026-12-04：折中人员姓名可点卷宗（缺省时姓名保持纯文本） */
+  /** 折中人员姓名可点卷宗（缺省时姓名保持纯文本） */
   onInspectOfficial?: (officialId: string) => void;
   onInspectPersonage?: (personId: string) => void;
   onInspectCounty?: (countyId: string) => void;
@@ -396,11 +396,11 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
   const [nominatedOfficialId, setNominatedOfficialId] = useState<string>('');
   /** 御笔改额：按折子 id 分别记住玩家输入的拨付数目 */
   const [grantAmounts, setGrantAmounts] = useState<Record<string, number>>({});
-  /** 2026-12-03：分组册立——每组当前选中的候选序号 */
+  /** 分组册立——每组当前选中的候选序号 */
   const [consortPicks, setConsortPicks] = useState<Record<string, number[]>>({});
   /** 全员轮转折：整折裁决、逐组展开详情；展开态只存本地 UI，不入存档 */
   const [expandedRotationPlans, setExpandedRotationPlans] = useState<Record<string, boolean>>({});
-  /** 2026-12-15：轮转方案按类型折叠——每类默认显示前 5 组，点开显示该类全部（纯 UI，不入存档） */
+  /** 轮转方案按类型折叠——每类默认显示前 5 组，点开显示该类全部（纯 UI，不入存档） */
   const [expandedRotationTypes, setExpandedRotationTypes] = useState<Record<string, boolean>>({});
   const selectedMemorial: Memorial | undefined =
     pendingMemorials.find((m) => m.id === selectedId) ?? pendingMemorials[0];
@@ -686,7 +686,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   </div>
                 )}
 
-                {/* v2.2.2 考课折（优叙/劾处/近臣）结构化名单：正文之外逐人列考等、分数与拟补阙，姓名可点卷宗 */}
+                {/* 考课折（优叙/劾处/近臣）结构化名单：正文之外逐人列考等、分数与拟补阙，姓名可点卷宗 */}
                 {(selectedMemorial.kind === 'appraisal_report' || selectedMemorial.kind === 'appraisal_censure' || selectedMemorial.kind === 'courtier_appraisal')
                   && selectedMemorial.appraisalEntries && selectedMemorial.appraisalEntries.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
@@ -725,14 +725,14 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   </div>
                 )}
 
-                {/* v2.1 全员轮转：整组方案为主、逐组展开详情；旧档无方案时回退为秩满名单 */}
+                {/* 全员轮转：整组方案为主、逐组展开详情 */}
                 {selectedMemorial.kind === 'rotation_report' && selectedMemorial.rotationPlans && selectedMemorial.rotationPlans.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
                     <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
                       全员轮转方案 · {selectedMemorial.rotationPlans.length}组 /
                       {selectedMemorial.rotationPlans.reduce((n, g) => n + g.moves.length, 0)}员
                     </div>
-                    {/* 2026-12-15：按类型分组，每类默认只显前 5 组，避免 72 组平铺刷屏；组内仍可逐组展开详情 */}
+                    {/* 按类型分组，每类默认只显前 5 组，避免 72 组平铺刷屏；组内仍可逐组展开详情 */}
                     <div className="space-y-3">
                       {(['swap', 'chain', 'vacancy'] as const).map((type) => {
                         const group = selectedMemorial.rotationPlans!.map((g, gi) => ({ g, gi })).filter(({ g }) => g.type === type);
@@ -876,7 +876,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   </div>
                 )}
 
-                {/* v2.1 优等腾阙折结构化名单：逐对列优等官与拟腾位者，姓名可点卷宗 */}
+                {/* 优等腾阙折结构化名单：逐对列优等官与拟腾位者，姓名可点卷宗 */}
                 {selectedMemorial.kind === 'merit_displacement'
                   && selectedMemorial.displacementEntries && selectedMemorial.displacementEntries.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
@@ -1085,7 +1085,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                       </div>
                     </div>
                   )}
-                  {/* 2026-12-03：分组册立——皇后/贵妃/淑妃（或德妃/贤妃）各择一人 */}
+                  {/* 分组册立——皇后/贵妃/淑妃（或德妃/贤妃）各择一人 */}
                   {selectedMemorial.consortSelectionGroups && selectedMemorial.consortSelectionGroups.length > 0 && (() => {
                     const groups = selectedMemorial.consortSelectionGroups;
                     const picks = consortPicks[selectedMemorial.id] ?? groups.map(() => 0);

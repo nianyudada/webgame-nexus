@@ -121,7 +121,7 @@ export function ensureFactionRelations(state: GameState): FactionRelationState {
 
 /**
  * 每季结算族际相制：仅北狄↔西戎。
- * 一方强攻大靖（≥4阶且pressure≥65）而另一方尚安（≤3阶）时，
+ * 一方强攻大靖（≥4阶且pressure≥65）而另一方尚安（≤3阶）时
  * 世仇方可能趁其虚出兵相攻——强攻方压力回落，双方都更忌惮大靖（防躺赢）。
  * 由 simulation 的边患演化段调用。
  */
@@ -216,7 +216,7 @@ export function sowDiscord(state: GameState, spendSilver: number, rng: SeededRng
 
 /**
  * V1.2 常设收入三：边境互市。
- * 需邦交不为敌意（盟约 >= 35）且威胁 <= 4 阶方可开设；开设后逐季抽税，
+ * 需邦交不为敌意（盟约 >= 35）且威胁 <= 4 阶方可开设；开设后逐季抽税
  * 期间该族主和派得势、压力回落；背盟或威胁过 4 阶则自动中断。
  */
 export function openFrontierMarket(state: GameState, fid: FrontierFactionId): string {
@@ -479,7 +479,7 @@ export function resolveDiplomaticEvent(
     }
   } else if (key === 'marriage') {
     if (choiceId === 'real_princess') {
-      // 2026-11-21：和亲选人扩至皇女+皇妹；优先未嫁者，并写 marriedFaction 防止同一人反复和亲
+      // 和亲选人扩至皇女+皇妹；优先未嫁者，并写 marriedFaction 防止同一人反复和亲
       const isPrincess = (r: typeof state.royals[number]) => r.alive && (r.relation === '皇女' || r.relation === '皇妹');
       const princess = (state.royals ?? []).find((r) => isPrincess(r) && !r.marriedFaction && !r.marriedOfficialId)
         ?? (state.royals ?? []).find((r) => isPrincess(r));

@@ -1,10 +1,10 @@
 /**
- * v2.0 升迁规则（2026-12-12 用户定版）
+ * 升迁规则（用户定）
  *
  * 两条路线：
  * - 晋职擢官：品级本身往上走（知县→知州…），仅考课「上上」可；无上级阙则先同秩迁重。
  * - 同秩迁重：品级不变、任地更重（内地→边境→京畿；军/州→府），考课「上」等（上中）即可。
- *   已知同秩迁重路线：州都监/军知军 → 府钤辖（钤辖是府的武官，五级最重）；
+ * 已知同秩迁重路线：州都监/军知军 → 府钤辖（钤辖是府的武官，五级最重）
  *   内地知县 → 边境知县 → 京畿知县；边境防御使 → 边境经略使（副手转正）。
  *
  * 三处关口必须先"同秩迁重到位"才能"晋职擢官"（否则加「权」字过渡）：
@@ -13,14 +13,14 @@
  *   3) 内地观察使 → 安抚使 / 京畿观察使
  * 不在关口上的跨级擢官照常（有阙即擢），仅关口跨级才加「权」。
  *
- * 武官入枢链（用户 2026-12-12 定版、2026-12-14 加层）：
+ * 武官入枢链（用户 定加层）：
  *   边境经略使 / 京畿防御使(4) → 佥书枢密院事(3) → 枢密使(2)。
  * 加佥书一层是为了避免武官四品直升二品、比文官少一道三品筛选。
- * 内地道防御使须先迁重为边境道经略使或京畿道防御使，边境道防御使须先升经略使，
+ * 内地道防御使须先迁重为边境道经略使或京畿道防御使，边境道防御使须先升经略使
  * 方可入佥书候选；再历佥书一考方入枢密使。同知系文臣佐枢，禁升枢密使、不得转武职。
  * 京畿道不设经略使，故京畿一路只有防御使。
  *
- * 本模块只做纯判定，不修改状态、不消费 RNG。
+ * 本模块只做纯判定，不修改状态。
  */
 import { CentralOfficeId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
@@ -94,11 +94,15 @@ export function gradeOfOffice(officeId: string, state: GameState): number {
   if (/^dao:[^:]+:(civil|defense|expedition)$/.test(officeId)) return 4;
   if (/^pf:/.test(officeId)) return 5;
   if (/^county:/.test(officeId)) return 6;
-  // v2.7 第15批：开局履历阶梯伪 ID 归位。四级及以下补齐前资后会写入这两类占位 ID，
-  // 若继续兜底为三品会把 hasGradeCredential 的门槛误抬到二品；其余伪 ID 仍走原兜底，
-  // 三品以上老链的品级判定与铨选行为完全不变。
+  // 开局履历阶梯伪 ID 归位。四级及以下补齐前资后会写入这两类占位 ID
+  // 若继续兜底为三品会把 hasGradeCredential 的门槛误抬到二品；其余伪 ID 仍走原兜底
+  // 三品以上按正途品级判定与铨选。
   if (officeId === 'ladder:county') return 6;
   if (officeId === 'ladder:transport') return 4.5;
+  if (officeId === 'ladder:censor' || officeId === 'ladder:observe'
+      || officeId === 'ladder:defense' || officeId === 'ladder:defense_inland'
+      || officeId === 'ladder:defense_jingji' || officeId === 'ladder:expedition') return 4;
+  if (officeId === 'ladder:qianshu' || officeId === 'ladder:minister') return 3;
   if (officeId === 'shumi_fushi') return 2.5;
   if (officeId === 'shumishi' || ['shangshuling', 'zhongshuling', 'shizhong'].includes(officeId)) return 2;
   // 佥书枢密院事：三品，与六部尚书同品，低于同知（2.5 品）
@@ -122,20 +126,18 @@ export function isMilitaryOffice(
   if (/^dao:[^:]+:(defense|expedition)$/.test(officeId)) return true;
   if (/^pf:[^:]+:mil$/.test(officeId)) return true;
   if (/^county:[^:]+:marshal$/.test(officeId)) return true; // 县尉席位 ID 为武职
-  // 县级主官 officeId 形如 county:ct_xxx：寨主/堡监押、县尉为武职，知县为文职；
-  // 须按 countyRole（县尉）与 county.type（寨/堡）判定（旧式 county:寨/堡 前缀一并兼容）。
+  // 县级主官 officeId 形如 county:ct_xxx：寨主/堡监押、县尉为武职，知县为文职。
   const cm = /^county:([^:]+)$/.exec(officeId);
   if (cm && state) {
     const c = state.counties[cm[1]];
     if (c) return off?.countyRole === 'marshal' || c.type !== '县';
   }
-  if (/^county:(寨|堡)/.test(officeId)) return true;
   return officeId === 'dianqiansi' || officeId === 'chenghuangsi';
 }
 
 /**
  * 祖制：同知枢密院事系文臣佐枢，只可转文资，禁转一切武职。
- * 架构书原文：「同知不可升枢密使、不得转武职」。本函数为纯判定，供候选源头与任命校验共用，
+ * 架构书原文：「同知不可升枢密使、不得转武职」。本函数为纯判定，供候选源头与任命校验共用
  * 避免"折子推荐了却准奏不落地"的假成功。
  */
 export function isDeputyShumishiTransferForbidden(
@@ -148,7 +150,7 @@ export function isDeputyShumishiTransferForbidden(
 
 /**
  * 是否构成「下一迁职」：默认按品级窗口（target+0.5 ~ target+1.5）。
- * 武官入枢链另设三处特例（四级→三级→二级，均按用户 2026-12-14 定版）：
+ * 武官入枢链另设三处特例（四级→三级→二级，均按用户 定）：
  *  1) 枢密使(2)：只收佥书枢密院事(3)。经略使/防御使不得再直升二品，须先历佥书一考。
  *     同知按祖制禁升（文臣佐枢，不得转武职）。
  *  2) 佥书(3)：收边境道经略使（正途）与京畿道防御使（次途）。
@@ -179,13 +181,13 @@ export function isNextCareerStepOffice(
   }
   const fromGrade = gradeOfOffice(fromOfficeId, state);
   const toGrade = gradeOfOffice(targetOfficeId, state);
-  return fromGrade >= toGrade + 0.5 && fromGrade <= toGrade + 1.5;
+  return fromGrade >= toGrade + 0.5 && fromGrade <= toGrade + 1;
 }
 
 /**
  * 同一考等档内的升迁线次序。
- * - 枢密使：只收佥书，无需分档；
- * - 佥书：边境经略使为正途、京畿防御使次之（原枢密使正次途下移）；
+ * - 枢密使：只收佥书，无需分档
+ * - 佥书：边境经略使为正途、京畿防御使次之（原枢密使正次途下移）
  * - 其余职位同档。
  */
 export function nextCareerStepOrder(fromOfficeId: string | null | undefined, targetOfficeId: string, state: GameState): number {
@@ -214,7 +216,7 @@ export function crossesGate(fromOfficeId: string | null, toOfficeId: string, sta
   if (/^dao:.*:defense$/.test(fromOfficeId)) {
     const fromDao = state.daos[fromOfficeId.split(':')[1] as keyof typeof state.daos];
     if (/^dao:.*:expedition$/.test(toOfficeId)) {
-      // 边境防御使是本道经略使副手，升经略使为副手转正，不越关口；
+      // 边境防御使是本道经略使副手，升经略使为副手转正，不越关口
       // 内地防御使须先迁重到边境任防御使，直接升经略才越关口。
       return !fromDao?.isFrontier;
     }
@@ -248,7 +250,7 @@ function isHeaviestPrefecturePost(officeId: string, state: GameState): boolean {
 /**
  * 开局履历逆推：返回到达某官职前依次担任的"阶梯"职位。
  * 用于开局卷宗补全，不改引擎链路；用占位 officeId 表达层级，标签据实生成。
- * frontier=true 时武官前资改走边地军寨线（寨主/堡监押、知军），与内地县尉/都监线区分；
+ * frontier=true 时武官前资改走边地军寨线（寨主/堡监押、知军），与内地县尉/都监线区分
  *   由 initGame.fortLadderEligible 传入，仅当本任道实际设有军/寨/堡区划且本官为勋贵时为真（泰宁道无军寨堡，不适用）。
  */
 export function careerLadderFor(
@@ -259,7 +261,7 @@ export function careerLadderFor(
   const chain: Array<{ officeId: string; officeLabel: string }> = [];
   const grade = gradeOfOffice(officeId, state);
   // 监察线：知县→知州→知府→监察御史→御史中丞/大理寺卿
-  // v2.6：大理寺卿为监察线升迁的另一顶缺，与御史中丞同品级、监察御史可升此职。
+  // 大理寺卿为监察线升迁的另一顶缺，与御史中丞同品级、监察御史可升此职。
   if (officeId === 'yushi_zhongcheng' || officeId === 'dali_qing' || /:censor$/.test(officeId)) {
     chain.push(
       { officeId: 'ladder:county', officeLabel: '知县' },
@@ -269,11 +271,11 @@ export function careerLadderFor(
     if (officeId === 'yushi_zhongcheng' || officeId === 'dali_qing') chain.push({ officeId: 'ladder:censor', officeLabel: '监察御史' });
     return chain;
   }
-  // 武官线：内地 县尉→都监→钤辖→防御→经略→佥书→枢密；
+  // 武官线：内地 县尉→都监→钤辖→防御→经略→佥书→枢密
   //   边地武官起于军寨（寨主/堡监押）→知军→钤辖→防御→经略，与边地军管体制相合。
   const isMilitary = /defense|expedition|shumi_qianshu|shumishi|dianqiansi|pf:.*:mil$/.test(officeId);
   if (isMilitary) {
-    // 边地第一阶按 officeId 整串确定性择「寨主」或「堡监押」，不消费 RNG。
+    // 边地第一阶按 officeId 整串确定性择「寨主」或「堡监押」。
     let fortHash = 0;
     for (let i = 0; i < officeId.length; i++) fortHash = (fortHash * 31 + officeId.charCodeAt(i)) >>> 0;
     const fortLabel = frontier ? (fortHash % 2 === 0 ? '寨主' : '堡监押') : '县尉';
@@ -285,7 +287,7 @@ export function careerLadderFor(
     if (grade <= 4) chain.push({ officeId: 'ladder:defense', officeLabel: '防御使' });
     // 防御使→经略使是武官升迁线通往枢密院的必经阶梯；经略使本身及更高职均须补齐。
     if (/expedition|shumi_qianshu|shumishi/.test(officeId)) chain.push({ officeId: 'ladder:expedition', officeLabel: '经略使' });
-    // v2.2：佥书是武官入枢必经三品台阶，佥书本身及枢密使均补此履历。
+    // 佥书是武官入枢必经三品台阶，佥书本身及枢密使均补此履历。
     if (/shumi_qianshu|shumishi/.test(officeId)) chain.push({ officeId: 'ladder:qianshu', officeLabel: '佥书枢密院事' });
     return chain;
   }
@@ -298,7 +300,7 @@ export function careerLadderFor(
   if (/transport/.test(officeId)) return chain;
   chain.push({ officeId: 'ladder:transport', officeLabel: '转运使' });
   if (/^dao:.*:civil$/.test(officeId) || grade <= 3) chain.push({ officeId: 'ladder:observe', officeLabel: '观察使' });
-  if (grade <= 3 && /^(hubu|libu|bingbu|xingbu|gongbu|libu_personnel|libu_rites|dasinong_qing|hanlin_xueshi|shangshuling|zhongshuling|shizhong)$/.test(officeId)) {
+  if (grade <= 3 && /^(hubu|libu|bingbu|xingbu|gongbu|libu_personnel|libu_rites|dasinong_qing|hanlin_xueshi|shumi_fushi|shangshuling|zhongshuling|shizhong)$/.test(officeId)) {
     chain.push({ officeId: 'ladder:minister', officeLabel: '六部尚书' });
   }
   return chain;
@@ -312,13 +314,20 @@ export function careerLadderFor(
  */
 export function hasGradeCredential(off: Official, targetOfficeId: string, state: GameState): boolean {
   const toGrade = gradeOfOffice(targetOfficeId, state);
-  // 削职为民者只从六级起复
-  if (off.wasCommoner && toGrade < 6) return false;
+  // 削职为民者须自六级起复；已再仕有实职/待调者则按现职（而非削职前旧履历）逐级核计
+  if (off.wasCommoner) {
+    if (off.officeId) return toGrade >= gradeOfOffice(off.officeId, state) - 1;
+    if (off.status === 'active' && off.officeLabel === '待调' && off.careerHistory?.length) {
+      const lastId = off.careerHistory[off.careerHistory.length - 1]?.officeId;
+      if (lastId) return toGrade >= gradeOfOffice(lastId, state) - 1;
+    }
+    return toGrade >= 6;
+  }
   // 贬官者只能授原职降 1~2 级以内的岗位：既不得升回原品以上，也不得降得过低。
   if (off.status === 'demoted' && typeof off.demotedFromGrade === 'number') {
     return toGrade >= off.demotedFromGrade && toGrade <= off.demotedFromGrade + 2;
   }
-  // v2.7 第18批：贬后降品待制按「原品+降等」作有效品级，同贬官限 1~2 级内起授；
+  // 贬后降品待制按「原品+降等」作有效品级，同贬官限 1~2 级内起授
   // 无过待制仍走下方履历最高品级口径（按原任官品级）。用字段直判避免与 daizhiSystem 循环引用。
   if (off.status === 'reserve' && off.displacedFromOfficeId && typeof off.demotedFromGrade === 'number'
       && (off.demeritGradePenalty ?? 0) > 0) {

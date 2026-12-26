@@ -1,11 +1,11 @@
 /**
- * v2.5 武备缺员恩荫兜底：长期和平、武将候补不足且近季有武职正常出缺时，
+ * 武备缺员恩荫兜底：长期和平、武将候补不足且近季有武职正常出缺时
  * 由恩荫台账里有余额的高官上折，请荫子弟一人补武职候补，交玩家朱批。
  *
  * 边界：
- * - 只认死亡/致仕/丁忧三类正常出缺，贬官、罢免、迁转、秩满一律不触发；
- * - 候选数口径与枢密院「积功候补录」完全一致（三军战功 + reserve）；
- * - 折的生成与准奏造人均走派生 RNG，零主 RNG 消耗；
+ * - 只认死亡/致仕/丁忧三类正常出缺，贬官、罢免、迁转、秩满一律不触发
+ * - 候选数口径与枢密院「积功候补录」完全一致（三军战功 + reserve）
+ * - 折的生成与准奏造人均走派生 RNG，零主 RNG 消耗
  * - 玩家可见文案只写「武备久弛」等定性，不露阈值、名额表与内部 ID。
  */
 import { FactionId, GameState, Memorial, RecommendedCandidate, YinQuotaRecord } from '../types/game';
@@ -23,7 +23,7 @@ function isMilitaryOfficeId(officeId: string): boolean {
 
 /**
  * 在册武职候补数，与枢密院「武英院候补名录」同一口径。
- * v2.6 第14批：除战功与恩荫兜底外，武英院武吏候补（吏员迁转·武轨）亦计入，
+ * 除战功与恩荫兜底外，武英院武吏候补（吏员迁转·武轨）亦计入
  * 避免武吏已在册仍误触发恩荫兜底折。
  */
 export function countMeritReserve(state: GameState): number {
@@ -51,7 +51,7 @@ export function isProlongedPeace(state: GameState): boolean {
   );
 }
 
-/** 满足条件才出折；折中预置候选由派生种子生成，不碰主 RNG。 */
+/** 满足条件才出折；折中预置候选由派生种子生成。 */
 export function generateYinMilitaryFallback(state: GameState): Memorial | null {
   if (countMeritReserve(state) >= MILITARY_RESERVE_THRESHOLD) return null;
   if (!hasNormalMilitaryVacancy(state) || !isProlongedPeace(state)) return null;
@@ -117,7 +117,7 @@ export function generateYinMilitaryFallback(state: GameState): Memorial | null {
   };
 }
 
-/** 准奏时以派生 RNG 造人，纯写入，不消费主 RNG。 */
+/** 准奏时以派生 RNG 造人，纯写入。 */
 export function createFallbackMilitaryOfficial(state: GameState, cand: RecommendedCandidate) {
   const rng = new SeededRng(state.rngSeed + state.turn * 6151 + cand.name.length);
   return {

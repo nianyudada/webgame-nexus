@@ -1,16 +1,16 @@
 /**
- * 派系政见标签 AI（2026-11-23，用户确认设定）
+ * 派系政见标签 AI
  *
- * 对外身份派系仍为清流/勋贵/世家/豪强/宦官（UI、存档、任免全部不动）；
- * 本模块给每个身份派系绑定一套【政见权重】（财利/礼法/安民/武备/持重五维），
- * 事件与选项只打【事件主标签】【选项行为标签】，AI 用标签推导各派立场，
+ * 对外身份派系仍为清流/勋贵/世家/豪强/宦官（UI、存档、任免全部不动）
+ * 本模块给每个身份派系绑定一套【政见权重】（财利/礼法/安民/武备/持重五维）
+ * 事件与选项只打【事件主标签】【选项行为标签】，AI 用标签推导各派立场
  * 无需为每个事件写死派系绑定表。
  *
  * 两层叙事互相独立：
- * - 政见谏言（本模块）：五派朝堂大臣发言，参与好感结算；
+ * - 政见谏言（本模块）：五派朝堂大臣发言，参与好感结算
  * - 群体叙事（groupAttitude.ts）：言官/转运司/世家/寒门/禁军/边军/宦官等群体情绪，只做氛围文案。
  *
- * 立场梯度：强烈支持 +8 / 支持 +4 / 中立 0 / 反对 -4 / 强烈反对 -8；
+ * 立场梯度：强烈支持 +8 / 支持 +4 / 中立 0 / 反对 -4 / 强烈反对 -8
  * 低争议事件整体 ×0.5；宦官沿用 adjustFavor 的忠诚衰减，不绕过。
  */
 import { FactionId, GameState } from '../types/game';
@@ -64,7 +64,7 @@ const STANCE_FACTIONS = Object.keys(FACTION_STANCE_WEIGHTS) as Exclude<FactionId
 // ============ 行为标签 → 政见影响（通用，新增事件只需打标签） ============
 // 值域 -2~2：正=该标签促进此政见，负=损害此政见。
 export const BEHAVIOR_TAG_IMPACT: Record<string, Partial<Record<StanceDim, number>>> = {
-  // —— 用户总表标签 ——
+  // — 用户总表标签 ——
   肃吏治:     { lifa: 2,    chizhong: 0.5, anmin: 0.5 },
   姑息弊情:   { lifa: -2,   chizhong: -1,  anmin: -0.5 },
   保障漕运:   { caili: 2,   anmin: 0.5 },
@@ -86,7 +86,7 @@ export const BEHAVIOR_TAG_IMPACT: Record<string, Partial<Record<StanceDim, numbe
   折中息争:   { chizhong: 2, lifa: 0.5 },
   省财崇俭:   { caili: 1,   lifa: 0.5,  chizhong: 0.5 },
   维持规制:   { chizhong: 1, lifa: 0.5 },
-  // —— 9 条事件细化标签 ——
+  // — 9 条事件细化标签 ——
   严控财弊:     { lifa: 1 },
   宽宥财官:     { caili: 1, lifa: -1 },
   审慎核查:     { chizhong: 2, lifa: 0.5 },
@@ -135,14 +135,14 @@ export const BEHAVIOR_TAG_IMPACT: Record<string, Partial<Record<StanceDim, numbe
   管控风险:     { chizhong: 1.5 },
   不省浮费:     { caili: -0.5, chizhong: -0.5 },
   暗藏奢靡隐患: { chizhong: -1 },
-  // —— 主动廷议六理念标签：只用于政见立场推导/展示，好感仍由 IDEOLOGY_FAVOR 单独结算 ——
+  // — 主动廷议六理念标签：只用于政见立场推导/展示，好感仍由 IDEOLOGY_FAVOR 单独结算 ——
   仁政:       { anmin: 2, lifa: 0.5 },
   苛政:       { caili: 1.5, anmin: -2, lifa: -1 },
   崇文:       { lifa: 2, chizhong: 0.5 },
   重武:       { wubei: 2, chizhong: -0.5 },
   强中央:     { chizhong: 2, lifa: 0.5 },
   宽宗藩:     { lifa: 0.5, chizhong: -1, anmin: 0.5 },
-  // —— 举国同利/同损：不依赖政见偏好，五派一致（用于宫中靡费等低争议事件）——
+  // — 举国同利/同损：不依赖政见偏好，五派一致（用于宫中靡费等低争议事件）——
   举国同利:     { caili: 0.8, lifa: 0.8, anmin: 0.8, wubei: 0.8, chizhong: 0.8 },
   举国同损:     { caili: -0.8, lifa: -0.8, anmin: -0.8, wubei: -0.8, chizhong: -0.8 },
 };
@@ -214,7 +214,7 @@ export function stanceFavorDelta(level: StanceLevel, dispute: DisputeLevel): num
 
 /** 按标签推导的五派立场施加好感（宦官走 adjustFavor 保留忠诚衰减） */
 export function applyStanceFavor(state: GameState, stances: FactionStance[], dispute: DisputeLevel): void {
-  // P2-④ 白名单埋点：先按立场汇总，再写倾向配额；好感仍走原出口，互不劫持
+  // 白名单埋点：先按立场汇总，再写倾向配额；好感仍走原出口，互不劫持
   noteDebateStanceTrend(
     state,
     stances.map((s) => ({ faction: s.faction, favorDelta: s.level === 'strong_support' ? 8 : s.level === 'support' ? 4 : s.level === 'strong_oppose' ? -8 : s.level === 'oppose' ? -4 : 0 })),

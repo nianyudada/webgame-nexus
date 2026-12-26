@@ -1,12 +1,12 @@
 /**
- * v2.7 犯罪系统统一真源
+ * 犯罪系统统一真源
  *
  * 三件事在此收口：
- * 1) 罪名统一：事件型弊案一律映射到 ImpeachmentCase 既有六种罪名，不新增玩家可见罪名；
- * 2) 证据统一：所有建案入口共用 buildOffenseEvidence，区分风闻、外朝硬据、已附卷密档；
+ * 1) 罪名统一：事件型弊案一律映射到 ImpeachmentCase 既有六种罪名，不新增玩家可见罪名
+ * 2) 证据统一：所有建案入口共用 buildOffenseEvidence，区分风闻、外朝硬据、已附卷密档
  * 3) 事件接入：县案、灾情瞒报、河工/科场/盐井/军需等剧情按同一口径给出罪名与案卷证据。
  *
- * 约束：纯读为主，不消费主 RNG、不新增存档字段；旧案沿用原 evidence 字符串。
+ * 约束：纯读为主、不新增存档字段；旧案沿用原 evidence 字符串。
  */
 import { GameState, ImpeachmentCase } from '../types/game';
 import { getDossierStatus, isIntelStale } from './dossierView';
@@ -80,7 +80,7 @@ export interface OffenseEvidenceBundle {
 
 export const HARD_EVIDENCE_PATTERN = /密折|旧案卷|勘灾|折：|账册|铁证|验状|奏报不实|出库与灾状|书信往来|按验得实|查获/;
 
-/** 案卷证据文案是否含外朝硬据；供量刑建议复用，不消费 RNG。 */
+/** 案卷证据文案是否含外朝硬据；供量刑建议复用。 */
 export function evidenceTextIsHard(text: string): boolean {
   return HARD_EVIDENCE_PATTERN.test(text);
 }

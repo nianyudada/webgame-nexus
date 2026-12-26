@@ -1,5 +1,5 @@
 /**
- * 廷议弹窗（2026-11-21 新增）：主管上奏 → 列席官员依次表态 → 玩家追问 → 拍板。
+ * 廷议弹窗：主管上奏 → 列席官员依次表态 → 玩家追问 → 拍板。
  * 由 App 层根据 state.courtDebate 未裁决时强制弹出；玩家必须裁决（可延至下季，但积压触发怠政弹劾）。
  */
 import React from 'react';
@@ -23,7 +23,7 @@ interface CourtDebateModalProps {
 }
 
 const stanceLabel = (s: DebateOpinion['stance']) => s === 'support' ? '附议' : s === 'oppose' ? '异议' : '中立';
-/** 廷议甲：三档分组内以五档强度字标注；旧档无 stanceLevel 时沿用三档 */
+/** 廷议甲：三档分组内以五档强度字标注 */
 const opinionBadge = (op: DebateOpinion) => op.stanceLevel ? levelLabel(op.stanceLevel) : stanceLabel(op.stance);
 const stanceTextClass = (s: DebateOpinion['stance']) =>
   s === 'support' ? 'text-[#2B5B4E]'

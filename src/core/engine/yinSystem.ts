@@ -1,11 +1,11 @@
 /**
- * 恩荫固定制度引擎（2026-11-21，用户确认版）
+ * 恩荫固定制度引擎（用户确认）
  *
  * - 恩荫是按品级领名额、保荐子弟直接入仕的入仕途径；不做宽/严国策（固定制度）。
  * - 名额定序：三省长官最厚，枢密使/同知次之，道主官又次之，府军主官少量；州县无资格。
  * - 名额按年结算（游戏1年=4季，按年份推进），每官终身有定限，用尽再请须驳回。
  * - 文职恩荫出身止于道级文主官，不得径升中央；连两考列上上者由吏部另奏特旨拔擢。武职恩荫出身止于府州军武职，立有战功者可特旨升道级；不合常格暂署者加“权”字。
- * - 恩荫子弟派系继承父祖：一律承袭父祖派系（原「小概率崇儒变清流」特例已废止）；清流以科举为唯一入仕途径，不开恩荫。
+ * - 恩荫子弟一律承袭父祖派系；清流以科举为唯一入仕途径，不开恩荫。
  * - 玩家不能自选恩荫之人：臣下上表提出，玩家只能准/驳，或遣御史/中使查家风后再定。
  * - 恩荫出身写入履历只记事实"以恩荫入仕"；遭贬时父祖派系更易集体鸣冤。
  */
@@ -137,17 +137,12 @@ export function resetYinAnnualQuota(state: GameState): void {
   state.yinLedger.forEach((r) => { r.usedThisYear = 0; });
 }
 
-/** 恩荫子弟派系继承：一律承袭父祖（原「世家／勋贵崇儒入清流」特例已废止） */
+/** 恩荫子弟派系继承：一律承袭父祖派系。 */
 export function yinCandidateFaction(
   patronFaction: FactionId,
-  rng: SeededRng
-): { faction: FactionId; isException: boolean; note: string } {
-  // v0.35：删除「荫子自请应举、中第后入清流」特例——清流以科举为唯一入仕途径，荫子恒承父祖派系。
-  // 仍保留原 8% 判定掷骰（仅用于对齐后续 repute 抽取次数），保主 RNG 零漂移。
-  const oldExceptionRolled = (patronFaction === 'shijia' || patronFaction === 'xungui') && rng.chance(0.08);
+): { faction: FactionId; note: string } {
   return {
     faction: patronFaction,
-    isException: oldExceptionRolled,
     note: patronFaction === 'xungui'
       ? '勋贵之家所荫，承袭门风，归入本派。'
       : '世家所荫，承父祖之余泽，归属本派。',
@@ -158,8 +153,7 @@ export function yinCandidateFaction(
 export function generateYinPetition(state: GameState, rng: SeededRng): Memorial | null {
   if (!state.yinLedger || state.yinLedger.length === 0) return null;
   refreshYinLedger(state);
-  // 选一位本年仍有名额、终身未用尽的高官（优先品级高者：台账顺序即按层级排布）
-  // v0.35：清流以科举为唯一入仕途径，不开恩荫；请荫者只取非清流派系
+  // 请荫者优先品级高者，清流以科举为唯一入仕途径，不开恩荫
   const eligible = state.yinLedger.filter((r) =>
     r.usedThisYear < r.annualQuota
     && r.lifetimeUsed < r.lifetimeCap
@@ -170,7 +164,7 @@ export function generateYinPetition(state: GameState, rng: SeededRng): Memorial 
   const patron = state.officials[record.officialId];
   if (!patron) return null;
 
-  const inherit = yinCandidateFaction(patron.faction, rng);
+  const inherit = yinCandidateFaction(patron.faction);
   const surnames = ['李', '萧', '崔', '卢', '王', '郑', '裴', '柳', '杨', '杜'];
   const given = ['彦', '德', '承', '绍', '允', '景', '怀', '思', '宗', '嗣', '延', '世'];
   const rolledName = `${rng.pick(surnames)}${rng.pick(given)}${rng.chance(0.5) ? rng.pick(given) : ''}`;
@@ -181,12 +175,8 @@ export function generateYinPetition(state: GameState, rng: SeededRng): Memorial 
   const rolledMilitary = patron.faction === 'xungui' ? rng.int(52, 78) : rng.int(24, 52);
   const rolledCorruption = rng.int(24, 68);
   const rolledHiddenCrime = rng.chance(0.3);
-  // 原「自请应举入清流」特例已废止：命中旧 8% 判定时仍跳过 repute 掷骰以保主 RNG 零漂移，只给中性门第评语
-  const rolledReputation = inherit.isException
-    ? '门第子弟，未历吏事'
-    : rng.pick(['门第子弟，未历吏事', '少不规则，好驰马射猎', '雅好文墨，然尚无实政']);
-  // v0.34：主 RNG 掷骰链原样烧除、数值零漂移；名册有适龄成年未仕子时，以真实子嗣顶替姓名/年龄/门第，
-  // 并挂 yinOffspringId 供准奏结转 admittedOfficialId；无适龄子才回退旧造人（零漂移）。
+  const rolledReputation = rng.pick(['门第子弟，未历吏事', '少不规则，好驰马射猎', '雅好文墨，然尚无实政']);
+  // 若名册有适龄成年未仕子，以真实子嗣结转姓名/年龄/门第并挂 yinOffspringId
   const realOffspring = takeAdultOffspringOf(state, patron.id);
   const name = realOffspring ? realOffspring.name : rolledName;
   const familyNote = realOffspring
@@ -265,7 +255,7 @@ export function recruitMeritSoldier(
   const chance = 0.1 + (frontierPressure / 100) * 0.1;
   if (!rng.chance(chance)) return null;
   const id = `off_merit_${state.turn}`;
-  // v2.6 第13批：除宦官外诸派皆可由军功入仕；按回合确定性轮转，不新增掷骰、不改主 RNG。
+  // 除宦官外诸派皆可由军功入仕；按回合确定性轮转，不新增掷骰。
   // 边境道兵权仍由勋贵硬门槛另判，此处只决定行伍出身的派系归属。
   const meritFactions: FactionId[] = ['xungui', 'qingliu', 'xungui', 'shijia', 'xungui', 'haoqiang', 'xungui', 'imperial'];
   const meritFaction = meritFactions[state.turn % meritFactions.length];
@@ -276,8 +266,8 @@ export function recruitMeritSoldier(
   });
   soldier.officeLabel = '积功擢升·候补武官';
   const meritScore = deriveMeritScore(soldier.military, frontierPressure);
-  // v2.6 第13批：入池固化档位——与在册三军战功候补合榜取档，此后终身不随滚动榜重排。
-  // 在册数据只读取已有 meritScore，不掷骰、不改主 RNG。
+  // 入池固化档位——与在册三军战功候补合榜取档，此后终身不随滚动榜重排。
+  // 在册数据只读取已有 meritScore，不掷骰。
   const incumbents = (state.talentPool ?? [])
     .filter((t) => t.source === '三军战功' && t.id !== id && state.officials[t.id]?.status === 'reserve')
     .map((t) => ({ id: t.id, military: state.officials[t.id]?.military ?? 50, meritScore: t.meritScore }));

@@ -1,15 +1,15 @@
 /**
- * 皇城司 · 内帑系统（2026-11-21 新增）
+ * 皇城司 · 内帑系统
  *
  * 设计（用户确认）：
  * - 皇城司归属皇权，设三级：风闻/密档/洞察，投资逐级升级，用内帑而非国库。
- * - 内帑（皇帝私库）五项来源：夏税拨付5% + 皇庄皇店 + 罚赎籍没20% + 地方土贡 + 捐纳抽成30%，
+ * - 内帑（皇帝私库）五项来源：夏税拨付5% + 皇庄皇店 + 罚赎籍没20% + 地方土贡 + 捐纳抽成30%
  *   由内侍都知每季拨付并奏报。支出：皇城司经费 + 秘密赏赐拉拢官员。
- * - 开局皇城司已置提举，惟属官密探未备（level 0）：满八季（第三年春）起、内帑攒至60,000两后，
+ * - 开局皇城司已置提举，惟属官密探未备（level 0）：满八季（第三年春）起、内帑攒至60,000两后
  *   提举奏请于本司名下别置「察微局」募密探；未准四季度内不再奏。
  * - 主动耳目：设司后每季自动产出官员动向/地方灾情/异族情报，随等级细化。
  * - 五命令：察朝局/刺百官/探派系/监边境/反间，按内帑余额百分比扣费（设下限与上限）。
- * - 皇城司直属皇权、为天子耳目，不受百官猜忌；旧版"朝野疑忌/请罢皇城司"机制已废。
+ * - 皇城司直属皇权、为天子耳目，不受百官猜忌。
  */
 import { FactionId, GameState, GouDangOfficer, GouDangReliability, IntelLogEntry, PersonalityType } from '../types/game';
 import { GIVEN_NAMES, SURNAMES, getQualitativeFavorDelta } from '../data/staticData';
@@ -42,7 +42,7 @@ export const BRIBE_OFFICIAL_COST = 1500 * ECONOMY_SCALE;
 
 /**
  * 各等级升级费用（内帑银两，绝对额）。
- * 2026-12-02 澄清：内帑收入按 ECONOMY_SCALE 缩放，但置察微局门槛为叙事口径的"六万两"绝对数，
+ * 澄清：内帑收入按 ECONOMY_SCALE 缩放，但置察微局门槛为叙事口径的"六万两"绝对数
  * 故此处不乘 ECONOMY_SCALE；若乘 20 则开局数十年内绝无可能攒足，与"内帑足六万两奏请置局"矛盾。
  */
 export const INTEL_UPGRADE_COST: Record<1 | 2 | 3, number> = {
@@ -118,7 +118,7 @@ function chiefIntelAbility(state: GameState): number {
 }
 
 /**
- * 署名勾当官可靠度修正（2026-12-05）：只改密档可信度，不改国库/清丈硬结果。
+ * 署名勾当官可靠度修正：只改密档可信度，不改国库/清丈硬结果。
  * 以 reporterName 反查在册勾当官；find/reliability 均缺省时不修正。
  */
 const GOUDANG_RELIABILITY_MOD: Record<GouDangReliability, number> = {
@@ -128,7 +128,7 @@ const GOUDANG_RELIABILITY_MOD: Record<GouDangReliability, number> = {
 };
 
 /**
- * 诬告查实后降低对应署名勾当官可靠度（2026-12-05）。
+ * 诬告查实后降低对应署名勾当官可靠度。
  * unreliable 已是下限；reliable→normal→unreliable，防止无限拿密档钓鱼。
  * 按 reporterName 反查，命中多条只降最高档的一条（署名者唯一）。
  */
@@ -143,7 +143,7 @@ export function demoteReporterReliability(state: GameState, reporterName: string
 }
 
 /**
- * 对已成文的密档可靠度施加署名勾当官修正（2026-12-05）。
+ * 对已成文的密档可靠度施加署名勾当官修正。
  * 差遣前的 intelReliability 不含此修正（彼时署名者未定）；成文时写入条目 reliability。
  */
 export function applyReporterReliability(state: GameState, base: number, reporterName?: string): number {
@@ -198,10 +198,10 @@ function ensurePurser(state: GameState): void {
 }
 
 // ==================== 勾当皇城司公事（提举皇城司副手，密折署名） ====================
-// 用户确认（2026-11-22）：
-// - 开局 4 员，姓名从官员姓名库 scholar/martial 混用抽取；不入朝班、无立绘，只作密折署名。
-// - 六性格全备，但情报官偏持重：steady/upright/adaptable 权重提高。
-// - 任期错峰（约每 8~14 季退一人），另有低概率病故；离任时提举皇城司单独上奏告知原委与新补人名，
+// 用户确认：
+// 开局 4 员，姓名从官员姓名库 scholar/martial 混用抽取；不入朝班、无立绘，只作密折署名。
+// 六性格全备，但情报官偏持重：steady/upright/adaptable 权重提高。
+// 任期错峰（约每 8~14 季退一人），另有低概率病故；离任时提举皇城司单独上奏告知原委与新补人名
 //   此后密折署名自动换为新人。旧存档无此字段时懒初始化。
 
 /** 情报官性格权重（合计 100）：持重/刚直/机变 偏重，强硬/懦弱/贪鄙 仍可出现 */
@@ -249,7 +249,7 @@ function pickGouDangName(rng: SeededRng, usedNames: Set<string>): string {
 }
 
 /**
- * 2026-12-05：勾当官可靠度基线（按性格）。
+ * 勾当官可靠度基线（按性格）。
  * 贪鄙易虚报、刚直持重较可信；其余居中。旧档缺省 normal，不回填。
  */
 export function gouDangReliabilityFor(p: PersonalityType): GouDangReliability {
@@ -292,7 +292,7 @@ export function ensureGouDangOfficers(state: GameState): GouDangOfficer[] {
 }
 
 /**
- * 清洗密档事实句：剥掉旧文案前缀（风闻／皇城司各色报／密档）与标签，
+ * 清洗密档事实句：剥掉旧文案前缀（风闻／皇城司各色报／密档）与标签
  * 使嵌入"近日探得：…"后不再重复"风闻："；取首句作为展开前的"核心一句"。
  */
 export function cleanIntelCore(raw: string): string {
@@ -405,7 +405,7 @@ function rotateGouDangOfficers(state: GameState, rng: SeededRng): void {
     choices: [{ id: 'ack', label: '知道了，照旧密探以闻', costEnergy: 0, hint: '知会折', style: 'secondary' }],
   });
   addRumorInternal(state, '宦官密报', `${chief}密奏：勾当皇城司公事${departures.map((d) => d.officer.name).join('、')}去任，已另补${replacements.map((r) => r.name).join('、')}，密折署名自此更易。`);
-  // 2026-12-03：季末内廷奏报写入结算框提示台账，不被统一换季提示覆盖
+  // 季末内廷奏报写入结算框提示台账，不被统一换季提示覆盖
   pushSeasonNotice(state, `提举皇城司${chief}上《勾当公事更替折》，请至紫宸殿阅知。`);
 }
 
@@ -414,7 +414,7 @@ function rotateGouDangOfficers(state: GameState, rng: SeededRng): void {
  * 同季第 n 次递减，避免缺额高时反复遣使令宦官一夜越线：
  *   第1次 2+3=5（查实）/ 2（未实） → 第2次 1+2=3 / 1 → 第3次 1+1=2 / 1 → 第4次起 0+1=1 / 0
  *
- * v2.5：可选 profile 来自 officeDutySystem.zhongshiFieldworkProfile——贪鄙者增幅减半、
+ * 可选 profile 来自 officeDutySystem.zhongshiFieldworkProfile——贪鄙者增幅减半、
  * 忠诚低者借案邀功额外 +1。不传 profile 的旧调用（荐举/恩荫/弹劾折）行为完全不变。
  */
 export function chargeZhongshiEunuchPower(
@@ -440,7 +440,7 @@ function resetZhongshiDispatchCount(state: GameState): void {
 }
 
 /**
- * 紫宸殿定向密查（巡察中使）所得回灌皇城司卷宗（2026-12-02）。
+ * 紫宸殿定向密查（巡察中使）所得回灌皇城司卷宗。
  * 兑现宫城文档承诺"紫宸殿派出密查所得归入卷宗；卷宗旧账又是下次探查起点"：
  * 带 refKeys 供奏折界面匹配"相关密档"，并可作为后续弹劾强证的真实在案条目。
  * 注意：写入卷宗 ≠ 设司；未设司时密档仍不作强证（见 impeachmentSystem.evidenceOf）。
@@ -471,7 +471,7 @@ export function noteZhongshiDossier(
 
 /**
  * 举荐折生成时，依皇城司等级写入一条"事前广域密档"关联风闻。
- * 该风闻仅凭平时耳目所得，未必针对本次举荐；present 为false 表示本季未探到此人风闻，
+ * 该风闻仅凭平时耳目所得，未必针对本次举荐；present 为false 表示本季未探到此人风闻
  * 由调用方按等级概率决定，体现"情报未必与当前决策相关、须玩家自判"。
  */
 export function noteRecommendationIntel(
@@ -487,15 +487,15 @@ export function noteRecommendationIntel(
     corruption: number;
     isNepotism: boolean;
     recommendsName: string;
-    /** P2-①：举主 ID，用于把疑点归集到举主卷宗；缺省不挂载 */
+    /** 举主 ID，用于把疑点归集到举主卷宗；缺省不挂载 */
     recommendId?: string;
   }
 ): void {
   if (!state.intelligence || state.intelligence.level === 0 || !opts.present) return;
   const level = state.intelligence.level;
   let text: string;
-  // v2.5 折中口径（弱相关+噪声）：常态按操守分档，掺约四分之一跨档噪声行迹，
-  // 玩家不得单凭一条见闻断定操守。噪声用独立派生种子判定，不碰主 RNG。
+  // 折中口径（弱相关+噪声）：常态按操守分档，掺约四分之一跨档噪声行迹
+  // 玩家不得单凭一条见闻断定操守。噪声用独立派生种子判定。
   const noisy = new SeededRng(state.rngSeed ^ (state.turn * 97 + opts.candId.length * 13)).chance(0.25);
   if (level === 1) {
     text = `风闻：${opts.candName}乡里稍有议论，未详其故。`;
@@ -526,7 +526,7 @@ export function noteRecommendationIntel(
     core: coreText,
     reporterName: reporter.name,
     category: 'local_official',
-    // 2026-12-05：署名勾当官可靠度修正（平时耳目密档）
+    // 署名勾当官可靠度修正（平时耳目密档）
     reliability: applyReporterReliability(state, 45 + (state.intelligence.level || 1) * 10, reporter.name),
     refKeys: [
       `candidate:${opts.candId}`,
@@ -571,7 +571,7 @@ function factionIntelText(state: GameState, faction: FactionId, power: number, f
     qingliu: '清流', xungui: '勋贵', shijia: '世家', haoqiang: '豪强', eunuch: '宦官', imperial: '皇权',
   };
   const name = meta[faction];
-  // P2-④：密探等级 ≥2 才补一句定性士风；开关关闭时返回空串，文案与基线一致
+  // 密探等级 ≥2 才补一句定性士风；开关关闭时返回空串，文案与基线一致
   const stance = level >= 2 ? factionStanceTrendSentence(state, faction) : '';
   const tail = stance ? `；${stance}` : '';
   if (level <= 1) return `${name}：${powerDesc}，${favorDesc}。`;
@@ -581,7 +581,7 @@ function factionIntelText(state: GameState, faction: FactionId, power: number, f
 
 /**
  * 解析一条差遣命令的叙述式结果（供季末结算复用；state 为已克隆的实时状态）。
- * 2026-12-03：支持定向目标；回报带可靠度与线人深度，低可靠度明写"未确"，不可作实据。
+ * 支持定向目标；回报带可靠度与线人深度，低可靠度明写"未确"，不可作实据。
  */
 function resolveIntelCommandContent(
   state: GameState,
@@ -624,7 +624,7 @@ function resolveIntelCommandContent(
         const burned = maybeBurnEvidence(state, off.id);
         reliabilityMod = counterIntelReliabilityModifier(off) + (burned ? -12 : 0);
         claimKey = fabricated ? `fabricated:${off.id}` : `spy_officials:${off.id}`;
-        // v2.5：密探只报可观察行迹，不下贪/廉的臆断结论，由玩家自行研判。
+        // 密探只报可观察行迹，不下贪/廉的臆断结论，由玩家自行研判。
         // 折中口径（弱相关+噪声）：每档 4 项恒长，主档 3 项 + 跨档噪声 1 项——
         // 贪者可能撞见其勤谨一面、廉者也可能被见与富户往来，玩家不得单凭一条见闻断定操守。
         // 噪声靠「替换数组内某项」实现，数组长度与 rng.pick 次数均不变，零主 RNG 漂移。
@@ -636,22 +636,22 @@ function resolveIntelCommandContent(
         const detail = probeLevel >= 2
           ? `密档记其${off.hiddenTrait ?? '性情未详'}，近日有人见其${rng.pick(observedEvents)}。`
           : probeLevel >= 1 ? '风闻其近日颇有往来，细情未明。' : '仅得风闻，难辨虚实。';
-        // 2026-12-05：构陷密档外观与普通密档一致，只在内部标记并略降可靠度。
+        // 构陷密档外观与普通密档一致，只在内部标记并略降可靠度。
         text = fabricated
           ? `皇城司密报${off.name}（${off.officeLabel}）：${fabricatedIntelDetail(off.id)}`
           : `皇城司密报${off.name}（${off.officeLabel}）：${detail}`;
         if (burned) text += '（其人近日遣人焚帐，形迹可疑。）';
-        // 2026-12-02：刺百官不再只是文本——提升掌握度并写入可引用的密档备注
+        // 刺百官不再只是文本——提升掌握度并写入可引用的密档备注
         if (probeLevel >= 1) {
           off.intelLevel = (Math.max(off.intelLevel ?? 0, 1)) as typeof off.intelLevel;
         }
-        // 2026-12-03：密档引用键始终登记，供三法司函询/主动移文按人扫描；
-        // 2026-12-05：反侦察特质改变写入御前私藏笔记的门槛，但构陷条仍可被移文。
+        // 密档引用键始终登记，供三法司函询/主动移文按人扫描
+        // 反侦察特质改变写入御前私藏笔记的门槛，但构陷条仍可被移文。
         if (probeLevel >= 2) {
           refOfficialId = off.id;
           const noteReliability = intelReliability(state, command, off.id) + reliabilityMod;
           if (noteReliability >= secretNoteThreshold(off)) {
-            // 皇城司密查属御前私藏，写入 secretNotes 而非外朝旧案卷 dossierNotes；
+            // 皇城司密查属御前私藏，写入 secretNotes 而非外朝旧案卷 dossierNotes
             // 只有经三法司函询/主动移文（transferredDossiers）后方可作弹劾证据。
             off.secretNotes = [...(off.secretNotes ?? []), text.replace(/^皇城司密报/, '')].slice(-8);
           }
@@ -669,7 +669,7 @@ function resolveIntelCommandContent(
       text = intel.level >= 2
         ? `探得${target}近日私下聚议，意在${rng.pick(['朝中人事', '田赋改制', '边镇粮饷', '储位之事'])}，已有端倪可查。`
         : `${target}似有异动，风闻未确，尚须再探。`;
-      // 2026-12-02：探派系更新 factionReports（此前只写不读的死数据），供 UI 派系态势面板消费
+      // 探派系更新 factionReports（此前只写不读的死数据），供 UI 派系态势面板消费
       intel.factionReports = {
         ...(intel.factionReports ?? {}),
         [f]: factionIntelText(state, f, state.factions[f].power, state.factions[f].favor, intel.level),
@@ -684,11 +684,10 @@ function resolveIntelCommandContent(
       const fr = state.frontiers[fk];
       const frontier = fr?.name ?? '沿边';
       target = frontier;
-      const level = rng.int(1, 4); // 保留原掷骰链，零主 RNG 漂移
-      // v0.35：专项监边境同样只列人口/部众/据点守军与攻前调动迹象，详尽程度随级别与探报强度递进。
+      const level = rng.int(1, 4);
+      // 专项监边境仅列人口/部众/据点守军与攻前调动迹象，详尽程度随级别与探报强度递进。
       const detail = Math.max(2, frontierLevel) + (level >= 3 ? 1 : 0);
       text = foreignIntelText(state, fk, detail, (fr?.threatLevel ?? 1) >= 4 || (fr?.pressure ?? 0) >= 60);
-      // 2026-12-02：监边境回写对应外族最近密查回合，供边报保底与口径统一消费
       if (state.frontiers[fk]) state.frontiers[fk].lastIntelTurn = state.turn;
       break;
     }
@@ -706,7 +705,7 @@ function resolveIntelCommandContent(
       if (borderContradictions > 0) {
         text += `（边报勘疑：近有${borderContradictions}条边报互见抵牾，所报斩获或边情未可尽信。）`;
       }
-      // 2026-12-02：反间不再只是文本——瓦解奸细网络，微降叛乱压力；功深则宦官势力稍抑（内廷自查）
+      // 反间不再只是文本——瓦解奸细网络，微降叛乱压力；功深则宦官势力稍抑（内廷自查）
       state.rebellionPressure = clamp(state.rebellionPressure - (exposed ? 3 : 1), 0, 100);
       if (exposed) state.factions.eunuch.eventModifier = (state.factions.eunuch.eventModifier ?? 0) - 1;
       break;
@@ -774,7 +773,7 @@ function settlePendingCommands(state: GameState, rng: SeededRng): void {
   for (const order of orders) {
     const { text, target, refOfficialId, depthKey, reliability, depth, fabricated, claimKey } = resolveIntelCommandContent(state, order.command, rng, order.targetId);
     const reporter = pickReportingOfficer(state, rng);
-    // 2026-12-05：构陷条自身可靠度略低；署名勾当官可靠度再影响成文密档可信度（不改变判定阈值）
+    // 构陷条自身可靠度略低；署名勾当官可靠度再影响成文密档可信度（不改变判定阈值）
     const baseReliability = applyFabricationReliability(reliability, fabricated);
     const filedReliability = applyReporterReliability(state, baseReliability, reporter.name);
     // 同目标每次差遣加深线人经营（上限5）；可靠度缓存供 UI 提示"再察可核实"
@@ -793,7 +792,7 @@ function settlePendingCommands(state: GameState, rng: SeededRng): void {
         core: text,
         reporterName: reporter.name,
         category: 'command' as const,
-        // 2026-12-03：刺百官的密档带 official:xxx 键，方能被三法司函询/主动移文扫描到
+        // 刺百官的密档带 official:xxx 键，方能被三法司函询/主动移文扫描到
         refKeys: refOfficialId ? [order.command, `official:${refOfficialId}`] : [order.command],
         reliability: filedReliability,
         informantDepth: newDepth,
@@ -806,7 +805,7 @@ function settlePendingCommands(state: GameState, rng: SeededRng): void {
 
 /**
  * 秘密赏赐拉拢官员：耗内帑提升其忠诚度（不经过外朝）。
- * 2026-12-03：同一对象边际递减——第 n 次增益 = 12×0.65^(n-1)，下限 2；
+ * 同一对象边际递减——第 n 次增益 = 12×0.65^(n-1)，下限 2
  * 内帑花费不变，故反复密赐同一人渐不划算，须另择对象或改用其他手段。
  */
 export function bribeLoyaltyGain(priorCount: number): number {
@@ -834,7 +833,7 @@ export function bribeOfficial(prev: GameState, officialId: string): GameState {
   state.imperialPurser!.totalBribes = (state.imperialPurser!.totalBribes ?? 0) + cost;
   off.loyalty = clamp(off.loyalty + gain, 0, 100);
   const eunuch = state.tutorial?.eunuchName ?? '王谨';
-  // 2026-12-02：兑现"频赐招风议"——第3次起清流好感递减，并留风闻；内帑私赏终究瞒不过外朝
+  // 兑现"频赐招风议"——第3次起清流好感递减，并留风闻；内帑私赏终究瞒不过外朝
   const count = (state.imperialPurser!.bribeCount ?? 0) + 1;
   state.imperialPurser!.bribeCount = count;
   let windfall = '';
@@ -903,7 +902,7 @@ function drawIntel(
 }
 
 /**
- * v2.5 折中口径（弱相关+噪声）：常态密报行迹按操守分档，贪者多行迹可疑、廉者多行迹清白，
+ * 折中口径（弱相关+噪声）：常态密报行迹按操守分档，贪者多行迹可疑、廉者多行迹清白
  * 但每档掺 1 项跨档噪声行迹，玩家不得单凭一条见闻断定操守。
  * 实现：按 corruption 确定性选数组（不掷 RNG），各档恒 4 项 → 调用处 rng.pick 次数与索引计算不变，零漂移。
  */
@@ -920,10 +919,10 @@ function observedLocalEvents(corruption: number): string[] {
 }
 
 /**
- * v0.35：异族三族秘报——只列可观察事实并标注「据边臣密报」来源，详尽程度随情报级别递进。
- * 依托引擎既有的丁口同比、部众规模、据点守军规模、威胁阶与压力累积纯派生，
- * 攻前（压力升高／威胁将升阶）补「斥候频繁出动、沿边巡骑增多、边市商旅骤减、控弦之众增多」等调动迹象，
- * 便于玩家预见进犯方向、提前部署；不露内部数值、零主 RNG、旧档无感。
+ * 异族三族秘报——只列可观察事实并标注「据边臣密报」来源，详尽程度随情报级别递进。
+ * 依托引擎既有的丁口同比、部众规模、据点守军规模、威胁阶与压力累积纯派生
+ * 攻前（压力升高／威胁将升阶）补「斥候频繁出动、沿边巡骑增多、边市商旅骤减、控弦之众增多」等调动迹象
+ * 便于玩家预见进犯方向、提前部署；不露内部数值。
  */
 function foreignIntelText(
   state: GameState,
@@ -976,13 +975,13 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
   const level = state.intelligence!.level;
   const capDetail = level >= 3;
 
-  // —— 在京官员（中枢各职 + 翰林待诏，权重3，保底1条）——
+  // — 在京官员（中枢各职 + 翰林待诏，权重3，保底1条）——
   const capitalOfficeIds = new Set(Object.values(state.centralOffices).map((s) => s.holderId).filter(Boolean));
   const capitalOffs = Object.values(state.officials).filter(
     (o) => o.status === 'active' && (capitalOfficeIds.has(o.id) || o.hanlinWaiting)
   );
   for (const o of capitalOffs.slice(0, 12)) {
-    // v2.5 折中：行迹按操守弱相关分档并掺跨档噪声；各档恒 4 项，rng.pick 次数与索引不变。
+    // 折中：行迹按操守弱相关分档并掺跨档噪声；各档恒 4 项，rng.pick 次数与索引不变。
     const behavior = rng.pick(observedCapitalEvents(o.corruption));
     out.push({
       key: `capital:${o.id}`,
@@ -996,12 +995,12 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
     });
   }
 
-  // —— 地方官（道府县级，权重1，频率低于京官）——
+  // — 地方官（道府县级，权重1，频率低于京官）——
   const localOffs = Object.values(state.officials).filter(
     (o) => o.status === 'active' && !capitalOfficeIds.has(o.id) && o.officeId
   );
   for (const o of localOffs.slice(0, 20)) {
-    // v2.5 折中：行迹按操守弱相关分档并掺跨档噪声；各档恒 4 项，rng.pick 次数与索引不变。
+    // 折中：行迹按操守弱相关分档并掺跨档噪声；各档恒 4 项，rng.pick 次数与索引不变。
     const behavior = rng.pick(observedLocalEvents(o.corruption));
     out.push({
       key: `local:${o.id}`,
@@ -1015,7 +1014,7 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
     });
   }
 
-  // —— 边境（边境道/堡寨官 + 异族边情，权重2）——
+  // — 边境（边境道/堡寨官 + 异族边情，权重2）——
   const atWarNow = state.campaigns.length > 0;
   const frontierDaos = Object.values(state.daos).filter((d) => d.isFrontier);
   for (const d of frontierDaos) {
@@ -1028,7 +1027,7 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
       refKeys: [`dao:${d.id}`],
       priority: borderUrgent ? 5 : 2,
       urgent: borderUrgent,
-      // v2.5：改列探报可见迹象，不写「对面举烽燧/大军调动」这类我方无从直见之语。
+      // 改列探报可见迹象，不写「对面举烽燧/大军调动」这类我方无从直见之语。
       text: borderUrgent
         ? `皇城司急报：${d.name}${atWarNow ? '沿边巡逻骑马骤增、斥候往来频仍、边市商旅稀绝，恐有大股异动' : '斥候见沿边巡骑较常时增多，边情吃紧'}，边将已增哨探。`
         : level >= 2
@@ -1048,7 +1047,7 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
       refKeys: [`frontier:${fk}`],
       priority: urgent ? 5 : 2,
       urgent,
-      // v0.35：异族秘报按级别列人口/部众/据点守军与攻前调动迹象，一律标来源、不露数值。
+      // 异族秘报按级别列人口/部众/据点守军与攻前调动迹象，一律标来源、不露数值。
       text: foreignIntelText(state, fk, level, urgent),
     });
   }
@@ -1066,9 +1065,9 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
     });
   }
 
-  // —— 灾情密报由 disasterSystem.reportDisasterIntel 统一产出（核验式/风闻级，全部标急报），此处不再重复 ——
+  // — 灾情密报由 disasterSystem.reportDisasterIntel 统一产出（核验式/风闻级，全部标急报），此处不再重复 ——
 
-  // —— 民情（民心低/流民多/峒民怨恨/抗税，权重1）——
+  // — 民情（民心低/流民多/峒民怨恨/抗税，权重1）——
   const unrestCounties = Object.values(state.counties)
     .filter((c) => c.morale < 45 || c.refugees > 40 || (c.manUnrest ?? 0) > 30 || (c.taxResistance ?? 0) > 0)
     .slice(0, 10);
@@ -1084,7 +1083,7 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
     });
   }
 
-  // —— 派系动向（权重1）——
+  // — 派系动向（权重1）——
   const factions: FactionId[] = ['qingliu', 'xungui', 'shijia', 'haoqiang', 'eunuch'];
   for (const f of factions) {
     out.push({
@@ -1152,7 +1151,7 @@ export function processIntelligenceSeason(prev: GameState, rng: SeededRng): Game
   settlePendingCommands(state, rng);
 
   // === 主动耳目奏报（按等级定量 L1/L2/L3 = 2/3/3 条，无所不查，不出精确数字） ===
-  // v2.5 减负：洞察级由 4 条降为 3 条，避免密档页阅读量过大；经费拖欠只减一条（最低1条）。
+  // 减负：洞察级由 4 条降为 3 条，避免密档页阅读量过大；经费拖欠只减一条（最低1条）。
   if (intel.level > 0) {
     let quota = intel.level === 1 ? 2 : intel.level === 2 ? 3 : 3; // 每季硬上限
     if ((intel.upkeepSeasons ?? 0) > 0) quota = Math.max(1, quota - 1);
@@ -1225,7 +1224,7 @@ export function processIntelligenceSeason(prev: GameState, rng: SeededRng): Game
     }
   }
 
-  // === P2-② 乡绅互检风闻 ===
+  // === 乡绅互检风闻 ===
   // 独立于原有密报候选池与派系席位：开关关闭时不掷骰、不写字段、不产生任何线索。
   // 同县连续两季不重复；每季最多三条，避免地方线索刷屏。
   const gentryTipCounties = Object.values(state.counties)
@@ -1265,14 +1264,14 @@ export function processIntelligenceSeason(prev: GameState, rng: SeededRng): Game
 
 /**
  * 满八季（第三年春）起、内帑攒够置局之资（60,000两）后，提举皇城司奏请于本司名下别置「察微局」募密探。
- * 提前不奏，以免新朝伊始机制骤增、玩家尚未熟习；玩家驳回或暂缓则记 establishDeferTurn，
+ * 提前不奏，以免新朝伊始机制骤增、玩家尚未熟习；玩家驳回或暂缓则记 establishDeferTurn
  * 四季度内不再重复提醒；其后内帑仍足则再奏。
  * 置局折属内廷密折，归紫宸殿；准奏时扣银、立察微局、生成四名勾当公事（见 simulation.resolveMemorial）。
  */
 export function maybeProposeEstablishIntel(state: GameState): boolean {
   const intel = state.intelligence;
   const purser = state.imperialPurser;
-  // v0.35 方案甲：满八季（第三年春，turn=9）方准奏请，第二季不再骤增内容
+  // 方案甲：满八季（第三年春，turn=9）方准奏请，第二季不再骤增内容
   if (state.turn < 9) return false;
   if (!intel || intel.level !== 0 || !purser || purser.balance < INTEL_UPGRADE_COST[1]) return false;
   if (state.memorials.some((m) => !m.resolved && m.kind === 'intel_establishment')) return false;
@@ -1315,9 +1314,9 @@ export function approveIntelEstablishment(state: GameState): void {
 }
 
 /**
- * 拨内帑济国用折：国库低于警戒线，或内帑积储过丰而国库未满目标储备时，
+ * 拨内帑济国用折：国库低于警戒线，或内帑积储过丰而国库未满目标储备时
  * 由户部尚书领衔上奏，请求拨内帑若干两入国库。
- * 内帑不向官员开放，奏中"不下若干万"仅为风闻估计（真实余额 ±30%，取整到千），
+ * 内帑不向官员开放，奏中"不下若干万"仅为风闻估计（真实余额 ±30%，取整到千）
  * 拟拨数额 = min(国库缺口×60%, 估计内帑×30%)，取整到百。六季冷却。
  */
 export function maybeProposePurserGrant(state: GameState, rng: SeededRng): boolean {
@@ -1335,7 +1334,7 @@ export function maybeProposePurserGrant(state: GameState, rng: SeededRng): boole
   if (!lowTreasury && !richPurser) return false;
 
   // 官员不窥禁中虚实：风闻估计 = 真实内帑 ×(0.7~1.6)，取整到万。
-  // 取偏高的扰动区间：内帑空虚时外面仍传"不下银若干万"，符合风闻夸大的常态，
+  // 取偏高的扰动区间：内帑空虚时外面仍传"不下银若干万"，符合风闻夸大的常态
   // 也不设固定下限，避免玩家据此反推禁中虚实。
   const estimate = Math.max(1000 * ECONOMY_SCALE, Math.round((purser.balance * rng.int(70, 160)) / 100 / (1000 * ECONOMY_SCALE)) * 1000 * ECONOMY_SCALE);
   const proposed = Math.round(Math.min(shortage * 0.6, estimate * 0.3) / (100 * ECONOMY_SCALE)) * 100 * ECONOMY_SCALE;

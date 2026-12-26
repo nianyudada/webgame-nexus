@@ -1,16 +1,16 @@
 /**
- * v2.5 宫变方向二：宗室夺位，禁军护驾（2026-12-17 用户拍板）
+ * 宫变方向二：宗室夺位，禁军护驾（用户拍板）
  *
  * 设计口径（用户确认）：
- * - 宫变不再硬编码「皇弟掌禁军 + 野心≥85」这一条通道——皇子掌禁军时旧逻辑直接关闭，是断链。
- * - 新判定看政治条件：皇权低落 + 在世怨望宗室；血亲掌禁军是「护驾」力量（降低宫变得逞概率），
+ * - 宫变涵盖所有掌禁军宗室，不限于皇弟。
+ * - 新判定看政治条件：皇权低落 + 在世怨望宗室；血亲掌禁军是「护驾」力量（降低宫变得逞概率）
  *   太监暂署禁军则護驾无力（提高概率）。禁军回归「守护皇权」设定，不再是风险点本身。
- * - 先上「宗藩异动」折给玩家一季处置窗口；窗口内有效处置（削藩/优礼/整饬禁军）则化解，
+ * - 先上「宗藩异动」折给玩家一季处置窗口；窗口内有效处置（削藩/优礼/整饬禁军）则化解
  *   未处置且条件仍在才可能触发 royal_coup 提前结局，不直接跳结局。
  * - 保留一次 rng.chance(effectiveCoupChance) 骨架、不新增主 RNG 消费；旧档无 royalCoupAlert 兜底。
  * - 玩家侧只给定性文案，不暴露皇权/怨望阈值、概率与内部 ID。
  *
- * 本模块为纯逻辑真相源：禁军护驾档位、怨望宗室筛选、宫变概率收口、预警折生成与裁决后果集中于此，
+ * 本模块为纯逻辑真相源：禁军护驾档位、怨望宗室筛选、宫变概率收口、预警折生成与裁决后果集中于此
  * simulation 只负责在 STEP J 调用，勿在各处另写判定。
  */
 import { GameState, Memorial, MemorialChoice, RoyalMember } from '../types/game';
@@ -33,7 +33,7 @@ export const COUP_RESENTMENT_HIGH = 70;
 /** 宗藩异动折冷却季数：一季处置窗口内不重复上折。 */
 export const COUP_WARNING_COOLDOWN = 4;
 /**
- * v2.6：「姑置之」后的宽限季数。旧逻辑不清预警且每季都过窗口，条件持续即慢性必反；
+ * 「姑置之」后的宽限季数。
  * 姑置后重记预警回合并进入宽限，宽限内不入宫变判定，隐患仍在但不退化成每季重掷。
  */
 export const COUP_IGNORE_GRACE_TURNS = 2;
@@ -58,9 +58,9 @@ export const GUARD_SHIELD_TEXT: Readonly<Record<GuardShieldTier, string>> = {
 };
 
 /**
- * v2.5 宫门稽核（宿卫太监）：只作正向护驾加成，绝不新增风险点。
+ * 宫门稽核（宿卫太监）：只作正向护驾加成，绝不新增风险点。
  * 清廉忠诚则宫门出入有度、护驾更稳；缺员/贪鄙/忠诚低一律中性，仅失去加成。
- * 纯函数、零 RNG、不暴露数值与内部 ID。
+ * 纯函数、不暴露数值与内部 ID。
  */
 export function palaceGateShield(state: GameState): { factor: number; text: string } {
   const key = 'suwei_taijian' as keyof GameState['centralOffices'];
@@ -78,7 +78,7 @@ function isBloodRelation(r: RoyalMember | undefined): boolean {
 }
 
 /**
- * 读当前禁军护驾档位：以殿前司在任者的 royalMemberId 判定血亲/远支，
+ * 读当前禁军护驾档位：以殿前司在任者的 royalMemberId 判定血亲/远支
  * 太监暂署（officeLabel 含「太监」）与空缺归为弱档。零 RNG、只读 state。
  */
 export function guardShieldTier(state: GameState): GuardShieldTier {
@@ -157,7 +157,7 @@ export function shouldRaiseCoupWarning(state: GameState): boolean {
   return true;
 }
 
-/** v2.6 宫变判定窗口：旧折过季即开；姑置之则另计宽限，宽限内不掷宫变骰。纯读 state、零 RNG。 */
+/** 宫变判定窗口：旧折过季即开；姑置之则另计宽限，宽限内不掷宫变骰。纯读 state。 */
 export function isCoupWindowExpired(state: GameState): boolean {
   const alert = state.royalCoupAlert;
   if (!alert || alert.turn >= state.turn) return false;
@@ -221,7 +221,7 @@ export function applyCoupWarningDecision(
   if (choiceId === 'coup_appease') {
     royal.resentment = clamp((royal.resentment ?? 0) - 45, 0, 100);
     state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 3, 0, 100);
-    // v2.6：只降怨望数值而不改潜邸标签时，findResentfulRoyal 仍会因 resentful 标签继续选中该宗室。
+    // 只降怨望数值而不改潜邸标签时，findResentfulRoyal 仍会因 resentful 标签继续选中该宗室。
     // 走潜邸白名单唯一写入口强制转为安邸守礼，并按满滞回计数，避免下一季被候选标签重新抬回。
     if (royal.princelyHouse?.pattern === 'resentful') {
       notePrincelyHouse(state, royal.id, 'quiet', true);

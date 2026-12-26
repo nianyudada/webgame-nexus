@@ -1,4 +1,4 @@
-// ===== 待办事项统一来源（2026-11-22）=====
+// ===== 待办事项统一来源=====
 // 宫城主页热点、顶栏导航、顶栏待办面板共用此处口径，避免各算各的、出现遗漏或短路遮蔽。
 // 注意：宗室赐名不走待办，改为太监报喜弹窗（见 NamingPopup）。
 import { GameState, HallId } from '../types/game';
@@ -94,7 +94,7 @@ export function getPendingTodos(state: GameState): PendingTodo[] {
     todos.push({ id: 'shiyi', label: '先帝谥议待定', detail: `议谥奏章 ${shiyi} 封待批`, hall: 'xuanzheng', badge: `谥${shiyi}`, order: 1 });
   }
 
-  // 皇城司移文：密档积案请付法司，单独提醒（2026-12-02）
+  // 皇城司移文：密档积案请付法司，单独提醒
   const hcTransfer = unresolved.filter((m) => m.kind === 'huangchengsi_transfer').length;
   if (hcTransfer > 0) {
     todos.push({
@@ -260,7 +260,7 @@ export function getPendingTodos(state: GameState): PendingTodo[] {
     });
   }
 
-  // 2026-12-10：都知条陈「危」档联动——慢变量隐患直达对应殿（只给定性，不露确数）
+  // 都知条陈「危」档联动——慢变量隐患直达对应殿（只给定性，不露确数）
   const checklist = buildSeasonChecklist(state);
   const crisisItems = checklist.filter((it) => it.tone === '危');
   const crisisHall: Record<string, HallId> = {
@@ -287,7 +287,7 @@ export interface TodoViewItem extends PendingTodo {
 }
 
 /**
- * 待办面板视图去重：急奏与长期隐患保持逐条展示；
+ * 待办面板视图去重：急奏与长期隐患保持逐条展示
  * 时序任务按殿聚合，同殿多条只占一行，避免玩家反复点开同一殿处理零散事项。
  * 只影响面板展示，不改角标计数、不改 getPendingTodos 口径。
  */

@@ -1,12 +1,12 @@
 /**
- * 优等腾阙折（2026-12-13，v2.1）
+ * 优等腾阙折
  *
  * 触发：某地方官连续两届考课皆为「上上」，且本届仍无合例空阙可擢。
  * 处置：不由系统自动顶人，而是由吏部另上一道「腾阙折」，列明其升迁路线上
- *       考等「中」及以下、任期最长的在任官，请圣裁降调腾位（满 55 岁可提前致仕），
+ * 考等「中」及以下、任期最长的在任官，请圣裁降调腾位（满 55 岁可提前致仕）
  *       准奏后优等官补入该阙。保留「重大人事皆圣裁」的项目根基。
  *
- * 本模块只做候选筛选与折子构造，不修改 state、不消费 RNG。
+ * 本模块只做候选筛选与折子构造，不修改 state。
  */
 import { GameState, Memorial, Official } from '../types/game';
 import { formatYear } from '../utils/chrono';
@@ -28,7 +28,7 @@ export type DisplacementAppointCheck = (officeId: string, meritId: string) => bo
 
 /**
  * 为优等官挑一位可腾位的在任官：须在其升迁路线的下一迁职上、同文/武轨、
- * 本届考等「中」及以下（appraisalRank ≤ 2）、非战地、非宗室世掌禁军，
+ * 本届考等「中」及以下（appraisalRank ≤ 2）、非战地、非宗室世掌禁军
  * 同类以本任任期最长者优先。确定性排序，不掷骰。
  */
 export function findDisplacementTarget(

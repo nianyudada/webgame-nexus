@@ -4,6 +4,7 @@ import {
 } from '../core/data/staticData';
 import {
   hasTerritory,
+  isZoneBorderingEmpire,
   isZoneInEmpire,
   isZoneReachable,
   ZONE_TERRITORY_SPECS,
@@ -60,8 +61,8 @@ export type MapViewMode = 'overview' | 'census' | 'war';
 
 /**
  * 玩家可见灾情的唯一口径（版籍视图角标与指标格共用）。
- * 已奏报或已勘实：披露灾种、档位与尚余季数；
- * 仅瞒报未勘实：只给「风闻有异」，不泄露灾种/等级/余季；
+ * 已奏报或已勘实：披露灾种、档位与尚余季数
+ * 仅瞒报未勘实：只给「风闻有异」，不泄露灾种/等级/余季
  * 尚未奏报亦未瞒报：玩家无从得知，返回 null。
  */
 export function visibleDisasterInfo(dao: DaoData): { badge: string; detail: string; tone: 'alert' | 'rumor' } | null {
@@ -388,6 +389,8 @@ export interface RenderStrategicMapParams {
   daoActivities?: Partial<Record<DaoId, CensusActivityKind[]>>;
   /** 动画时钟（秒），驱动动态方向箭头流动与脉冲 */
   animTime?: number;
+  /** 跳过离线底图缓存（如 3D 沙盘一次性离屏绘贴图时直接绘入目标画布，避免双倍显存） */
+  skipStaticCache?: boolean;
 }
 
 /** 三类舆图整体氛围色谱：总览（古卷暖宣）、版籍（青白粉笺·民生）、战守（玄铁兵图·防务） */
@@ -1000,11 +1003,13 @@ function drawUnifiedMapArrowScreen(
   ctx.lineWidth = ls(4.4);
   ctx.stroke();
 
-  // 3) 动态流光虚线主干
+  // 3) 动态流光虚线主干（钳制最小虚线周期，防止极端缩放产生过量短划堵塞 Skia）
+  const arrowDashOn = Math.max(2, ls(7.5));
+  const arrowDashOff = Math.max(1.5, ls(5.5));
   ctx.strokeStyle = style.primary;
   ctx.lineWidth = ls(2.25);
-  ctx.setLineDash([ls(7.5), ls(5.5)]);
-  ctx.lineDashOffset = -(animTime * ls(role === 'marching' ? 34 : 28));
+  ctx.setLineDash([arrowDashOn, arrowDashOff]);
+  ctx.lineDashOffset = -(animTime * Math.max(8, ls(role === 'marching' ? 34 : 28)));
   ctx.stroke();
   ctx.restore();
 
@@ -1394,10 +1399,11 @@ export function getCompiledCountyShapes(
   return result;
 }
 
-/** 轻量离线纹理缓存（8x8 斜线与 44x16 海波），GPU 硬件加速无 SVG pattern 开销 */
+/** 轻量离线纹理缓存（8x8 斜线、44x16 海波与 96x96 战守迷雾云气），GPU 硬件加速无 SVG pattern 开销 */
 interface CachedPatterns {
   seaWaves: CanvasPattern | null;
   selectedHatch: CanvasPattern | null;
+  warFog: CanvasPattern | null;
 }
 
 const patternCache = new WeakMap<CanvasRenderingContext2D, CachedPatterns>();
@@ -1439,9 +1445,60 @@ function getCanvasPatterns(ctx: CanvasRenderingContext2D): CachedPatterns {
     hctx.stroke();
   }
 
+  // 战守舆图未接壤迷雾：预烘焙 192x192 无缝水墨云气平铺纹（一次生成复用，零逐帧 clip / 渐变开销）
+  const fogCanvas = document.createElement('canvas');
+  fogCanvas.width = 192;
+  fogCanvas.height = 192;
+  const fctx = fogCanvas.getContext('2d');
+  if (fctx) {
+    const puffs: ReadonlyArray<[number, number, number, string]> = [
+      [32, 34, 44, 'rgba(236, 241, 239, 0.56)'],
+      [112, 26, 40, 'rgba(116, 128, 132, 0.30)'],
+      [168, 44, 46, 'rgba(232, 238, 236, 0.50)'],
+      [74, 88, 52, 'rgba(238, 242, 240, 0.58)'],
+      [148, 102, 44, 'rgba(112, 124, 128, 0.32)'],
+      [26, 134, 46, 'rgba(118, 130, 134, 0.28)'],
+      [104, 154, 48, 'rgba(234, 240, 238, 0.52)'],
+      [172, 162, 42, 'rgba(228, 234, 232, 0.46)'],
+    ];
+    for (const [px, py, pr, col] of puffs) {
+      // 跨边界环绕绘制以保证无缝平铺
+      for (const ox of [-192, 0, 192]) {
+        for (const oy of [-192, 0, 192]) {
+          const cx = px + ox;
+          const cy = py + oy;
+          if (cx + pr < 0 || cx - pr > 192 || cy + pr < 0 || cy - pr > 192) continue;
+          const grad = fctx.createRadialGradient(cx, cy, pr * 0.1, cx, cy, pr);
+          grad.addColorStop(0, col);
+          grad.addColorStop(0.58, col.replace(/[\d.]+\)$/, '0.18)'));
+          grad.addColorStop(1, 'rgba(170, 180, 182, 0)');
+          fctx.fillStyle = grad;
+          fctx.beginPath();
+          fctx.arc(cx, cy, pr, 0, Math.PI * 2);
+          fctx.fill();
+        }
+      }
+    }
+    // 传统古图云带淡笔
+    fctx.strokeStyle = 'rgba(246, 248, 246, 0.34)';
+    fctx.lineWidth = 1.25;
+    fctx.beginPath();
+    fctx.moveTo(0, 48);
+    fctx.bezierCurveTo(32, 34, 64, 62, 96, 48);
+    fctx.bezierCurveTo(128, 34, 160, 62, 192, 48);
+    fctx.moveTo(0, 118);
+    fctx.bezierCurveTo(36, 102, 72, 134, 108, 116);
+    fctx.bezierCurveTo(140, 100, 166, 130, 192, 118);
+    fctx.moveTo(0, 174);
+    fctx.bezierCurveTo(44, 160, 88, 186, 132, 172);
+    fctx.bezierCurveTo(158, 164, 176, 178, 192, 174);
+    fctx.stroke();
+  }
+
   const patterns: CachedPatterns = {
     seaWaves: ctx.createPattern(waveCanvas, 'repeat'),
     selectedHatch: ctx.createPattern(hatchCanvas, 'repeat'),
+    warFog: ctx.createPattern(fogCanvas, 'repeat'),
   };
   patternCache.set(ctx, patterns);
   return patterns;
@@ -2379,7 +2436,7 @@ function drawImperialCityScreen(
 
 /**
  * 明代古刻风「地方首府」（六道治所府城城楼）：
- * 与玄朔关完全一致的砖石敌台、券拱城门、垛口、朱漆柱廊、双层歇山飞檐与帅旗笔法，
+ * 与玄朔关完全一致的砖石敌台、券拱城门、垛口、朱漆柱廊、双层歇山飞檐与帅旗笔法
  * 改以官式「黛青瓦顶」与略精炼尺幅区分于鎏金皇城与釉绿边关。
  */
 function drawRegionalSeatScreen(
@@ -2552,8 +2609,153 @@ function getEmbeddedLegendBox(
   return { x, y, w, h, headerH, twoCol };
 }
 
-/** 渲染整幅九州七道舆图（向量层走 Path2D 矩阵变换，标注/符号/关城/版框走高 DPI 屏幕坐标） */
+interface CachedStaticMapLayer {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  targetW: number;
+  targetH: number;
+  state: GameState;
+  compiled: CompiledMapGeometry;
+  prefectureMetrics: Record<string, PrefectureMetrics>;
+  daoActivities: Partial<Record<DaoId, CensusActivityKind[]>> | undefined;
+  viewMode: MapViewMode;
+  overlayMode: boolean;
+  activePfId: string | null;
+  hoveredPfId: string | null;
+  selectedDaoId: DaoId | null;
+  selectedZoneId: string | null;
+  showDaoCartouches: boolean;
+  legendOpen: boolean;
+  focusKey: string;
+  cx: number;
+  cy: number;
+  zoom: number;
+}
+
+const staticMapLayerCache = new WeakMap<CanvasRenderingContext2D, CachedStaticMapLayer>();
+
+function focusToCacheKey(focus: MapFocus): string {
+  if (focus.kind === 'dao') return `dao:${focus.daoId}`;
+  if (focus.kind === 'prefecture') return `pf:${focus.pfId}`;
+  if (focus.kind === 'zone') return `z:${focus.zoneId}`;
+  return 'all';
+}
+
+/** 渲染整幅九州七道舆图（静态底图按画布上下文离屏缓存，动态流光箭头与脉冲增量叠加，避免战守模式逐帧全图重绘卡顿） */
 export function renderStrategicMapCanvas(
+  ctx: CanvasRenderingContext2D,
+  params: RenderStrategicMapParams
+): void {
+  if (params.canvasW <= 1 || params.canvasH <= 1) return;
+  const targetW = Math.max(1, Math.round(params.canvasW * params.dpr));
+  const targetH = Math.max(1, Math.round(params.canvasH * params.dpr));
+
+  if (params.skipStaticCache) {
+    renderStrategicMapStaticBase(ctx, params);
+    renderStrategicMapDynamicOverlay(ctx, params);
+    return;
+  }
+
+  const fKey = focusToCacheKey(params.focus);
+  let cached = staticMapLayerCache.get(ctx);
+  let isHit = false;
+
+  if (cached) {
+    isHit =
+      cached.targetW === targetW &&
+      cached.targetH === targetH &&
+      cached.state === params.state &&
+      cached.compiled === params.compiled &&
+      cached.prefectureMetrics === params.prefectureMetrics &&
+      cached.daoActivities === params.daoActivities &&
+      cached.viewMode === params.viewMode &&
+      cached.overlayMode === params.overlayMode &&
+      cached.activePfId === params.activePfId &&
+      cached.hoveredPfId === params.hoveredPfId &&
+      cached.selectedDaoId === params.selectedDaoId &&
+      cached.selectedZoneId === params.selectedZoneId &&
+      cached.showDaoCartouches === params.showDaoCartouches &&
+      cached.legendOpen === params.legendOpen &&
+      cached.focusKey === fKey &&
+      cached.cx === params.camera.cx &&
+      cached.cy === params.camera.cy &&
+      cached.zoom === params.camera.zoom;
+  } else {
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width = targetW;
+    offCanvas.height = targetH;
+    const offCtx = offCanvas.getContext('2d');
+    if (offCtx) {
+      cached = {
+        canvas: offCanvas,
+        ctx: offCtx,
+        targetW: -1,
+        targetH: -1,
+        state: params.state,
+        compiled: params.compiled,
+        prefectureMetrics: params.prefectureMetrics,
+        daoActivities: params.daoActivities,
+        viewMode: params.viewMode,
+        overlayMode: params.overlayMode,
+        activePfId: params.activePfId,
+        hoveredPfId: params.hoveredPfId,
+        selectedDaoId: params.selectedDaoId,
+        selectedZoneId: params.selectedZoneId,
+        showDaoCartouches: params.showDaoCartouches,
+        legendOpen: params.legendOpen,
+        focusKey: fKey,
+        cx: params.camera.cx,
+        cy: params.camera.cy,
+        zoom: params.camera.zoom,
+      };
+      staticMapLayerCache.set(ctx, cached);
+    }
+  }
+
+  if (!cached) {
+    renderStrategicMapStaticBase(ctx, params);
+    renderStrategicMapDynamicOverlay(ctx, params);
+    return;
+  }
+
+  if (!isHit) {
+    if (cached.canvas.width !== targetW || cached.canvas.height !== targetH) {
+      cached.canvas.width = targetW;
+      cached.canvas.height = targetH;
+    }
+    renderStrategicMapStaticBase(cached.ctx, params);
+    cached.targetW = targetW;
+    cached.targetH = targetH;
+    cached.state = params.state;
+    cached.compiled = params.compiled;
+    cached.prefectureMetrics = params.prefectureMetrics;
+    cached.daoActivities = params.daoActivities;
+    cached.viewMode = params.viewMode;
+    cached.overlayMode = params.overlayMode;
+    cached.activePfId = params.activePfId;
+    cached.hoveredPfId = params.hoveredPfId;
+    cached.selectedDaoId = params.selectedDaoId;
+    cached.selectedZoneId = params.selectedZoneId;
+    cached.showDaoCartouches = params.showDaoCartouches;
+    cached.legendOpen = params.legendOpen;
+    cached.focusKey = fKey;
+    cached.cx = params.camera.cx;
+    cached.cy = params.camera.cy;
+    cached.zoom = params.camera.zoom;
+  }
+
+  // O(1) GPU 离屏位图拷贝，再叠加纯动态图层（战守流光箭头、目标脉冲边框、长城阻隔脉动）
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, targetW, targetH);
+  ctx.drawImage(cached.canvas, 0, 0);
+  ctx.restore();
+
+  renderStrategicMapDynamicOverlay(ctx, params);
+}
+
+/** 渲染不含动画时钟的静态全图（向量地形、水系山脉、行政边界、战雾、全量文字与版框） */
+function renderStrategicMapStaticBase(
   ctx: CanvasRenderingContext2D,
   params: RenderStrategicMapParams
 ): void {
@@ -2580,10 +2782,7 @@ export function renderStrategicMapCanvas(
     legendOpen,
     mapLegends,
     viewModeLabel,
-    tacticalArrows = [],
-    wallBlockedSegments = [],
     daoActivities,
-    animTime = 0,
   } = params;
 
   const theme = MAP_THEMES[viewMode];
@@ -2685,7 +2884,10 @@ export function renderStrategicMapCanvas(
   const visibleForeignZones: Array<{
     z: FrontierZone;
     path2D: Path2D;
+    spec: (typeof ZONE_TERRITORY_SPECS)[string];
     reachable: boolean;
+    bordering: boolean;
+    fogged: boolean;
     inEmpire: boolean;
     sel: boolean;
   }> = [];
@@ -2699,34 +2901,38 @@ export function renderStrategicMapCanvas(
     if (!spec || !path2D || (b && !rectsIntersect(b, viewMinX, viewMinY, viewMaxX, viewMaxY))) continue;
 
     const reachable = isZoneReachable(state, z.id);
+    const bordering = isZoneBorderingEmpire(state, z.id);
     const inEmpire = isZoneInEmpire(z);
-    const sel = selectedZoneId === z.id;
+    const fogged = viewMode === 'war' && !bordering;
+    const sel = !fogged && selectedZoneId === z.id;
     const atWar = state.campaigns.some((c) => c.zoneId === z.id);
 
-    ctx.fillStyle = inEmpire
-      ? viewMode === 'war'
-        ? 'rgba(54, 114, 92, 0.34)'
-        : 'rgba(76, 126, 102, 0.28)'
-      : atWar
-      ? 'rgba(158, 42, 43, 0.30)'
-      : reachable
-      ? z.factionId === 'beidi'
+    if (!fogged) {
+      ctx.fillStyle = inEmpire
+        ? viewMode === 'war'
+          ? 'rgba(54, 114, 92, 0.34)'
+          : 'rgba(76, 126, 102, 0.28)'
+        : atWar
+        ? 'rgba(158, 42, 43, 0.30)'
+        : z.factionId === 'beidi'
         ? viewMode === 'war'
           ? 'rgba(152, 92, 54, 0.30)'
-          : 'rgba(152, 102, 62, 0.22)'
+          : bordering
+          ? 'rgba(152, 102, 62, 0.22)'
+          : 'rgba(152, 106, 68, 0.16)'
         : viewMode === 'war'
         ? 'rgba(156, 72, 58, 0.28)'
-        : 'rgba(150, 78, 64, 0.20)'
-      : viewMode === 'war'
-      ? 'rgba(104, 108, 112, 0.14)'
-      : 'rgba(116, 110, 96, 0.10)';
-    ctx.fill(path2D);
-
-    if (sel && patterns.selectedHatch) {
-      ctx.fillStyle = patterns.selectedHatch;
+        : bordering
+        ? 'rgba(150, 78, 64, 0.20)'
+        : 'rgba(148, 84, 70, 0.15)';
       ctx.fill(path2D);
+
+      if (sel && patterns.selectedHatch) {
+        ctx.fillStyle = patterns.selectedHatch;
+        ctx.fill(path2D);
+      }
     }
-    visibleForeignZones.push({ z, path2D, reachable, inEmpire, sel });
+    visibleForeignZones.push({ z, path2D, spec, reachable, bordering, fogged, inEmpire, sel });
   }
   ctx.restore();
 
@@ -2899,16 +3105,17 @@ export function renderStrategicMapCanvas(
 
   ctx.globalAlpha = viewMode === 'census' ? 0.62 : 1;
   for (const item of visibleForeignZones) {
+    if (item.fogged) continue; // 战守视图未接壤迷雾地块由下方云雾层柔边覆写
     ctx.strokeStyle = item.sel
       ? '#9E2A2B'
       : item.inEmpire
       ? 'rgba(42, 94, 74, 0.80)'
-      : item.reachable
+      : item.bordering
       ? viewMode === 'war'
         ? 'rgba(108, 64, 44, 0.74)'
-        : 'rgba(98, 76, 56, 0.58)'
-      : theme.pfBorderStroke;
-    ctx.lineWidth = ws(item.sel ? 1.65 : item.reachable || item.inEmpire ? 1.0 : 0.8);
+        : 'rgba(98, 76, 56, 0.60)'
+      : 'rgba(108, 92, 72, 0.48)';
+    ctx.lineWidth = ws(item.sel ? 1.65 : item.bordering || item.inEmpire ? 1.0 : 0.85);
     ctx.setLineDash(item.sel || item.inEmpire ? [] : [ws(3.5), ws(2.2)]);
     ctx.stroke(item.path2D);
   }
@@ -3039,21 +3246,6 @@ export function renderStrategicMapCanvas(
           ctx.restore();
         }
 
-        // 战守视图下：当前选中的敌我边界正由此段长城阻断时，沿该共边段叠加石青脉冲防线光带
-        if (viewMode === 'war' && wallBlockedSegments.includes(segId)) {
-          const wPulse = 0.5 + 0.5 * Math.sin(animTime * 3.8);
-          ctx.save();
-          ctx.setLineDash([]);
-          ctx.fillStyle = `rgba(38, 122, 96, ${(0.22 + wPulse * 0.14).toFixed(3)})`;
-          ctx.fill(segGeo.wallBandPath);
-          ctx.strokeStyle = `rgba(30, 114, 88, ${(0.76 + wPulse * 0.22).toFixed(3)})`;
-          ctx.lineWidth = ws(2.1 + wPulse * 0.55);
-          ctx.stroke(segGeo.baseLine);
-          ctx.strokeStyle = `rgba(218, 246, 234, ${(0.65 + wPulse * 0.25).toFixed(3)})`;
-          ctx.lineWidth = ws(1.0);
-          ctx.stroke(segGeo.crenellationPath);
-          ctx.restore();
-        }
       }
       ctx.restore();
     }
@@ -3069,46 +3261,27 @@ export function renderStrategicMapCanvas(
     drawShimenPassRidgeWorld(ctx, viewMode);
   }
 
-  // 12. 战守视图：直接接壤可进攻/可犯境目标地块脉冲高亮（色彩与统一箭头样式对齐）
-  if (viewMode === 'war' && tacticalArrows.length > 0) {
-    const pulse = 0.5 + 0.5 * Math.sin(animTime * 4.2);
-    const drawnTargets = new Set<string>();
+  // 12b. 战守视图战争迷雾层：未与我朝接壤的纵深敌境覆以预烘焙水墨云气纹（无逐帧 clip / 渐变开销）
+  if (viewMode === 'war') {
     ctx.save();
-    ctx.lineJoin = 'miter';
-    ctx.miterLimit = 3;
-    for (const arrow of tacticalArrows) {
-      const targetKey = `${arrow.to.kind}:${arrow.to.id}`;
-      if (drawnTargets.has(targetKey)) continue;
-      drawnTargets.add(targetKey);
+    for (const item of visibleForeignZones) {
+      if (!item.fogged) continue;
+      const { path2D } = item;
 
-      const style = MAP_ARROW_STYLES[arrow.stance === 'friendly_attack' ? 'friendly_attack' : 'enemy_threat'];
-      const targetPath =
-        arrow.to.kind === 'prefecture'
-          ? compiled.pfPaths[arrow.to.id]
-          : compiled.zoneTerritoryPaths[arrow.to.id];
+      // 雾底：高遮蔽青灰冷雾，使下层山川退隐难辨
+      ctx.fillStyle = 'rgba(174, 183, 184, 0.92)';
+      ctx.fill(path2D);
 
-      if (targetPath) {
-        ctx.fillStyle = `rgba(${style.highlightFillRgb}, ${(0.11 + pulse * 0.08).toFixed(3)})`;
-        ctx.fill(targetPath);
-
-        ctx.strokeStyle = `rgba(${style.highlightStrokeRgb}, ${(0.74 + pulse * 0.22).toFixed(3)})`;
-        ctx.lineWidth = ws(1.7 + pulse * 0.45);
-        ctx.setLineDash([ws(6.0), ws(3.2)]);
-        ctx.lineDashOffset = -(animTime * 18) * ink;
-        ctx.stroke(targetPath);
-      } else {
-        // 无领地多边形的点状据点（南蛮四大峒 / 玄朔关）：绘制脉冲战术标环
-        const baseR = ws(9.5 + pulse * 3.5);
-        ctx.beginPath();
-        ctx.arc(arrow.toX, arrow.toY, baseR, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${style.highlightFillRgb}, ${(0.14 + pulse * 0.08).toFixed(3)})`;
-        ctx.fill();
-        ctx.setLineDash([ws(4.2), ws(2.6)]);
-        ctx.lineDashOffset = -(animTime * 16) * ink;
-        ctx.strokeStyle = style.primary;
-        ctx.lineWidth = ws(1.45);
-        ctx.stroke();
+      if (patterns.warFog) {
+        ctx.fillStyle = patterns.warFog;
+        ctx.fill(path2D);
       }
+
+      // 迷雾外沿柔烟界线
+      ctx.strokeStyle = 'rgba(104, 116, 120, 0.44)';
+      ctx.lineWidth = ws(1.3);
+      ctx.setLineDash([ws(3.6), ws(2.6)]);
+      ctx.stroke(path2D);
     }
     ctx.restore();
   }
@@ -3164,29 +3337,7 @@ export function renderStrategicMapCanvas(
     });
   }
 
-  // 14. 域外未通领地题字（可达/归附领地统一由步骤 21 据点标旁单一精绘，避免与据点圆点及邻府重叠双字）
-  if (showZoneLabels) {
-    ctx.save();
-    ctx.globalAlpha = viewMode === 'census' ? 0.32 : 1;
-    for (const z of zones) {
-      if (z.id === 'bd_wall_pass') continue;
-      const spec = ZONE_TERRITORY_SPECS[z.id];
-      if (!spec) continue;
-      if (spec.cx < viewMinX - 30 || spec.cx > viewMaxX + 30 || spec.cy < viewMinY - 40 || spec.cy > viewMaxY + 40) continue;
-      const reachable = isZoneReachable(state, z.id);
-      const inEmpire = isZoneInEmpire(z);
-      // 总览/版籍视图下未通领地标注「未通」；战守视图下由步骤 21 统一渲染真实地名与兵力，便于点选筹划
-      if (!reachable && !inEmpire && viewMode !== 'war') {
-        drawVerticalTextScreen(ctx, toSX(spec.cx), toSY(spec.cy - 2), '未通', {
-          fontSize: ls(8.4),
-          step: ls(9.2),
-          fontWeight: '400',
-          fill: 'rgba(104, 100, 92, 0.58)',
-        });
-      }
-    }
-    ctx.restore();
-  }
+  // 14. 域外领地地名统一由步骤 21 精绘：总览视图全图展示所有异族领地地名，战守视图未接壤领地由迷雾遮蔽不显地名
 
   // 15. 山脉竖排题名
   if (camera.zoom < 3.0) {
@@ -3713,15 +3864,17 @@ export function renderStrategicMapCanvas(
     }
   }
 
-  // 21. 异族据点、隘口防线与南蛮四大峒（战守视图展示全部域外据点以支持点选敌境查看接壤攻防）
+  // 21. 异族据点、隘口防线与南蛮四大峒：
+  // 总览舆图：显示全部异族领地名称（类似地理地图，不展示兵力详数）
+  // 战守舆图：仅显示与我接壤/已归附的领地名称与守敌规模，未接壤领地由迷雾遮蔽不显点位与地名
   ctx.save();
   ctx.globalAlpha = viewMode === 'census' ? 0.25 : 1;
   for (const z of zones) {
     if (z.id === 'bd_wall_pass' || z.id === 'xr_passes') continue; // 已由上方明代关城楼精绘
     const pt = ZONE_COORDS[z.id];
     if (!pt) continue;
-    const reachable = isZoneReachable(state, z.id);
-    if (hasTerritory(z.id) && !reachable && viewMode !== 'war') continue;
+    const bordering = isZoneBorderingEmpire(state, z.id);
+    if (viewMode === 'war' && hasTerritory(z.id) && !bordering) continue;
     if (pt.x < viewMinX - 30 || pt.x > viewMaxX + 30 || pt.y < viewMinY - 40 || pt.y > viewMaxY + 40) continue;
 
     const sx = toSX(pt.x);
@@ -3729,19 +3882,19 @@ export function renderStrategicMapCanvas(
     const isSel = selectedZoneId === z.id;
     const isActiveCampaign = state.campaigns.some((c) => c.zoneId === z.id);
     const isOwned = isZoneInEmpire(z);
-    const isDeepUnreachable = hasTerritory(z.id) && !reachable && !isOwned;
+    const isDeepAtlas = hasTerritory(z.id) && !bordering && !isOwned;
     const fill = isActiveCampaign
       ? '#9E2A2B'
       : isOwned
       ? '#2B5B4E'
-      : isDeepUnreachable
-      ? '#6E665C'
+      : isDeepAtlas
+      ? '#6A5E50'
       : z.factionId === 'nanman'
       ? '#9A6324'
       : '#4F483E';
 
     ctx.beginPath();
-    ctx.arc(sx, sy, ls(isSel ? 7.0 : isDeepUnreachable ? 4.2 : 5.0), 0, Math.PI * 2);
+    ctx.arc(sx, sy, ls(isSel ? 7.0 : isDeepAtlas ? 4.4 : 5.0), 0, Math.PI * 2);
     ctx.fillStyle = fill;
     ctx.fill();
     ctx.strokeStyle = '#FAF7F0';
@@ -3766,16 +3919,16 @@ export function renderStrategicMapCanvas(
       const lblY = pt.labelSide === 'below' ? sy + ls(11) : sy;
 
       drawVerticalTextScreen(ctx, lblX, lblY, fullVerticalLabel, {
-        fontSize: ls(isDeepUnreachable ? 8.5 : 9.2),
-        step: ls(isDeepUnreachable ? 9.4 : 10.2),
-        fontWeight: isSel ? '700' : isDeepUnreachable ? '500' : '600',
-        fill: isSel ? '#9E2A2B' : isOwned ? '#1E4A3B' : isDeepUnreachable ? '#58524A' : '#1F1C18',
+        fontSize: ls(isDeepAtlas ? 8.8 : 9.2),
+        step: ls(isDeepAtlas ? 9.8 : 10.2),
+        fontWeight: isSel ? '700' : '600',
+        fill: isSel ? '#9E2A2B' : isOwned ? '#1E4A3B' : isDeepAtlas ? '#483F35' : '#1F1C18',
         halo: true,
         haloColor: theme.textHalo,
         anchorTop: pt.labelSide === 'below',
       });
 
-      // 战守视图：在敌方据点旁补充守敌规模定性档（异族不在版籍，不给精确兵数）
+      // 战守视图：仅对已接壤敌方据点补充守敌规模定性档（总览视图不展兵备详数）
       if (viewMode === 'war' && !isOwned && (z.enemyTroops ?? 0) > 0) {
         const troopTag = `守敌${enemyTroopsEstimate(z.enemyTroops)}`;
         ctx.font = `600 ${ls(6.4).toFixed(2)}px ${MONO_FONT}`;
@@ -3785,96 +3938,14 @@ export function renderStrategicMapCanvas(
         ctx.lineWidth = ls(1.8);
         const ty = pt.labelSide === 'below' ? sy - ls(8.5) : sy + ls(12.5);
         ctx.strokeText(troopTag, sx, ty);
-        ctx.fillStyle = isDeepUnreachable ? '#7A4640' : '#8F2624';
+        ctx.fillStyle = '#8F2624';
         ctx.fillText(troopTag, sx, ty);
       }
     }
   }
   ctx.restore();
 
-  // 22. 统一流光行军箭头层：可进攻（石绿）、可进犯（朱砂）、正在行军（泥金）共用同一套箭头造型
-  if (viewMode !== 'census' && (state.campaigns.length > 0 || (viewMode === 'war' && tacticalArrows.length > 0))) {
-    ctx.save();
-    const pulse = 0.5 + 0.5 * Math.sin(animTime * 4.5);
-
-    // 22a. 正在行军（在途跨季战事）：总览与战守视图统一呈现
-    state.campaigns.forEach((cmp, idx) => {
-      const src = daoOutlineMeta[cmp.daoId];
-      const dst =
-        cmp.zoneId === 'bd_wall_pass'
-          ? { x: XUANSHUO_PASS_POS[0], y: XUANSHUO_PASS_POS[1] }
-          : cmp.zoneId === 'xr_passes'
-          ? { x: SHIMEN_PASS_POS[0], y: SHIMEN_PASS_POS[1] }
-          : ZONE_COORDS[cmp.zoneId];
-      if (!src || !dst) return;
-      const remain = Math.max(0, cmp.totalSeasons - cmp.elapsedSeasons);
-      drawUnifiedMapArrowScreen(ctx, {
-        sx0: toSX(src.ovalX),
-        sy0: toSY(src.ovalY),
-        sx1: toSX(dst.x),
-        sy1: toSY(dst.y),
-        role: 'marching',
-        tag: remain > 0 ? `行军·余${remain}季` : '行军中',
-        showTag: true,
-        curveSign: idx % 2 === 0 ? -1 : 1,
-        ls,
-        animTime,
-        pulse,
-      });
-    });
-
-    // 22b. 战守视图接壤可攻/可犯方向箭头
-    if (viewMode === 'war' && tacticalArrows.length > 0) {
-      const arrowCount = tacticalArrows.length;
-      tacticalArrows.forEach((arrow, idx) => {
-        drawUnifiedMapArrowScreen(ctx, {
-          sx0: toSX(arrow.fromX),
-          sy0: toSY(arrow.fromY),
-          sx1: toSX(arrow.toX),
-          sy1: toSY(arrow.toY),
-          role: arrow.stance === 'friendly_attack' ? 'friendly_attack' : 'enemy_threat',
-          tag: arrow.tag,
-          showTag: arrowCount <= 6,
-          curveSign: idx % 2 === 0 ? 1 : -1,
-          ls,
-          animTime,
-          pulse,
-        });
-      });
-    }
-
-    ctx.restore();
-  }
-
-  // 21c. 战守视图：正阻断敌军南犯的已筑长城共边段直角石青印签
-  if (viewMode === 'war' && wallBlockedSegments.length > 0) {
-    ctx.save();
-    const fontSize = ls(7.4);
-    ctx.font = `700 ${fontSize.toFixed(2)}px ${SERIF_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const segId of wallBlockedSegments) {
-      const segSt = wall.segments[segId]?.status;
-      if (segSt !== 'built' && segSt !== 'damaged') continue;
-      const segGeo = compiled.greatWallSegments[segId];
-      if (!segGeo) continue;
-      const mx = toSX(segGeo.midX);
-      const my = toSY(segGeo.midY) + (segId === 'gate' ? ls(18) : -ls(10));
-      const tagText = '长城阻隔';
-      const tw = ctx.measureText(tagText).width;
-      const padX = ls(4.0);
-      const boxW = tw + padX * 2;
-      const boxH = ls(11.6);
-      ctx.fillStyle = 'rgba(28, 76, 62, 0.94)';
-      ctx.fillRect(mx - boxW * 0.5, my - boxH * 0.5, boxW, boxH);
-      ctx.strokeStyle = 'rgba(220, 245, 235, 0.88)';
-      ctx.lineWidth = ls(0.85);
-      ctx.strokeRect(mx - boxW * 0.5, my - boxH * 0.5, boxW, boxH);
-      ctx.fillStyle = '#F4FBF8';
-      ctx.fillText(tagText, mx, my + ls(0.4));
-    }
-    ctx.restore();
-  }
+  // 动态行军箭头、接壤战术脉冲与长城阻隔脉动已分离至 renderStrategicMapDynamicOverlay（动画帧零全图重绘）
 
   // =========================================================================
   // 阶段 C：明代古籍双栏版框、四方方位标、九州舆图题签（随视图变题）、嵌入式凡例牌
@@ -4113,6 +4184,209 @@ export function renderStrategicMapCanvas(
   ctx.restore();
 }
 
+/** 轻量动态叠加层：仅绘制随 animTime 变化的脉冲边界、长城阻隔脉动与弯曲流光箭头（<1ms） */
+function renderStrategicMapDynamicOverlay(
+  ctx: CanvasRenderingContext2D,
+  params: RenderStrategicMapParams
+): void {
+  const {
+    state,
+    compiled,
+    camera,
+    canvasW,
+    canvasH,
+    dpr,
+    viewMode,
+    daoOutlineMeta,
+    tacticalArrows = [],
+    wallBlockedSegments = [],
+    animTime = 0,
+  } = params;
+
+  const hasCampaigns = viewMode !== 'census' && state.campaigns.length > 0;
+  const hasTacticalArrows = viewMode === 'war' && tacticalArrows.length > 0;
+  const hasWallBlocked = viewMode === 'war' && wallBlockedSegments.length > 0;
+  if (!hasCampaigns && !hasTacticalArrows && !hasWallBlocked) return;
+
+  const t = computeCameraTransform(camera, canvasW, canvasH);
+  const { effScale, offsetX, offsetY, baseScale } = t;
+  const toSX = (wx: number) => wx * effScale + offsetX;
+  const toSY = (wy: number) => wy * effScale + offsetY;
+  const labelScale = Math.min(camera.zoom, 2) * baseScale;
+  const ink = Math.min(1, 2 / camera.zoom);
+  const ws = (base: number) => base * ink;
+  const ls = (base: number) => base * labelScale;
+  const wall = hasWallBlocked ? getGreatWallState(state) : null;
+
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.beginPath();
+  ctx.rect(t.frameLeft, t.frameTop, t.frameW, t.frameH);
+  ctx.clip();
+
+  // 1) 世界空间脉冲层（长城阻断脉动 + 战守目标地块流光虚线）
+  if (hasWallBlocked || hasTacticalArrows) {
+    ctx.save();
+    ctx.setTransform(dpr * effScale, 0, 0, dpr * effScale, dpr * offsetX, dpr * offsetY);
+
+    if (hasWallBlocked && wall) {
+      const wPulse = 0.5 + 0.5 * Math.sin(animTime * 3.8);
+      for (const segId of wallBlockedSegments) {
+        const segSt = wall.segments[segId]?.status;
+        if (segSt !== 'built' && segSt !== 'damaged') continue;
+        const segGeo = compiled.greatWallSegments[segId];
+        if (!segGeo) continue;
+        ctx.save();
+        ctx.setLineDash([]);
+        ctx.fillStyle = `rgba(38, 122, 96, ${(0.22 + wPulse * 0.14).toFixed(3)})`;
+        ctx.fill(segGeo.wallBandPath);
+        ctx.strokeStyle = `rgba(30, 114, 88, ${(0.76 + wPulse * 0.22).toFixed(3)})`;
+        ctx.lineWidth = ws(2.1 + wPulse * 0.55);
+        ctx.stroke(segGeo.baseLine);
+        ctx.strokeStyle = `rgba(218, 246, 234, ${(0.65 + wPulse * 0.25).toFixed(3)})`;
+        ctx.lineWidth = ws(1.0);
+        ctx.stroke(segGeo.crenellationPath);
+        ctx.restore();
+      }
+    }
+
+    if (hasTacticalArrows) {
+      const pulse = 0.5 + 0.5 * Math.sin(animTime * 4.2);
+      const drawnTargets = new Set<string>();
+      ctx.save();
+      ctx.lineJoin = 'miter';
+      ctx.miterLimit = 3;
+      for (const arrow of tacticalArrows) {
+        const targetKey = `${arrow.to.kind}:${arrow.to.id}`;
+        if (drawnTargets.has(targetKey)) continue;
+        drawnTargets.add(targetKey);
+
+        const style = MAP_ARROW_STYLES[arrow.stance === 'friendly_attack' ? 'friendly_attack' : 'enemy_threat'];
+        const targetPath =
+          arrow.to.kind === 'prefecture'
+            ? compiled.pfPaths[arrow.to.id]
+            : compiled.zoneTerritoryPaths[arrow.to.id];
+
+        if (targetPath) {
+          // 用双层呼吸实线光晕替代逐帧 lineDashOffset 分形虚线描边，避免缩放后产生海量短划卡死渲染线程
+          ctx.setLineDash([]);
+          ctx.fillStyle = `rgba(${style.highlightFillRgb}, ${(0.08 + pulse * 0.07).toFixed(3)})`;
+          ctx.fill(targetPath);
+
+          ctx.strokeStyle = `rgba(${style.highlightStrokeRgb}, ${(0.24 + pulse * 0.16).toFixed(3)})`;
+          ctx.lineWidth = ws(3.8 + pulse * 1.1);
+          ctx.stroke(targetPath);
+
+          ctx.strokeStyle = `rgba(${style.highlightStrokeRgb}, ${(0.76 + pulse * 0.22).toFixed(3)})`;
+          ctx.lineWidth = ws(1.6 + pulse * 0.4);
+          ctx.stroke(targetPath);
+        } else {
+          const baseR = ws(9.5 + pulse * 3.5);
+          ctx.beginPath();
+          ctx.arc(arrow.toX, arrow.toY, baseR, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${style.highlightFillRgb}, ${(0.14 + pulse * 0.08).toFixed(3)})`;
+          ctx.fill();
+          ctx.setLineDash([Math.max(2, ws(4.2)), Math.max(1.5, ws(2.6))]);
+          ctx.lineDashOffset = -(animTime * 16) * ink;
+          ctx.strokeStyle = style.primary;
+          ctx.lineWidth = ws(1.45);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // 2) 屏幕空间统一流光行军箭头层
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (hasCampaigns || hasTacticalArrows) {
+    ctx.save();
+    const pulse = 0.5 + 0.5 * Math.sin(animTime * 4.5);
+
+    if (hasCampaigns) {
+      state.campaigns.forEach((cmp, idx) => {
+        const src = daoOutlineMeta[cmp.daoId];
+        const dst =
+          cmp.zoneId === 'bd_wall_pass'
+            ? { x: XUANSHUO_PASS_POS[0], y: XUANSHUO_PASS_POS[1] }
+            : cmp.zoneId === 'xr_passes'
+            ? { x: SHIMEN_PASS_POS[0], y: SHIMEN_PASS_POS[1] }
+            : ZONE_COORDS[cmp.zoneId];
+        if (!src || !dst) return;
+        const remain = Math.max(0, cmp.totalSeasons - cmp.elapsedSeasons);
+        drawUnifiedMapArrowScreen(ctx, {
+          sx0: toSX(src.ovalX),
+          sy0: toSY(src.ovalY),
+          sx1: toSX(dst.x),
+          sy1: toSY(dst.y),
+          role: 'marching',
+          tag: remain > 0 ? `行军·余${remain}季` : '行军中',
+          showTag: true,
+          curveSign: idx % 2 === 0 ? -1 : 1,
+          ls,
+          animTime,
+          pulse,
+        });
+      });
+    }
+
+    if (hasTacticalArrows) {
+      const arrowCount = tacticalArrows.length;
+      tacticalArrows.forEach((arrow, idx) => {
+        drawUnifiedMapArrowScreen(ctx, {
+          sx0: toSX(arrow.fromX),
+          sy0: toSY(arrow.fromY),
+          sx1: toSX(arrow.toX),
+          sy1: toSY(arrow.toY),
+          role: arrow.stance === 'friendly_attack' ? 'friendly_attack' : 'enemy_threat',
+          tag: arrow.tag,
+          showTag: arrowCount <= 6,
+          curveSign: idx % 2 === 0 ? 1 : -1,
+          ls,
+          animTime,
+          pulse,
+        });
+      });
+    }
+
+    ctx.restore();
+  }
+
+  // 3) 屏幕空间「长城阻隔」石青印签
+  if (hasWallBlocked && wall) {
+    ctx.save();
+    const fontSize = ls(7.4);
+    ctx.font = `700 ${fontSize.toFixed(2)}px ${SERIF_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const segId of wallBlockedSegments) {
+      const segSt = wall.segments[segId]?.status;
+      if (segSt !== 'built' && segSt !== 'damaged') continue;
+      const segGeo = compiled.greatWallSegments[segId];
+      if (!segGeo) continue;
+      const mx = toSX(segGeo.midX);
+      const my = toSY(segGeo.midY) + (segId === 'gate' ? ls(18) : -ls(10));
+      const tagText = '长城阻隔';
+      const tw = ctx.measureText(tagText).width;
+      const padX = ls(4.0);
+      const boxW = tw + padX * 2;
+      const boxH = ls(11.6);
+      ctx.fillStyle = 'rgba(28, 76, 62, 0.94)';
+      ctx.fillRect(mx - boxW * 0.5, my - boxH * 0.5, boxW, boxH);
+      ctx.strokeStyle = 'rgba(220, 245, 235, 0.88)';
+      ctx.lineWidth = ls(0.85);
+      ctx.strokeRect(mx - boxW * 0.5, my - boxH * 0.5, boxW, boxH);
+      ctx.fillStyle = '#F4FBF8';
+      ctx.fillText(tagText, mx, my + ls(0.4));
+    }
+    ctx.restore();
+  }
+
+  ctx.restore();
+}
+
 /**
  * 像素级精确命中检测（按严格自顶向下视觉层级）：
  * 1. 非浮层模式凡例抬头
@@ -4220,7 +4494,7 @@ export function hitTestStrategicMap(
     }
   }
 
-  // 3. 边疆据点 / 隘口 / 南蛮峒寨（战守视图下允许点选任意域外敌境据点）
+  // 3. 边疆据点 / 隘口 / 南蛮峒寨（总览全图可点选看地理归属；战守视图未接壤迷雾区不可点选）
   const zones = Object.values(state.frontierZones);
   const pinHitR = Math.max(10, ls(9));
   if (viewMode !== 'census') {
@@ -4228,7 +4502,7 @@ export function hitTestStrategicMap(
       if (z.id === 'bd_wall_pass' || z.id === 'xr_passes') continue;
       const pt = ZONE_COORDS[z.id];
       if (!pt) continue;
-      if (hasTerritory(z.id) && !isZoneReachable(state, z.id) && viewMode !== 'war') continue;
+      if (viewMode === 'war' && hasTerritory(z.id) && !isZoneBorderingEmpire(state, z.id)) continue;
       const dx = screenX - toSX(pt.x);
       const dy = screenY - toSY(pt.y);
       if (dx * dx + dy * dy <= pinHitR * pinHitR) {
@@ -4268,12 +4542,12 @@ export function hitTestStrategicMap(
     }
   }
 
-  // 6. 域外两族领地拼图（战守视图开放全部域外地块点选，支持查看敌方接壤可进犯方向）
+  // 6. 域外两族领地拼图（总览开放全部域外地块查看地名归属；战守视图未接壤迷雾区屏蔽点选）
   if (viewMode !== 'census') {
     for (const z of zones) {
       if (z.id === 'bd_wall_pass') continue;
       if (!ZONE_TERRITORY_SPECS[z.id]) continue;
-      if (!isZoneReachable(state, z.id) && viewMode !== 'war') continue;
+      if (viewMode === 'war' && !isZoneBorderingEmpire(state, z.id)) continue;
       const b = compiled.zoneTerritoryBounds[z.id];
       if (b && !pointInBounds(wx, wy, b)) continue;
       const p2d = compiled.zoneTerritoryPaths[z.id];

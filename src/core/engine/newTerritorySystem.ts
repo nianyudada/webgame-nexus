@@ -3,13 +3,13 @@ import { ECONOMY_SCALE } from './economyScale';
 import { populationOf } from './frontierPopulationSystem';
 
 /**
- * 新附之地真相源（v2.3，2026-12-16）
+ * 新附之地真相源
  *
- * 用户口径：西戎新地归瀚宁道，北狄新地归朔方道；新县田亩、丁口按据点人口推导，
+ * 用户口径：西戎新地归瀚宁道，北狄新地归朔方道；新县田亩、丁口按据点人口推导
  * 王庭高、盟城中、普通据点低；新附之民须休养生息 1/2/3 年，期间不纳田赋商税、
  * 不入考课，国库供军饷俸禄口粮，年数越长民怨越低、国库代价越大。
  *
- * 本文件只放纯函数与奏章构造（除 applyNewTerritoryGrace 明确写 county 字段），
+ * 本文件只放纯函数与奏章构造（除 applyNewTerritoryGrace 明确写 county 字段）
  * 不抽主 RNG，不向玩家暴露内部系数与字段名。
  */
 
@@ -48,7 +48,7 @@ export interface NewTerritoryProfile {
 
 /**
  * 新县规模推导：以据点战后丁口为根，叠层级与难度，再按作战方式给民怨/民心定性修正。
- * 全程零 RNG，旧档无 population 时由 frontierPopulationSystem 按敌兵额反推。
+ * 全程零 RNG。
  */
 export function deriveNewTerritoryProfile(
   zone: FrontierZone,
@@ -134,7 +134,7 @@ export function isNewTerritoryCounty(state: GameState, county: CountyData): bool
   return !!state.prefectures[county.prefectureId]?.isNewTerritory;
 }
 
-/** 钦定休养年限：写 county 字段，按年数下调民怨、略安民心；零 RNG */
+/** 钦定休养年限：写 county 字段，按年数下调民怨、略安民心 */
 export function applyNewTerritoryGrace(state: GameState, countyId: string, years: 1 | 2 | 3): string {
   const county = state.counties[countyId];
   if (!county || !isNewTerritoryCounty(state, county)) return '新附县册不在，善后之议未施行。';

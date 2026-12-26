@@ -34,7 +34,7 @@ interface ShumiAffairsTabProps {
   onGoHall?: (hall: 'zichen' | 'xuanzheng') => void;
   /** 纯 UI：只读速览表「于舆图查看」唤起全局舆图并定位到该道 */
   onOpenMap?: (focus?: MapJumpFocus) => void;
-  /** v2.9 武科举操作：武恩科、武科待诏教习与散馆 */
+  /** 武科举操作：武恩科、武科待诏教习与散馆 */
   onWukeAction?: (action: WukejuActionId, officialId?: string) => void;
 }
 
@@ -65,7 +65,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
   const guardTroops = state.imperialGuard?.troops ?? GUARD_INITIAL_TROOPS;
   const guardMorale = state.imperialGuard?.morale ?? 74;
 
-  // v2.5 第13批：三军战功候补滚动功绩榜——只列在册未授实职者，档位按当前候补动态重排
+  // 三军战功候补滚动功绩榜——只列在册未授实职者，档位按当前候补动态重排
   const meritCandidates = (state.talentPool ?? []).filter(
     (t) => t.source === '三军战功' && !t.clerkTrack && state.officials[t.id]?.status === 'reserve'
   ).map((t) => ({
@@ -75,9 +75,9 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
     meritScore: t.meritScore,
     meritTier: t.meritTier ?? state.officials[t.id]?.meritTier,
   }));
-  // v2.6 第13批：入池固化档位优先，旧档按滚动榜派生
+  // 入池固化档位优先，旧档按滚动榜派生
   const meritRanked = displayMeritTier(meritCandidates);
-  // v2.6 第14批：武英院候补名录——荫补武备候补 + 武英院吏员候补（二者不入功绩档位榜）
+  // 武英院候补名录——荫补武备候补 + 武英院吏员候补（二者不入功绩档位榜）
   const wuyingReserves = (state.talentPool ?? []).filter(
     (t) => state.officials[t.id]?.status === 'reserve'
       && (t.militaryReserve === true || (t.source === '吏员迁转' && t.clerkTrack === '武'))
@@ -87,7 +87,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
     kind: (t.source === '吏员迁转' && t.clerkTrack === '武') ? '武英院吏员候补' : '荫补武备候补',
   }));
 
-  // v2.9 武科举：武英院待诏名录（二三甲教习散馆中），一甲与散馆者已在候选池、不在此列
+  // 武科举：武英院待诏名录（二三甲教习散馆中），一甲与散馆者已在候选池、不在此列
   const wukejuWaiters = (state.talentPool ?? []).filter(
     (t) => t.source === '武科举人' && t.inWukeWaiting && state.officials[t.id]?.wukeWaiting
   ).map((t) => {
@@ -100,7 +100,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
       done: off ? hasCompletedWukejuTeaching(off) : false,
     };
   });
-  // v0.35：武科散馆候缺（含武一甲候选待缺）——武科举人中已散馆、尚未授实职者，与待诏名录互斥
+  // 武科散馆候缺（含武一甲候选待缺）——武科举人中已散馆、尚未授实职者，与待诏名录互斥
   const wukeSanguan = (state.talentPool ?? []).filter(
     (t) => t.source === '武科举人' && !t.inWukeWaiting && state.officials[t.id]?.status === 'reserve'
   ).map((t) => ({
@@ -707,7 +707,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
         )}
       </HallSection>
 
-      {/* v2.9 武科举：武英院待诏名录（教习散馆）与武恩科 */}
+      {/* 武科举：武英院待诏名录（教习散馆）与武恩科 */}
       <HallSection
         zone="display"
         title="武科待诏 · 武英院教习"

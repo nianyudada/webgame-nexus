@@ -1,10 +1,10 @@
 /**
- * 崇文殿文教系统（2026-11-26）
+ * 崇文殿文教系统
  *
  * 把设定里"空壳"的礼乐典仪、刊经史、修国史、兴学落地为可操作功能：
- * - 士林风向（scholarMood）为统一数值，由科场公否、刊书兴学、礼制奢俭共同影响；
- * - 三项文教工程按距京兆府远近定期，京畿快、远道慢，竣工才见效；
- * - 礼乐典仪三档国策，影响宗室/藩属/清流好感与风化；
+ * - 士林风向（scholarMood）为统一数值，由科场公否、刊书兴学、礼制奢俭共同影响
+ * - 三项文教工程按距京兆府远近定期，京畿快、远道慢，竣工才见效
+ * - 礼乐典仪三档国策，影响宗室/藩属/清流好感与风化
  * - 每笔文教事项按年入台账，供大朝会"去岁实绩"奏报引用。
  *
  * 所有字段在旧档中缺省，读取处一律给默认值，保证存档兼容。
@@ -18,7 +18,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export const DEFAULT_RITUAL_POLICY: RitualPolicy = { sacrifice: '中', courtRitual: '中', dressCode: '中' };
 export const DEFAULT_SCHOLAR_MOOD = 50;
 
-/** 取礼乐典仪国策；旧档缺省按"旧制"中档 */
+/** 取礼乐典仪国策 */
 export function getRitualPolicy(state: GameState): RitualPolicy {
   return { ...DEFAULT_RITUAL_POLICY, ...(state.ritualPolicy ?? {}) };
 }
@@ -39,7 +39,7 @@ export function adjustScholarMood(state: GameState, delta: number): void {
 }
 
 /**
- * 2026-12-03 士林风向真实结算出口：士林风向不再只是展示数值。
+ * 士林风向真实结算出口：士林风向不再只是展示数值。
  * - 寒门加成：风向 >= 78 时科场寒门录取额外 +0.05；<= 25 时 -0.05（世家把持）。
  * - 忠诚保持：风向高则官员自然忠诚流失减缓，风向低则加速。
  * - 史评加减：终局吏治维度按风向偏移。

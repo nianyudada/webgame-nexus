@@ -1,9 +1,9 @@
 /**
- * 殿前司直属禁军（2026-11-25）
+ * 殿前司直属禁军
  *
  * 禁军此前只作为京畿道兵种出现，殿前司无独立兵额。本模块给殿前司建立独立兵籍：
- * - 可校阅（士气/兵额增长）、可与京畿道互调兵额；
- * - 出征时以 armySource='guard' 进入战力计算，不再借京畿道名义；
+ * - 可校阅（士气/兵额增长）、可与京畿道互调兵额
+ * - 出征时以 armySource='guard' 进入战力计算，不再借京畿道名义
  * - 旧存档缺 imperialGuard 字段时按初始额补建，不改变 schema 版本。
  */
 import { GameState, ImperialGuardState } from '../types/game';
@@ -23,7 +23,7 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-/** 旧档兼容：缺字段按初始额补建 */
+/** 缺字段按初始额补建 */
 export function ensureImperialGuard(state: GameState): ImperialGuardState {
   if (!state.imperialGuard) {
     state.imperialGuard = { troops: GUARD_INITIAL_TROOPS, morale: 74 };
@@ -53,8 +53,8 @@ export function palaceSecurityLabel(score: number): string {
 
 /**
  * 宫城安全（0-100）：由禁军兵额（40）、士气（30）、三职在任（30，宿卫太监操守加权）共同决定。
- * 2026-12-02：宿卫轮值此前只是只读展示，本函数让它真实接入宫变风险与终局军政分。
- * - 管兵（殿前司）、管门（宿卫太监）、监军（监军督公）三职缺一则相应分归零；
+ * 宿卫轮值此前只是只读展示，本函数让它真实接入宫变风险与终局军政分。
+ * - 管兵（殿前司）、管门（宿卫太监）、监军（监军督公）三职缺一则相应分归零
  * - 宿卫太监贪鄙则"管门"分打折扣，垄断宫门而操守不修即为宫变第一关失守。
  */
 export function computePalaceSecurity(state: GameState): number {
@@ -87,7 +87,7 @@ export function refreshPalaceSecurity(state: GameState): number {
 }
 
 /**
- * 宿卫三职口径（2026-12-03 统一）：
+ * 宿卫三职口径：
  * 管兵＝殿前司都指挥使；管门＝宿卫太监；监军＝监军督公。
  * 另设缉察＝提举皇城司，与宿卫三职分权，不得合于一人（见下方 guardDutyConflict）。
  * 宫城安全按前三职在任与否计分，缉察职不重复计分。

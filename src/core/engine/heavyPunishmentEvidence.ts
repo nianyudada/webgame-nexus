@@ -1,10 +1,10 @@
 /**
- * 重刑在案凭据（三公甲 · 2026-12-15）
+ * 重刑在案凭据（三公甲）
  *
  * 单一真相源：特旨重/极重处置（流放、抄没、赐死、株连）须有在案凭据之一——
  * 弹劾在案（in_progress/reported）或密档「已移交法司」态（八季内、非构陷）。
  * 轻/中处置（夺俸、贬官、削职、停职、下狱）与弹劾折定罪路径本身即程序，一键放行。
- * 零新增 GameState 字段、零 RNG；教程硬约束「密档不可单凭断罪」在此落实为「已移交法司」态。
+ * 零新增 GameState 字段；教程硬约束「密档不可单凭断罪」在此落实为「已移交法司」态。
  */
 import { GameState } from '../types/game';
 import { getDossierStatus, isIntelStale } from './dossierView';

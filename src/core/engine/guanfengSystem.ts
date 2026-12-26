@@ -1,16 +1,16 @@
 /**
- * 观风参议制度（2026-11-23 用户定版）
+ * 观风参议制度（用户定）
  *
- * 原设计（架构书）：各州顶级乡绅/大族族长轮流入京列席，三年一任；
+ * 原设计（架构书）：各州顶级乡绅/大族族长轮流入京列席，三年一任
  *   由各道观察使、安抚使举荐，皇帝确认任命，皇帝亦可随时罢免。
  * 用户拍板：补举荐折 + 三年换届；观风参议不触发致仕，离任仅"任上死亡 / 到期换届 / 玩家罢免"。
  *
  * 实现：
- * - 每位观风参议有 12 季（三年）任期，届满生成换届荐举折；
- * - 出缺（死亡/罢免）亦生成荐举折（隔 1 季，与高层折同节奏）；
- * - 主荐人：本道观察使/安抚使（haoqiang 倾向优先），候选人为该主荐人本籍道的地方乡绅大族（haoqiang）；
- * - 玩家从名单钦点其一；名单外任命算违议（沿用 defiedFaction 机制）；
- * - v2.3：开局三席来自不同道；后续换届可能同道，来源道博弈由 officeDutySystem.guanfengSurveyScope 承接。
+ * - 每位观风参议有 12 季（三年）任期，届满生成换届荐举折
+ * - 出缺（死亡/罢免）亦生成荐举折（隔 1 季，与高层折同节奏）
+ * - 主荐人：本道观察使/安抚使（haoqiang 倾向优先），候选人为该主荐人本籍道的地方乡绅大族（haoqiang）
+ * - 玩家从名单钦点其一；名单外任命算违议（沿用 defiedFaction 机制）
+ * - 开局三席来自不同道；后续换届可能同道，来源道博弈由 officeDutySystem.guanfengSurveyScope 承接。
  */
 import {
   CentralOfficeId, DaoId, FactionId, GameState, Memorial, MemorialChoice,
@@ -87,7 +87,7 @@ export function buildGuanfengRecommendation(
   const senderFaction: FactionId = lead?.faction ?? 'qingliu';
 
   const usedNames = new Set(Object.values(state.officials).map((o) => o.name));
-  // v2.3：候选籍贯取主荐人本籍道——本地大族举荐本地乡绅，换届来源由此成为玩家取舍。
+  // 候选籍贯取主荐人本籍道——本地大族举荐本地乡绅，换届来源由此成为玩家取舍。
   // 旧档主荐人无籍贯时回退原随机池，仍保持 createOfficial 内一次 rng.pick 不漂移。
   const leadDaoId = lead?.hometownDaoId && lead.hometownDaoId in state.daos
     ? (lead.hometownDaoId as DaoId)
@@ -99,7 +99,7 @@ export function buildGuanfengRecommendation(
   const daoNameById: Record<string, string> = {};
   Object.values(state.daos).forEach((d) => { daoNameById[d.id] = d.name; });
   // 同列附署须同时写入结构化字段，供两殿朱批汇总计数；正文 coText 与此处同源。
-  // 2026-12-09 补 #324：此前只写正文，朱批却按 nominees 计数，导致"正文有附署、朱批称无"。
+  // 补 #324：此前只写正文，朱批却按 nominees 计数，导致"正文有附署、朱批称无"。
   const endorsementList = coSigners.map((s) => ({
     name: s.name,
     office: s.officeLabel,

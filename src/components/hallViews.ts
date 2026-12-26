@@ -3,9 +3,9 @@
  *
  * 作为左侧居中悬浮二级菜单（HallSubNav）的唯一真相源：
  * - id 与各殿组件内部子视图 state 的取值一致（宣政 subView / 紫宸 subTab /
- *   枢密 activeTab / 崇文 subView / 宗正 registryTab）；
- * - icon 与各殿页签图标保持一致；
- * - App 左侧二级悬浮菜单点击视图时更新 activeHallSubViews 并下发 focusView/focusToken，
+ * 枢密 activeTab / 崇文 subView / 宗正 registryTab）
+ * - icon 与各殿页签图标保持一致
+ * - App 左侧二级悬浮菜单点击视图时更新 activeHallSubViews 并下发 focusView/focusToken
  *   殿组件 useEffect 收到后切换子视图（零存档风险）。
  *
  * 司农寺的「道选择」是内容筛选器而非导航视图，不列入本表，仍留在殿内就地切换。

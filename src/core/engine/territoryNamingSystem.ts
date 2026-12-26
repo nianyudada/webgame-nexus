@@ -25,9 +25,9 @@ function collectUsedPlaceNames(state: GameState): Set<string> {
 }
 
 /**
- * 新附之地赐名与建置（2026-11-26）
+ * 新附之地赐名与建置
  *
- * 凯旋裁定选"犁庭扫穴"后，不立即命名建府：据点置为 pendingNaming，
+ * 凯旋裁定选"犁庭扫穴"后，不立即命名建府：据点置为 pendingNaming
  * 由主帅续奏《新附之地请赐名折》，礼部拟三名，陛下钦定其一。
  * 钦定后一次建成府/县、官位槽、空缺登记，并即上铨官折请除首任。
  *
@@ -178,7 +178,7 @@ export function applyTerritoryNaming(
   });
   state.officials[mag.id] = mag;
 
-  // v2.3：田亩、在册丁、商税与民怨按据点人口/层级/难度推导；强攻怨重、长围户口较全。
+  // 田亩、在册丁、商税与民怨按据点人口/层级/难度推导；强攻怨重、长围户口较全。
   state.counties[countyId] = {
     id: countyId,
     name: countyName,
@@ -222,14 +222,14 @@ export function applyTerritoryNaming(
   registerVacancy(state, `pf:${pfId}:gov`, 'transfer');
   registerVacancy(state, `pf:${pfId}:mil`, 'transfer');
 
-  // v2.3：常驻兵额随新县规模派生，不再固定 6000；归属道按分族真相源锁定。
+  // 常驻兵额随新县规模派生，不再固定 6000；归属道按分族真相源锁定。
   if (dao) dao.troops += profile.stationedTroops;
   zone.linkedDaoId = daoId;
 
   zone.status = 'annexed';
   zone.pendingNaming = false;
 
-  // v2.3：一处只计一次——胜利裁定只标 pendingNaming，赐名建置完成时才正式计入拓地/实土。
+  // 一处只计一次——胜利裁定只标 pendingNaming，赐名建置完成时才正式计入拓地/实土。
   state.legacy.territoriesExpanded += 1;
   state.legacy.territoriesAnnexed = (state.legacy.territoriesAnnexed ?? 0) + 1;
   state.legacy.notableAchievements.push(

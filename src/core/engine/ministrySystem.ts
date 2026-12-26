@@ -1,5 +1,5 @@
 /**
- * 六部堂上（2026-11-25）
+ * 六部堂上
  * - 六部尚书派系决定本部办事效率（与现有户部系数同口径）
  * - 每部一条可下达的部务指令，挂接现有清丈/科举/兵籍/刑狱/城防数值
  * - 六部缺员各有对应代价，不止"空闻一句"
@@ -62,7 +62,7 @@ export const MINISTRY_ORDERS: Record<MinistryId, MinistryOrderDef> = {
     id: 'build_works', name: '河工城防营造',
     summary: '各道城防增修，国库支银，民力稍劳', cooldown: 3,
   },
-  // v2.6：大理寺卿专属部务——录囚清狱，与刑部"大案会审"分司（刑部主审、大理覆核平反）
+  // 大理寺卿专属部务——录囚清狱，与刑部"大案会审"分司（刑部主审、大理覆核平反）
   dali_qing: {
     id: 'record_prisoners', name: '录囚清狱',
     summary: '覆核在案、平反冤滞，冤狱渐消、民心稍安，清流称善', cooldown: 3,
@@ -136,7 +136,7 @@ export function examFraudFactor(state: GameState): number {
 }
 
 /**
- * 中书令草诏质量（2026-12-10）：缺员 0.6；派系定基调，吏治/操守作 ±12% 修正。
+ * 中书令草诏质量：缺员 0.6；派系定基调，吏治/操守作 ±12% 修正。
  * 上限夹到 1.0——「奉行如旨」已是不打折扣的顶点，能吏不应凭空抵消既有朝中观望。
  */
 export function edictDraftQuality(state: GameState): { quality: number; note: string } {
@@ -162,9 +162,9 @@ export function edictDraftQuality(state: GameState): { quality: number; note: st
 
 /**
  * 发中旨时的额外违制代价：中书草诏越不得力，朝议反弹越大。
- * v0.33 门下审署常态化：叠加侍中门下认可度（menxiaEdictAcceptanceFactor）——
+ * 门下审署常态化：叠加侍中门下认可度（menxiaEdictAcceptanceFactor）——
  * 侍中在任且声望/吏治高，径发行政中旨的违制反弹更著；缺员或认可度低则阻力小。
- * 纯函数、零 RNG、旧档无感（缺员 relief=0 时与旧口径完全一致）。
+ * 纯函数。
  */
 export function edictBypassPenaltyFactor(state: GameState): { factor: number; note: string } {
   const { quality, note } = edictDraftQuality(state);
@@ -178,7 +178,7 @@ export function edictBypassPenaltyFactor(state: GameState): { factor: number; no
   return { factor, note: menxiaNote ? `${note}；${menxiaNote}` : note };
 }
 
-/** 中书草诏不力 → 朝中观望累积（与 frontierEdictCaution 同类）；v0.33 叠加门下认可度，纯函数零 RNG */
+/** 中书草诏不力 → 朝中观望累积，叠加门下认可度 */
 export function accumulateCourtEdictCaution(state: GameState): void {
   const { quality } = edictDraftQuality(state);
   const menxia = menxiaEdictAcceptanceFactor(state);
@@ -290,7 +290,7 @@ export function issueMinistryOrderAction(prevState: GameState, id: MinistryId): 
       break;
     }
     case 'dali_qing': {
-      // v2.6 录囚清狱：覆核在案、平反冤滞，消化既有冤狱计数（下限 0），安民心、清流称善。
+      // 录囚清狱：覆核在案、平反冤滞，消化既有冤狱计数（下限 0），安民心、清流称善。
       const before = state.emperor.unjustExecutions ?? 0;
       const cleared = Math.min(before, 0.5 * f);
       state.emperor.unjustExecutions = Math.max(0, before - cleared);
@@ -305,7 +305,7 @@ export function issueMinistryOrderAction(prevState: GameState, id: MinistryId): 
     }
   }
 
-  // v2.2 尚书令中枢统筹：只缩短/延长部务指令冷却（章奏流转快慢），
+  // 尚书令中枢统筹：只缩短/延长部务指令冷却（章奏流转快慢）
   // 不改上面各部尚书自带的效率 f——尚书懒政仍拖本部，中枢强只减少跨部阻滞与堆压。
   const coord = chancelleryCoordinationFactor(state);
   const finalCooldown = Math.max(1, def.cooldown - coord.cooldownCut);
@@ -361,8 +361,8 @@ export function applyMinistryVacancyPenalties(state: GameState): void {
 }
 
 /**
- * 兵部尚书能力档位对边军士气的年度修正（2026-12-10）
- * 缺员惩罚已在 applyMinistryVacancyPenalties 每季扣减，此处不重复罚；
+ * 兵部尚书能力档位对边军士气的年度修正
+ * 缺员惩罚已在 applyMinistryVacancyPenalties 每季扣减，此处不重复罚
  * 有官时按 得力 +2 / 称职 0 / 掣肘 -2 / 废弛 -4 每年春季调一次，避免逐季滚雪球。
  */
 export function applyBingbuMoraleTier(state: GameState): void {

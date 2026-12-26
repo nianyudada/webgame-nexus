@@ -8,7 +8,7 @@
  * 3. 大靖边防州府 ↔ 域外领地/关隘/南蛮峒寨的实图共边邻接（完全对称）
  *
  * 选中我方地块/道时：计算并输出向直接接壤敌方目标的动态进攻箭头（同时遵守引擎可达性）。
- * 选中敌方地块（敌占域外领地、峒寨或已失守州府）时：计算并输出该敌方可向直接接壤我方区域进犯的动态箭头，
+ * 选中敌方地块（敌占域外领地、峒寨或已失守州府）时：计算并输出该敌方可向直接接壤我方区域进犯的动态箭头
  * 以及我方与之直接接壤的反击出发地列表。
  */
 
@@ -324,7 +324,7 @@ function computeEnemySelectedSummary(
       const nbDaoId = getNodeDaoId(state, nb);
 
       // 关键规则：若北疆该段长城已筑成且未破口，该条府州↔敌境边敌我双向皆断——
-      // 敌方不可由此南犯，我军亦不可由此出塞（2026-12-15 起双向生效）。
+      // 敌方不可由此南犯，我军亦不可由此出塞（双向生效）。
       let blockingSegId: ReturnType<typeof getBlockingGreatWallSegmentForBorder> = null;
       if (enemyNode.kind === 'zone' && nb.kind === 'prefecture') {
         blockingSegId = getBlockingGreatWallSegmentForBorder(state, nb.id, enemyNode.id);
@@ -338,7 +338,7 @@ function computeEnemySelectedSummary(
         }
       }
 
-      // 2026-12-15 长城双向阻隔：被长城正面阻断的府州不再登记为可出塞反击的出发地；
+      // 长城双向阻隔：被长城正面阻断的府州不再登记为可出塞反击的出发地
       // 绕经其它相邻敌境的出发地照常保留（长城只断这条正面边）。
       if (nbDaoId && !blockingSegId) {
         const dao = state.daos[nbDaoId];
@@ -482,7 +482,7 @@ function outgoingFriendlyArrows(
 /**
  * 统一入口：根据当前战守视图选中对象（二级府州 / 一级道 / 边疆据点）计算全部严格接壤的战术进攻箭头与攻守摘要。
  *
- * 主/次箭头以"当前选中地块"为焦点重新分配（2026-12-16 战守点击逻辑反转）：
+ * 主/次箭头以"当前选中地块"为焦点重新分配：
  * - 选中我方地块/道：主 = 敌方来犯方向（incomingEnemyArrows），次 = 我方反击方向（computeFriendlyOriginArrows）。
  * - 选中敌方地块：主 = 我方可进讨方向（outgoingFriendlyArrows，带可发起行动字段），次 = 敌方来犯方向（computeEnemySelectedSummary.arrows）。
  * 两类箭头均复用同一批真相源函数，长城双向阻隔与可达性口径与反转前完全一致。

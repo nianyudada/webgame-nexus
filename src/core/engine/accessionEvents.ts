@@ -1,5 +1,5 @@
 /**
- * 登基首朝三事 + 后妃补选（2026-11-21 改版）
+ * 登基首朝三事 + 后妃补选
  * 1. 礼部尚书奏请先帝拟谥：按玩家终局拟谥规则随机生成一个"虚拟先帝结局"，给出3个候选谥号供皇帝批准。
  * 2. 吏部尚书奏请按祖制由皇弟暂领殿前司禁军，玩家批准。（取代原开局皇弟掌军 / 崇文殿拟谥界面；追尊改谥后移至崇文殿）
  * 3. 宗正寺卿奏请立后妃：分组候选由玩家逐档钦定；开局三人，三十岁广选至五人，缺位同号顶替。
@@ -48,7 +48,7 @@ export function generatePredecessorEnding(state: GameState, rng: SeededRng): {
 }
 
 /**
- * 各先帝生平可用的谥字（v2.7 第十八批续补：生平与谥号相称）。
+ * 各先帝生平可用的谥字（生平与谥号相称）。
  * 仅取与 ending.summary 相合的字；「殇」短折、「炀」奢靡等不再出现在寿终正寝的一生。
  * 与 POSTHUMOUS_TABLE.trigger（玩家终局情境）不同源，此处按生成的虚拟先帝结局分档。
  */
@@ -59,10 +59,7 @@ const SHIYI_FIT_BY_ENDING: Record<string, string[]> = {
   '积劳成疾，中道崩殂': ['明', '成', '昭', '宪', '简', '悼', '哀', '怀', '愍'],
 };
 
-/**
- * 依分数与生平给3个候选谥号（按上下谥规则，供玩家选择）。
- * 洗牌调用次数与旧版完全一致（零主 RNG 漂移），只把不合生平的候选做确定性替换。
- */
+/** 依分数与生平给出 3 个合宜候选谥号。 */
 function pickShiyiCandidates(rng: SeededRng, score: number, triggerLabel: string): { char: string; tier: '上谥' | '平谥' | '下谥'; meaning: string }[] {
   const tier: '上谥' | '平谥' | '下谥' = score >= 85 ? '上谥' : score >= 60 ? '平谥' : '下谥';
   const pool = POSTHUMOUS_TABLE.filter((p) => p.tier === tier);
@@ -91,23 +88,19 @@ function pickShiyiCandidates(rng: SeededRng, score: number, triggerLabel: string
   });
 }
 
-/** 合法后妃位号（2026-12-03 修复：旧版误用 consortTitles 封号强转 rank，导致立绘与位号加成失效） */
+/** 合法后妃位号（旧版误用 consortTitles 封号强转 rank，导致立绘与位号加成失效） */
 const CONSORT_RANKS: Consort['rank'][] = ['皇后', '贵妃', '淑妃', '德妃', '贤妃'];
 const CONSORT_TRAITS = ['端静贞淑，善治宫事', '才学过人，通诗书', '性情温婉，善抚下人', '行事果决，颇有见识', '娴静少言，持身谨严'];
-const CONSORT_FACTION_ORDER: FactionId[] = ['qingliu', 'xungui', 'shijia', 'haoqiang', 'imperial'];
-// 后妃父族只取清流／勋贵／世家／豪强四派：皇权势力（宗室血亲、远支、外戚）不可纳为后妃。
-// 保留上述五项的数组长度以维持既有洗牌随机数消耗次数（零主 RNG 漂移），取用时过滤 imperial。
-const CONSORT_ELIGIBLE_FACTIONS: FactionId[] = CONSORT_FACTION_ORDER.filter((f) => f !== 'imperial');
+const CONSORT_ELIGIBLE_FACTIONS: FactionId[] = ['qingliu', 'xungui', 'shijia', 'haoqiang'];
 
 function makeCandidate(
   rng: SeededRng, rank: Consort['rank'], faction: FactionId, tag: string, usedNames?: Set<string>,
   royalSurname?: string,
 ): ConsortCandidate {
-  // 2026-12-04：真名化。姓按父族派系取、名取妃嫔池，全局去重；国姓派须避开皇帝国姓以免误标宗室。
   const pool = usedNames ?? new Set<string>();
   let name = generateConsortName(rng, faction, pool);
   if (royalSurname && name.startsWith(royalSurname)) {
-    name = generateConsortName(rng, faction === 'imperial' ? 'shijia' : faction, pool);
+    name = generateConsortName(rng, faction, pool);
   }
   return {
     id: `cand_consort_${tag}_${rng.int(10000, 99999)}`,
@@ -123,7 +116,7 @@ function makeCandidate(
 
 /**
  * 生成后妃候选名单（补选用）。
- * 2026-12-03：位号固定取合法五档，不再从封号池强转；
+ * 位号固定取合法五档，不再从封号池强转
  * 同号顶替场景下由 rank 参数指定缺位位号。
  */
 export function generateConsortCandidates(
@@ -140,8 +133,8 @@ export function generateConsortCandidates(
 }
 
 /**
- * 2026-12-03：开局分组册立候选。
- * 皇后三候选父族分别为清流/勋贵/世家；贵妃、淑妃各三候选从四派（清流/勋贵/世家/豪强）分散抽取，
+ * 开局分组册立候选。
+ * 皇后三候选父族分别为清流/勋贵/世家；贵妃、淑妃各三候选从四派（清流/勋贵/世家/豪强）分散抽取
  * 皇权势力不入后妃候选；允许与皇后同父族（选中时提示后族势力更集中）。
  */
 export function generateConsortSelectionGroups(
@@ -155,8 +148,7 @@ export function generateConsortSelectionGroups(
     candidates: factions.map((f, i) => makeCandidate(rng, rank, f, `${rank}_${i}`, pool, royalSurname)),
   });
   const pickFactions = (exclude: FactionId[]): FactionId[] => {
-    // 洗牌仍在五项上完成（零主 RNG 漂移），取用时剔除皇权势力
-    const pool = [...CONSORT_FACTION_ORDER].sort(() => rng.next() - 0.5).filter((f) => f !== 'imperial');
+    const pool = [...CONSORT_ELIGIBLE_FACTIONS].sort(() => rng.next() - 0.5);
     const primary = pool.filter((f) => !exclude.includes(f)).slice(0, 3);
     return [...primary, ...pool.filter((f) => !primary.includes(f))].slice(0, 3);
   };
@@ -168,7 +160,7 @@ export function generateConsortSelectionGroups(
 }
 
 /**
- * 2026-12-03：嫡长子成年（十六岁）时，宗正寺奏请立为皇太子。
+ * 嫡长子成年（十六岁）时，宗正寺奏请立为皇太子。
  * 每局只奏一次；玩家可准奏或再观察。不立嫡的持续压力在季末单独结算。
  */
 export function buildHeirPrimaryMemorial(state: GameState, rng: SeededRng): Memorial | null {
@@ -219,7 +211,7 @@ export function createConsortClan(c: Consort): { clan: import('../types/game').C
 }
 
 /**
- * 立后三套方案（2026-11-23 用户设定）：每套=皇后1+贵妃1+淑妃1，父族派系搭配固定，人选每局随机。
+ * 立后三套方案：每套=皇后1+贵妃1+淑妃1，父族派系搭配固定，人选每局随机。
  * 派系来源于父族；皇后位加成最高。三套搭配：
  * 一 皇后清流 / 贵妃勋贵 / 淑妃世家；二 皇后勋贵 / 贵妃豪强 / 淑妃世家；三 皇后世家 / 贵妃清流 / 淑妃勋贵。
  */
@@ -333,17 +325,13 @@ export function buildAccessionMemorials(state: GameState, rng: SeededRng): Memor
     consortSelectionGroups,
     resolved: false,
     urgent: true,
-    // 分组册立走 consortSelectionGroups 专用 UI；choices 留空占位避免旧逻辑误触
     choices: [],
   };
 
   return [shiyi, guards, consorts];
 }
 
-/**
- * 后妃死后补选奏章（同号顶替，后宫同时在位上限五人）。
- * 2026-12-03：旧版上限三人且位号用封号强转；现按缺位位号同号补选。
- */
+/** 后妃死后补选奏章（同号顶替，后宫同时在位上限五人）。 */
 export function buildConsortReplacementMemorial(state: GameState, rng: SeededRng, missingRank?: Consort['rank']): Memorial | null {
   const living = state.consorts.filter((c) => c.alive).length;
   if (living >= 5) return null;

@@ -641,7 +641,7 @@ export function paintPlaqueBoardMap(boardCanvas: HTMLCanvasElement, title: strin
  * 为物理立体挤出 3D 鎏金匾字生成三张高精贴图：
  * 1) frontColorCanvas：24K 贴金大字透明遮罩反照率（纯净金箔色泽，零底板混色）
  * 2) sideColorCanvas：暗古铜金挤出侧壁遮罩（略扩边 2px，形成扎实坡面字侧壁）
- * 3) frontNormalCanvas：由多级模糊高度场经 Sobel 实时算出的真切线空间倒角法线贴图，
+ * 3) frontNormalCanvas：由多级模糊高度场经 Sobel 实时算出的真切线空间倒角法线贴图
  *    使每一笔划的左上坡面捕捉强烈鎏金高光、右下坡面落入深邃暗金阴影！
  */
 export function paintPlaqueCalligraphyReliefMaps(

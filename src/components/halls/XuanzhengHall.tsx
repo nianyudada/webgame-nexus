@@ -28,14 +28,14 @@ import { VacancyOverviewPanel } from './xuanzheng/VacancyOverviewPanel';
 
 interface XuanzhengHallProps {
   state: GameState;
-  /** v2.6 岁务钦定：春季择两项、夏秋督责 */
+  /** 岁务钦定：春季择两项、夏秋督责 */
   onConfirmMinistryAgenda: (ministries: MinistryId[]) => void;
-  /** v2.6 差遣使：春季委任/改派/撤回，officialId 为 null 表示不遣 */
+  /** 差遣使：春季委任/改派/撤回，officialId 为 null 表示不遣 */
   onAssignMinistryEnvoy: (ministry: MinistryId, officialId: string | null) => void;
   onOverseeMinistryAgenda: (ministry: MinistryId) => void;
   onResolveMemorial: (memorialId: string, choiceId: string, amount?: number) => void;
   onInspectOffice: (officeId: string) => void;
-  /** 2026-12-04：奏章署名/候选人/弹劾人可点卷宗 */
+  /** 奏章署名/候选人/弹劾人可点卷宗 */
   onInspectOfficial?: (officialId: string) => void;
   onInspectPersonage?: (personId: string) => void;
   onInspectCounty?: (countyId: string) => void;
@@ -54,7 +54,7 @@ interface XuanzhengHallProps {
   onResolveGrandCourt: (choiceId: string) => void;
   /** 大朝会内发起廷议后，返回大朝会（继续处理或看结案总结） */
   onReturnToGrandCourt?: () => void;
-  /** P2-③：五年节点国是大议裁决；不传则不渲染国是按钮 */
+  /** 五年节点国是大议裁决；不传则不渲染国是按钮 */
   onResolveNationalPolicy?: (choice: NationalPolicyId | null) => void;
   /** 三法司定罪折裁决（弹劾案在刑狱页就地定罪） */
   onResolveImpeachmentVerdict?: (caseId: string, choiceId: string) => void;
@@ -79,7 +79,7 @@ function turnPeriodLabel(turn: number): string {
   return `${formatYear(year)}${TURN_SEASONS[(turn - 1) % 4] ?? ''}`;
 }
 
-/** 朝班公问区展示当前殿最政策档位与三年窗口；旧档无窗口字段时按旧例显示。 */
+/** 朝班公问区展示当前殿最政策档位与三年窗口。 */
 function appraisalPolicyLineOf(state: GameState): string {
   const strictness = effectiveAppraisalStrictness(state);
   const label = strictness === 'strict' ? '从严' : strictness === 'lenient' ? '从宽' : '仍旧贯';

@@ -1,5 +1,5 @@
 /**
- * 灾情三档 · 瞒报 · 勘灾 · 弹劾衔接（2026-11-24）
+ * 灾情三档 · 瞒报 · 勘灾 · 弹劾衔接
  *
  * 设计（用户确认）：
  * - 灾情落地按小/中/大三档，田赋、流民、民心、商业、持续季数按档计（DISASTER_SEVERITY）。
@@ -116,7 +116,7 @@ export function recordDisasterOccurrence(
   });
 }
 
-/** 回填指定灾次的查实/赈济状态；旧档无 occurrenceId 时退回按道最近一条匹配。 */
+/** 回填指定灾次的查实/赈济状态。 */
 export function updateDisasterYearEntry(
   state: GameState,
   daoId: DaoId,
@@ -139,7 +139,7 @@ export function updateDisasterYearEntry(
 }
 
 /**
- * 归档后回填：年度总录是冬季末的快照，冬季灾的查实/赈济多在次年，
+ * 归档后回填：年度总录是冬季末的快照，冬季灾的查实/赈济多在次年
  * 此处把最新状态同步回已归档年份，避免总录与实时台账口径不一致。
  */
 function patchAnnualArchiveDisaster(state: GameState, entry: import('../types/game').DisasterYearEntry): void {
@@ -259,7 +259,7 @@ export function reportDisasterIntel(state: GameState, rng: SeededRng): void {
     if (!dao.disaster || dao.disasterRelieved) return;
     const reporter = pickDisasterReporter(state, rng);
     const sev = severityOf(dao);
-    // v2.6：瞒报季数的累计改由 simulation 的保底循环独立执行；
+    // 瞒报季数的累计改由 simulation 的保底循环独立执行
     // 本函数在皇城司未设（情报等级 0）时整体早退，累加放这里会让保底折永不触发。
     if (dao.disasterVerified) {
       // 已勘实：据实复核，不再遮掩
@@ -355,7 +355,7 @@ export function dispatchDisasterInquiry(
     return state;
   }
   if (method === 'zhongshi') {
-    // v2.0：中使差遣动用内帑（皇帝私财），金额下调至 12,000 两；内帑不足则只提示不阻断。
+    // 中使差遣动用内帑（皇帝私财），金额下调至 12,000 两；内帑不足则只提示不阻断。
     if (!state.imperialPurser) {
       state.imperialPurser = { balance: 0, lastIncome: [], lastUpkeep: 0, totalBribes: 0 };
     }
@@ -449,7 +449,7 @@ export function relieveDisaster(
   const cost = reliefCostFor(severityOf(dao));
   const silver = opts?.silver ?? cost.silver;
   const grain = opts?.grain ?? cost.grain;
-  // 2026-12-08：赈济银不足时允许以常平仓粮折付（3石=1两，单季额度共享）
+  // 赈济银不足时允许以常平仓粮折付（3石=1两，单季额度共享）
   if (state.grain < grain || !canPayWithGrainFallback(state, silver)) return false;
   const reliefGrain = payWithGrainFallback(state, silver);
   if (reliefGrain < 0) return false;
@@ -457,7 +457,7 @@ export function relieveDisaster(
   dao.disasterRelieved = true;
   state.legacy.disastersRelieved += 1;
   updateDisasterYearEntry(state, daoId, { relieved: true });
-  // 2026-12-08：中央官部务实绩——赈济到账记户部尚书一笔
+  // 中央官部务实绩——赈济到账记户部尚书一笔
   noteDutyDeed(state, 'hubu', {
     turn: state.turn,
     kind: 'relief',

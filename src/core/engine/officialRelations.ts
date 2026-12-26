@@ -1,26 +1,26 @@
-// ===== 官员上下级/同僚关系映射（2026-11-22 最终版）=====
+// ===== 官员上下级/同僚关系映射=====
 // 供召见问答"问上官/同僚/下属"使用：按用户逐条确认的官制推导真实对象。
 //
 // 【内廷与特例——不走外廷映射】
-//  - 宦官：属内廷，常驻紫宸殿，互不统属、皆为同级，无上下级；监军督公定期密折另见密折系统。
-//  - 提举皇城司：独属皇权，不入官员序列，不朝会、不单独召见，常驻皇城司（存 intelligence.chiefId）。
-//  - 观风参议：豪强列席廷议，仅具三级品级、无实权、无上下级；不入召见列表与上下级映射。
-//  - 三师（太尉/司徒/司空）：一级荣誉虚衔，与二级无上下级，唯同列相见。
+// 宦官：属内廷，常驻紫宸殿，互不统属、皆为同级，无上下级；监军督公定期密折另见密折系统。
+// 提举皇城司：独属皇权，不入官员序列，不朝会、不单独召见，常驻皇城司（存 intelligence.chiefId）。
+// 观风参议：豪强列席廷议，仅具三级品级、无实权、无上下级；不入召见列表与上下级映射。
+// 三师（太尉/司徒/司空）：一级荣誉虚衔，与二级无上下级，唯同列相见。
 //
-// 【外廷两系六级（2026-12-12 v2.0 重构）】同级同品；一至四级在京可廷议，五、六级为地方官、回京述职不廷议。
-//  品级编号（含半级）：一级三师；二级 侍中/尚书令/中书令、枢密使；二级半 同知枢密院事；
-//        三级 六部尚书/翰林学士/御史中丞/宗正寺卿/司农寺卿/观风参议(仅标级)、殿前司都指挥使；
-//        四级 安抚/观察/监察御史(文)、经略/防御(武)、提举皇城司(标级不上外朝)；四级半 转运使；
-//        五级 知府/知州(文)、钤辖/都监/知军(武)、宦官四职(标级不上外朝)；
+// 【外廷两系六级】同级同品；一至四级在京可廷议，五、六级为地方官、回京述职不廷议。
+// 品级编号（含半级）：一级三师；二级 侍中/尚书令/中书令、枢密使；二级半 同知枢密院事
+// 三级 六部尚书/翰林学士/御史中丞/宗正寺卿/司农寺卿/观风参议(仅标级)、殿前司都指挥使
+// 四级 安抚/观察/监察御史(文)、经略/防御(武)、提举皇城司(标级不上外朝)；四级半 转运使
+// 五级 知府/知州(文)、钤辖/都监/知军(武)、宦官四职(标级不上外朝)
 //        六级 知县(文)、县尉/寨主/堡监押(武)。
 //  经略/防御/安抚/观察为例外：四级而驻地方，述职当季可廷议；京畿观察/防御常驻可廷议、不述职。
 //  关系映射按语义层 level 为主，数字 rank 仅用于区分中央二/三级，避免编号平移后错乱。
-//  文系：二级 侍中/尚书令/中书令（无上级）；
-//        三级 六部尚书(→尚书令)、翰林学士(→侍中)、御史中丞(→中书令)、宗正寺卿(无上级，直隶皇室)；
-//        四级 各道观察/安抚(→尚书令)、监察御史(行政直属中丞)；
+// 文系：二级 侍中/尚书令/中书令（无上级）
+// 三级 六部尚书(→尚书令)、翰林学士(→侍中)、御史中丞(→中书令)、宗正寺卿(无上级，直隶皇室)
+// 四级 各道观察/安抚(→尚书令)、监察御史(行政直属中丞)
 //        五级 知府/知州(→本道观察/安抚)；六级 知县(→本府知州/知府)。
-//  武系：二级 枢密使；二级半 同知(文臣佐枢、无行政上级)；
-//        三级 殿前司都指挥使(直属皇帝)；四级 各道经略/防御(双上级：枢密使主令+同知副署)；
+// 武系：二级 枢密使；二级半 同知(文臣佐枢、无行政上级)
+// 三级 殿前司都指挥使(直属皇帝)；四级 各道经略/防御(双上级：枢密使主令+同知副署)
 //        五级 钤辖/都监/知军(→本道经略/防御)；六级 县尉/寨主/堡监押(军下→知军，府州下→钤辖/都监)。
 //  同僚：中央同品级互为同级；地方只在本辖区内文武互为同级，不跨辖区。
 //  知军特例：军无同级文官，改报同道五级武官（钤辖/都监/知军）1-2 人。
@@ -40,7 +40,7 @@ export interface RelationTarget {
 export type Level = 'central' | 'eunuch' | 'dao' | 'prefecture' | 'county' | 'observer' | 'sanshi' | 'huangchengsi' | 'censor';
 export type Line = 'civil' | 'military';
 type Sphere = 'inner' | 'huangcheng' | 'observer' | 'sanshi' | 'outer' | 'censor';
-/** v2.0：一级~六级（半级以 rankOrder 表达，rank 取相邻整数） */
+/** 一级~六级（半级以 rankOrder 表达，rank 取相邻整数） */
 type Rank = 1 | 2 | 3 | 4 | 5 | 6;
 
 interface OfficeInfo {
@@ -135,7 +135,7 @@ function findCountyByOfficial(state: GameState, off: Official) {
     (c.magistrateOfficialId && c.magistrateOfficialId === off.id) ||
     (c.magistrateId && c.magistrateId === off.id) ||
     (c.magistrateName && c.magistrateName === off.name) ||
-    // 2026-12-09 县尉实体化：县尉按 id/姓名反查本县，供上下级与辖区判定
+    // 县尉实体化：县尉按 id/姓名反查本县，供上下级与辖区判定
     (c.marshalOfficialId && c.marshalOfficialId === off.id) ||
     (c.marshalId && c.marshalId === off.id) ||
     (c.marshalName && c.marshalName === off.name)
@@ -192,7 +192,7 @@ function classify(off: Official, state: GameState): OfficeInfo {
   if (oid.startsWith('county:')) {
     const c = findCountyByOfficial(state, off);
     const rawType = oid.split(':')[1];
-    // 2026-12-09：实体化后 officeId 为 county:${countyId}，split 所得是县ID而非"县/寨/堡"。
+    // 实体化后 officeId 为 county:${countyId}，split 所得是县ID而非"县/寨/堡"。
     // 用 countyRole/平铺字段判定文武线：县尉与寨堡主为武，知县为文。
     const isMarshal = off.countyRole === 'marshal'
       || !!c && ((c.marshalOfficialId && c.marshalOfficialId === off.id) || (c.marshalId && c.marshalId === off.id) || (c.marshalName && c.marshalName === off.name));
@@ -281,7 +281,7 @@ function countiesOfPref(state: GameState, prefId: string | undefined, civil: boo
 }
 
 /**
- * 供致仕规则使用：暴露 classify 的 rank(v2.0 为 1~6)/sphere/辖区，不改既有关系逻辑。
+ * 供致仕规则使用：暴露 classify 的 rank（为 1~6）/sphere/辖区，不改既有关系逻辑。
  * 三师 rank=1、观风参议 sphere='observer'，致仕规则据此做例外判定。
  */
 export function classifyForRetirement(off: Official, state: GameState): {
@@ -292,8 +292,8 @@ export function classifyForRetirement(off: Official, state: GameState): {
 }
 
 /**
- * v2.0：官员品级（1~6，半级取 2.5 / 4.5），供升迁、贬官、起授与卷宗展示共用。
- * v2.1：中下「降等留任」累降的个人品级在此叠加（数字越大品级越低，封顶六级），
+ * 官员品级（1~6，半级取 2.5 / 4.5），供升迁、贬官、起授与卷宗展示共用。
+ * 中下「降等留任」累降的个人品级在此叠加（数字越大品级越低，封顶六级）
  * 职事官本身不变，故 gradeOfOffice（按 officeId 取品级）不受影响、升迁线路照旧。
  * 俸禄（salarySystem）走本函数，因此降等同时体现为按低一等支俸。
  */
@@ -337,7 +337,7 @@ export function pinLabelForDisplay(label: string | undefined): string {
 }
 
 /**
- * 官员卷宗玩家可见品级：观风参议（标三级无实权）写"秩同正三品"、宦官四职（标五级内廷）写"秩同正五品"；
+ * 官员卷宗玩家可见品级：观风参议（标三级无实权）写"秩同正三品"、宦官四职（标五级内廷）写"秩同正五品"
  * 其余按实际品级。开局暂署殿前司的宿卫太监职位优先判三级武官（sphere=outer），故显示正三品、不受宦官身份影响。
  */
 export function getOfficialPinLabel(off: Official, state: GameState): string {
@@ -358,7 +358,7 @@ export function resolveRelationTargets(off: Official, state: GameState, kind: Re
   const info = classify(off, state);
   const seed = state.turn * 7 + off.id.length * 13 + (off.name?.length ?? 1);
 
-  // —— 内廷/特例 ——
+  // — 内廷/特例 ——
   if (info.sphere === 'huangcheng' || info.sphere === 'observer') return []; // 不入序列、无上下级
   if (info.sphere === 'inner') {
     // 宦官互不统属，皆为同级；无上下级。召见列表已剔除，此处仅保留同级以防别处调用。
@@ -392,10 +392,10 @@ export function resolveRelationTargets(off: Official, state: GameState, kind: Re
     return [];
   }
 
-  // —— 外廷 ——
+  // — 外廷 ——
   const { rank, line, daoId, prefId, isJun } = info;
 
-  // 转运使：户部差遣、驻道办事，官序 3.5。无地方治权，不节制州县；
+  // 转运使：户部差遣、驻道办事，官序 3.5。无地方治权，不节制州县
   // 明确上官仅户部尚书；本道安抚/观察/经略/防御为同僚（低半级、非上下级）。
   if (info.isTransport) {
     if (kind === 'superior') return toTarget(holderName(state, 'hubu'));

@@ -1,13 +1,13 @@
 /**
- * 边报三分类（2026-12-05 军政外交线第①块）
+ * 边报三分类（军政外交线第①块）
  *
- * 急报 / 探报 / 邀功报：与构陷密档同源的派生种子与证据定性，
+ * 急报 / 探报 / 邀功报：与构陷密档同源的派生种子与证据定性
  * 复用可靠度四档（确凿/可信/未确/风闻）与"互见抵牾"标签。
  *
  * 硬边界：
- * - 开关并入情报总 flag INTEL_INTEGRITY_FLAGS.corroboration；关闭时全部旁路，
+ * - 开关并入情报总 flag INTEL_INTEGRITY_FLAGS.corroboration；关闭时全部旁路
  *   不写字段、不掷骰、不改可靠度，回到旧纯文本边报。
- * - 分类与注水只作用于情报自身的可靠度，不碰 threatLevel / pressure / 兵额，
+ * - 分类与注水只作用于情报自身的可靠度，不碰 threatLevel / pressure / 兵额
  *   不改任何真实战场数值。
  * - 随机一律用独立派生种子（rngSeed + 用途盐 + 目标键 + 回合），不消费全局 rngSeed。
  * - 勘疑只产出定性提示，不揭开注水数值，不扩散到非边报密档。
@@ -52,8 +52,8 @@ export interface FrontierReportRoll {
 
 /**
  * 判定一条边报的三分类与注水档。
- * - 战事/高威胁时"邀功报"概率略升（借边功邀赏者众）；
- * - 真急报注水最轻，邀功报注水最重；
+ * - 战事/高威胁时"邀功报"概率略升（借边功邀赏者众）
+ * - 真急报注水最轻，邀功报注水最重
  * - 同一目标键全季同结果（派生种子不含调用序），便于 AB 复现。
  */
 export function rollFrontierReport(state: GameState, key: string, urgent: boolean): FrontierReportRoll | undefined {

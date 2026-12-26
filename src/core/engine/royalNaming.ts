@@ -1,4 +1,4 @@
-// ===== 2026-11-21：宗室出生赐名仪式 =====
+// ===== 宗室出生赐名仪式 =====
 // 宗正寺卿奏请皇帝赐名，三选一；皇子共用字辈，皇女不设字辈但亦由皇帝定名。
 import { GIVEN_NAMES } from '../data/staticData';
 import { GameState, Memorial, RoyalMember } from '../types/game';
@@ -36,7 +36,7 @@ function collectUsedRoyalNames(state: GameState): Set<string> {
   for (const o of Object.values(state.officials ?? {})) if (o.name) used.add(o.name);
   for (const c of Object.values(state.counties ?? {})) if (c.magistrateName) used.add(c.magistrateName);
   for (const g of state.intelligence?.gouDangOfficers ?? []) if (g.name) used.add(g.name);
-  // 2026-12-04：后妃、外戚、后族台账亦纳入全局去重，避免宗室与内廷/外戚重名。
+  // 后妃、外戚、后族台账亦纳入全局去重，避免宗室与内廷/外戚重名。
   for (const c of state.consorts ?? []) if (c.name) used.add(c.name);
   for (const r of state.externalRelatives ?? []) if (r.name) used.add(r.name);
   for (const cl of Object.values(state.consortClans ?? {})) if (cl.name) used.add(cl.name);

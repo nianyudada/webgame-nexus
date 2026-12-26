@@ -1,13 +1,13 @@
 /**
- * 状态树校验（2026-12-05）：开发排错工具，不是自动修复工具。
+ * 状态树校验：开发排错工具，不是自动修复工具。
  *
  * 边界（用户定稿）：
- * - 开发态：每回合结算后跑一遍，发现非法值只告警、打日志，绝不修改 state；
- * - 正式版：校验本身完全短路，不干预模拟流程、不产生额外开销；
- * - 字段缺失属于迁移范畴（见 migrationLog.ts），本模块只查值域、枚举与引用合法性；
+ * - 开发态：每回合结算后跑一遍，发现非法值只告警、打日志，绝不修改 state
+ * - 正式版：校验本身完全短路，不干预模拟流程、不产生额外开销
+ * - 本模块只查值域、枚举与引用合法性
  * - 业务矛盾（例如国库为负、储君已死仍标记）只告警，不擅自修正，避免掩盖平衡 bug。
  *
- * 校验范围：官职占用、皇子年龄/储君、财政自洽、派系值域、县配置、密档引用，
+ * 校验范围：官职占用、皇子年龄/储君、财政自洽、派系值域、县配置、密档引用
  * 以及 P2 / 情报线新增可选字段的枚举与值域（stanceTrend / princelyHouse /
  * recommendationCredit / gentryPattern / nationalPolicy / GouDangOfficer.reliability /
  * Official.clerkReliability / counterIntel / fabricated / contradictionFlags 等）。
@@ -255,7 +255,7 @@ export function validateState(state: GameState): ValidationIssue[] {
         const def = state.daos?.[c.daoId as keyof typeof state.daos];
         if (def && def.id !== c.daoId) push(issues, 'county.daoIdMismatch', `${base}.daoId`, '县的道索引与定义 id 不一致');
       }
-      // 2026-12-05：县令实体化一致性——有县令姓名则必须能在 officials 找到对应实体
+      // 县令实体化一致性——有县令姓名则必须能在 officials 找到对应实体
       if (c.magistrateName && c.vacantSeasons === 0) {
         const magId = c.magistrateOfficialId ?? c.magistrateId;
         if (!magId || !state.officials?.[magId]) {
@@ -267,7 +267,7 @@ export function validateState(state: GameState): ValidationIssue[] {
           }
         }
       }
-      // 2026-12-09：县尉实体化一致性——普通县在任县尉须能在 officials 找到对应实体
+      // 县尉实体化一致性——普通县在任县尉须能在 officials 找到对应实体
       if (c.type === '县' && c.marshalName) {
         const marId = c.marshalOfficialId ?? c.marshalId;
         if (!marId || !state.officials?.[marId]) {

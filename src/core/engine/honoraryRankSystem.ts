@@ -1,7 +1,7 @@
-// ===== v2.7：散官荣养体系（从二品/正三品/正四品明升暗降，文武分治）=====
+// ===== 散官荣养体系（从二品/正三品/正四品明升暗降，文武分治）=====
 // 尊其位而夺其权：授虚衔、厚禄、无实权，避免直接贬官造成的好感流失。
 // 与三公（二品）并列但独立：不入 CENTRAL_OFFICES、不参与铨选考课差遣监军、不计入缺员。
-// 固定季俸、纯规则计算，不消费主 RNG、不使用 Math.random。
+// 固定季俸、纯规则计算、不使用 Math.random。
 import {
   GameState, Memorial, Official, HonoraryRank, HonoraryTier, HonoraryLine,
   HonoraryRankRecord, FactionId,
@@ -12,7 +12,8 @@ import { registerVacancy } from './nominationSystem';
 import { isRoyalBloodOfficial } from './royalPeerageSystem';
 import { gradeOfOffice } from './promotionRules';
 import { CENTRAL_OFFICES } from '../data/staticData';
-import { namedOfficeSender } from './officeLabel';
+import { namedOfficeSender, tuituiOfficeLabel } from './officeLabel';
+import { vacancyEligibility } from './vacancyEligibility';
 
 /** 散官定义：档位、文武系、虚衔名、名额、固定季俸、荣养恩礼 */
 export interface HonoraryRankDef {
@@ -68,7 +69,7 @@ export function isHonoraryRetired(state: GameState, officialId: string): boolean
  * 官员可授的散官虚衔（单一真相源）。
  * 资格：在任、status=active、从二品/正三品/正四品（getOfficialGrade 2.5/3/4）、
  *   非宦官/皇城司/观风/宗室/三公/殿前司/已荣养；从四品（仅转运使）不设散官。
- * 品级决定档位（2.5→上散、3→中散、4→下散），文武由 resolveLevel().line 决定；
+ * 品级决定档位（2.5→上散、3→中散、4→下散），文武由 resolveLevel.line 决定
  * 从二品只有文系（无武系实缺）；同名衔满额则回退同档另一系（若亦满则 null）。
  */
 export function eligibleHonoraryRank(state: GameState, off: Official): HonoraryRankDef | null {
@@ -236,9 +237,9 @@ export function settleHonorarySalaries(state: GameState): number {
 
 /**
  * 在册散官可选起复的实阙：只列当前无人占据、且品级相称的官缺（文/武线匹配）。
- * 上散（原从二品）补二~三品中央职，不补道级（避免连降两级）；
+ * 上散（原从二品）补二~三品中央职，不补道级（避免连降两级）
  * 中散（原三品）补三~四品并开放道级要职；下散（原四品）补四~五品并开放道级要职。
- * 纯读、不造人、不消费 RNG；旧档无册返回空。
+ * 纯读、不造人；旧档无册返回空。
  */
 export function honoraryRestoreVacancies(state: GameState, officialId: string): Array<{ officeId: string; label: string }> {
   const rec = (state.honoraryRoster ?? []).find(
@@ -252,19 +253,20 @@ export function honoraryRestoreVacancies(state: GameState, officialId: string): 
     seen.add(oid);
     out.push({ officeId: oid, label });
   };
+  const off = state.officials[officialId];
   // 中央空阙：按原品级档位与文武线筛
   Object.entries(CENTRAL_OFFICES).forEach(([oid, def]) => {
     const slot = state.centralOffices[oid as keyof typeof state.centralOffices];
     if (!slot || slot.holderId) return;
     if (def.lockedFaction && def.lockedFaction !== rec.faction) return;
-    if (oid === 'dianqiansi') return; // 禁军皇族世掌，散官不 infiltration
+    if (oid === 'dianqiansi') return; // 禁军皇族世掌，散官不入列
     const isMil = Boolean(def.isMilitary);
     if (isMil !== (rec.line === 'military')) return;
     const g = gradeOfOffice(oid, state);
     const fits = rec.tier === 'senior' ? g >= 2 && g <= 3
       : rec.tier === 'upper' ? g >= 3 && g <= 4
       : g >= 4 && g <= 5;
-    if (fits) add(oid, def.name);
+    if (fits && (!off || !vacancyEligibility(state, off, oid))) add(oid, def.name);
   });
   // 道级要职空阙（四级，文武对应）：上散不补道级，避免从二品连降两级
   if (rec.tier !== 'senior') {
@@ -272,8 +274,8 @@ export function honoraryRestoreVacancies(state: GameState, officialId: string): 
       const needMil = rec.line === 'military';
       const suffix = needMil ? 'defense' : 'civil';
       const oid = `dao:${dao.id}:${suffix}`;
-      if (state.localOffices[oid] && !state.localOffices[oid].holderId) {
-        add(oid, `${dao.name}${needMil ? '安抚使' : '观察使'}`);
+      if (state.localOffices[oid] && !state.localOffices[oid].holderId && (!off || !vacancyEligibility(state, off, oid))) {
+        add(oid, tuituiOfficeLabel(state, oid));
       }
     });
   }

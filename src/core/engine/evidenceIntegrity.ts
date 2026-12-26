@@ -1,16 +1,16 @@
 /**
- * 情报可信度补丁（2026-12-05）
+ * 情报可信度补丁
  *
  * 三件事共用一套隔离开关 INTEL_INTEGRITY_FLAGS.corroboration：
- * A. 证据补强：四类独立旁证源，只输出定性标签，不暴露内部分数；
- * B. 构陷密档：皇城司低概率夹带假线报，外观与普通密档一致；
+ * A. 证据补强：四类独立旁证源，只输出定性标签，不暴露内部分数
+ * B. 构陷密档：皇城司低概率夹带假线报，外观与普通密档一致
  * C. 反侦察官员：内部特质影响留痕难度，善毁案卷只做焚帐标记，不删历史密档。
  *
  * 硬边界：
- * - 关闭开关时全部旁路，不掷骰、不写字段、不改判定；
- * - 不改弹劾判定的 45/18 硬阈值，只在进入阈值前做证据分修正与封顶；
- * - 构陷密档不能作为旁证补强别的案子；
- * - 矛盾标记按 dossierKey 落点，只影响本条证据链，不扩散到该官员全部密档；
+ * - 关闭开关时全部旁路，不掷骰、不写字段、不改判定
+ * - 不改弹劾判定的 45/18 硬阈值，只在进入阈值前做证据分修正与封顶
+ * - 构陷密档不能作为旁证补强别的案子
+ * - 矛盾标记按 dossierKey 落点，只影响本条证据链，不扩散到该官员全部密档
  * - 新随机一律用独立派生种子，不消费 GameState.rngSeed。
  */
 import {
@@ -74,8 +74,8 @@ export function deriveCounterIntelTrait(
 }
 
 /**
- * 2026-12-09 澄闻殿信息增益：黑箱档案的确定性派生（id hash，不消耗 rngSeed，旧档自然缺省）。
- * - hiddenTrait：由 corruption/admin/military/personality 派生的隐秘特质；
+ * 澄闻殿信息增益：黑箱档案的确定性派生（id hash，不消耗 rngSeed，旧档自然缺省）。
+ * - hiddenTrait：由 corruption/admin/military/personality 派生的隐秘特质
  * - hiddenSecrets：贪墨/隐案/野心过盛者带 1~2 条只有御前问对才披露的隐秘。
  * 这两个字段此前全项目只读无写（空壳），派生后皇城司密档与澄闻殿问对才真正有独家信息可披露。
  */
@@ -297,7 +297,7 @@ export function maybeFabricateOfficialIntel(state: GameState, command: string, o
   const fac = state.factions[off.faction];
   if (fac && (fac.favor <= 35 || (fac.eventModifier ?? 0) <= -3)) chance += 0.03;
   if (off.corruption >= 55) chance += 0.02;
-  // 宦官坐大：密报更易夹带构陷，仍用独立派生种子与 12% 硬上限，不碰主 RNG。
+  // 宦官坐大：密报更易夹带构陷，仍用独立派生种子与 12% 硬上限。
   chance += eunuchFabricateChanceSource(state);
   chance = Math.min(FABRICATE_CAP, chance);
 

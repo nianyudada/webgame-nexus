@@ -21,8 +21,8 @@ import { SENTENCE_LABEL, recommendSentence, sentenceChoiceHint } from './punishm
 import { namedOfficeSender } from './officeLabel';
 
 /**
- * 2026-12-15：是否为「宗室世掌禁军」的殿前司都指挥使。
- * 祖制下宗室掌兵已属特例，开局即被弹劾查实会逼出「皇弟查实罢免、皇子未成年、太监掌兵」的链锁反应，
+ * 是否为「宗室世掌禁军」的殿前司都指挥使。
+ * 祖制下宗室掌兵已属特例，开局即被弹劾查实会逼出「皇弟查实罢免、皇子未成年、太监掌兵」的链锁反应
  * 故自动弹劾评分与查实门槛对这类目标单独从宽（不影响玩家手动付法司的权力）。
  */
 function isRoyalGuardCommander(o: Official | undefined): boolean {
@@ -33,7 +33,7 @@ const CRIMES: ImpeachmentCase['crime'][] = ['贪墨', '结党', '失职', '酷�
 
 type Stance = 'severe' | 'lenient' | 'neutral';
 
-/** 2026-12-05：罪名分档——罪名基础档 + 贪墨额 + 证据强度，不额外掷骰（保 RNG 隔离） */
+/** 罪名分档——罪名基础档 + 贪墨额 + 证据强度，不额外掷骰（保 RNG 隔离） */
 const CRIME_SEVERITY_BASE: Record<ImpeachmentCase['crime'], 0 | 1 | 2> = {
   失职: 0, 结党: 1, 枉法: 1, 贪墨: 1, 酷虐: 2, 欺罔: 2,
 };
@@ -52,7 +52,7 @@ export function deriveImpeachmentSeverity(
 }
 
 /**
- * v2.0 可弹劾对象：中央、道、府州、县级在任官（非宦官、非先帝老臣、非监察御史自身）。
+ * 可弹劾对象：中央、道、府州、县级在任官（非宦官、非先帝老臣、非监察御史自身）。
  * 监察御史自身有问题时由中丞发起（走中央官口径），不在此自动池内。
  */
 export function impeachableOfficials(state: GameState): Official[] {
@@ -67,7 +67,7 @@ export function impeachableOfficials(state: GameState): Official[] {
 }
 
 /**
- * v2.0 自动弹劾门槛（避免乱弹、信息过载）：
+ * 自动弹劾门槛（避免乱弹、信息过载）：
  * - 贪墨 ≥70：无条件触发（忠诚再高也纠劾）
  * - 否则须 贪墨 ≥55 且 忠诚 ≤40 双条件同时成立
  * 其他劣迹（卷宗密档）不再单独触发，只作为已触发者的影响因子。
@@ -85,9 +85,9 @@ export function pickAutoImpeachmentTarget(state: GameState, rng: SeededRng): Off
   if (!pool.length) return null;
   const scored = pool.map((o) => ({
     o,
-    // 2026-12-15：宗室掌禁军自动弹劾评分从宽——密档权重减半、野心项不计，
-    // 但 rng.next() 仍在原位原序调用（零漂移），只调分数不调抽取。
-    // P2-①：举主信用低者更"显眼"，与后续派系倾向/国策源一并送统一出口整体钳位
+    // 宗室掌禁军自动弹劾评分从宽——密档权重减半、野心项不计
+    // 但 rng.next 仍在原位原序调用（零漂移），只调分数不调抽取。
+    // 举主信用低者更"显眼"，与后续派系倾向/国策源一并送统一出口整体钳位
     score: o.corruption * 0.5
       + (o.hiddenSecrets?.length ?? 0) * (isRoyalGuardCommander(o) ? 6 : 12)
       + (isRoyalGuardCommander(o) ? 0 : (o.ambition ?? 0) * 0.15)
@@ -110,7 +110,7 @@ function findYushi(state: GameState): { name: string; id?: string } {
 }
 
 /**
- * v2.0：判定弹劾目标的所属道与辖区口径。
+ * 判定弹劾目标的所属道与辖区口径。
  * - 中央官（level=central，含中丞本人、监察御史之外的京官）：jurisdiction=central，仅中丞署名
  * - 地方官（道/府州/县）：jurisdiction=local，中丞+该道监察御史双署名
  * 目标所属道：优先取 officeId 的 dao:<id>: 前缀；府州/县官按 prefecture/county 反查其 daoId。
@@ -149,7 +149,7 @@ function targetJurisdiction(state: GameState, target: Official): {
 
 /**
  * 三法司第三司——大理寺复核。
- * 2026-12-18 v2.6：大理寺卿已实体化为可任免官缺（dali_qing）。
+ * 大理寺卿已实体化为可任免官缺（dali_qing）。
  * 复核票由在任大理寺卿本人署名；该官缺空缺或被劾/弹劾人回避时第三票缺位
  * （"无人覆核"本身即缺员代价），不再临时抓京朝文官署名。
  */
@@ -164,10 +164,10 @@ function findDali(state: GameState, excludeIds: string[]): { name: string; stanc
 }
 
 /**
- * v0.35：在审案卷按现任大理寺卿实时补署（立案快照为「缺员」时才补）。
- * 仅对尚未回报（in_progress）的案卷生效，排除被劾人与劾者回避；
+ * 在审案卷按现任大理寺卿实时补署（立案快照为「缺员」时才补）。
+ * 仅对尚未回报（in_progress）的案卷生效，排除被劾人与劾者回避
  * 已回报、已结案的历史案卷保留立案原署名，以存史笔。
- * 纯读取、零主 RNG、不改存档结构。
+ * 纯读取、不改存档结构。
  */
 export function liveDaliSignerForCase(
   state: GameState,
@@ -197,7 +197,7 @@ function stanceOf(off: Official | undefined, fallbackName: string): { name: stri
 }
 
 /**
- * 外朝证据来源（2026-12-02 改）：折子只写外朝可得之据——巡察中使密折是钦差正式文书，
+ * 外朝证据来源：折子只写外朝可得之据——巡察中使密折是钦差正式文书
  * 可入法司；皇城司密档属御前私藏，不写入御史折，须经函询/主动移文另附公文（见 transferredDossiers）。
  */
 export function evidenceOf(state: GameState, target: Official, _rng: SeededRng): string {
@@ -245,7 +245,7 @@ export function buildHuangchengsiTransferMemorial(
 ): Memorial {
   const target = state.officials[targetId];
   const name = target?.name ?? '某官';
-  // v2.7：皇城司移文罪名走统一映射；仍按贪腐分“受贿贪墨/一般失职”两途，不改掷骰。
+  // 皇城司移文罪名走统一映射；仍按贪腐分“受贿贪墨/一般失职”两途，不改掷骰。
   const crime: ImpeachmentCase['crime'] = crimeForOffense((target?.corruption ?? 0) >= 55 ? 'bribery' : 'county_incompetent');
   const eunuch = state.tutorial?.eunuchName ?? '王谨';
   const lines = dossiers.slice(-5).map((d) => {
@@ -278,7 +278,7 @@ export function buildHuangchengsiTransferMemorial(
 }
 
 /**
- * 季末扫描：皇城司主动移文。某在任官密档累计 ≥3 条、无在审案、三季内未移文，
+ * 季末扫描：皇城司主动移文。某在任官密档累计 ≥3 条、无在审案、三季内未移文
  * 则生成一份移文折请皇帝朱批（每季至多一件，取罪证最多者）。未设司或拖欠经费不触发。
  */
 export function scanHuangchengsiTransfers(state: GameState): void {
@@ -323,7 +323,7 @@ export function createImpeachmentCase(
   const target = state.officials[targetId];
   if (!target || target.status !== 'active') return null;
   const accuser = findYushi(state);
-  // v2.0：地方官由中丞 + 该道监察御史双署名；中央官仅中丞（中丞自身案也归中央口径）。
+  // 地方官由中丞 + 该道监察御史双署名；中央官仅中丞（中丞自身案也归中央口径）。
   const { jurisdiction, censor } = targetJurisdiction(state, target);
   const xingbu = stanceOf(Object.values(state.officials).find((o) => o.officeId === 'xingbu' && o.status === 'active'), '刑部尚书');
   const yushi = stanceOf(
@@ -331,10 +331,10 @@ export function createImpeachmentCase(
     '御史中丞',
   );
   const dali = findDali(state, [accuser.id ?? '', targetId]);
-  // 2026-12-05 第3项：师门/同年联动至多两条；排除弹劾人，避免弹劾人自保其门生
+  // 第3项：师门/同年联动至多两条；排除弹劾人，避免弹劾人自保其门生
   const mentorLinks = buildMentorLinks(state, targetId, accuser.id ? [accuser.id] : []);
   const crime = override?.crime ?? rng.pick(CRIMES);
-  // v2.7：所有入口统一经证据真源；此处不额外消费 rng，只把已附卷密档计入分档权重。
+  // 所有入口统一经证据真源；此处不额外消费 rng，只把已附卷密档计入分档权重。
   const evidenceBundle = buildOffenseEvidence(state, targetId, override?.evidence ?? evidenceOf(state, target, rng));
   const evidence = evidenceBundle.text;
   const c: ImpeachmentCase = {
@@ -409,17 +409,17 @@ export function buildImpeachmentMemorial(state: GameState, c: ImpeachmentCase): 
 export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: SeededRng): 'substantiated' | 'false_charge' | 'insufficient' {
   const target = state.officials[c.targetOfficialId];
   const corruption = target?.corruption ?? 30;
-  // 2026-12-02：密档数据只有经公文移交法司后才作证据；未移交的御前密档不左右判决。
+  // 密档数据只有经公文移交法司后才作证据；未移交的御前密档不左右判决。
   // 旧闻不可定罪：即便当年已移交，逾期也不再计入证据优势。
   const transferred = (c.transferredDossiers ?? []).filter((d) => !isIntelStale(state, d));
-  // 2026-12-03：御前私藏改读 secretNotes；dossierNotes 现为外朝旧案卷，归 evidenceBoost 一侧
+  // 御前私藏改读 secretNotes；dossierNotes 现为外朝旧案卷，归 evidenceBoost 一侧
   const secretBoost = transferred.length > 0
     ? (target?.hiddenSecrets?.length ?? 0) * 8 + (target?.secretNotes?.length ?? 0) * 4
     : 0;
   // 移交密档按条数加成（3 条封顶 18）；外朝证据（中使密折/旧案卷）权重自 11 提至 14
   const dossierBoost = Math.min(18, transferred.length * 6);
   const evidenceBoost = (c.evidence.includes('密折') || c.evidence.includes('旧案卷') ? 14 : 0) + dossierBoost;
-  // 2026-12-18 v2.6：立场权重（刑部±12/御史±8/大理±6，合计±26）。
+  // 立场权重（刑部±12/御史±8/大理±6，合计±26）。
   // 大理寺卿实体化后复核票略加重，体现"此缺有人则覆核有分量"；缺员时 stance 恒 neutral、本票自然归零。
   const stanceBoost = c.xingbuStance === 'severe' ? 12 : c.xingbuStance === 'lenient' ? -12 : 0;
   const yushiBoost = c.yushiStance === 'severe' ? 8 : c.yushiStance === 'lenient' ? -8 : 0;
@@ -428,21 +428,21 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
   // 欺罔（大灾瞒报）证据来自勘灾硬据，事实分独立于官员贪腐，仍可被法司立场左右
   const fraudBoost = c.crime === '欺罔' ? 20 : 0;
   const integrity = evidenceScoreModifier(state, c);
-  // v2.2 监察线查实准确度：中丞/本道监察御史吏治高则实据更易采信、贪腐高则徇私压案。
+  // 监察线查实准确度：中丞/本道监察御史吏治高则实据更易采信、贪腐高则徇私压案。
   // 纯确定性加分，不改弹劾触发条件、不消费 rng（rng.int 仍在原位原序），只改判决分。
   const localDaoId = c.jurisdiction === 'local' ? targetJurisdiction(state, target).daoId : undefined;
   const verify = censorVerificationBonus(state, localDaoId);
-  // 2026-12-16：贪墨事实分 0.55→0.60（用户拍板退档），证据/密档两项权重不动，防止放大证据操纵。
+  // 贪墨事实分 0.55→0.60（用户拍板退档），证据/密档两项权重不动，防止放大证据操纵。
   // rng.int(-14,14) 仍在原位原序调用，零漂移。
   let score =
     corruption * 0.60 + secretBoost * 0.55 + evidenceBoost * 0.55 + fraudBoost
     + stanceBoost + yushiBoost + daliBoost + integrity.bonus + verify.bonus + rng.int(-14, 14)
     + qingliuImpeachmentHeatSource(state);
   // 孤证封顶只压证据分，不替换 45/18 硬阈值。
-  // 2026-12-16：贪墨 ≥75 的巨贪豁免封顶——事实本身已足，不再被「仅一条密档」数学上卡死；
+  // 贪墨 ≥75 的巨贪豁免封顶——事实本身已足，不再被「仅一条密档」数学上卡死
   // 豁免后仍受法司立场与 rng 影响，从宽三票照样压到证据不足，不动摇「风闻不可单凭定罪」。
   if (typeof integrity.cap === 'number' && corruption < 75) score = Math.min(score, integrity.cap);
-  // 2026-12-15：宗室世掌禁军者查实门槛提高 +12（须 score≥57），避免开局即被查实而逼出
+  // 宗室世掌禁军者查实门槛提高 +12（须 score≥57），避免开局即被查实而逼出
   // 「皇弟罢免→皇子未成年→太监掌兵」链锁；纯确定性、不消费 rng，玩家手动付法司不受此限。
   const substantiateThreshold = isRoyalGuardCommander(target) ? 57 : 45;
   if (score >= substantiateThreshold) return 'substantiated';
@@ -457,8 +457,8 @@ function resultLabel(r: ImpeachmentCase['result'], source?: ImpeachmentCase['sou
 }
 
 /**
- * 2026-12-16：证据不足时按案件实际缺口提示补证路径。
- * 纯读案件字段，不消费 RNG、不改存档结构；只写玩家可知的外朝证据与公文移文。
+ * 证据不足时按案件实际缺口提示补证路径。
+ * 纯读案件字段、不改存档结构；只写玩家可知的外朝证据与公文移文。
  */
 function insufficientEvidenceHint(c: ImpeachmentCase): string {
   const hasExternal = c.evidence.includes('密折') || c.evidence.includes('旧案卷');
@@ -483,11 +483,11 @@ export function buildImpeachmentReportMemorial(
 ): Memorial {
   const result = c.result ?? 'insufficient';
   const report = c.reportText ?? '';
-  // v2.0：地方官案的御史台一票由中丞+本道监察御史联署；中央官案仅中丞。
+  // 地方官案的御史台一票由中丞+本道监察御史联署；中央官案仅中丞。
   const yushiSigner = c.jurisdiction === 'local' && c.censorName
     ? `御史中丞${c.yushiName}、${c.censorName}（本道监察御史）`
     : `御史中丞${c.yushiName}`;
-  // v0.35：回报折按现任大理寺卿实时补署（与在审案卷展示同口径），不改案卷立案快照
+  // 回报折按现任大理寺卿实时补署（与在审案卷展示同口径），不改案卷立案快照
   const daliSigner = liveDali
     ? `大理寺卿${liveDali.name}：${liveDali.note}`
     : c.daliName?.includes('缺员')
@@ -497,8 +497,7 @@ export function buildImpeachmentReportMemorial(
     `刑部尚书${c.xingbuName}：${c.xingbuNote}\n` +
     `${yushiSigner}：${c.yushiNote}\n` +
     daliSigner;
-  // v2.7：查实回报折统一量刑——三法司先给建议，玩家可免罚/减等/依律/加等，特旨越法另列。
-  // 旧档 law_* 选择仍在 resolveImpeachmentVerdict 兼容，不再生成新的旧式按钮。
+  // 查实回报折统一量刑：三法司先给建议，玩家可免罚/减等/依律/加等，特旨越法另列。
   const target = state.officials[c.targetOfficialId];
   const manualUnfounded = c.source === 'manual' && result === 'false_charge';
   const reportLabel = resultLabel(result, c.source);
@@ -565,7 +564,7 @@ export function reportImpeachments(state: GameState, rng: SeededRng): void {
   state.impeachments.forEach((c) => {
     if (c.status !== 'in_progress' || c.dueTurn > state.turn) return;
     const result = judgeImpeachment(state, c, rng);
-    // v0.35：回报折按现任大理寺卿实时补署（若立案时缺员而回报时已补人），在改状态前取、判定之后取，不影响判定
+    // 回报折按现任大理寺卿实时补署（若立案时缺员而回报时已补人），在改状态前取、判定之后取，不影响判定
     const liveDali = liveDaliSignerForCase(state, c);
     c.result = result;
     c.status = 'reported';

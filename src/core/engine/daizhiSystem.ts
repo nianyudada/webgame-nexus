@@ -1,5 +1,5 @@
 /**
- * 崇文殿待制（2026-11-30 用户定版）
+ * 崇文殿待制（用户定）
  *
  * 无过被顶替、暂未转任的官员单列一录，授"崇文殿待制"虚衔以备顾问。
  * - 入录者原职与入录季记入档案，同级空缺优先起补。
@@ -31,7 +31,7 @@ export function isDemotedDaizhi(off: Official | undefined): boolean {
 }
 
 /**
- * v2.7 第18批：待制有效品级。待制无固定品级，随原任官；贬后入录者按原品再降 demeritGradePenalty 一等。
+ * 待制有效品级。待制无固定品级，随原任官；贬后入录者按原品再降 demeritGradePenalty 一等。
  * 供品级展示与起授资格共用，避免"三品贬四品待制"被误当三品合例候选。
  */
 export function daizhiEffectiveGrade(off: Official, state: GameState): number | undefined {
@@ -86,7 +86,7 @@ export function markDaizhi(off: Official, officeId: string, turn: number): void 
 }
 
 /**
- * v2.7 第18批：贬后降品入录。复用现有 demotedFromGrade（原品）与 demeritGradePenalty（降等），
+ * 贬后降品入录。复用现有 demotedFromGrade（原品）与 demeritGradePenalty（降等）
  * 不新增字段。status 仍为 reserve 入待制录，但品级按原品降等计，起授资格同贬官口径。
  * 调用前须由调用方清槽并关闭当前履历（与 markDaizhi 一致）。
  */

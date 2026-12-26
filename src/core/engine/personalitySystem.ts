@@ -1,11 +1,11 @@
 /**
- * 六性格核心引擎（2026-11-21）
+ * 六性格核心引擎
  *
  * 设计原则（用户确认版）：
  * - 每名官员生成时绑定1种性格，终身固定；派系=内在立场（隐藏、需探查），性格=外在行事风格（不探查、不显示标签）。
  * - 档案只记客观行为史实（conductLog），不写"性格：强硬"类定性文字；玩家靠言行自行判断。
  * - 优先级：派系立场 > 性格。性格只改变表达立场的方式，不跳出派系核心利益。
- *   · 例外（用户确认）：刚直性格在"违法/贪腐/破坏礼法"类事件上可越过派系检举同党；政策立场（加税/战争/用兵）仍随本派。
+ * 例外（用户确认）：刚直性格在"违法/贪腐/破坏礼法"类事件上可越过派系检举同党；政策立场（加税/战争/用兵）仍随本派。
  * - 生效范围：中央、道、府、军级高阶官员独立表现；县级后台计算，主动发言概率低，但单独召见可发言。
  * - 与 hiddenTrait（密档查出的隐秘特质）并存，互不覆盖。
  */
@@ -85,15 +85,15 @@ export function persuasionSuccessRate(off: Official, baseRate: number): number {
 }
 
 /**
- * 抗旨概率分档（2026-12-05 修订：政事「封还诏书疏」专用，不污染全局 defiance）。
+ * 抗旨概率分档（政事「封还诏书疏」专用，不污染全局 defiance）。
  *
  * 触发资格（用户确认版）：
- * - 岗位白名单：侍中 / 枢密使 / 同知枢密院事 / 六部尚书（有封驳权的实职）；
- * - 忠诚偏低：loyalty < 45；
- * - 性格：强硬（strong）可高概率；刚直（upright）/ 持重（steady）局部放宽到中低档；
+ * - 岗位白名单：侍中 / 枢密使 / 同知枢密院事 / 六部尚书（有封驳权的实职）
+ * - 忠诚偏低：loyalty < 45
+ * - 性格：强硬（strong）可高概率；刚直（upright）/ 持重（steady）局部放宽到中低档
  *   贪鄙（greedy）/ 软弱（weak）硬排除；机变（adaptable）不主动抗旨。
  *
- * 注意：这里不改 PERSONALITY_META.defiance，只在封还折判定时开局部例外，
+ * 注意：这里不改 PERSONALITY_META.defiance，只在封还折判定时开局部例外
  * 避免影响廷议发言、游说等其它使用 defiance 的场合。
  */
 const DISOBEY_OFFICE_IDS: ReadonlySet<string> = new Set([
@@ -113,7 +113,7 @@ function canDisobeyDecree(off: Official): 'strong' | 'soft' | null {
   if (p === 'greedy' || p === 'weak' || p === 'adaptable') return null;
   if ((off.loyalty ?? 100) >= DISOBEY_LOYALTY_MAX) return null;
   if (!hasDisobeyOffice(off)) return null;
-  // v0.35 心腹近臣拱卫圣意，虽居枢密使／侍中等封驳要职亦不封还诏书
+  // 心腹近臣拱卫圣意，虽居枢密使／侍中等封驳要职亦不封还诏书
   if (off.confidant) return null;
   return p === 'strong' ? 'strong' : 'soft'; // upright / steady 局部放宽
 }
@@ -223,7 +223,7 @@ export function maybeTriggerDisobedience(
   // 必须命中该派系核心利益
   if (!hitsCoreFactionInterest(decreeTopic, harmedFaction)) return null;
 
-  // 2026-12-05：候选改为岗位白名单 + 忠诚偏低 + 性格例外（不再只看 strong + 高阶）
+  // 候选改为岗位白名单 + 忠诚偏低 + 性格例外（不再只看 strong + 高阶）
   const candidates = Object.values(state.officials).filter(
     (o) =>
       o.faction === harmedFaction &&
@@ -239,8 +239,8 @@ export function maybeTriggerDisobedience(
     // 已被强压多次者更易抗旨（提升一档概率后再判一次由 coercionPressure 体现为 +6%）
     const pressure = state.coercionPressure?.[off.id] ?? 0;
     // 中书草诏失当积累的朝中观望，使后续诏令更易被强硬之臣封还
-    // v2.2 侍中门下认可度：声望高的侍中主审核，朝臣对制敕认可度高、无故抵制少（抵减 extra）。
-    // 只改概率值、不改 rng.chance 调用次数与顺序（RNG 零漂移），不参与军事命令封驳（上方已排除）。
+    // 侍中门下认可度：声望高的侍中主审核，朝臣对制敕认可度高、无故抵制少（抵减 extra）。
+    // 只改概率值、不改 rng.chance 调用次数与顺序，不参与军事命令封驳（上方已排除）。
     const menxiaRelief = menxiaEdictAcceptanceFactor(state).relief;
     const extra = Math.max(0, Math.min(0.18, pressure * 0.02 + courtEdictCautionBonus(state)) - menxiaRelief);
     if ((pressure > 0 || (state.courtEdictCaution ?? 0) > 0) && !rng.chance(defianceProbability(tier) + extra)) continue;
@@ -318,7 +318,7 @@ export function inferDecreeImpact(
 }
 
 /**
- * 事件折的性格化进言：为【每一条事件模板】按上奏官的性格生成差异化进言，
+ * 事件折的性格化进言：为【每一条事件模板】按上奏官的性格生成差异化进言
  * 追加到奏章正文之后。派系决定立场（事件本体的诉求），性格决定表达方式——
  * 同一事件、同一派系，强硬/持重/软弱/机变/刚直/贪鄙六人进言风格完全不同。
  * 这是玩家判断官员性格最直观的渠道（档案同时记客观话术，不写性格标签）。

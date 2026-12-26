@@ -1,9 +1,9 @@
 /**
- * 县级官员实体化（2026-12-05）
+ * 县级官员实体化
  *
  * 基线：
- * - 开局约 92 县县令原有真名与 mag_${countyId} 代号 ID，但不在 officials 字典，
- *   导致升迁后卷宗无处可查。本模块按 county 既有平铺字段确定性补建 Official，
+ * - 开局约 92 县县令原有真名与 mag_${countyId} 代号 ID，但不在 officials 字典
+ * 导致升迁后卷宗无处可查。本模块按 county 既有平铺字段确定性补建 Official
  *   不额外消耗 rng（固定种子 AB 基线零漂移）。
  * - 以 mag_${countyId} 作为 Official.id（不改原 ID），保住编年/依附度的历史连续性。
  * - 性格、入仕途径、家族等隐藏字段由 id 稳定哈希派生，非随机、不展示数值。
@@ -15,7 +15,7 @@ import { openCareer } from './nominationSystem';
 import { deriveCounterIntelTrait, deriveHiddenTrait, deriveHiddenSecrets } from './evidenceIntegrity';
 import { deriveExamCohort } from './mentorNetwork';
 
-/** FNV-1a 32-bit，按 id 派生确定性选择（与 countyMarshalMigration 同款） */
+/** FNV-1a 32-bit，按 id 派生确定性选择 */
 function hashId(id: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < id.length; i++) {
@@ -49,7 +49,7 @@ export function buildCountyOfficial(state: Pick<GameState, 'turn'>, county: Coun
     name: county.magistrateName,
     faction,
     entryPath,
-    age: 38 + ((h >>> 12) % 25),          // 38–62，确定性（v0.34：久居原级者年岁可偏长，低于 65 必致线）
+    age: 38 + ((h >>> 12) % 25),          // 38–62，确定性（久居原级者年岁可偏长，低于 65 必致线）
     lifespan: 68 + ((h >>> 18) % 12),     // 68–79，确定性
     admin,
     military: county.type === '县' ? 30 + ((h >>> 4) % 30) : 55 + ((h >>> 4) % 30),
@@ -71,7 +71,7 @@ export function buildCountyOfficial(state: Pick<GameState, 'turn'>, county: Coun
     isLoneOfficial: false,
   };
   off.counterIntel = deriveCounterIntelTrait(off.id, off.personality, off.corruption, off.faction);
-  // 2026-12-09：县级官同样派生黑箱档案，供澄闻殿逐级披露（纯 id hash，不消费 rng）。
+  // 县级官同样派生黑箱档案，供澄闻殿逐级披露（纯 id hash，不消费 rng）。
   const hiddenTrait = deriveHiddenTrait(off.id, off.corruption, off.admin, off.military, off.personality);
   if (hiddenTrait) off.hiddenTrait = hiddenTrait;
   const hiddenSecrets = deriveHiddenSecrets(off.id, off.corruption, off.scandalFlag, off.ambition);
@@ -98,10 +98,4 @@ export function ensureCountyOfficial(
   county.magistrateId = id;
   county.magistratePersonality = off.personality;
   return true;
-}
-
-/** 旧档迁移入口：为有县令但无实体的县补建；跳过空缺县，不覆盖既有实体 */
-export function migrateCountyOfficials(state: GameState): void {
-  if (!state.counties || !state.officials) return;
-  Object.values(state.counties).forEach((c) => ensureCountyOfficial(state, c));
 }

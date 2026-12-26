@@ -1,12 +1,12 @@
 // ===== 《御衡》V1.4：州府级失守 / 治所迁移 / 收复 拉锯系统 =====
-// 规则（用户 2026-11-22 确认）：
-// - 所有州府按“府一级”逐步失守，不按道；只有京兆府失守才触发异族灭国。
-// - 异族只能沿地图接壤逐府推进，不得越过接壤州府直取腹地。
-// - 治所府失守但本道仍有未失守州府 → 治所临时迁移，发急递奏折（advisory，仅告知）；
+// 规则（用户 确认）：
+// 所有州府按“府一级”逐步失守，不按道；只有京兆府失守才触发异族灭国。
+// 异族只能沿地图接壤逐府推进，不得越过接壤州府直取腹地。
+// 治所府失守但本道仍有未失守州府 → 治所临时迁移，发急递奏折（advisory，仅告知）
 //   收复原治府后治所回归初始府。
-// - 威胁≥2阶起，每季对前沿州府做一次攻防判定；守不住才失守。
-// - 收复：主动出兵收复 + 击溃至低阶时失地逐季自动回归。
-// - 失守州府：停税、兵权失、官员撤离；收复后恢复。
+// 威胁≥2阶起，每季对前沿州府做一次攻防判定；守不住才失守。
+// 收复：主动出兵收复 + 击溃至低阶时失地逐季自动回归。
+// 失守州府：停税、兵权失、官员撤离；收复后恢复。
 
 import {
   CountyData,
@@ -48,13 +48,13 @@ import {
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-// ===== 2026-12-05 平衡补丁 A2：京兆围城缓冲 =====
-// 2026-12-08 A档（杠杆三）：缓冲 3→5 季，给玩家更充分的决战/缓兵/死守窗口。
-// 复用已有 doomTurns 作围城倒计时：京兆成为前沿后每季 +1，未达 5 季不得失守；
+// ===== 平衡补丁 A2：京兆围城缓冲 =====
+// A档（杠杆三）：缓冲 3→5 季，给玩家更充分的决战/缓兵/死守窗口。
+// 复用已有 doomTurns 作围城倒计时：京兆成为前沿后每季 +1，未达 5 季不得失守
 // 首次围城发一封急折让玩家决断。围城解除则清零；京兆已失时保留计数供三师危难起复。
 export const CAPITAL_SIEGE_TURNS_REQUIRED = 5;
 
-// ===== 2026-12-08 难度曲线 A 档（杠杆二）：每道失守冷却 =====
+// ===== 难度曲线 A 档（杠杆二）：每道失守冷却 =====
 // 同一道 3 季内最多失守一府，截断「失守→本道兵损士气崩→更易失守」的螺旋。
 // 冷却判定放在攻城掷骰成功之后，仍消耗同一颗随机数，保持 RNG 序列零漂移。
 export const DAO_FALL_COOLDOWN_TURNS = 3;
@@ -148,7 +148,7 @@ export function advanceCapitalSiege(state: GameState, fid: FrontierFactionId | n
     factor: state.capitalSiegeWearFactor,
     wear: state.capitalSiegeWear ?? (state.capitalSiegeWear = emptySiegeWear()),
   });
-  // v3.0 续补十二：京兆围城同样累积守城战殁风险；京兆无 FrontierSiege 对象，用 state 专用台账。
+  // 京兆围城同样累积守城战殁风险；京兆无 FrontierSiege 对象，用 state 专用台账。
   applySiegeCasualty(state, {
     prefId: 'pf_jingzhao', prefName: '京兆府', tier,
     ledger: state.capitalCasualtyRisk ?? (state.capitalCasualtyRisk = {}),
@@ -170,7 +170,7 @@ export function resolveCapitalSiegeChoice(state: GameState, choiceId: string, fi
     const guard = state.imperialGuard;
     if (guard) guard.troops = Math.max(GUARD_MIN_TROOPS, guard.troops - 800);
     if (dao) {
-      // 2026-12-08 A档（杠杆三）：急折守御效果增强（城防+10、士气+12、敌势-16）
+      // A档（杠杆三）：急折守御效果增强（城防+10、士气+12、敌势-16）
       dao.fortification = clamp(dao.fortification + 10, 0, 100);
       dao.armyMorale = clamp(dao.armyMorale + 12, 0, 100);
     }
@@ -202,7 +202,7 @@ export function resolveCapitalSiegeChoice(state: GameState, choiceId: string, fi
   return note;
 }
 
-// ---------- 查询帮助 ----------
+// --------- 查询帮助 ----------
 
 export function isPrefectureOccupied(state: GameState, pfId: string): boolean {
   const pf = state.prefectures[pfId];
@@ -217,7 +217,7 @@ export function isCountyInOccupiedPrefecture(state: GameState, countyId: string)
 }
 
 /**
- * 2026-12-11 西戎夺隘：三隘横亘于宣威军、威远军之前，西戎不与二军直接接壤。
+ * 西戎夺隘：三隘横亘于宣威军、威远军之前，西戎不与二军直接接壤。
  * 三隘失守当季为反应窗口，下一季起二军才暴露为西戎前沿。
  */
 export const XIRONG_PASS_GATE_PREFECTURES: readonly string[] = ['pf_xuanwei', 'pf_weiyuan'];
@@ -238,7 +238,7 @@ export function isXirongPassHeld(state: GameState): boolean {
 }
 
 /**
- * 2026-12-11 北境玄朔关：四段长城合拢前，镇戎/安朔/怀朔三寨照旧当敌；
+ * 北境玄朔关：四段长城合拢前，镇戎/安朔/怀朔三寨照旧当敌
  * 合拢且关隘在手时三寨退出前沿，北狄只剩玄朔关一路；关陷过反应窗口后三寨复开放。
  */
 export const BEIDI_WALL_GATE_PREFECTURES: readonly string[] = ['pf_zhenrong', 'pf_anshuo', 'pf_huaishuo'];
@@ -252,12 +252,12 @@ export function isFrontlineFor(state: GameState, pfId: string, faction: Frontier
   const pf = state.prefectures[pfId];
   if (!pf || pf.occupiedBy) return false;
   if (faction === 'nanman' && NANMAN_FORBIDDEN_PREFECTURES.includes(pfId)) return false;
-  // 2026-12-11 战区收窄：北狄自朔方南下只入京畿北缘，西戎自瀚宁东进只入京畿西缘，
+  // 战区收窄：北狄自朔方南下只入京畿北缘，西戎自瀚宁东进只入京畿西缘
   // 南蛮限于四峒所在的泰宁/承平/宣和（宣和仅泰州开放）；不得跨战区旁溢到内地或他族入口道。
   const allowedDao = invasionAllowedDao(faction, pf.daoId as DaoId);
   if (!allowedDao) return false;
 
-  // 2026-12-11 B：西戎不直接接壤宣威/威远；须三隘失守并过反应窗口后才暴露二军。
+  // B：西戎不直接接壤宣威/威远；须三隘失守并过反应窗口后才暴露二军。
   if (faction === 'xirong' && XIRONG_PASS_GATE_PREFECTURES.includes(pfId)) {
     return isXirongPassGateOpen(state);
   }
@@ -278,8 +278,8 @@ export function isFrontlineFor(state: GameState, pfId: string, faction: Frontier
 
 /**
  * 异族可进犯的道（防止跨战区乱打）。
- * 2026-12-11 收窄：仅保留「起兵道 + 正面推进方向的一道路廊」，
- * 北狄不再越界打瀚宁/青澜/承平，西戎不再越界打朔方/承平/宣和；
+ * 收窄：仅保留「起兵道 + 正面推进方向的一道路廊」
+ * 北狄不再越界打瀚宁/青澜/承平，西戎不再越界打朔方/承平/宣和
  * 南蛮保留泰宁/承平，并因白夷峒在宣和道泰州而开放宣和（怀川/宁州仍由禁犯名单拦住）。
  */
 function invasionAllowedDao(faction: FrontierFactionId, daoId: DaoId): boolean {
@@ -299,7 +299,7 @@ export function occupiedPrefectures(state: GameState, faction?: FrontierFactionI
     .map((p) => p.id);
 }
 
-// ---------- 失守结算 ----------
+// --------- 失守结算 ----------
 
 /** 州府失守：标记占领、停税已由税赋层读取本字段实现，裁撤守官、损兵、移民心，视情况迁治所 */
 function fallPrefecture(state: GameState, pfId: string, faction: FrontierFactionId): void {
@@ -308,9 +308,9 @@ function fallPrefecture(state: GameState, pfId: string, faction: FrontierFaction
   pf.occupiedBy = faction;
   pf.occupiedTurn = state.turn;
 
-  // 2026-12-11：失地即事实交战——异族攻陷州府，朝廷自动进入 war 状态，
+  // 失地即事实交战——异族攻陷州府，朝廷自动进入 war 状态
   // 玩家可径征伐收复失地，不受"主动启衅须廷议"门槛限制（自卫，非启衅）。
-  // 同时记仇 +12、压迫 +8：挨打累积后续背盟/宣战的理由与边患压力，
+  // 同时记仇 +12、压迫 +8：挨打累积后续背盟/宣战的理由与边患压力
   // 避免"敌能占地、我只能被动挨打且永无宣战理由"的单向锁死。
   const warRel = state.diplomacy?.[faction];
   if (warRel) {
@@ -318,7 +318,7 @@ function fallPrefecture(state: GameState, pfId: string, faction: FrontierFaction
       warRel.warState = 'war';
       warRel.warStartTurn = state.turn;
     }
-    // 2026-12-11 B：挨打累积宣战理由保留，但增量按失守次数递减——初犯 +12，累次失守逐级减半（最低 +3），
+    // B：挨打累积宣战理由保留，但增量按失守次数递减——初犯 +12，累次失守逐级减半（最低 +3）
     // 截断「越失守越激怒→越被攻」的正反馈；宣战理由仍可累积，只是不再雪崩。
     const lostSoFar = state.legacy.prefecturesLostTimes ?? 0;
     const escalate = Math.max(3, Math.round(12 / (1 + lostSoFar * 0.5)));
@@ -333,12 +333,12 @@ function fallPrefecture(state: GameState, pfId: string, faction: FrontierFaction
 
   const dao = state.daos[pf.daoId as DaoId];
   if (dao) {
-    // 兵权失：该府驻军折损、士气受挫（2026-12-08 A档：衰减减半，截断失守螺旋）
+    // 兵权失：该府驻军折损、士气受挫（A档：衰减减半，截断失守螺旋）
     dao.troops = Math.max(4000, Math.round(dao.troops * 0.93));
     dao.armyMorale = clamp(dao.armyMorale - 4, 10, 100);
   }
 
-  // 2026-12-08 A档：记录本道失守季，供「同道 3 季内最多失守一府」冷却判定
+  // A档：记录本道失守季，供「同道 3 季内最多失守一府」冷却判定
   if (!state.lastPrefectureFallTurnByDao) state.lastPrefectureFallTurnByDao = {};
   state.lastPrefectureFallTurnByDao[pf.daoId] = state.turn;
 
@@ -349,7 +349,7 @@ function fallPrefecture(state: GameState, pfId: string, faction: FrontierFaction
     c.security = clamp(c.security - 16, 5, 100);
     c.refugees += 24;
     c.hiddenLandRate = clamp(c.hiddenLandRate + 0.05, 0, 0.6);
-    // v2.3：田册不骤减，但兵燹抛荒——荒芜率上升，收复后逐年复垦（田赋按 1−荒芜率 折算）
+    // 田册不骤减，但兵燹抛荒——荒芜率上升，收复后逐年复垦（田赋按 1−荒芜率 折算）
     addWarFallow(c, WAR_FALLOW_ON_FALL);
     // 失守减丁 5%：田册不因兵祸骤减，损失的是在册丁口与当期收不成赋的田亩
     const pop = c.registeredPop ?? Math.round(c.taxBase * 12);
@@ -458,7 +458,7 @@ export function recoverPrefecture(state: GameState, pfId: string, byFaction?: Fr
     if (c.prefectureId !== pfId) return;
     c.morale = clamp(c.morale + 8, 5, 100);
     c.refugees = Math.max(0, c.refugees - 8);
-    // v2.3：兵燹荒芜率不因收复清零——田册虽归，抛荒之田须逐年招垦复业，田赋渐复。
+    // 兵燹荒芜率不因收复清零——田册虽归，抛荒之田须逐年招垦复业，田赋渐复。
     if ((c.warFallowRate ?? 0) > 0 && (!worstFallow || (c.warFallowRate ?? 0) > (worstFallow.warFallowRate ?? 0))) {
       worstFallow = c;
     }
@@ -493,8 +493,8 @@ export function recoverPrefecture(state: GameState, pfId: string, byFaction?: Fr
 }
 
 /**
- * advisory 奏折：州府失守改为未决急折（2026-12-05）——过去 resolved=true 直接归档，
- * 导致顶栏红点不闪、季末不列，玩家不进奏折箱根本发现不了失守。现给一条明确处置，
+ * advisory 奏折：州府失守改为未决急折——过去 resolved=true 直接归档
+ * 导致顶栏红点不闪、季末不列，玩家不进奏折箱根本发现不了失守。现给一条明确处置
  * 失守必达圣听；治所迁移仍为知会折（resolved=true）。
  */
 function addInfoMemorial(
@@ -525,15 +525,15 @@ function addInfoMemorial(
   state.memorials.unshift(mem);
 }
 
-// ---------- 每季推进 ----------
+// --------- 每季推进 ----------
 
 export interface OccupationSeasonReport {
   fell: string[];
   recovered: string[];
   notes: string[];
-  /** 2026-12-05 A2：本季京兆是否处于围城状态（北狄/西戎） */
+  /** A2：本季京兆是否处于围城状态（北狄/西戎） */
   capitalSiege?: FrontierFactionId;
-  /** 2026-12-11：本季各围城推进摘要 */
+  /** 本季各围城推进摘要 */
   sieges?: string[];
 }
 
@@ -542,7 +542,7 @@ export const SIEGE_BREACH_SCORE = 100;
 export const SIEGE_ROUTE_SCORE = 0;
 
 /**
- * 2026-12-11：判断某州府是否为异族的"故地"——即玩家从该族占领、改名建置的新附府。
+ * 判断某州府是否为异族的"故地"——即玩家从该族占领、改名建置的新附府。
  * 新附府 id 为 `pf_new_${zoneId}`，对应 zone.status==='annexed' 且带 factionId。
  * 用于异族反攻目标优先级：先收复故地，再犯玩家本土。
  */
@@ -555,24 +555,24 @@ export function annexedOriginFaction(state: GameState, pfId: string): FrontierFa
 }
 
 /**
- * 2026-12-05 A3：单府失守概率。上限由 0.72 下调至 0.55，
+ * A3：单府失守概率。上限由 0.72 下调至 0.55
  * 抽出供诊断直接断言，避免只能靠长局统计间接验证。
  */
 /**
- * 2026-12-11 A：守城综合战力分（纯函数，不消耗 RNG）。
- * 旧制 `fort*0.45 + morale*0.35 + clamp(troops/900,6,34)` 三大失真：
- *   ① 兵力项 3.06 万即触顶 34，边军 5.7 万与 3 万守城力相同；
- *   ② 无守将武略、无兵种——换帅/兵种对守城毫无反馈；
+ * A：守城综合战力分（纯函数，不消耗 RNG）。
+ * 守军城防战力评估公式：
+ * ① 兵力项 3.06 万即触顶 34，边军 5.7 万与 3 万守城力相同
+ * ② 无守将武略、无兵种——换帅/兵种对守城毫无反馈
  *   ③ 开局防御分~99 被 4% 下限全吃掉，修城练兵看不到回报。
  * 新制：兵力项 `/700` 上限 60（6.6 万兵方触顶），引入守将武略系数（防御使/经略使 military）
  * 与兵种系数（边军/禁军善守），并下调城防士气权重，使攻防同量级、边际可见。
  */
 /**
- * 2026-12-11 三隘防线折算（把「守隘省兵省饷、失守须分兵扼守」落到可计算的守备上）。
- * 宣威、威远同属瀚宁道、共用 dao.troops，无法真实拆作两处驻军，
- * 故以守备增减抽象表达：隘口在手等于多一层纵深（≈多屯一万余兵的守备量），
+ * 三隘防线折算（把「守隘省兵省饷、失守须分兵扼守」落到可计算的守备上）。
+ * 宣威、威远同属瀚宁道、共用 dao.troops，无法真实拆作两处驻军
+ * 故以守备增减抽象表达：隘口在手等于多一层纵深（≈多屯一万余兵的守备量）
  * 隘口失守则两军同时暴露、守备转薄，须补足兵额方能维持原防线。
- * 仅作用于瀚宁道；旧档无三隘数据时按在手处理。
+ * 仅作用于瀚宁道。
  */
 export function passDefenseModifier(state: GameState, daoId: DaoId): number {
   if (daoId === 'hanning') return isXirongPassHeld(state) ? 8 : -6;
@@ -593,16 +593,16 @@ export function garrisonDefenseScore(state: GameState, daoId: DaoId): number {
   }
   const commanderFactor = clamp(1 + (military - 50) / 10 * 0.06, 0.75, 1.25);
   const armyFactor = dao.armyType === '边军' ? 1.1 : dao.armyType === '禁军' ? 1.12 : 1.0;
-  // 兵力项 /1500 上限 35：6 万兵方触顶；城防/士气/兵力三项量级与攻方（满攻≈145）相当，
+  // 兵力项 /1500 上限 35：6 万兵方触顶；城防/士气/兵力三项量级与攻方（满攻≈145）相当
   // 满编边军守备≈100，常态攻方≈55 打不破、满状态能压制，避免失守率常年触底导致永不围城。
   const troopScore = clamp(dao.troops / 1500, 6, 35);
   const passBonus = passDefenseModifier(state, daoId);
-  // v2.3 第2–3批：府州武职守备系数（按分防兵额加权，外层只乘一次），
+  // 第2–3批：府州武职守备系数（按分防兵额加权，外层只乘一次）
   // 以及边寨主/堡监押的独立守御小项；二者都不改兵籍归道、长城可达与攻方强度。
   const pfMilitaryFactor = prefectureMilitaryDaoFactor(state, daoId).factor;
   const fortBonus = fortWardenDaoBonus(state, daoId);
   return ((dao.fortification ?? 60) * 0.35 + (dao.armyMorale ?? 60) * 0.25 + troopScore + passBonus + fortBonus)
-    * commanderFactor * armyFactor * pfMilitaryFactor;
+    * commanderFactor * armyFactor * pfMilitaryFactor
 }
 
 /** 攻方强度分（纯函数，攻城判定与围城推进共用同一口径）。常态 2 阶≈55，满状态 5 阶≈145。 */
@@ -630,8 +630,8 @@ export function fallChanceFor(
   return chance;
 }
 
-// ===== 2026-12-11：异族跨季围城（与玩家出征对称）=====
-// 旧制每季掷一次骰即定失守；新制开围后逐季推进攻防分，满 100 城破、回落 0 解围，
+// ===== 异族跨季围城（与玩家出征对称）=====
+    // 开围后逐季推进攻防分，满 100 城破、回落 0 解围
 // 围城期间玩家可裁决急折（调兵协防/遣使缓兵/死守）或从枢密院主动调拨镇军。
 // RNG 零漂移：围城推进用 stableHash(siegeId:turn) 派生独立种子，不消费主 rng。
 
@@ -645,9 +645,9 @@ function siegeHash(text: string): number {
   return h >>> 0;
 }
 
-// ===== 2026-12-11：围城战乱损耗（未失地也有代价）=====
-// 丁口折损直接改 registeredPop，此后进入既有年初增长公式（战事压力抑制），
-// 故为「恢复慢」而非「永久不补」。银粮按 ECONOMY_SCALE=20 的基数计算，
+// ===== 围城战乱损耗（未失地也有代价）=====
+// 丁口折损直接改 registeredPop，此后进入既有年初增长公式（战事压力抑制）
+// 故为「恢复慢」而非「永久不补」。银粮按 ECONOMY_SCALE=20 的基数计算
 // 不随兵力规模线性放大；兵损设 4000 下限，避免围城把一道打空。
 type SiegeWearTier = '猛攻' | '相持' | '挫退';
 const SIEGE_WEAR_TABLE: Record<SiegeWearTier, {
@@ -698,7 +698,7 @@ function applySiegeWear(
     c.morale = clamp((c.morale ?? 60) - Math.max(1, Math.round(cfg.morale * factor)), 5, 100);
     c.security = clamp((c.security ?? 60) - Math.max(1, Math.round(cfg.security * factor)), 5, 100);
     c.hiddenLandRate = clamp((c.hiddenLandRate ?? 0.02) + cfg.hiddenLand * factor, 0.02, 0.55);
-    // v2.3：围城战乱抛荒，按攻防档位累加荒芜率，复垦在年初结算逐年进行
+    // 围城战乱抛荒，按攻防档位累加荒芜率，复垦在年初结算逐年进行
     addWarFallow(c, WAR_FALLOW_SIEGE[args.tier] * factor);
     c.taxArrears = Math.round((c.taxArrears ?? 0) + lost * 0.12);
   });
@@ -791,7 +791,7 @@ function siegeSourceDistance(state: GameState, fid: FrontierFactionId): Record<s
 /**
  * 异族围城目标排序：故地（异族曾占领、玩家改名建置的新附府）优先 → 距兵源接壤跳数小者（外层）优先
  * → 府州军等级 → 防御薄弱优先。
- * 2026-12-11：把"外层优先"置于等级之前，修复定朔失守后昭州/靖瀚府先于镇戎军等外层军寨被相中的问题；
+ * 把"外层优先"置于等级之前，修复定朔失守后昭州/靖瀚府先于镇戎军等外层军寨被相中的问题
  * 同跳数仍按防御薄弱优先，保留「声东击西」机制（调走镇军 → 该道先被相中）。
  */
 export function sortSiegeTargets(
@@ -910,7 +910,7 @@ function advanceSiegeSeason(state: GameState, siege: FrontierSiege): { tier: str
     wear: siege.wear ?? (siege.wear = emptySiegeWear()),
     reinforcements: siege.reinforcements,
   });
-  // v3.0 续补十二：守城文武逐季累积战殁风险（派生 RNG，主 RNG 零消耗）。
+  // 守城文武逐季累积战殁风险（派生 RNG，主 RNG 零消耗）。
   const fallen = applySiegeCasualty(state, {
     prefId: siege.prefId, prefName: siege.prefName, tier,
     ledger: siege.casualtyRisk ?? (siege.casualtyRisk = {}),
@@ -941,7 +941,7 @@ function settleSiege(
       siege.criticalMemorialIssued = true;
       return { fell: false, routed: false, note: `${siege.prefName}围城已满，然京兆凭宗庙之重死守未下，攻势暂挫。` };
     }
-    // v3.0 续补十二：城破当季终判——在 fallPrefecture 清职前对尚在任者再判一次守城殉国。
+    // 城破当季终判——在 fallPrefecture 清职前对尚在任者再判一次守城殉国。
     const finalFallen = applySiegeCasualty(state, {
       prefId: siege.prefId, prefName: siege.prefName, tier: '猛攻',
       ledger: siege.casualtyRisk ?? (siege.casualtyRisk = {}),
@@ -975,7 +975,7 @@ function settleSiege(
 }
 
 /**
- * 2026-12-11：围城急折三途裁决。由 simulation.ts 的 crisis_event 分支按 eventTemplateId=`siege:<id>` 调用。
+ * 围城急折三途裁决。由 simulation.ts 的 crisis_event 分支按 eventTemplateId=`siege:<id>` 调用。
  * 主动调拨的钱/能量已由通用扣费处理；此处只落地军事效果。
  */
 export function resolveSiegeChoice(state: GameState, siegeId: string, choiceId: string): string {
@@ -1028,7 +1028,7 @@ export function resolveSiegeChoice(state: GameState, siegeId: string, choiceId: 
   return note;
 }
 
-// ===== 2026-12-11：西戎三隘夺隘／收复 =====
+// ===== 西戎三隘夺隘／收复 =====
 // 三隘原是死字段 passDefended，此处兑现「失守则边镇直危、守住则省兵省饷」。
 // 夺隘与重聚皆由 simulation.ts 用独立散列掷骰，本模块只做状态与结算，不消费主 rng。
 
@@ -1168,7 +1168,7 @@ export function onXirongPassRecovered(state: GameState): string[] {
   return [head, ...notes];
 }
 
-// ===== 2026-12-11：北境玄朔关失守／收复 =====
+// ===== 北境玄朔关失守／收复 =====
 // 与西戎三隘对称，但触发点在长城合拢后的唯一入口。掷骰由 simulation 独立散列负责，本模块只做状态与结算。
 
 /** 玄朔关失守急折：三途——分兵扼三寨／遣使缓兵／凭墙固守 */
@@ -1289,7 +1289,7 @@ export function onBeidiWallPassRecovered(state: GameState): string[] {
 }
 
 /**
- * 2026-12-11：玩家从枢密院主动调拨镇军赴围城协防（不经急折）。
+ * 玩家从枢密院主动调拨镇军赴围城协防（不经急折）。
  * 校验：受围城存在、兵源道为镇军且兵力足额、同季一道只调一次（turnScoped）。
  */
 export function dispatchReinforcement(
@@ -1320,7 +1320,7 @@ export function dispatchReinforcement(
  * 每季调用一次（在异族自然演化之后）。
  * 失守：对每个威胁≥2阶的异族，从前沿候选中按概率判定一府失守（每族每季至多一府）。
  * 收复：异族威胁降至1阶时，其占领州府逐季按概率自动回归。
- * 2026-12-11：北狄/西戎攻城改为跨季围城；南蛮仍为即时劫掠（无攻城能力）。
+ * 北狄/西戎攻城改为跨季围城；南蛮仍为即时劫掠（无攻城能力）。
  */
 export function advanceOccupation(state: GameState, rng: SeededRng): OccupationSeasonReport {
   const report: OccupationSeasonReport = { fell: [], recovered: [], notes: [], capitalSiege: capitalSiegeFaction(state) ?? undefined };
@@ -1330,7 +1330,7 @@ export function advanceOccupation(state: GameState, rng: SeededRng): OccupationS
     const front = state.frontiers[fid];
     if (!front) return;
 
-    // —— 自动收复：威胁降至1阶、压力低位时，失地逐季回归 ——
+    // — 自动收复：威胁降至1阶、压力低位时，失地逐季回归 ——
     if (front.threatLevel <= 1) {
       const held = occupiedPrefectures(state, fid);
       held.forEach((pfId) => {
@@ -1344,7 +1344,7 @@ export function advanceOccupation(state: GameState, rng: SeededRng): OccupationS
       return; // 低阶时不新攻城
     }
 
-    // —— 失守判定：威胁≥2阶，每季一次主 rng（保持零漂移）——
+    // — 失守判定：威胁≥2阶，每季一次主 rng（保持零漂移）——
     if (front.threatLevel < 2) return;
     const candidates = Object.values(state.prefectures).filter((pf) => isFrontlineFor(state, pf.id, fid));
     if (candidates.length === 0) {
@@ -1352,12 +1352,12 @@ export function advanceOccupation(state: GameState, rng: SeededRng): OccupationS
       return;
     }
 
-    // 2026-12-11 目标排序：故地优先 → 外层接壤（距兵源跳数）→ 府州军 → 防御薄弱（声东击西）
+    // 目标排序：故地优先 → 外层接壤（距兵源跳数）→ 府州军 → 防御薄弱（声东击西）
     const sorted = sortSiegeTargets(state, fid, candidates);
     const target = sorted[0];
     const fallChance = fallChanceFor(state, fid, target);
 
-    // 2026-12-05：南蛮无攻城能力，只劫掠——保持原逻辑与 RNG 序列完全不变
+    // 南蛮无攻城能力，只劫掠——保持原逻辑与 RNG 序列完全不变
     if (fid === 'nanman') {
       const raided = rng.chance(fallChance);
       if (isNanmanPacified(state)) return;
@@ -1372,8 +1372,8 @@ export function advanceOccupation(state: GameState, rng: SeededRng): OccupationS
       return;
     }
 
-    // ===== 2026-12-11 北狄/西戎跨季围城 =====
-    // 每族每季恰好消耗一次主 rng.chance（与旧制一致，零漂移）。
+    // ===== 北狄/西戎跨季围城 =====
+  // 每族每季消耗一次主 rng.chance。
     const attackRoll = rng.chance(fallChance);
     const active = (state.sieges ?? []).filter((s) => s.factionId === fid && !state.prefectures[s.prefId]?.occupiedBy);
 
@@ -1397,7 +1397,7 @@ export function advanceOccupation(state: GameState, rng: SeededRng): OccupationS
         report.notes.push(`${front.name}猛攻京兆府，城中死守未下（围城第 ${(state.doomTurns ?? 0) + 1} 季）。`);
       } else if (target.id === 'pf_jingzhao') {
         // 倒计时已满：京兆走旧制直接陷落，触发亡国判定
-        // v3.0 续补十二：城破前终判京兆守城殉国。
+        // 城破前终判京兆守城殉国。
         applySiegeCasualty(state, {
           prefId: 'pf_jingzhao', prefName: '京兆府', tier: '猛攻',
           ledger: state.capitalCasualtyRisk ?? (state.capitalCasualtyRisk = {}),
@@ -1464,7 +1464,7 @@ export function assessRecoverPrefecture(state: GameState, pfId: string): Recover
 }
 
 /**
- * 2026-12-07：为失守州府造代理战场，复用跨季 campaign 议事/选兵/补给/战报全流程。
+ * 为失守州府造代理战场，复用跨季 campaign 议事/选兵/补给/战报全流程。
  * zoneId 固定为 recover_<pfId>；每府仅一份，随收复成功自然失效（不主动清除，避免旧档战役引用悬空）。
  */
 export function ensureRecoveryZone(state: GameState, pfId: string): string | null {
@@ -1522,7 +1522,7 @@ export function attemptRecoverPrefecture(state: GameState, pfId: string, rng: Se
   return { ok: false, note: `收复${pf.name}失利，损兵折将，敌势稍张。` };
 }
 
-// ---------- 殿前司禁军远征：京兆府未失时，越邻接直接反攻任一失地 ----------
+// --------- 殿前司禁军远征：京兆府未失时，越邻接直接反攻任一失地 ----------
 
 export interface GuardRallyAssessment {
   available: boolean;

@@ -1,12 +1,12 @@
 /**
- * 《御衡》东宫习政 · 特制教学精简档（2026-12-10）
+ * 《御衡》东宫习政 · 特制教学精简档
  *
- * 演练档在结构上复用 createInitialGameState（保证所有殿宇/奏折/官员引用完整、可真实操作），
+ * 演练档在结构上复用 createInitialGameState（保证所有殿宇/奏折/官员引用完整、可真实操作）
  * 但对玩家可感知层面做教学化精简：
- *   - 固定教学种子，十季素材可复现；
- *   - 只留少量待批奏折（批复教学够用），避免新档开局信息过载；
- *   - 标记 tutorial.scenarioActive，令全局落盘一律跳过，绝不污染正式存档；
- *   - 不消费正式档 RNG（本函数用独立种子构造，正式档随后重新 createInitialGameState）。
+ * 固定教学种子，十季素材可复现
+ * 只留少量待批奏折（批复教学够用），避免新档开局信息过载
+ * 标记 tutorial.scenarioActive，令全局落盘一律跳过，绝不污染正式存档
+ * 不消费正式档 RNG（本函数用独立种子构造，正式档随后重新 createInitialGameState）。
  *
  * 零 RNG 漂移：演练档与正式档各自独立构造，演练中的一切推进只作用于演练档对象。
  */
@@ -19,7 +19,7 @@ import { SeededRng } from './rng';
 const SCENARIO_SEED = 20261210;
 
 /**
- * 确保演练档存在可用大朝会。第 3 季静待真实推进会在春→夏时清空大朝会，
+ * 确保演练档存在可用大朝会。第 3 季静待真实推进会在春→夏时清空大朝会
  * 而第 5/10 季仍要公问与裁决，故推进后补回。用派生种子构造，绝不消耗主 rngSeed。
  */
 export function ensureScenarioGrandCourt(state: GameState): void {
@@ -42,7 +42,7 @@ export function createScenarioDemoState(config: NewDynastyConfig): GameState {
     state.memorials = state.memorials.slice(0, 3);
   }
 
-  // 预置一场大朝会：剧本第 5 季「六题公问」与第 10 季「综合裁决」都需真实大朝会，
+  // 预置一场大朝会：剧本第 5 季「六题公问」与第 10 季「综合裁决」都需真实大朝会
   // 而正常大朝会要到次年春才生成。用演练档专属派生种子构造，绝不消费主 rngSeed。
   ensureScenarioGrandCourt(state);
 

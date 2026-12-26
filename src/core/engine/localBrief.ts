@@ -1,5 +1,5 @@
 /**
- * 地方近事定性快照（2026-11-22 新增）
+ * 地方近事定性快照
  * - 召见地方官时只报定性、不报精确数值，但比界面多出因果、属吏与趋势。
  * - 每季末保存一次各道档位快照，供下一季召对时作真实“较前季”对比。
  * - 字段全部可选，旧存档首次读取时不会出现 trend（显示“尚无旧案可比”）。
@@ -49,7 +49,7 @@ export function computeLocalBrief(state: GameState, daoId: DaoId): LocalBriefSna
   const refugeesPerCounty = sample.length ? totalRefugees / sample.length : 0;
   const defenseScore = ((dao?.fortification ?? 60) + (dao?.armyMorale ?? 60)) / 2;
 
-  // 2026-12-09 P2：旧版"积欠>0 则完全忽略隐田"，导致钱粮题永远问不出隐田之弊。
+    // 积欠与隐田问题并列纳入诊断
   // 新版取两档较高者——积欠与隐田各自能触发高警，玩家才可能从问答里察觉隐田漏赋。
   const tax = Math.max(
     levelBy(avgArrears, 120, 450, 1200),
@@ -96,7 +96,7 @@ export function computeLocalBrief(state: GameState, daoId: DaoId): LocalBriefSna
   else if (commerce >= 3) mainIssue = '商旅裹足';
   else if (dao?.disasterRelieved) mainIssue = `${dao.disaster}虽赈，元气未复`;
 
-  // P2-②：乡绅格局作为地方潜因带出，只作定性补充，不改原有主因排序
+  // 乡绅格局作为地方潜因带出，只作定性补充，不改原有主因排序
   const gentry = daoGentryPatternSummary(state, daoId);
   if (gentry) mainIssue = `${mainIssue}；${gentry}`;
   // 第4项：依附度影响上报口径，积案只作定性补充；均不新增独立压力值。

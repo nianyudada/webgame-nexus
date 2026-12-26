@@ -1,13 +1,13 @@
 /**
- * 皇帝心腹近臣（v0.35）：单一真相源。
+ * 皇帝心腹近臣：单一真相源。
  *
  * 设计约束：
- * - 皇权初期仅宗室血亲／远支／外戚；心腹近臣是玩家在治下亲手培养出的第四条来源，
+ * - 皇权初期仅宗室血亲／远支／外戚；心腹近臣是玩家在治下亲手培养出的第四条来源
  *   与宗室身份分列，终究是臣僚、不享宗室授爵／宗正寺卿／禁军等专属权限。
- * - 两条转化通道：达标自动渐转（季末结算）、卷宗主动擢（破格亲擢）；
+ * - 两条转化通道：达标自动渐转（季末结算）、卷宗主动擢（破格亲擢）
  *   同受「同时在任 ≤ 6、每季 ≤ 1」约束；终身不改，失眷（忠诚跌至怨望暗生）或去职则退回本出派系。
  * - 全程纯判定＋纯写字段，零主随机数漂移；新字段可选，旧档缺省不回溯。
- * - 只给「心腹近臣／天子门生／战功亲拔／破格亲擢／拱卫圣意」等史笔定性，
+ * - 只给「心腹近臣／天子门生／战功亲拔／破格亲擢／拱卫圣意」等史笔定性
  *   不露忠诚数值、门槛、名额与内部标记，不出现「玩家」「转为派系」等白话。
  */
 import { FactionId, GameState, Official } from '../types/game';
@@ -87,10 +87,10 @@ function baseEligible(off: Official, state: GameState): boolean {
 
 /**
  * 达标自动渐转五要件（全部满足）：
- * ① 文武科一甲（含恩科）或战功首功／次功；
- * ② 本朝经实授并升迁过（本朝至少两任非权署实职）；
- * ③ 单独召对 ≥ 2 次；
- * ④ 忠诚定性达「忠忱可托」（≥80）；
+ * ① 文武科一甲（含恩科）或战功首功／次功
+ * ② 本朝经实授并升迁过（本朝至少两任非权署实职）
+ * ③ 单独召对 ≥ 2 次
+ * ④ 忠诚定性达「忠忱可托」（≥80）
  * ⑤ 四品及以上在任实职。
  */
 export function canAutoBecomeConfidant(off: Official, state: GameState): boolean {
@@ -104,7 +104,7 @@ export function canAutoBecomeConfidant(off: Official, state: GameState): boolean
 
 /**
  * 卷宗主动擢（破格亲擢）：放宽出身功绩，守君臣相契——
- * 忠诚至少「奉公守礼」（≥60）、单独召见 ≥ 1 次、本朝经实授 ≥ 1 次；
+ * 忠诚至少「奉公守礼」（≥60）、单独召见 ≥ 1 次、本朝经实授 ≥ 1 次
  * 同受名额、频率与二次确认约束。
  */
 export function canManualPromoteConfidant(off: Official, state: GameState): boolean {
@@ -144,7 +144,7 @@ export interface ConfidantSettleResult {
 
 /**
  * 季末结算：先查失眷／去职，再按稳定顺序自动渐转至多一人。
- * 纯写字段，不消费主 RNG；编年与季末提示由调用方据结果写入。
+ * 纯写字段；编年与季末提示由调用方据结果写入。
  */
 export function settleConfidants(state: GameState): ConfidantSettleResult {
   const result: ConfidantSettleResult = { lost: [], gained: null };
@@ -173,7 +173,7 @@ export function settleConfidants(state: GameState): ConfidantSettleResult {
   return result;
 }
 
-/** 卷宗主动擢：返回是否成功与定性回执，纯写字段、零主 RNG */
+/** 卷宗主动擢：返回是否成功与定性回执，纯写字段 */
 export function promoteConfidant(state: GameState, officialId: string): { ok: boolean; note: string } {
   const off = state.officials[officialId];
   if (!off) return { ok: false, note: '查无此人。' };
@@ -194,7 +194,7 @@ export function promoteConfidant(state: GameState, officialId: string): { ok: bo
 
 /**
  * 一切表态场合的心腹裁定：
- * - 心腹近臣 → 恒取附议及以上、拱卫圣意，不异议、不力斥、不封驳、不抗旨；
+ * - 心腹近臣 → 恒取附议及以上、拱卫圣意，不异议、不力斥、不封驳、不抗旨
  * - 宗室血亲／远支／外戚 → 不投反对，最多中立。
  * 返回 null 表示非特殊身份，按原派系／性格口径推演。
  */

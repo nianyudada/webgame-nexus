@@ -1,11 +1,11 @@
 /**
- * 钱粮承办朝官可靠度（2026-12-05 第二批，独立开关 clerkReliability）
+ * 钱粮承办朝官可靠度（独立开关 clerkReliability）
  *
  * 与勾当皇城司公事可靠度（GouDangOfficer.reliability）是两套独立定性，互不读写。
  * 本模块面向司农、度支、仓场这类承办差遣朝官（Official.clerkReliability）。
  *
  * 来源白名单：考课结果、举荐信用、贪腐赃迹、监差履历。
- * 效果：只走已有 clampP2Modifier 通道（clearLandResistance / localUnrest），
+ * 效果：只走已有 clampP2Modifier 通道（clearLandResistance / localUnrest）
  *       制造上报偏差与信息噪声，不直接篡改国库实收基数。
  * 旧档缺省 undefined，按 normal 处理，不自动回填。
  */
@@ -33,7 +33,7 @@ export function isClerkOfficial(off: Official | undefined): boolean {
 
 /**
  * 依据白名单来源推导承办官可靠度（只读，不写字段）。
- * 考课优 + 举荐信用高 + 无贪迹 → reliable；
+ * 考课优 + 举荐信用高 + 无贪迹 → reliable
  * 考课劣 / 贪腐高 / 有赃罪旧案 / 举荐信用低 → unreliable。
  */
 export function deriveClerkReliability(state: GameState, off: Official): ClerkReliability {
@@ -60,7 +60,7 @@ export function deriveClerkReliability(state: GameState, off: Official): ClerkRe
   return 'normal';
 }
 
-/** 读取承办官可靠度：有显式字段直接用，否则按来源推导（旧档兼容） */
+/** 读取承办官可靠度：有显式字段直接用，否则按来源推导 */
 export function clerkReliabilityOf(state: GameState, off: Official | undefined): ClerkReliability {
   if (!P2_FLAGS.clerkReliability || !off) return 'normal';
   if (off.clerkReliability === 'unreliable' || off.clerkReliability === 'normal' || off.clerkReliability === 'reliable') {

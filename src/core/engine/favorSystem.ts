@@ -1,11 +1,11 @@
 /**
- * 派系好感调整（2026-11-21；2026-12-05 口径修订）
+ * 派系好感调整
  *
  * 宦官天然为皇帝家奴、爪牙，其"忠诚"（对皇帝好感 favor）与其他派系不同：
  * - 未遭持续打压时，好感损失按 35% 衰减（向上取整至少 1）。
  * - 白名单打压累计达阈值（3 季）后，按全额扣减——体现"除非持续打压"。
  *
- * 2026-12-05：streak 不再由本函数隐式自增/自减，改由 eunuchSuppression.ts
+ * streak 不再由本函数隐式自增/自减，改由 eunuchSuppression.ts
  * 的白名单埋点显式维护（noteEunuchSuppression / noteEunuchAppeasement）。
  * 普通廷议非议、中旨直接写 favor/eventModifier 均不计入，玩家可预判。
  *
@@ -54,7 +54,7 @@ export function eunuchLoyaltyLabel(state: GameState): string {
 }
 
 /**
- * 宦官连续裁抑档位（2026-12-05：读取白名单埋点累计，不再由好感变动推导）：
+ * 宦官连续裁抑档位（读取白名单埋点累计，不再由好感变动推导）：
  * - 白名单打压动作累计层数，满三层后跌幅不再折算。
  */
 export function eunuchPressureLabel(state: GameState): string {

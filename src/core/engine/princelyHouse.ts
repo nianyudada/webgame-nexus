@@ -1,5 +1,5 @@
 /**
- * P2-⑤ 皇子潜邸定性层（2026-12-04 用户定稿，轻量版）。
+ * 皇子潜邸定性层。
  *
  * 边界：
  * - 只纳入在世皇子且年龄 ≥16；皇女、皇弟、外戚、远支宗室不参与。
@@ -50,7 +50,7 @@ function patternRank(pattern: PrincelyPattern | undefined): number {
 
 /**
  * 白名单唯一写入口。
- * - force=true：强冲击直接破滞回，立即刷新正式标签；
+ * - force=true：强冲击直接破滞回，立即刷新正式标签
  * - force=false：本季候选按同分优先级抬升，等季末结算。
  */
 export function notePrincelyHouse(
@@ -79,7 +79,7 @@ export function notePrincelyHouse(
 }
 
 /**
- * 季末推进：候选连续 2 季一致才把正式标签切过去；候选本身持续保留，
+ * 季末推进：候选连续 2 季一致才把正式标签切过去；候选本身持续保留
  * 直到更高优先级白名单事件或破滞回事件改写。旧档没有 princelyHouse 字段时不派生，保持“未显”。
  */
 export function settlePrincelyHouse(state: GameState): void {
@@ -128,7 +128,7 @@ export function applyPrincelyHouseToCoupChance(
   finalBaseChance: number,
   extraSource = 0,
 ): number {
-  // 第6项②：藩王居地与潜邸共用 palaceIntrigueChance 通道，多源相加后统一钳位，
+  // 第6项②：藩王居地与潜邸共用 palaceIntrigueChance 通道，多源相加后统一钳位
   // 避免各自 clamp 导致叠加越界；潜邸关闭时 princelyHouseModifierSource 返回 0，居地仍可独立生效。
   const modifier = clampP2Modifier('palaceIntrigueChance', princelyHouseModifierSource(state), extraSource);
   return Math.min(0.9, Math.max(0.01, finalBaseChance + modifier));

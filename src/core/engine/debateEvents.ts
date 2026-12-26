@@ -1,7 +1,7 @@
 /**
  * 廷议随机事件池（200 件，九类）——文案来自《御衡_廷议事件总稿200条》。
  * 每个事件：完整版/精简版简述、按官职席位绑定的发言（两种版本）、立场、2-3 个选项。
- * 发言严格按席位：三师荣誉虚衔仅献言（有人在任才触发）；内廷事件才纳入内廷官；
+ * 发言严格按席位：三师荣誉虚衔仅献言（有人在任才触发）；内廷事件才纳入内廷官
  * 皇后/太子/亲王/宗室等席位由 state.consorts / state.royals 解析，无人则跳过。
  * 标签（仁政/苛政/重武/崇文/强中央/宽宗藩）已在生成时配平成真实数值，不在 UI 展示。
  * 分批解锁：unlockYear=1/8/16/26/36；加权抽取：宗室×0.45、新解锁×1.4、重复惩罚、局势×1.5。
@@ -72,7 +72,7 @@ export interface DebateChoiceEffect {
     morale?: number;
   };
   note: string;                          // 结果文案（起居注/toast）
-  /** 2026-12-10：廷议授权主动启衅宣战（和战之议"决意主战"选项），附带威望代价 */
+  /** 廷议授权主动启衅宣战（和战之议"决意主战"选项），附带威望代价 */
   warDeclare?: { factionId: FrontierFactionId; authorityCost?: number };
   /** 主动廷议：选项的理念标签（仁政/苛政/崇文/重武/强中央/宽宗藩），结算为派系好感 */
   ideologyTags?: string[];
@@ -286,7 +286,7 @@ export function applyDebateEventEffect(
   if (fx.grain) state.grain = Math.round((state.grain + gain(fx.grain)) * 100) / 100;
   if (fx.morale) state.nationalMorale = clamp(state.nationalMorale + gain(fx.morale), 0, 100);
   if (fx.authority) state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + gain(fx.authority), 0, 100);
-  // 2026-12-10：廷议"和战之议"授权主动启衅，并扣威望（主动开战的政治代价）
+  // 廷议"和战之议"授权主动启衅，并扣威望（主动开战的政治代价）
   if (fx.warDeclare) {
     const fid = fx.warDeclare.factionId;
     const list = state.warDebateAuthorization ?? [];
@@ -346,15 +346,15 @@ export function applyDebateEventEffect(
       if (state.factions[fid]) state.factions[fid].favor = clamp(state.factions[fid].favor + d, 0, 100);
     });
   }
-  // 第6项③：廷议「留质子」一次性文案挂结构化风闻源；关闭开关时全旁路，
+  // 第6项③：廷议「留质子」一次性文案挂结构化风闻源；关闭开关时全旁路
   // 原有 note/效果一字不改。
   noteHostageFromDebate(state, note);
   return { note, favorChanges: fx.favor ?? {} };
 }
 
 /**
- * 按表态给派系好感：廷议甲起跟随席位最终五档（力主/力斥 ±2、附议/异议 ±1），
- * 暂缓（最后一个选项）反转；旧档无 stanceLevel 时按原稿三档 ±1 兜底。
+ * 按表态给派系好感：廷议甲起跟随席位最终五档（力主/力斥 ±2、附议/异议 ±1）
+ * 暂缓（最后一个选项）反转。
  */
 export function applyStanceFavor(state: GameState, event: DebateEventDef, choiceId: string, debate?: CourtDebate): void {
   const isLast = event.choices[event.choices.length - 1]?.id === choiceId;
@@ -375,7 +375,7 @@ export function applyStanceFavor(state: GameState, event: DebateEventDef, choice
       trendEntries.push({ faction: f, favorDelta: dir });
     }
   });
-  // P2-④ 白名单埋点：廷议席位表态按净方向记倾向
+  // 白名单埋点：廷议席位表态按净方向记倾向
   noteDebateStanceTrend(state, trendEntries, 'high');
 }
 
@@ -517,7 +517,7 @@ function eventWeight(state: GameState, event: DebateEventDef): number {
   return w;
 }
 
-/** 廷议身份前提（v0.35）：纯判定、不计入掷骰；缺对应身份者不入事件池，避免未立太子却议东宫事 */
+/** 廷议身份前提：纯判定、不计入掷骰；缺对应身份者不入事件池，避免未立太子却议东宫事 */
 const hasLivingCrownPrince = (state: GameState) => (state.royals ?? []).some((r) => r.isCrownPrince && r.alive);
 const hasLivingEmpress = (state: GameState) => (state.consorts ?? []).some((c) => c.rank === '皇后' && c.alive);
 const hasLivingPrince = (state: GameState) => (state.royals ?? []).some((r) => r.alive && r.title.includes('亲王'));

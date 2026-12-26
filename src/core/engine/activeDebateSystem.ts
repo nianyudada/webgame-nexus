@@ -1,5 +1,5 @@
 /**
- * 玩家主动廷议引擎（2026-11-23）
+ * 玩家主动廷议引擎
  *
  * - 与 200 条随机廷议独立：本模块只处理玩家在宣政殿「发起廷议」页签点选的 18 篇。
  * - 每季限发起一次，与随机廷议并存。
@@ -48,7 +48,7 @@ export function applyIdeologyTags(state: GameState, tags: string[] | undefined):
       trendDeltas[fid] = (trendDeltas[fid] ?? 0) + v;
     });
   }
-  // P2-④ 白名单埋点：理念标签按净方向记一次倾向；不劫持 favor
+  // 白名单埋点：理念标签按净方向记一次倾向；不劫持 favor
   noteIdeologyTagStanceTrend(state, trendDeltas, 'high');
 }
 
@@ -136,7 +136,7 @@ export function conveneActiveDebate(
   const debate = buildActiveDebate(state, ev);
   if (!debate) return { ok: false, note: '朝中无可用列席官员，廷议作罢。' };
 
-  // 2026-12-03 财税廷议定制：税目/由头/期限/监税/强行（act_03）或蠲免之道与季数（act_04）。
+  // 财税廷议定制：税目/由头/期限/监税/强行（act_03）或蠲免之道与季数（act_04）。
   // 原「廷议·加税」页签并入本流程后，财税动作一律由这里写入 taxPlan，裁决时按定制执行。
   if (plan && (ev.id === 'act_03' || ev.id === 'act_04')) {
     debate.taxPlan = plan;
@@ -197,8 +197,8 @@ export function conveneActiveDebate(
   const baseTags = ev.choices.map((c) => choiceBehaviorTags(c.effect));
   initializeDebateMeta(state, debate, debate.choices.map((c, i) => baseTags[i] ?? ['维持规制']));
 
-  // 2026-12-03：与常朝廷议真正并行——若当前有未决廷议，特召排入待议队尾而非覆盖。
-  // 旧实现直接 state.pendingDebates=[]，会静默吞掉本季 1~3 件随机廷议并连带重置怠政计数。
+  // 与常朝廷议真正并行——若当前有未决廷议，特召排入待议队尾而非覆盖。
+    // 保留本季尚未裁决的随机廷议与怠政计数。
   const pending = [...(state.pendingDebates ?? [])];
   const unresolved = state.courtDebate && !state.courtDebate.resolved ? state.courtDebate : null;
   let queueNote = '';
@@ -245,7 +245,7 @@ function applySpeechStanceFavor(state: GameState, ev: ActiveDebateDef, choiceId:
 
 /**
  * 裁决主动廷议：通用 effect + 席位表态 + 六标签好感 + 税务动作，返回 note。
- * v2.5：grantFlatAuthority=false 时不给顺议保底 +1，交由调用方按结果闭环结算（逆势强推路径）。
+ * grantFlatAuthority=false 时不给顺议保底 +1，交由调用方按结果闭环结算（逆势强推路径）。
  */
 export function resolveActiveDebate(
   state: GameState,
@@ -293,7 +293,7 @@ export function resolveActiveDebate(
     const a = fx.taxAction;
     const plan = debate.taxPlan;
     if (a.kind === 'levy') {
-      // 2026-12-03：按廷议定制执行，不再写死田亩附加；阻力不足时明示未果，不伪装成成功
+      // 按廷议定制执行，不再写死田亩附加；阻力不足时明示未果，不伪装成成功
       const use = plan?.kind === 'levy' ? plan : null;
       const res = levyTax(
         state,
@@ -321,12 +321,12 @@ export function resolveActiveDebate(
     state.kejuPolicy = state.kejuPolicy ?? { quota: 8, enQuota: 4, restrictYin: false, regionalQuota: false, examFocus: '经义' };
     state.kejuPolicy.changedTurn = state.turn;
     if (choiceId === 'a') {
-      // v2.5：旧「扩招6」按位序改新「10」，恩科名额不动
+      // 旧「扩招6」按位序改新「10」，恩科名额不动
       state.kejuPolicy.quota = 10;
       state.kejuPolicy.restrictYin = true;
       state.kejuPolicy.examFocus = '实务';
     } else if (choiceId === 'c') {
-      // v2.5：旧「从严3」按位序改新「6」
+      // 旧「从严3」按位序改新「6」
       state.kejuPolicy.quota = 6;
       state.kejuPolicy.examFocus = '经义';
     } else {

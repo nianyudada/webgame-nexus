@@ -62,7 +62,7 @@ interface ZichenHallProps {
   /** 召见：可带问题清单（紫宸殿内廷可问私密人事；不传则默认本职+建议两问） */
   onSummonOfficial: (officialId: string, questions?: SummonQuestionId[]) => void;
   onInspectOffice: (officeId: string) => void;
-  /** 2026-12-04：召见名单、宣召候选、内廷官职现任姓名可点卷宗 */
+  /** 召见名单、宣召候选、内廷官职现任姓名可点卷宗 */
   onInspectOfficial?: (officialId: string) => void;
   onInspectPersonage?: (personId: string) => void;
   onInspectCounty?: (countyId: string) => void;
@@ -77,11 +77,11 @@ interface ZichenHallProps {
     stableKey: string; name: string; officeLabel: string;
     daoId: DaoId; daoName: string; countyType?: '县' | '寨' | '堡';
   }) => void;
-  /** 2026-12-03 召对宣付外朝（留中→公开，按澄闻殿同款结算） */
+  /** 召对宣付外朝（留中→公开，按澄闻殿同款结算） */
   onPublishSummonExchange?: (officialId: string, exchangeIndex: number) => void;
-  /** 2026-12-05：召见名单「隐去无疑点官员」开关 */
+  /** 召见名单「隐去无疑点官员」开关 */
   onToggleHideNoDoubt?: (value: boolean) => void;
-  /** 2026-12-05 御览备忘角标：五派朝堂态势逐派可批注 */
+  /** 御览备忘角标：五派朝堂态势逐派可批注 */
   onOpenMemo?: (target: MemoTarget) => void;
   /** 打开先帝遗诏展卷弹窗 */
   onOpenLegacyLetter?: () => void;

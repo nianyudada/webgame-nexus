@@ -1,8 +1,8 @@
 /**
- * 赐婚海选系统（2026-11-21）
+ * 赐婚海选系统
  * 流程：宗正寺对适龄皇女/皇妹下诏 → 海选各派系适龄未婚官员各一名 →
  * 下季呈报名单奏折 → 皇帝钦点其一 / 令再选 / 指定任意官员。
- * 原则：无论钦点、再选还是改指定，都不扣宗正寺卿与任何被推荐者的忠诚或好感；
+ * 原则：无论钦点、再选还是改指定，都不扣宗正寺卿与任何被推荐者的忠诚或好感
  *       唯赐婚成立时，其家族忠诚与派系好感上涨。
  */
 import {
@@ -22,11 +22,11 @@ const MARRIAGE_FACTIONS: FactionId[] = ['imperial', 'qingliu', 'xungui', 'shijia
 
 /**
  * 适龄未婚官员判定：18~40岁、非宦官、在世未在刑、未赐婚给皇室。
- * 游戏无独立配偶字段，hasHeir 只代表有子、84%为真，不能当婚否门槛，
+ * 游戏无独立配偶字段，hasHeir 只代表有子、84%为真，不能当婚否门槛
  * 故仅以"是否已尚皇女"作为硬排除，保证各派系都有候选可推。
  */
 function isEligibleBachelor(state: GameState, off: Official): boolean {
-  // 2026-12-05：皇族至亲不得为驸马。皇子/皇弟本身在官员册中（如皇弟兼殿前司都指挥使），
+  // 皇族至亲不得为驸马。皇子/皇弟本身在官员册中（如皇弟兼殿前司都指挥使）
   // 若仅按"派系+年龄+未婚"筛选，会被宗正寺海选为皇妹驸马，酿成近亲婚姻。
   // royalMemberId 是权威映射；off_royal_brother 为旧档兜底（与 royalPeerageSystem 一致）。
   if (off.royalMemberId || off.id === 'off_royal_brother') return false;
@@ -89,7 +89,7 @@ export function orderMarriageSearch(
 ): GameState {
   const state = prevState;
   const subject = state.royals.find((r) => r.id === princessId && r.alive);
-  // 2026-12-05：皇子与皇弟同走选妃海选，与宗正寺按钮及年二十自动提醒保持一致。
+  // 皇子与皇弟同走选妃海选，与宗正寺按钮及年二十自动提醒保持一致。
   const prince = isPrinceEligible(subject);
   const princess = subject && (
     (subject.relation === '皇女' || subject.relation === '皇妹') && subject.age >= 14 && !subject.marriedFaction && !subject.marriedOfficialId

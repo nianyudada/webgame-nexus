@@ -1,11 +1,12 @@
 /**
- * 全国官职一览表（2026-12-08）：铨政页签的数据源。
+ * 全国官职一览表：铨政页签的数据源。
  * 汇总中央 / 道 / 府州 / 县四级空缺，按久缺分级，并给出「为何尚无举荐折」的诊断。
  * 纯函数，不修改 state，便于专项诊断与顶栏红点复用。
  */
 import { CENTRAL_OFFICES } from '../data/staticData';
 import type { CentralOfficeId, GameState } from '../types/game';
 import { eligibleCandidatesForOffice } from './nominationSystem';
+import { displayOfficeText, tuituiOfficeLabel } from './officeLabel';
 
 export type VacancyTier = 'central' | 'dao' | 'prefecture' | 'county';
 export type VacancySeverity = 'critical' | 'warning' | 'normal';
@@ -70,19 +71,20 @@ function officeDisplayName(state: GameState, officeId: string): { name: string; 
       : (pf?.type === '军' ? '知军' : pf?.type === '府' ? '兵马钤辖' : '兵马都监');
     return { name: `${pf?.name ?? '该州府'}${title}`, place: pf?.name ?? '该州府' };
   }
-  const daoMatch = officeId.match(/^dao:([^:]+):(civil|defense|expedition|transport)$/);
+  const daoMatch = officeId.match(/^dao:([^:]+):(civil|defense|expedition|transport|censor)$/);
   if (daoMatch) {
     const dao = state.daos[daoMatch[1] as keyof GameState['daos']];
-    const role = daoMatch[2] === 'civil' ? '观察使'
+    const role = daoMatch[2] === 'civil' ? (dao?.isFrontier ? '安抚使' : '观察使')
       : daoMatch[2] === 'defense' ? '防御使'
-      : daoMatch[2] === 'expedition' ? '经略使' : '转运使';
+      : daoMatch[2] === 'expedition' ? '经略使'
+      : daoMatch[2] === 'censor' ? '监察御史' : '转运使';
     return { name: `${dao?.name ?? '该道'}${role}`, place: dao?.name ?? '该道' };
   }
-  // 兜底：从原任履历取官名
+  // 兜底：从原任履历取官名（若履历也含内部 ID，则交由统一翻译）
   const label = Object.values(state.officials).find((o) =>
     (o.careerHistory ?? []).some((r) => r.officeId === officeId)
   )?.careerHistory?.find((r) => r.officeId === officeId)?.officeLabel;
-  return { name: label ?? '该职', place: '' };
+  return { name: displayOfficeText(state, label, tuituiOfficeLabel(state, officeId)), place: '' };
 }
 
 /** 县级可补人选：与卷宗遴选、候补名录完全同一口径（文武分轨、寨堡勋贵限定） */
@@ -109,7 +111,7 @@ function hasPendingMemorial(state: GameState, officeId: string, countyId?: strin
 
 /**
  * 是否存在针对本阙、已裁决且朱批确为「留中」的荐举折。
- * 2026-12-08：nominatedVacancies 只表示「曾走过铨选流程」，其中含无候选跳过、祖制跳过等
+ * nominatedVacancies 只表示「曾走过铨选流程」，其中含无候选跳过、祖制跳过等
  * 从未出折的情形，不能再据它直接宣称「吏部曾具折荐举」。必须反查折子留中朱批才算数。
  */
 function hasRetainedMemorial(state: GameState, officeId: string): boolean {
@@ -257,7 +259,7 @@ export function buildVacancyOverview(state: GameState, includeFilled = false): V
       diagnosis: diag.diagnosis, diagnosisDetail: diag.detail, candidateCount,
     });
 
-    // 2026-12-09：县尉实体化后县尉也会出缺，列出县尉空缺行（仅普通县设县尉）。
+    // 县尉实体化后县尉也会出缺，列出县尉空缺行（仅普通县设县尉）。
     // 不列在任县尉以免 73 行刷屏；includeFilled 时仍列在任行供一览。
     if (county.type === '县') {
       const marshalFilled = !!county.marshalName;

@@ -2,10 +2,10 @@ import { FrontierBattleTrait, FrontierFactionId, FrontierZone, GameState } from 
 import { enemyTroopsFromPopulation, populationCapOf, populationOf } from './frontierPopulationSystem';
 
 /**
- * 异族战力特性（2026-11-26）
+ * 异族战力特性
  *
  * 敌兵少而野战强：战力 = 兵额系数 × 战场特长 × 地形 × 随机。
- * 兵额由丁口 × 征兵率派生，随人口繁衍增长（旧档按 enemyTroops 兼容）；
+ * 兵额由丁口 × 征兵率派生，随人口繁衍增长（旧档按 enemyTroops 兼容）
  * 长围可克其野战之长，但敌方人口越盛、围城之利越薄，防后期无脑长围平推。
  */
 export const FRONTIER_TRAITS: Record<FrontierFactionId, FrontierBattleTrait> = {
@@ -35,7 +35,7 @@ export const FRONTIER_TRAITS: Record<FrontierFactionId, FrontierBattleTrait> = {
   },
 };
 
-/** 敌兵额：优先按丁口派生；旧档无人口字段时按静态配置兜底 */
+/** 敌兵额：优先按丁口派生 */
 export function enemyTroopsOf(zone: FrontierZone, state?: GameState): number {
   if (state) return enemyTroopsFromPopulation(state, zone);
   if (zone.enemyTroops && zone.enemyTroops > 0) return zone.enemyTroops;

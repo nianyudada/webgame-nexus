@@ -1,9 +1,9 @@
 /**
- * 特召廷议 · 廷推补缺 / 驳罢举荐（2026-11-23）
+ * 特召廷议 · 廷推补缺 / 驳罢举荐
  *
- * - 与常规荐举折并存：玩家可对「州府及以上空阙（未收到荐举折）」发起廷推，
+ * - 与常规荐举折并存：玩家可对「州府及以上空阙（未收到荐举折）」发起廷推
  *   也可对「已有荐举折但不惬人意」发起驳罢廷议，另求众议。
- * - 推荐人范围：非大朝会 = 14 席（原 11 席 + 中书令、侍中、御史中丞）；
+ * - 推荐人范围：非大朝会 = 14 席（原 11 席 + 中书令、侍中、御史中丞）
  *   大朝会期间 = 全体朝班列席（含京畿道与本季述职官）。
  * - 得荐按荐者官位高下折计：三公/三省 4，枢密与六部等 3，道级 2，府州及以下 1。
  * - 并列全列，但候圣择者最多 3 人；其余合格者列入「另择他人」。
@@ -21,11 +21,11 @@ import { SeededRng } from './rng';
 import { appraisalScoreBonus } from './governanceAppraisal';
 import { tuituiOfficeLabel } from './officeLabel';
 import { vacancyEligibility } from './vacancyEligibility';
-// 2026-12-09：官职显示名口径上移至 officeLabel.ts 统一维护，此处 re-export 保持既有调用点不变。
+// 官职显示名口径上移至 officeLabel.ts 统一维护，此处 re-export 保持既有调用点不变。
 export { tuituiOfficeLabel } from './officeLabel';
 
 /**
- * v2.2：廷推候选的高野心风险提示（纯 UI 文案，不自动否决、不参与计票）。
+ * 廷推候选的高野心风险提示（纯 UI 文案，不自动否决、不参与计票）。
  * 阈值 72 与 personalitySystem 的 high 野心档一致；野心 + 声望同高者尤须留意。
  */
 function ambitionRiskNoteOf(state: GameState, candidateId: string): string | undefined {
@@ -177,7 +177,7 @@ export function tuituiVoters(state: GameState, fromGrandCourt: boolean): Voter[]
 
 /** 合格候选：候补/致仕/贬谪 + 可调任的在任官；县级官、内廷宦官、已故者不入池。
  *  资格须与 appointToOffice 的授任白名单一致（active/reserve/retired/demoted）：
- *  丁忧、停职、削职、下狱、流放者 officeId 为空、UI 显示"候补在籍"，
+ * 丁忧、停职、削职、下狱、流放者 officeId 为空、UI 显示"候补在籍"
  *  但实则不可授任——若放进候选池，会出现"高票当选却圣裁告失败"的死局。 */
 export function tuituiCandidates(state: GameState, officeId: string): Official[] {
   const rules = officeRules(state, officeId);
@@ -187,6 +187,7 @@ export function tuituiCandidates(state: GameState, officeId: string): Official[]
     ?? null;
   return Object.values(state.officials).filter((off) => {
     if (!off || !['active', 'reserve', 'retired', 'demoted'].includes(off.status)) return false;
+    if (off.hanlinWaiting || off.wukeWaiting || off.neverReuse) return false;
     if (off.id === holderId) return false;
     const cur = off.officeId;
     if (cur && (cur.startsWith('county:') || EUNUCH_OFFICE_IDS.has(cur))) return false;
@@ -195,13 +196,13 @@ export function tuituiCandidates(state: GameState, officeId: string): Official[]
     if (rules.isFrontierMilitary && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
     if (!targetIsEunuch && EUNUCH_OFFICE_IDS.has(officeId)) return false;
     if (isForbiddenHeirAppointment(state, officeId, off)) return false;
-    // 2026-12-07：禁军祖制红线——外臣不进殿前司廷推池，宗室血亲亦不进其他官职池。
+    // 禁军祖制红线——外臣不进殿前司廷推池，宗室血亲亦不进其他官职池。
     // 宦官暂署只在无血亲可用时由系统兜底安置，不列廷推候选。
     if (officeId === GUARD_COMMANDER_OFFICE_ID && off.faction === 'eunuch') return false;
     if (guardCommanderRestrictions(state, officeId, off)) return false;
-    // 2026-12-12：后妃之父同族不得入枢密/兵部/殿前司廷推名单，避免准奏撞外戚典兵红线。
+    // 后妃之父同族不得入枢密/兵部/殿前司廷推名单，避免准奏撞外戚典兵红线。
     if (FORBIDDEN_EUNUCH_OFFICES.includes(officeId) && isConsortClanMember(state, off)) return false;
-    // 2026-12-26：统一接入择阙四道关（逐级擢升／出身文武分轨／祖制红线／派系锁），
+    // 统一接入择阙四道关（逐级擢升／出身文武分轨／祖制红线／派系锁）
     // 杜绝五品知府进二品三省／枢密使廷推，或「折上列出、准奏被任命链打回」。
     if (vacancyEligibility(state, off, officeId)) return false;
     return true;
@@ -257,9 +258,7 @@ export function buildCourtNomination(
     const ranked = pool.map((c) => {
       const affinity = v.faction === c.faction ? 2.5 : 0;
       const preference = rules.preferredFactions.includes(c.faction) ? 3 : 0;
-      // 2026-12-07：考等纳入廷推——优等者更易获推荐人首肯，与荐举折同口径。
-      // v2.3.3：考等权重由 /12 提为 ×3（上上→下下差 72，远超亲和/偏好/噪声量级），
-      // 使考等事实上主导廷推；保留 rank 结构与 rng.next() 消费，RNG 轨迹零漂移。
+      // 考等主导廷推排序（上上与下下分差 72），兼顾亲和与派系偏好。
       const quality = ((c.prestige ?? 50) + (c.loyalty ?? 50)) / 70 + appraisalScoreBonus(c) * 3;
       return { candidate: c, rank: affinity + preference + quality + rng.next() * 3 };
     });

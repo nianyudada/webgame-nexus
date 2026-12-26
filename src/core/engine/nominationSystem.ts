@@ -1,16 +1,16 @@
 /**
- * 高层官职荐举与资历系统（2026-11-21）
+ * 高层官职荐举与资历系统
  *
  * 规则（用户确认版）：
  * - 县级官吏仍走原有举荐折；高层官职因死亡/致仕/丁忧/罢免/贬官出缺时，触发多派主动荐举。
  * - 路由：地方高层文官（道级）由吏部尚书主荐；高层武官由枢密使主荐、同知枢密院事【在任时】附议
- *   （枢密使空缺时由同知暂代主事，不再自附议；两职并缺则不出常规荐举折，改由三省联名军国急递）；
- *   六部尚书由三省长官联名推二人（其中一人获两人认可），六部堂官宣政殿共议；
- *   三省长官空缺由同级互推折荐举（在任三省长官+枢密二使互推、六部尚书附署），皇帝钦定；
+ * （枢密使空缺时由同知暂代主事，不再自附议；两职并缺则不出常规荐举折，改由三省联名军国急递）
+ * 六部尚书由三省长官联名推二人（其中一人获两人认可），六部堂官宣政殿共议
+ * 三省长官空缺由同级互推折荐举（在任三省长官+枢密二使互推、六部尚书附署），皇帝钦定
  *   三公（太尉/司徒/司空）为荣养虚衔，走三师荣养/起复专门通路，不出常规荐举折。
  * - 凡主荐人不是吏部尚书者，吏部尚书附铨选意见。
  * - 皇帝从荐举名单中任选，皆不降低任何派系忠诚；只有破格任命非官职倾向派系才降。
- * - 三省长官（除侍中任世家外）须有至少6季高级官员任职经历；无人合格时可权署，
+ * - 三省长官（除侍中任世家外）须有至少6季高级官员任职经历；无人合格时可权署
  *   后续有合格人选时再上奏，皇帝决定改授或留任（留任则去“权”）。
  */
 import {
@@ -41,7 +41,7 @@ import {
   nextCareerStepOrder,
 } from './promotionRules';
 import { magistrateModeFor, originAppointmentCheck } from './officialOrigin';
-import { vacancyEligibility } from './vacancyEligibility';
+import { progressivePromotionCheck, vacancyEligibility } from './vacancyEligibility';
 
 /** 高级官员职位集合：六部尚书、御史中丞、翰林学士、各道文武主官 */
 const SENIOR_OFFICE_IDS = new Set<string>([
@@ -50,7 +50,7 @@ const SENIOR_OFFICE_IDS = new Set<string>([
 ]);
 /**
  * 高级职位判定。
- * 2026-12-10：defense/expedition 是武职高级经历，不应计入文官（如中书令权署复奏）的"合例"资序。
+ * defense/expedition 是武职高级经历，不应计入文官（如中书令权署复奏）的"合例"资序。
  * @param line 'civil' 文职轨（防御/经略不计）| 'military' 武职轨（防御/经略计入）| 'all' 全部（旧口径）
  */
 function isSeniorOfficeId(officeId: string, line: 'civil' | 'military' | 'all' = 'all'): boolean {
@@ -112,7 +112,7 @@ export function registerVacancy(
   officeId: string,
   reason: VacancyRecord['reason'],
 ): void {
-  // 县级官走独立的县缺举荐（generateCountyMemorials + vacantSeasons），
+  // 县级官走独立的县缺举荐（generateCountyMemorials + vacantSeasons）
   // 不入高层/府州荐举队列；防御性挡回，避免队列污染。
   if (officeId.startsWith('county:')) return;
   if (!state.pendingVacancies) state.pendingVacancies = [];
@@ -127,14 +127,14 @@ export function registerVacancy(
 
 /** 二级三省长官：同级推荐（在任二级官员互推） */
 const RANK2_SANSHENG_IDS = new Set(['shangshuling', 'zhongshuling', 'shizhong']);
-/** 三级中央文官与其直属上级（用户2026-11-23规则） */
+/** 三级中央文官与其直属上级（用户规则） */
 const RANK3_SUPERIOR: Record<string, CentralOfficeId> = {
   libu_personnel: 'shangshuling', hubu: 'shangshuling', libu_rites: 'shangshuling',
   bingbu: 'shangshuling', xingbu: 'shangshuling', gongbu: 'shangshuling',
   dali_qing: 'xingbu', // 大理寺卿出缺由刑部尚书主荐、尚书令总领（三法司刑名之属）
   hanlin_xueshi: 'shizhong', yushi_zhongcheng: 'zhongshuling',
   dasinong_qing: 'hubu', // 司农寺卿财赋由户部尚书主荐、尚书令总领
-  // 宗正寺卿 v2.2 起改皇帝直授（nominationRoute='none'），只参与近臣考课、不进荐举折
+  // 宗正寺卿 起改皇帝直授（nominationRoute='none'），只参与近臣考课、不进荐举折
 };
 
 /** 判断某职位是否触发荐举折 */
@@ -225,7 +225,7 @@ function officeName(officeId: string, state: GameState): string {
 
 /**
  * 可任候补名录：在野/致仕/贬谪等可起复者，且符合职位硬门槛。
- * v2.0 配平：严格起授口径无候选时，放宽品级资历（权署）以保证有人在岗。
+ * 配平：严格起授口径无候选时，放宽品级资历（权署）以保证有人在岗。
  * 返回 pooled 与是否走了放宽口径，供折文标注「权署」。
  */
 function eligiblePool(state: GameState, officeId: string): { pool: Official[]; relaxed: boolean } {
@@ -235,10 +235,10 @@ function eligiblePool(state: GameState, officeId: string): { pool: Official[]; r
 }
 
 /**
- * 2026-12-08：候选池口径的公开入口，供铨政缺阙看板显示「合例候选数」。
+ * 候选池口径的公开入口，供铨政缺阙看板显示「合例候选数」。
  * 与荐举折的 eligiblePool 完全同一口径（祖制红线、派系门槛皆一致），避免看板与折子说法打架。
  */
-/** 目标职位是否武职轨（2026-12-10 文武分轨用） */
+/** 目标职位是否武职轨（文武分轨用） */
 function isMilitaryOfficeId(officeId: string): boolean {
   const def = isCentral(officeId) ? CENTRAL_OFFICES[officeId as CentralOfficeId] : undefined;
   if (def?.isFrontierMilitary) return true;
@@ -246,13 +246,13 @@ function isMilitaryOfficeId(officeId: string): boolean {
 }
 
 /**
- * v2.3.3：铨选候补状态口径。默认仍只看在野/致仕/贬谪；
- * includeActiveMerit 供荐举折把「考优无阙、记名待擢」的在任官纳入调任候选，
+ * 铨选候补状态口径。默认仍只看在野/致仕/贬谪
+ * includeActiveMerit 供荐举折把「考优无阙、记名待擢」的在任官纳入调任候选
  * 不改变卷宗自择与缺阙看板的默认候选池。
  */
 function isEligiblePoolStatus(off: Official, includeActiveMerit: boolean, state?: GameState): boolean {
-  // v2.1 旧档：下下贬入县级候补者，四季后（turn 到达 degradedUntilTurn）方可入候选池。
-  // v2.2 起普通贬官统一走 status='demoted' + dismissedCooldown=4（与弹劾贬官同口径），不再写 degradedUntilTurn。
+  // 旧档：下下贬入县级候补者，四季后（turn 到达 degradedUntilTurn）方可入候选池。
+  // 起普通贬官统一走 status='demoted' + dismissedCooldown=4（与弹劾贬官同口径），不再写 degradedUntilTurn。
   if (state && off.degradedUntilTurn !== undefined && state.turn < off.degradedUntilTurn) return false;
   if (['reserve', 'retired', 'demoted'].includes(off.status)) return true;
   return includeActiveMerit && off.status === 'active' &&
@@ -260,7 +260,7 @@ function isEligiblePoolStatus(off: Official, includeActiveMerit: boolean, state?
 }
 
 /**
- * @param relaxGrade v2.0 配平：严格起授口径导致候选为空时，荐举折可放宽资历（以「权署」上任）保证在岗。
+ * @param relaxGrade 配平：严格起授口径导致候选为空时，荐举折可放宽资历（以「权署」上任）保证在岗。
  *                   仅放宽品级资历，祖制/派系/文武分轨等硬门槛仍然保留。
  */
 export function eligibleCandidatesForOffice(
@@ -269,7 +269,7 @@ export function eligibleCandidatesForOffice(
   relaxGrade = false,
   includeActiveMerit = false,
 ): Official[] {
-  // 2026-12-12 皇帝自择县官：县席候选与卷宗遴选、缺阙看板共用同一口径
+  // 皇帝自择县官：县席候选与卷宗遴选、缺阙看板共用同一口径
   const countyMatch = /^county:([^:]+)(?::(marshal))?$/.exec(officeId);
   if (countyMatch) {
     const county = state.counties[countyMatch[1]];
@@ -291,7 +291,7 @@ export function eligibleCandidatesForOffice(
       if (needXungui && !isClanKinOfficial(off) && (off.faction !== 'xungui' || !candidateIsMilitary)) return false;
       if (needXungui && isClanKinOfficial(off) && !candidateIsMilitary) return false;
       if (!needXungui && candidateIsMilitary) return false;
-      // v2.6 第13批：县席出身口径——文县只取翰林/散馆庶吉士/荫补正授，吏员权署；
+      // 县席出身口径——文县只取翰林/散馆庶吉士/荫补正授，吏员权署
       // 待诏、教习未满、军功与内廷不补文县。县尉仍走武轨，由下方文武门槛另判。
       if (!isMartialSeat) {
         const mode = magistrateModeFor(off);
@@ -299,11 +299,11 @@ export function eligibleCandidatesForOffice(
       } else if (!originAppointmentCheck(off, officeId, state, { isCountySeat: true }).allowed) {
         return false;
       }
-      // v2.0：削职为民者起复只能从六级起——县级岗恰好合例；贬官者须在降1~2级范围内
+      // 削职为民者起复只能从六级起——县级岗恰好合例；贬官者须在降1~2级范围内
       if (!relaxGrade && !hasGradeCredential(off, officeId, state)) return false;
       return true;
     });
-    // v2.6 第13批：文县外放次序——翰林（一甲）＞二甲庶吉士＞三甲庶吉士＞荫补特例＞吏员权署；
+    // 文县外放次序——翰林（一甲）＞二甲庶吉士＞三甲庶吉士＞荫补特例＞吏员权署
     // 同档仍按考课优先、声望次之，与高层荐举折、廷推口径一致。县尉不受此出身次序影响。
     const countyOriginPriority = (o: Official): number => {
       if (isMartialSeat) return 0;
@@ -326,19 +326,19 @@ export function eligibleCandidatesForOffice(
   return Object.values(state.officials).filter((off) => {
     if (!isEligiblePoolStatus(off, includeActiveMerit, state)) return false;
     if (includeActiveMerit && off.id === currentHolder) return false;
-    // 祖制源头过滤：同知枢密院事不得转武职（含枢密使/兵部/边镇等），
+    // 祖制源头过滤：同知枢密院事不得转武职（含枢密使/兵部/边镇等）
     // 与 appointToOffice 的任命红线同口径，避免折子"准奏"却不落地。
     if (isDeputyShumishiTransferForbidden(off, officeId, state)) return false;
-    // 2026-12-10 文武分轨：文职职位不取武官（兵略≥55），武职职位不取文官。
+    // 文武分轨：文职职位不取武官（兵略≥55），武职职位不取文官。
     // 阈值沿用 officialRelations 现行口径（off.military >= 55 判武官）。
     const candidateIsMilitary = (off.military ?? 0) >= 55;
     if (!targetIsMilitary && candidateIsMilitary) return false;
     if (targetIsMilitary && !candidateIsMilitary) return false;
     if (off.hanlinWaiting) return false; // 翰林待诏须先拔擢，不直接入候选池
-    if (off.wukeWaiting) return false; // v2.9 武科待诏须先在武英院散馆，不直接入候选池
+    if (off.wukeWaiting) return false; // 武科待诏须先在武英院散馆，不直接入候选池
     if (off.neverReuse) return false;
     if (def?.lockedFaction && off.faction !== def.lockedFaction) return false;
-    // 2026-12-15 统一真相源：边镇兵权岗位（含道级经略使 dao:*:expedition）一律须勋贵专任。
+    // 统一真相源：边镇兵权岗位（含道级经略使 dao:*:expedition）一律须勋贵专任。
     // 此前仅 def?.isFrontierMilitary 判定，对非中央的经略使无效，清流武官得以混入候选、
     // 选后又被任命链打回；现与任命链共用 isFrontierCommandOffice，折中所列必定授得成。
     // 远支宗室视同勋贵，边镇兵权岗位放行（经略使另由 isDynasticKinAllowed 禁宗室）
@@ -349,27 +349,26 @@ export function eligibleCandidatesForOffice(
     if (def?.lockedFaction === 'eunuch' && off.faction !== 'eunuch') return false;
     // 祖制：在册皇太子不入实兵权职候选。
     if (isForbiddenHeirAppointment(state, officeId, off)) return false;
-    // 2026-12-07：皇城禁军唯血亲可掌；宗室血亲入仕亦只此一职，不通外朝荐举。
+    // 皇城禁军唯血亲可掌；宗室血亲入仕亦只此一职，不通外朝荐举。
     if (guardCommanderRestrictions(state, officeId, off)) return false;
-    // 2026-12-15：外戚典兵祖制统一真相源——后妃之父同族不入任何军职/兵权岗位候选
+    // 外戚典兵祖制统一真相源——后妃之父同族不入任何军职/兵权岗位候选
     // （核心三军职 + 边镇经略使/防御使等），从源头避免准奏被任命链打回。
     if (isConsortBarredFromOffice(state, officeId, isConsortClanMember(state, off))) return false;
-    // v2.6 第13批：出身铨选硬门槛（文荫补不得升中央官、武荫补不得越府州军、文武不得互串）。
+    // 出身铨选硬门槛（文荫补不得升中央官、武荫补不得越府州军、文武不得互串）。
     if (!originAppointmentCheck(off, officeId, state).allowed) return false;
-    // v2.0 起授资格：科举/荫补/军功无履历者只能从六级起授；削职者从县起；贬官限原职降1~2级。
+    // 起授资格：科举/荫补/军功无履历者只能从六级起授；削职者从县起；贬官限原职降1~2级。
     if (!relaxGrade && !hasGradeCredential(off, officeId, state)) return false;
-    // 2026-12-26：放宽档跳过品级凭证，须以择阙四道关兜底，杜绝待制／贬后候补越级补二品
-    // 三省／枢密使或文武串轨（严格档已由品级凭证把关，此处仅补放宽档缺口）。
-    if (relaxGrade && vacancyEligibility(state, off, officeId)) return false;
+    // 无论严格档还是放宽档，统一经择阙四道关把关逐级擢升、武官入枢阶梯与祖制红线。
+    if (vacancyEligibility(state, off, officeId)) return false;
     return true;
   });
 }
 
 /**
- * v2.7 第18批：遴选界面候选分档（纯只读、零 RNG、零字段）。
+ * 遴选界面候选分档（纯只读、零字段）。
  * - 'regular' 合例可授：出身/祖制/品级/高级经历全过，不加权字。
  * - 'acting' 可加权：硬门槛过，但品级资历或高级经历不足，须加「权」字。
- * - 'special' 破格拔擢：平时被出身天花板挡住，特旨（specialPromotion）可放行；
+ * - 'special' 破格拔擢：平时被出身天花板挡住，特旨（specialPromotion）可放行
  *   非倾向派系任命亦归此档（现有「破格任用」文案口径）。
  * - null 完全不满足：加了特旨仍不可授，或祖制红线（太子/后族/同知/禁军/内廷外任），不进候选。
  * requiresSenior/allowShijiaLegacy 由调用方按职位传入，与 UI 现行判定同源。
@@ -390,6 +389,8 @@ export function classifyCandidateTier(
   const special = originAppointmentCheck(off, officeId, state, { specialPromotion: true, isCountySeat: opts.isCountySeat });
   // 特旨仍不可授：硬门槛/祖制红线，直接排除
   if (!special.allowed) return null;
+  // 非县级席位同样须守逐级升迁与武官入枢阶梯，避免卷宗自择列出越级候补
+  if (!opts.isCountySeat && progressivePromotionCheck(state, off, officeId)) return null;
   // 非倾向派系任命：算破格拔擢（保留朝议反弹提示）
   const breakFaction = Boolean(opts.preferredFactions?.length && !opts.preferredFactions.includes(off.faction));
   // 高级经历不足（门下侍中为衣冠旧族留例外的不算）
@@ -403,8 +404,8 @@ export function classifyCandidateTier(
 }
 
 /**
- * v2.3.3：有阙时优先推荐的「记名待擢」在任官。
- * 仅用于荐举折名单覆盖，不进入皇帝自择/缺阙看板的默认候补名录；
+ * 有阙时优先推荐的「记名待擢」在任官。
+ * 仅用于荐举折名单覆盖，不进入皇帝自择/缺阙看板的默认候补名录
  * 硬门槛、文武分轨、祖制红线与 grade credential 仍复用同一口径。
  */
 export function pendingMeritCandidatesForOffice(state: GameState, officeId: string): Official[] {
@@ -414,11 +415,11 @@ export function pendingMeritCandidatesForOffice(state: GameState, officeId: stri
 }
 
 /**
- * v2.4「所有升迁优先按考课」：目标空缺的「下一迁在任官」中考等上上/上中者。
- * 默认下一迁按品级窗口（target+0.5 ~ target+1.5，兼容转运使 4.5 过渡档）；
+ * 「所有升迁优先按考课」：目标空缺的「下一迁在任官」中考等上上/上中者。
+ * 默认下一迁按品级窗口（target+0.5 ~ target+1.5，兼容转运使 4.5 过渡档）
  * 枢密使例外：武官升迁线不设三级职，正途为道级经略使、备位为防御使，同知按祖制禁升。
  * 只取在任、有实职、非目标现任者；硬门槛/文武分轨/祖制红线复用同轨口径。
- * 纯函数、不消费 RNG；按考等优先、升迁线次序与声望为同档次序。
+ * 纯函数；按考等优先、升迁线次序与声望为同档次序。
  * @param meritOnly true 只取上等；false 取全部下一迁在任官（供「无上等则退取次等」兜底）。
  */
 export function nextLowerGradeCandidates(state: GameState, officeId: string, meritOnly = true): Official[] {
@@ -430,18 +431,18 @@ export function nextLowerGradeCandidates(state: GameState, officeId: string, mer
     || /military|defense|expedition|shumishi|dianqiansi|:mil$/.test(officeId));
   const pool = Object.values(state.officials).filter((off) => {
     if (off.status !== 'active' || !off.officeId || off.id === holderId) return false;
-    if (off.hanlinWaiting || off.neverReuse) return false;
+    if (off.hanlinWaiting || off.wukeWaiting || off.neverReuse) return false;
     // 下一迁职：品级窗口为主，枢密使走武官升迁线（经略/防御），机械品级不再硬卡。
     if (!isNextCareerStepOffice(off.officeId, officeId, state)) return false;
     // 祖制源头过滤：同知枢密院事禁转武职，不能以"品级恰好"混入枢密使/边镇候选。
     if (isDeputyShumishiTransferForbidden(off, officeId, state)) return false;
-    // v2.6 第13批：出身天花板同样作用于下一迁链路，避免折上列出却任命被红线打回。
+    // 出身天花板同样作用于下一迁链路，避免折上列出却任命被红线打回。
     if (!originAppointmentCheck(off, officeId, state).allowed) return false;
     // 与合例候选池同一套硬门槛：文武分轨、派系锁、祖制红线
     const candMil = (off.military ?? 0) >= 55;
     if (targetMil !== candMil) return false;
     if (def?.lockedFaction && off.faction !== def.lockedFaction) return false;
-    // 2026-12-15 统一真相源：边镇兵权须勋贵、后族不得典兵（含道级经略使）；远支视同勋贵放行
+    // 统一真相源：边镇兵权须勋贵、后族不得典兵（含道级经略使）；远支视同勋贵放行
     if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
     if (off.faction === 'eunuch' && def?.lockedFaction !== 'eunuch') return false;
     if (isForbiddenHeirAppointment(state, officeId, off)) return false;
@@ -484,12 +485,28 @@ function pickNominees(
   nominatorFaction?: FactionId,
 ): Official[] {
   const { pool } = eligiblePool(state, officeId);
-  if (pool.length === 0) return [];
+  if (pool.length === 0) {
+    // 候补池收紧为逐级合例后，高品位缺阙可能无闲置同级候补；此时确定性退取记名待擢与下一迁在任官，零 RNG 消费。
+    const fallback: Official[] = [];
+    const seen = new Set<string>();
+    const pushUnique = (list: Official[]) => {
+      for (const o of list) {
+        if (fallback.length >= count) break;
+        if (seen.has(o.id)) continue;
+        seen.add(o.id);
+        fallback.push(o);
+      }
+    };
+    pushUnique(pendingMeritCandidatesForOffice(state, officeId));
+    if (!officeId.startsWith('county:')) {
+      pushUnique(nextLowerGradeCandidates(state, officeId, true));
+      if (fallback.length < count) pushUnique(nextLowerGradeCandidates(state, officeId, false));
+    }
+    return fallback;
+  }
   const def = isCentral(officeId) ? CENTRAL_OFFICES[officeId as CentralOfficeId] : undefined;
   const isMilitary = Boolean(def?.isMilitary || def?.isFrontierMilitary);
-  // v2.3.3：考等升为铨选第一关键字。用高权重（×30）而非改比较器结构——
-  // 上上→下下的考等分差 24×30=720，远超派系偏好(20)/声望(≈34)/噪声(12)之和，
-  // 保证考等事实上主导排序；同时保留原 comparator 与 rng.next() 消费方式，RNG 轨迹零漂移。
+  // 考等为铨选第一关键字（上上与下下分差 720）。
   const score = (o: Official) =>
     (preferredFactions.includes(o.faction) ? 20 : 0) + o.prestige * 0.4 + o.admin * 0.2 +
     personalityNominationBonus(nominatorFaction, o, isMilitary) +
@@ -513,9 +530,7 @@ function pickNominees(
     const pb = priorityIds.has(b.id) ? 1 : 0;
     return pa === pb ? rng.next() - 0.5 : pb - pa;
   });
-  // v2.3.3/v2.4：考优者优先列荐——「原名单烧完 RNG 后覆盖」，保证候选池扩容
-  // 不改变 rng.next() 次数与顺序（历史诊断轨迹零漂移）。
-  // v2.4 优先级：记名待擢 > 在任下一迁上等 > 在任下一迁次等（无上等时退取、加「权」）。
+  // 考优者优先列荐：记名待擢 > 在任下一迁上等 > 在任下一迁次等（无上等时退取、加「权」）。
   const promoteToHead = (merit: Official) => {
     const existing = rankedOut.findIndex((o) => o.id === merit.id);
     if (existing > 0) {
@@ -559,8 +574,8 @@ function pickNominees(
 }
 
 /**
- * v0.35：候选在该缺是否须加「权」字署理。与任命链 appointToOffice 的 actingAppointment
- * 同源（出身铨选资序、品级凭证、三省高级经历三处），纯判定、零 RNG、零字段。
+ * 候选在该缺是否须加「权」字署理。与任命链 appointToOffice 的 actingAppointment
+ * 同源（出身铨选资序、品级凭证、三省高级经历三处），纯判定、零字段。
  * 供荐举折正文、候选「阅详」与选项提示一致标注权署，避免「折上不预告、任上时却加权」。
  */
 function nomineeNeedsActing(off: Official, officeId: string | undefined, state: GameState | undefined): boolean {
@@ -609,7 +624,7 @@ function getOfficeHolder(state: GameState, officeId: string): Official | undefin
 }
 
 /**
- * 2026-11-30 平衡：判断某空缺是否为边境道的经略使/防御使（`dao:<id>:expedition|defense`）。
+ * 平衡：判断某空缺是否为边境道的经略使/防御使（`dao:<id>:expedition|defense`）。
  * 这类职位空悬会触发每季城防衰减，是"缺官—失守"死亡螺旋的起点，需在铨选中优先补齐。
  */
 function isBorderMilitaryVacancy(state: GameState, officeId: string): boolean {
@@ -625,9 +640,9 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
   if (!state.centralOffices.shumishi?.holderId && !state.centralOffices.shumi_fushi?.holderId) return null;
   const queue = state.pendingVacancies ?? [];
   const nominated = new Set(state.nominatedVacancies ?? []);
-  // 州府（pf:）空缺由府州荐举折专属处理，高层折不得消费，否则该缺会被静默吞掉
+  // 州府（pf）空缺由府州荐举折专属处理，高层折不得消费，否则该缺会被静默吞掉
   const available = queue.filter((v) => !nominated.has(v.officeId) && !v.officeId.startsWith('pf:'));
-  // v2.0 配平：四级以上（含）空缺久悬 ≥4 季强制置顶，保证"缺人不超过4季即有折"。
+  // 配平：四级以上（含）空缺久悬 ≥4 季强制置顶，保证"缺人不超过4季即有折"。
   // 优先级：久缺(≥4季) > 边境武职 > 其余按登记先后。
   const stale = available.filter((v) => state.turn - v.turn >= 4);
   const vacancy =
@@ -636,7 +651,7 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
   const route = getNominationRoute(vacancy.officeId);
   if (!route || route === 'none') {
     // 无荐举通路的职位（如三公荣养虚衔不在本队列）：标记已处理以免阻塞队列。
-    // 2026-12-08：三省长官（san_sheng_peers）改走同级互推折，不再在此静默吞掉。
+    // 三省长官（san_sheng_peers）改走同级互推折，不再在此静默吞掉。
     if (!state.nominatedVacancies) state.nominatedVacancies = [];
     state.nominatedVacancies.push(vacancy.officeId);
     state.pendingVacancies = queue.filter((v) => v.officeId !== vacancy.officeId);
@@ -660,7 +675,7 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
   let selfNominationByShijia = false;
 
   if (route === 'dao_civil' || route === 'dao_transport' || route === 'six_minister' || route === 'other_civil' || route === 'dao_military' || route === 'military' || route === 'san_sheng_peers') {
-    // —— 武官线：枢密使主荐、同知附议（枢密院本官 + 道级经略/防御）——
+    // — 武官线：枢密使主荐、同知附议（枢密院本官 + 道级经略/防御）——
     if (route === 'military' || route === 'dao_military') {
       const shumishiHolder = getOfficeHolder(state, 'shumishi');
       const deputyHolder = getOfficeHolder(state, 'shumi_fushi');
@@ -706,7 +721,7 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
         }
       }
     } else {
-      // —— 文官线：按上下级定主荐人 ——
+      // — 文官线：按上下级定主荐人 ——
       let superiorId: CentralOfficeId | undefined;
       if (route === 'san_sheng_peers') {
         // 二级三省长官：同级互推（在任三省长官+枢密使+同知），无固定上级
@@ -718,7 +733,7 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
       } else if (route === 'six_minister') {
         superiorId = RANK3_SUPERIOR[vacancy.officeId] ?? 'shangshuling';
       } else {
-        // other_civil：御史中丞→中书令，翰林→侍中（宗正寺卿 v2.2 起改直授、不走本路由）
+        // other_civil：御史中丞→中书令，翰林→侍中（宗正寺卿 直授、不走本路由）
         superiorId = RANK3_SUPERIOR[vacancy.officeId] ?? 'libu_personnel';
       }
 
@@ -750,10 +765,10 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
         }));
         coSignatures.push(...sanshiSignatures(state));
         // 侍中出缺：世家自荐折（保持其清议衣冠旧族的传统）
-        // v2.7 第18批：自荐人须与荐举候选池同口径合例——此前直接 find 在任世家高官 push，
+        // 自荐人须与荐举候选池同口径合例——此前直接 find 在任世家高官 push
         // 绕过出身/品级/祖制硬门槛，折中所列之人一到朱批即被任命链拦回（"为祖制所格"），名实不符。
-        // 现对找到的在任世家官补一遍与任命链同源的硬门槛（出身、太子、禁军、外戚、同知、品级），
-        // 保留"在任同列自荐"叙事；零新增字段、零 RNG。
+        // 现对找到的在任世家官补一遍与任命链同源的硬门槛（出身、太子、禁军、外戚、同知、品级）
+        // 保留"在任同列自荐"叙事；零新增字段。
         if (vacancy.officeId === 'shizhong') {
           const shijiaSelf = Object.values(state.officials).find((o) =>
             o.status === 'active' && o.faction === 'shijia' &&
@@ -787,7 +802,7 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
           nominatorFaction: mainNominator?.faction ?? 'qingliu',
           note: nomineeNote(c, route, vacancy.officeId, state),
         }));
-        // v2.7 第18批：开局大理寺卿两备选（清流无过待制合例 / 世家贬后待制权署）确定性置顶，
+        // 开局大理寺卿两备选（清流无过待制合例 / 世家贬后待制权署）确定性置顶
         // 演示「荐举—廷推—权署」三途。降品待制被严格候选池过滤，这里定点补入；不额外消费 RNG。
         if (vacancy.officeId === 'dali_qing') {
           const heirs = [
@@ -886,8 +901,8 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
 }
 
 /**
- * 2026-12-01 用户设定：高层荐举折不再"每季至多一份"。
- * 逐一消费待补空缺出折，边境武职（经略使/防御使）排在最前、当季不限次数，
+ * 用户设定：高层荐举折不再"每季至多一份"。
+ * 逐一消费待补空缺出折，边境武职（经略使/防御使）排在最前、当季不限次数
  * 以尽快补齐边备、阻断城防衰减螺旋。每份折仍只针对一个空缺，其生成逻辑与单折完全一致。
  * @returns 当季生成的所有高层荐举折（可能为空）
  */
@@ -896,7 +911,7 @@ export function generateHighOfficeRecommendations(state: GameState, rng: SeededR
   // 防御性上限：避免极端存档（队列异常膨胀）下的死循环；正常队列远小于此值。
   const maxPerTurn = Math.max(8, (state.pendingVacancies?.length ?? 0) + 1);
   for (let i = 0; i < maxPerTurn; i += 1) {
-    // 某些空缺（三省长官/none 路由、无合格候选）会被单折函数消费但不产出折；
+    // 某些空缺（三省长官/none 路由、无合格候选）会被单折函数消费但不产出折
     // 只要队列仍有可供出的空缺就继续，避免这类空缺卡住后面的边境缺。
     const before = (state.pendingVacancies ?? []).length;
     const mem = generateHighOfficeRecommendation(state, rng);
@@ -908,9 +923,9 @@ export function generateHighOfficeRecommendations(state: GameState, rng: SeededR
 }
 
 /**
- * 四级府州官荐举折（2026-11-23 用户设定）：
+ * 四级府州官荐举折：
  * - 触发 pf:*:gov（知府/知州）、pf:*:mil（钤辖/都监/知军）出缺，隔1季反馈。
- * - 文官：本道观察使/安抚使主荐，本道经略使/防御使署名（同级署名）；
+ * - 文官：本道观察使/安抚使主荐，本道经略使/防御使署名（同级署名）
  *   武官：本道经略使/防御使主荐，本道观察使/安抚使署名。
  * - 署名者有不同意见可另荐他人（deputyCounterCandidateId），与高层折同构。
  * - 违议计数与惩罚沿用高层折（acceptedCandidateIds / defiedFaction）。
@@ -1037,7 +1052,7 @@ function clerkNoteFor(state: GameState, leadId?: string): string {
 
 /** 权署复奏：检查是否有合格人选可接替权署官员 */
 export function generateActingReview(state: GameState, rng: SeededRng): Memorial | null {
-  // 中央高级权署优先（保持既有轨迹）；无中央权署时再查地方权署（v2.4 考课破格加权的槽位）。
+  // 中央高级权署优先（保持既有轨迹）；无中央权署时再查地方权署（考课破格加权的槽位）。
   const centralActing = (Object.entries(state.centralOffices) as [CentralOfficeId, { holderId: string | null; acting?: boolean }][])
     .filter(([oid, slot]) => slot.acting && slot.holderId && CENTRAL_OFFICES[oid]?.requiresSeniorExperience);
   const localActing = (Object.entries(state.localOffices) as [string, { holderId: string | null; acting?: boolean }][])
@@ -1071,7 +1086,7 @@ export function generateActingReview(state: GameState, rng: SeededRng): Memorial
   const pool = eligibleCands.length ? eligibleCands : qualified.slice(0, 2);
   if (pool.length === 0 && !actingSelfQualified) return null;
 
-  // 2026-12-09 补 #324：权署复奏此前既无正文附署，也无结构化字段，朱批恒显示"无同列附署"。
+  // 补 #324：权署复奏此前既无正文附署，也无结构化字段，朱批恒显示"无同列附署"。
   // 取其他在任六部尚书（不含主奏的吏部尚书）为同列，确定性选取，不消费 rng。
   const clerks = getOfficeHolder(state, 'libu_personnel');
   const coSigners = Object.values(state.officials).filter((o) =>
@@ -1134,7 +1149,7 @@ export function generateActingReview(state: GameState, rng: SeededRng): Memorial
 
 /**
  * 枢密院两使并缺：军国大事急递（宣政殿可见、urgent）。
- * 由三省长官在任者联名，分荐枢密使与同知枢密院事人选；玩家可逐职授任，
+ * 由三省长官在任者联名，分荐枢密使与同知枢密院事人选；玩家可逐职授任
  * 一职补上后急递保留未决让用户继续补另一职，两职皆补或留中方结案。
  */
 export function generateShumiEmergency(state: GameState, rng: SeededRng): Memorial | null {
@@ -1208,7 +1223,7 @@ export function generateShumiEmergency(state: GameState, rng: SeededRng): Memori
 }
 
 /**
- * 文武主官并缺急折（2026-12-07）
+ * 文武主官并缺急折
  * 同一道/州府的文、武主官同时空缺时优先上折，逐职钦点补授。
  * 不消费 pendingVacancies：授任落地时由 appointToOffice 销账。
  */
@@ -1280,7 +1295,7 @@ export function dropActingLabel(label: string): string {
 }
 
 /**
- * 久缺兜底折（2026-12-07）：空缺积压逾季仍无荐举折时，吏部自动上折请钦点。
+ * 久缺兜底折：空缺积压逾季仍无荐举折时，吏部自动上折请钦点。
  * - 绝不自动任命：只列候选人，玩家钦点/留中，走与荐举折相同的裁决分支。
  * - 不消费 pendingVacancies、不写 nominatedVacancies：留中后阙仍悬，下季可再上折。
  * - 每季至多一份，且与未决同类折互斥；优先积压最久者。

@@ -1,6 +1,6 @@
 /**
- * 2026-12-04：人员真名与全局去重。
- * 后妃/宗室/外戚一律显示真名（不再"某氏""X某"），姓按父族派系取、名取古风池，
+ * 人员真名与全局去重。
+ * 后妃/宗室/外戚一律显示真名（不再"某氏""X某"），姓按父族派系取、名取古风池
  * 全集合统一收口，确保全局不重名。
  */
 import type { FactionId, GameState } from '../types/game';
@@ -40,7 +40,7 @@ const givenNameCache = new WeakMap<Set<string>, WeakMap<object, GivenNameCache>>
 
 /**
  * 读取当前名池里已占用的「名」。
- * 全名可能为「姓+单名」或「姓+双名」，凡以池内某个名结尾即视为该名已用；
+ * 全名可能为「姓+单名」或「姓+双名」，凡以池内某个名结尾即视为该名已用
  * 这是保守口径（宁可少用一个名，也不让两名官员同名），只影响展示，不改存档字段。
  */
 export function getUsedGivenNames(
@@ -108,7 +108,6 @@ export function tryPickUniqueFullname(
   let firstSurname = '';
   let firstGiven = '';
   let originalFreeFull = '';
-  // 与旧实现同样的抽取次数：先完整跑一遍旧随机链，确保主 RNG 序列零漂移。
   for (let i = 0; i < attempts; i++) {
     const surname = rng.pick(surnames);
     const given = rng.pick(givenNames);
@@ -159,7 +158,7 @@ export function tryPickFixedSurnameName(
 }
 
 /**
- * 姓按父族派系取（SURNAMES[faction]，与官员命名同源），名取古风池，
+ * 姓按父族派系取（SURNAMES[faction]，与官员命名同源），名取古风池
  * 名优先：先把不同名用完，名池用尽后才允许同名不同姓；随机+穷举兜底保证全名唯一。
  */
 export function pickUniqueFullname(

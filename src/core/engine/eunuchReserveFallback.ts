@@ -1,10 +1,10 @@
 /**
- * v2.9 内廷选补：内廷候补不足时岁首出折，玩家朱批后补足候补名录。
+ * 内廷选补：内廷候补不足时岁首出折，玩家朱批后补足候补名录。
  *
  * 边界：
- * - 只补 reserve 宦官，不直接上任；宦官四职仍由玩家在紫宸殿钦点；
- * - 折中候选与准奏造人均走派生 RNG，零主 RNG 消耗；
- * - 开局与旧档读档的静默补足在 initGame.ensureEunuchReserve，本模块只管岁首出折与朱批落池；
+ * - 只补 reserve 宦官，不直接上任；宦官四职仍由玩家在紫宸殿钦点
+ * - 折中候选与准奏造人均走派生 RNG，零主 RNG 消耗
+ * - 开局与旧档读档的静默补足在 initGame.ensureEunuchReserve，本模块只管岁首出折与朱批落池
  * - 玩家可见文案只写「内廷缺员、选补入侍」等定性，不露阈值、名额与内部 ID。
  */
 import {
@@ -80,7 +80,7 @@ export function generateEunuchSupplementMemorial(state: GameState): Memorial | n
 
 /**
  * 准奏：折中候选先入候补名录，仍不足下限时由 ensureEunuchReserve 派生补足。
- * 全部派生 RNG，不碰主 RNG；不新增必填字段。
+ * 全部派生 RNG；不新增必填字段。
  */
 export function approveEunuchSupplement(state: GameState, candidates: EunuchSupplementCandidate[]): Official[] {
   const rng = new SeededRng(state.rngSeed + state.turn * 6151 + 17);

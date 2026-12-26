@@ -8,8 +8,8 @@ import type {
 } from '../types/game';
 
 /**
- * 2026-12-11 北境玄朔关长城工程（纯状态层，不掷骰、不扣银）。
- * 枢密院军事工程：四段须按东→中→西→关依次兴筑，同时只开一役，不占用司农寺工程名额；
+ * 北境玄朔关长城工程（纯状态层，不掷骰、不扣银）。
+ * 枢密院军事工程：四段须按东→中→西→关依次兴筑，同时只开一役，不占用司农寺工程名额
  * 在建期遭北狄袭扰则顺延并追加工费（掷骰由 simulation 的独立散列负责，本模块只记账）。
  */
 export interface GreatWallSegmentSpec {
@@ -156,7 +156,7 @@ export function isPrefectureShieldedByGreatWall(state: GameState, pfId: string):
 }
 
 /**
- * 查询某北疆州府 ↔ 北狄域外领地的跨界攻势是否被已建长城阻断；
+ * 查询某北疆州府 ↔ 北狄域外领地的跨界攻势是否被已建长城阻断
  * 若阻断返回对应长城段 ID，否则返回 null。
  */
 export function getBlockingGreatWallSegmentForBorder(
@@ -171,7 +171,7 @@ export function getBlockingGreatWallSegmentForBorder(
 }
 
 /**
- * 敌境是否被我方某段已筑长城正面屏蔽（2026-12-15 双向阻隔真相源）。
+ * 敌境是否被我方某段已筑长城正面屏蔽（双向阻隔真相源）。
  * 北狄四个前排据点各正对一段长城：玄河源↔西段、近塞牧地↔关城、
  * 白草原↔中段、铁鹞川↔东段。对应段建成且关隘未破口时，该条跨界通道敌我皆不可通行——
  * 敌军不得由此南犯，我军亦不得越墙进讨该敌境；受损/关陷/未筑则通道恢复，双方皆可往来。

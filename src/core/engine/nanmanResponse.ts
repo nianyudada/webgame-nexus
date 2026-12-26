@@ -1,10 +1,10 @@
 /**
- * 2026-12-05 南蛮镇抚（用户确认设定）：
- * - 南蛮为山地少数民族，无攻城能力，只能劫掠，永不攻占州府（不写 occupiedBy）；
- * - 本道镇军平日即可镇压小股山寇（劫掠结算里就有镇军截击），不必惊动朝廷；
- * - 势力较大（压力≥60 或威胁≥3阶）才上镇抚折请旨：本道镇军清剿/筑寨守御/招抚/跨道调兵；
- * - 不升 schemaVersion；新增字段均为 optional，旧档缺省按当前压力现算；
- * - 劫掠在 advanceOccupation 里掷一次 rng（与原攻城判定同次数），固定种子 AB 零漂移；
+ * 南蛮镇抚（用户确认设定）：
+ * - 南蛮为山地少数民族，无攻城能力，只能劫掠，永不攻占州府（不写 occupiedBy）
+ * - 本道镇军平日即可镇压小股山寇（劫掠结算里就有镇军截击），不必惊动朝廷
+ * - 势力较大（压力≥60 或威胁≥3阶）才上镇抚折请旨：本道镇军清剿/筑寨守御/招抚/跨道调兵
+ * - 不升 schemaVersion；新增字段均为 optional
+ * - 劫掠在 advanceOccupation 里掷一次 rng（与原攻城判定同次数），固定种子 AB 零漂移
  * - 镇抚折确定性生成（不掷新 rng），冷却 3 季。
  */
 import type { DaoId, GameState, HistoricalRecord, Memorial, MemorialChoice, Official, PrefectureData } from '../types/game';
@@ -26,12 +26,12 @@ export const NANMAN_CRISIS_COOLDOWN = 3;
 export const NANMAN_CRISIS_PRESSURE = 60;
 export const NANMAN_CRISIS_THREAT = 3;
 
-/** 2026-12-09 南疆四峒：四峒全部编户入籍才算「南疆悉平」（招抚归顺不算永绝） */
+/** 南疆四峒：四峒全部编户入籍才算「南疆悉平」（招抚归顺不算永绝） */
 export const NANMAN_ZONE_IDS = ['nm_heishui', 'nm_leigong', 'nm_panhu', 'nm_baiyi'] as const;
 
 /**
  * 南疆是否彻底平定。字段与动态判定双轨：
- * - 已置位（新档）直接返回 true，终局锁死不再复起；
+ * - 已置位（新档）直接返回 true，终局锁死不再复起
  * - 旧档缺字段时按四峒实际状态现算，保证兼容。
  */
 export function isNanmanPacified(state: GameState): boolean {
@@ -49,9 +49,9 @@ export function markNanmanPacifiedIfReady(state: GameState): boolean {
 }
 
 /**
- * v2.5：南蛮峒寨按据点规模推导编户增益。
+ * 南蛮峒寨按据点规模推导编户增益。
  * 用户口径：峒民多居山地，改流后田亩只小幅增加，主要增加在册人丁。
- * 复用北狄/西戎的 deriveNewTerritoryProfile，再按南疆山地口径压低田赋、保留人丁增益；零 RNG。
+ * 复用北狄/西戎的 deriveNewTerritoryProfile，再按南疆山地口径压低田赋、保留人丁增益。
  */
 export function deriveGaituguiliuProfile(
   zone: GameState['frontierZones'][string],
@@ -64,7 +64,7 @@ export function deriveGaituguiliuProfile(
 }
 
 /**
- * 2026-12-09 单峒改土归流（凯旋裁定 / 镇抚折编户共用）：
+ * 单峒改土归流（凯旋裁定 / 镇抚折编户共用）：
  * 峒民编入现有县户籍、不新设州县；威胁 −1、压力 −35；记一次改流成功并检查南疆悉平。
  * 抽出共享函数避免两处逻辑漂移（此前凯旋路径在 simulation.ts、镇抚折路径需复用）。
  */
@@ -159,7 +159,6 @@ export function raidByNanman(state: GameState, pfId: string, success: boolean, r
     ? `南蛮大股出劫${pf.name}，掠财伤民、寨堡戒严（未失地）。`
     : `南蛮小股出劫${pf.name}边境，本道镇军截击不及，边民被掠（未失地）。`;
   pushChronicle(state, '军务', note);
-  void rng; // 保留签名以便调用方掷骰节奏显式
   return { severe: Boolean(severity), note };
 }
 
@@ -171,7 +170,7 @@ export function hasPendingNanmanCrisis(state: GameState): boolean {
 export function nanmanCrisisNeeded(state: GameState): boolean {
   const nanman = state.frontiers.nanman;
   if (!nanman) return false;
-  // 2026-12-09 南疆悉平：四峒编户后不再上镇抚折，压力自然回落
+  // 南疆悉平：四峒编户后不再上镇抚折，压力自然回落
   if (isNanmanPacified(state)) return false;
   // 势力够大的两种口径：压力累积≥60，或威胁已≥3阶；任一成立即需跨道调兵请旨。
   return nanman.pressure >= NANMAN_CRISIS_PRESSURE || nanman.threatLevel >= NANMAN_CRISIS_THREAT;
@@ -282,7 +281,7 @@ export function resolveNanmanCrisis(
   }
 
   if (choiceId === 'gaituguiliu') {
-    // 2026-12-09 编户入籍：按折子所属道优先定位一处未平峒寨，一次一峒；道内无峒则退回全局。
+    // 编户入籍：按折子所属道优先定位一处未平峒寨，一次一峒；道内无峒则退回全局。
     const zones = NANMAN_ZONE_IDS
       .map((id) => state.frontierZones[id])
       .filter((z) => Boolean(z && z.factionId === 'nanman' && z.status === 'hostile'));
@@ -336,7 +335,7 @@ export const NANMAN_CRISIS_TEMPLATE = {
     const daoName = dao?.name ?? '南方诸道';
     const nanman = state.frontiers.nanman;
     const big = Boolean(nanman && (nanman.pressure >= 80 || nanman.threatLevel >= 4));
-    // 2026-12-09：大势时追加「废峒酋编户」选项，不打开枢密院出征也能一峒一峒根治
+    // 大势时追加「废峒酋编户」选项，不打开枢密院出征也能一峒一峒根治
     const hasHostileZones = NANMAN_ZONE_IDS.some((id) => {
       const z = state.frontierZones[id];
       return Boolean(z && z.factionId === 'nanman' && z.status === 'hostile');

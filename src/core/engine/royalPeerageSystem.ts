@@ -1,4 +1,4 @@
-/** 宗室封爵、食邑与储君禁任（2026-11-26） */
+/** 宗室封爵、食邑与储君禁任 */
 import { PEERAGE_TITLES, PeerageTitle } from '../data/royalPeerage';
 import { CENTRAL_OFFICES as OFFICE_DEFS } from '../data/staticData';
 import { GameState, HistoricalRecord, Memorial, Official, RoyalMember } from '../types/game';
@@ -124,7 +124,7 @@ export function applyPeerageDecision(state: GameState, mem: Memorial, choiceId: 
   if (choiceId === 'peerage_capital' && titles[0]) {
     royal.title = `${titles[0]}亲王`;
     royal.peerage = { rank: '亲王', title: titles[0], grantedTurn: state.turn };
-    // P2-⑤：封王成功、初开王邸为强冲击，直接破滞回
+    // 封王成功、初开王邸为强冲击，直接破滞回
     notePrincelyHouse(state, royal.id, 'active', true);
     granted.push(titles[0]);
     state.factions.imperial.favor = Math.min(100, state.factions.imperial.favor + 3);
@@ -140,7 +140,7 @@ export function applyPeerageDecision(state: GameState, mem: Memorial, choiceId: 
     royal.title = `${titles[1]}郡王`;
     const county = mem.countyId ? state.counties[mem.countyId] : undefined;
     royal.peerage = { rank: '郡王', title: titles[1], fiefCountyId: county?.id, grantedTurn: state.turn };
-    // P2-⑤：封王成功、初开王邸为强冲击，直接破滞回
+    // 封王成功、初开王邸为强冲击，直接破滞回
     notePrincelyHouse(state, royal.id, 'active', true);
     granted.push(titles[1]);
     if (county) {
@@ -214,9 +214,9 @@ export function royalStipendUnits(state: GameState): number {
 }
 
 /**
- * 宗室属性口径（2026-12-23 用户定版）：宗室有额外禄米、自幼受教，故贪腐偏低、
- * 吏治与武略下限抬高、上限照常。仅作用于宗室（血亲/远支），外戚沿用常格；
- * 纯函数、就地修正给定官员对象，不消费 RNG，旧档不追溯重判。
+ * 宗室属性口径（用户定）：宗室有额外禄米、自幼受教，故贪腐偏低、
+ * 吏治与武略下限抬高、上限照常。仅作用于宗室（血亲/远支），外戚沿用常格
+ * 纯函数、就地修正给定官员对象，旧档不追溯重判。
  */
 export function applyDynasticKinStats(off: Official): void {
   const kin = off.kinClass;
@@ -245,11 +245,11 @@ export function isForbiddenHeirAppointment(state: GameState, officeId: string, c
   return Boolean((state.royals ?? []).some((r) => r.id === royalId && r.alive && r.isCrownPrince));
 }
 
-// ===== 2026-12-07：皇城禁军祖制——唯皇室血亲可掌，血亲入仕亦仅限此一职 =====
-// 用户定版：①殿前司都指挥使不得由外臣担任，最多宿卫太监暂署；
-// ②留京皇子（含暂缓不封、非储君）成年交权后接掌；皇子皆就藩或无皇子才起复皇弟；
-// ③无皇室血亲可用时才由宿卫太监暂代；
-// ④血亲官员只能任殿前司，不得被荐举/廷推/擢补为其他官职；
+// ===== 皇城禁军祖制——唯皇室血亲可掌，血亲入仕亦仅限此一职 =====
+// 用户定版：①殿前司都指挥使不得由外臣担任，最多宿卫太监暂署
+// ②留京皇子（含暂缓不封、非储君）成年交权后接掌；皇子皆就藩或无皇子才起复皇弟
+// ③无皇室血亲可用时才由宿卫太监暂代
+// ④血亲官员只能任殿前司，不得被荐举/廷推/擢补为其他官职
 // ⑤考课下下的宗室血亲掌禁军者，按祖制硬性免削议（与战地免议同口径）。
 
 /** 殿前司都指挥使职位 ID（禁军祖制的唯一适用槽位） */
@@ -274,8 +274,8 @@ export function isConsortKinOfficial(off: Official | undefined): boolean {
 }
 
 /**
- * 皇权势力身份（血亲/远支/外戚）任官权限总闸门（2026-12-23 用户定版）。
- * 候选池与任命链共用，返回拒绝理由，null 表示本闸门放行；纯函数、不消费 RNG。
+ * 皇权势力身份（血亲/远支/外戚）任官权限总闸门（用户定）。
+ * 候选池与任命链共用，返回拒绝理由，null 表示本闸门放行；纯函数。
  * 血亲的禁军祖制由 guardCommanderRestrictions 既有逻辑处理，此处不重复。
  */
 export function isDynasticKinAllowed(

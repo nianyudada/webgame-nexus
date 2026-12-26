@@ -36,7 +36,7 @@ import {
 } from '../core/engine/officeDutySystem';
 import { getOfficialDossierScrutiny, getOfficialQuestionDoubts } from '../core/engine/dossierView';
 import { getOfficialPinLabel } from '../core/engine/officialRelations';
-import { getPostLocationLabel } from '../core/engine/officeLabel';
+import { displayOfficeText, getPostLocationLabel } from '../core/engine/officeLabel';
 import { isHeavyPunishment, checkHeavyPunishmentEvidence } from '../core/engine/heavyPunishmentEvidence';
 import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
@@ -64,22 +64,22 @@ interface OfficialDrawerProps {
   officialId?: string | null;
   onClose: () => void;
   onAppoint: (officeId: string, candidateId: string, forceViolation?: boolean, specialPromotion?: boolean) => void;
-  /** 2026-12-23 玉牒宗支直任：宗正寺卿/提举皇城司免品级于未任官宗支中钦点 */
+  /** 玉牒宗支直任：宗正寺卿/提举皇城司免品级于未任官宗支中钦点 */
   onAppointKin?: (officeId: 'zongzheng_qing' | 'chenghuangsi', royalMemberId: string) => void;
   onPunish: (officialId: string, action: PunishmentType) => void;
   /** 付御史台纠劾：开三法司会审案 */
   onImpeach?: (officialId: string) => void;
   onSummon: (officialId: string) => void;
   onProposeSanshi?: (officialId: string) => void;
-  /** v2.7 散官荣养：拟授虚衔（生成吏部奏章） */
+  /** 散官荣养：拟授虚衔（生成吏部奏章） */
   onProposeHonorary?: (officialId: string) => void;
   /** 家族卷宗：点击父/子/兄弟跳转到其卷宗（压栈，保留返回路径） */
   onInspectOfficial?: (officialId: string) => void;
   /** 家族亲属跳转：替换当前卷宗栈顶而非续压，避免层层叠页；缺此时回退到 onInspectOfficial */
   onJumpOfficial?: (officialId: string) => void;
-  /** 2026-12-05 御览备忘角标：纯玩家批注入口 */
+  /** 御览备忘角标：纯玩家批注入口 */
   onOpenMemo?: (target: MemoTarget) => void;
-  /** v0.35 皇帝心腹近臣：卷宗破格亲擢（与季末自动渐转并列的两条通道之一） */
+  /** 皇帝心腹近臣：卷宗破格亲擢（与季末自动渐转并列的两条通道之一） */
   onPromoteConfidant?: (officialId: string) => void;
 }
 
@@ -204,7 +204,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       if (o.id === currentHolderId) return false;
       if (o.status !== 'reserve' && o.status !== 'retired' && o.status !== 'demoted') return false;
       if (o.hanlinWaiting) return false; // 翰林待诏须先在崇文殿拔擢
-      if (o.wukeWaiting) return false; // v2.9 武科待诏须先在武英院散馆
+      if (o.wukeWaiting) return false; // 武科待诏须先在武英院散馆
       if (o.neverReuse) return false;
       if (officeId && isDeputyShumishiTransferForbidden(o, officeId, state)) return false; // 同知禁转武职
       if (officeMeta.isFrontierMilitary) {
@@ -215,7 +215,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       }
       return true;
     });
-    // v2.0：补列在任「下一迁」官，与荐举折同口径（枢密使只取边境经略使/京畿防御使）。
+    // 补列在任「下一迁」官，与荐举折同口径（枢密使只取边境经略使/京畿防御使）。
     // nextLowerGradeCandidates 已过滤考等、文武分轨、祖制红线，且不消费 RNG。
     const lowerPool = officeId && !officeId.startsWith('county:')
       ? nextLowerGradeCandidates(state, officeId, false).filter((o) => o.id !== currentHolderId)
@@ -226,8 +226,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       seen.add(o.id);
       return true;
     });
-    // v2.7 第18批：遴选三档——合例可授 > 可加权 > 破格拔擢；完全不满足者剔除。
-    // 同档内沿用「考等优先→立场偏好→声望」原次序，零 RNG。
+    // 遴选三档——合例可授 > 可加权 > 破格拔擢；完全不满足者剔除。
+    // 同档内沿用「考等优先→立场偏好→声望」原次序。
     const needsSenior = Boolean(officeMeta.requiresSeniorExperience);
     const tierOf = (o: Official): CandidateTier | null => classifyCandidateTier(
       o, officeId!, state,
@@ -261,7 +261,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       })
     : null;
   const dossierOfficeLabel =
-    targetOfficial?.officeLabel
+    (targetOfficial?.officeLabel ? displayOfficeText(state, targetOfficial.officeLabel) : null)
     ?? (targetOfficial?.officeId ? getOfficeMeta(targetOfficial.officeId, state).label : null)
     ?? officeMeta?.label
     ?? '';
@@ -295,7 +295,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 : officeMeta
                 ? `${countySeat ? '县级职司' : officeMeta.isCentral ? '中央官署' : '地方官署'}${officeMeta.isFrontierMilitary ? ' · 边境武职' : ''} · 卷宗 / 遴选`
                 : targetOfficial
-                ? `${FACTION_META[targetOfficial.faction].name} · ${originDetailLabel(targetOfficial)} · ${targetOfficial.officeLabel}`
+                ? `${FACTION_META[targetOfficial.faction].name} · ${originDetailLabel(targetOfficial)} · ${displayOfficeText(state, targetOfficial.officeLabel)}`
                 : ''}
             </p>
           </div>
@@ -420,7 +420,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   </div>
                 );
               })()}
-              {/* v2.7 散官荣养卷宗：虚衔、原职、起复次数与下次代价定性 */}
+              {/* 散官荣养卷宗：虚衔、原职、起复次数与下次代价定性 */}
               {targetOfficial.honoraryRank && (() => {
                 const rec = (state.honoraryRoster ?? []).find(
                   (r) => r.officialId === targetOfficial.id && r.restoredTurn === undefined,
@@ -517,7 +517,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   );
                 })()}
                 {(() => {
-                  // v2.9：卷宗简介单行展示——中央官读 CENTRAL_OFFICES.summary，地方官与皇城司走 officeSummaryNote
+                  // 卷宗简介单行展示——中央官读 CENTRAL_OFFICES.summary，地方官与皇城司走 officeSummaryNote
                   const oid = officeId ?? targetOfficial.officeId;
                   const centralDef = oid ? CENTRAL_OFFICES[oid as keyof typeof CENTRAL_OFFICES] : undefined;
                   const intro = centralDef?.summary ?? officeSummaryNote(oid, targetOfficial.officeLabel);
@@ -533,7 +533,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   </div>
                 )}
                 {(() => {
-                  // v2.9：卷宗典制警示单行展示——中央官读 CENTRAL_OFFICES.riskNote，地方官与皇城司走 officeRiskNote
+                  // 卷宗典制警示单行展示——中央官读 CENTRAL_OFFICES.riskNote，地方官与皇城司走 officeRiskNote
                   const oid = officeId ?? targetOfficial.officeId;
                   const centralDef = oid ? CENTRAL_OFFICES[oid as keyof typeof CENTRAL_OFFICES] : undefined;
                   const risk = centralDef?.riskNote ?? officeRiskNote(oid, targetOfficial.officeLabel);
@@ -544,7 +544,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   ) : null;
                 })()}
                 {(() => {
-                  // v2.3：府州文/武职与同知枢密院事卷宗显示本任成效的中文定性说明，不暴露公式与内部 ID
+                  // 府州文/武职与同知枢密院事卷宗显示本任成效的中文定性说明，不暴露公式与内部 ID
                   const oid = officeId ?? targetOfficial.officeId ?? '';
                   const pfMatch = /^pf:([^:]+):(gov|mil)$/.exec(oid);
                   let fx = '';
@@ -589,7 +589,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                       <div className="flex flex-wrap gap-1.5">
                         {targetOfficial.careerHistory.slice().reverse().map((r, i) => (
                           <span key={i} className="text-[11px] px-2 py-0.5 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] text-[var(--color-ink-soft)]">
-                            {r.acting ? '权' : ''}{r.officeLabel} · {r.seasons}季
+                            {r.acting ? '权' : ''}{displayOfficeText(state, r.officeLabel, '某职')} · {r.seasons}季
                           </span>
                         ))}
                       </div>
@@ -636,7 +636,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   const siblings = (targetOfficial.siblingIds ?? [])
                     .map((id) => state.officials[id])
                     .filter((o): o is Official => Boolean(o));
-                  // v0.34：未仕男丁亦入族谱，定性显示「某（未仕）」，不露数值、不可点击跳转
+                  // 未仕男丁亦入族谱，定性显示「某（未仕）」，不露数值、不可点击跳转
                   const unadmittedSons = (state.offspring ?? []).filter(
                     (o) => o.fatherId === targetOfficial.id && o.alive && o.gender === '男' && !o.admittedOfficialId,
                   );
@@ -649,10 +649,10 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     const label = implicated ? (
                       <>
                         <span className="font-semibold">{kin.name}</span>
-                        <span className="text-[var(--color-cinnabar)]">（{kin.officeLabel}）</span>
+                        <span className="text-[var(--color-cinnabar)]">（{displayOfficeText(state, kin.officeLabel)}）</span>
                       </>
                     ) : (
-                      <>{kin.name}（{kin.officeLabel}）</>
+                      <>{kin.name}（{displayOfficeText(state, kin.officeLabel)}）</>
                     );
                     return jumpTo ? (
                       <button
@@ -845,7 +845,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
               ) : (
                 <div className="space-y-2.5">
                   {(() => {
-                    // v2.7 第18批：候选三档小标题，仅在档位切换处渲染；县席不分组。
+                    // 候选三档小标题，仅在档位切换处渲染；县席不分组。
                     const tierLabels: Record<CandidateTier, string> = {
                       regular: '合例可授', acting: '权署可用', special: '破格拔擢',
                     };
@@ -886,7 +886,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     const actingNeeded = originCheck?.acting
                       || (needsSenior && !shijiaException && (!hasSeniorExperience(cand) || yinCeiling));
                     const originBlocked = Boolean(originCheck && !originCheck.allowed);
-                    // v2.7 第18批：破格档候选须以 specialPromotion 放行；祖制红线仍禁授。
+                    // 破格档候选须以 specialPromotion 放行；祖制红线仍禁授。
                     const needsSpecial = curTier === 'special';
                     return (
                       <React.Fragment key={cand.id}>
@@ -901,7 +901,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                               {FACTION_META[cand.faction].name} · {originDetailLabel(cand)} · {cand.age}岁
                               {cand.status === 'retired' ? ' · 致仕起复'
                                 : cand.status === 'demoted' ? ' · 贬后复起'
-                                : cand.status === 'active' && cand.officeLabel ? ` · 在任${cand.officeLabel}` : ''}
+                                : cand.status === 'active' && cand.officeLabel ? ` · 在任${displayOfficeText(state, cand.officeLabel)}` : ''}
                             </span>
                           </div>
                           <div className="text-xs text-[var(--color-ink-soft)] mt-1 font-mono tabular-nums">

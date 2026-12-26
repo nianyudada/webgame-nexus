@@ -1,5 +1,5 @@
 /**
- * 紫宸殿召见对话系统（2026-11-21 改版）
+ * 紫宸殿召见对话系统
  * - 不再直接显示官员真实四维，改为玩家提问、朝臣按职权与派系回答。
  * - 提问：问职掌 / 问施政建议 / 问其同僚（一次答上官、同级、下属，缺层级则跳过）。
  * - 边境武官倾向谈异族动向与备战；文臣倾向谈民生税赋田亩；宦官谈内廷侦伺。
@@ -30,7 +30,7 @@ import { getOfficialQuestionDoubts, getCountyQuestionDoubts } from './dossierVie
 
 /**
  * 澄闻殿宣付门径：只有答话里出现可查的弊端、疑点或不靖之象，才允许宣付外朝。
- * 纯读推导，不消费 RNG；文案只作中文定性匹配，不涉及内部数值字段。
+ * 纯读推导；文案只作中文定性匹配，不涉及内部数值字段。
  */
 const PUBLIC_ISSUE_PATTERN = /贪|不靖|积欠|流民|盗|隐田|可议|所议|互异|尚薄|疑点|覆诘|有亏|弊端|拖欠|空额|空虚|见绌|案牍积压|不谨|悬缺/;
 
@@ -53,7 +53,7 @@ function flavorAnswer(off: Official, answer: string): string {
   return answer;
 }
 
-/** 兼容旧档：剥掉旧版答语末尾的旁白式性格括号，使已有存档也不再显示这类判断 */
+/** 清除答语末尾的旁白式性格括号 */
 export function stripPersonalityAside(text: string): string {
   return text.replace(/（(?:此臣俯首而言，辞气卑柔和缓，多随众论。|其言审慎，句句有据。|措辞圆转，不肯把话说尽。|言辞之间，屡以利弊财赋为念。)）/g, '').trim();
 }
@@ -101,13 +101,13 @@ function answerLocalAffairs(off: Official, daoId: DaoId, state: GameState, rng: 
           : rng.pick(['臣愿朝廷责成有司，分缓急施行。', '惟望陛下饬所司切实举行，勿徒文具。']);
 
   let text = `${dao?.name ?? '本道'}大抵民心${T.morale[current.morale]}，${trend}。${domains.join('，')}。`;
-  // P2-②：地方官顺口提一句本道宗族形势，作为叙事补充，不暴露内部数值
+  // 地方官顺口提一句本道宗族形势，作为叙事补充，不暴露内部数值
   const gentry = daoGentryPatternSummary(state, daoId);
   if (gentry) text += ` 至于乡里，${gentry}。`;
   if (current.disaster !== '时和年丰') text += ` ${current.disaster}。`;
   if (current.goodOfficial) text += ` 属县中${current.goodOfficial}催科抚民最有法，臣以为可加旌擢。`;
   if (current.badOfficial) text += ` 唯${current.badOfficial}治下案牍积压、闾阎不靖，臣已行文切责。`;
-  // 2026-12-09 P2：上报口径带偏差时，留一条可与县面板真值交叉验证的线索，
+  // 上报口径带偏差时，留一条可与县面板真值交叉验证的线索
   // 玩家拿答语与州县实情一对照，即可推理官员回护（高依附）或夸大（低依附）。
   const reportCounties = Object.values(state.counties).filter((c) => c.daoId === daoId);
   const biased = reportCounties.find((c) => countyReportBias(c) !== 0);
@@ -132,7 +132,7 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
   const dao = Object.values(state.daos).find((d) => oid.includes(d.id));
   const vacantLocal = Object.values(state.localOffices).filter((s) => !s.holderId).length;
 
-  // —— 六部堂官：依职权报真实账目 ——
+  // — 六部堂官：依职权报真实账目 ——
   if (oid === 'hubu') {
     const worstArrears = Object.values(state.counties).reduce((s, c) => s + (c.taxArrears ?? 0), 0);
     const balWord = state.treasury < 80000 ? '库银偏紧' : state.treasury < 240000 ? '银钱仅敷支应' : '府库尚裕';
@@ -191,7 +191,7 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
       `工程按道里远近定期，近畿速成、远道迟告，臣不敢虚报告成之期。`;
   }
 
-  // —— 转运使：户部差遣，驻道专司钱粮转运，不预地方治权 ——
+  // — 转运使：户部差遣，驻道专司钱粮转运，不预地方治权 ——
   if (oid.startsWith('dao:') && oid.endsWith(':transport')) {
     const tDao = Object.values(state.daos).find((d) => `dao:${d.id}:transport` === oid);
     if (!tDao) return `臣${name}谨对：臣奉户部之命掌转运，钱粮出入不敢稍怠。`;
@@ -203,7 +203,7 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
     const ledgerText = recent.length
       ? `近${recent.length}笔转运：${recent.map((e) => `自${e.fromName}发粮${formatGrain(e.sent)}、实到${formatGrain(e.received)}、脚价${formatSilver(e.freight)}`).join('；')}。`
       : '本季尚无跨道转运成行。';
-    // v2.7 方案C：边道转运使治才高者，问对里补一句中文定性（不报具体省银数）
+    // 方案C：边道转运使治才高者，问对里补一句中文定性（不报具体省银数）
     const dutyWord = tDao.armyType === '边军'
       ? (borderSubsidySavings(state, tDao.id) > 0
         ? '（名义应筹' + formatGrain(need) + '，半饷库银暗补；臣督运有方，朝廷暗补稍省）'
@@ -214,7 +214,7 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
       + `可协济邻道之余粮${formatGrain(surplus)}，须各留两季军粮方得外调。${ledgerText}唯陛下裁之。`;
   }
 
-  // —— 边境武官 ——
+  // — 边境武官 ——
   if (kind === 'frontier') {
     const f = state.frontiers[dao?.id === 'shuofang' ? 'beidi' : dao?.id === 'hanning' ? 'xirong' : 'nanman'] ?? state.frontiers.nanman;
     const level = f?.threatLevel ?? 2;
@@ -224,19 +224,19 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
       ` ${troopWord}，边军粮饷由朝廷与本道分携，军事甲仗臣按季查验。` +
       ` 若陛下有意进兵，臣请先备足仓储，勿使仓促启衅。`;
   }
-  // —— 其他武官 ——
+  // — 其他武官 ——
   if (kind === 'military') {
     return `臣${name}谨对：臣掌${off.officeLabel}。三军之中，边军善战而难制，禁军归殿前司、可奉诏出征，镇军人数最众却易空饷。` +
       ` 臣所部训练、粮饷、器械，臣不敢稍懈；各处军籍空额，臣已留心稽核。`;
   }
-  // —— 宦官 ——
+  // — 宦官 ——
   if (kind === 'eunuch') {
     const rumors = state.rumors.slice(0, 2).map((r: { text?: string }) => r.text).filter(Boolean);
     const rumorText = rumors.length ? rumors.join('；') : '宫禁安谧，并无异闻。';
     return `奴婢${name}谨对：奴婢掌内廷${off.officeLabel}，但凡宫闱动静、百官私语，稍有风闻便禀报陛下。` +
       ` 近日所闻：${rumorText}。内帑出入、宦官名籍亦在奴婢掌握，陛下有所驱策，奴婢无不奉命。`;
   }
-  // —— 地方官（观察使/知府/知县，述职或宣召）——
+  // — 地方官（观察使/知府/知县，述职或宣召）——
   const countyId = oid.startsWith('county:') ? oid.slice(7) : undefined;
   const county = countyId ? state.counties[countyId] : undefined;
   const localDao = dao
@@ -249,8 +249,8 @@ function answerDuty(off: Official, kind: ReturnType<typeof officialKind>, state:
 }
 
 /**
- * 生成"问施政建议"的回答（2026-12-09 P1：按辖区真实局势给具体建议，派系只决定措辞）。
- * 旧版仅从派系口号池随机抽一句，与当下局势无关；新版先据实诊断最急之务，
+ * 生成"问施政建议"的回答（P1：按辖区真实局势给具体建议，派系只决定措辞）。
+ * 先据实诊断当下最急之务再拟对策
  * 再用派系口吻包装——同一派系在不同局势下会给出不同建议，避免"套话轮播"。
  */
 function answerAdvice(off: Official, daoId: DaoId | undefined, state: GameState, rng: SeededRng): string {
@@ -303,8 +303,8 @@ function answerAdvice(off: Official, daoId: DaoId | undefined, state: GameState,
 }
 
 /**
- * 澄闻殿四道地方专题问（2026-12-03）：钱粮 / 盗贼 / 民情 / 边情。
- * 全部依据 localBrief 与 frontier 的真实字段生成定性答语，不出示精确数值；
+ * 澄闻殿四道地方专题问：钱粮 / 盗贼 / 民情 / 边情。
+ * 全部依据 localBrief 与 frontier 的真实字段生成定性答语，不出示精确数值
  * 同时附带可查考情报（refKeys 供后续奏折"相关密档"匹配）。
  */
 function answerTopic(
@@ -330,7 +330,7 @@ function answerTopic(
       .filter((c) => !daoId || c.daoId === daoId)
       .reduce((s, c) => s + (c.taxArrears ?? 0), 0);
     const arrearsWord = brief ? T.tax[brief.tax] : arrears > 100000 ? '赋额多悬' : arrears > 30000 ? '积欠相仍' : '稍见拖欠';
-    // 2026-12-09 P2：可靠承办官吐真值并点破隐田；不可靠者只复述上报口径，隐田被抹平。
+    // 可靠承办官吐真值并点破隐田；不可靠者只复述上报口径，隐田被抹平。
     const hiddenWord = reliability === 'reliable'
       ? (brief && brief.tax >= 2 ? '臣查得隐田漏赋之弊未除，册籍不足凭据，宜清丈' : '田亩册籍臣已逐项核对，尚无大隐')
       : reliability === 'unreliable'
@@ -375,7 +375,7 @@ function answerTopic(
     intel: {
       text: intelText,
       category: q === 'border' ? 'border' : q === 'grain' ? 'civil' : 'local_official',
-      // 2026-12-09 P3：补 official/county refKey，使问对凝练的情报可被卷宗疑点归集（doubt 题据此动态成题）
+      // 补 official/county refKey，使问对凝练的情报可被卷宗疑点归集（doubt 题据此动态成题）
       refKeys: [
         daoKey,
         `official:${off.id}`,
@@ -388,8 +388,8 @@ function answerTopic(
 }
 
 /**
- * 2026-12-03 紫宸殿中央官专题问：财用 / 边备 / 吏治 / 刑狱。
- * 中央官职能不在某一道，故按国库、边镇、铨政、刑狱的真实全局数据作答；
+ * 紫宸殿中央官专题问：财用 / 边备 / 吏治 / 刑狱。
+ * 中央官职能不在某一道，故按国库、边镇、铨政、刑狱的真实全局数据作答
  * 边备复用 border 题号，地方述职官问边情仍走 answerTopic。
  * 同样产出可查考情报（refKeys 供卷宗匹配），不出示精确数值。
  */
@@ -469,9 +469,9 @@ function answerCentralTopic(
 /**
  * 生成"问其同僚"中某一层人物的回答片段。
  * - 说人必带官职（RelationTarget.label），如"上官户部尚书王某"。
- * - 2026-12-03 据实改造：若能查到对方真实档案（官员四维/县级官治绩操守），
- *   先据实给出一句可查考的评语，再按派系与提问官性格决定褒贬措辞力度；
- *   查不到档案时才退回旧版套话。派系只影响语气，不凭空编造优缺点。
+ * - 据实改造：若能查到对方真实档案（官员四维/县级官治绩操守）
+ * 先据实给出一句可查考的评语，再按派系与提问官性格决定褒贬措辞力度
+ *   查不到档案时使用通用对答，派系只影响语气。
  * - 只返回片段，由 generateSummonDialogue 合并成一段"臣某谨对"。
  */
 function answerPerson(off: Official, target: RelationTarget | undefined, relation: '上官' | '同僚' | '下属', rng: SeededRng, state: GameState): string {
@@ -482,7 +482,7 @@ function answerPerson(off: Official, target: RelationTarget | undefined, relatio
   const sameFaction = !!target.faction && off.faction === target.faction;
   const p = off.personality;
 
-  // —— 据实一句：优先取真实档案，给出可查考的定性，不出示精确数值 ——
+  // — 据实一句：优先取真实档案，给出可查考的定性，不出示精确数值 ——
   let factLine = '';
   const realOff = target.officialId ? state.officials[target.officialId] : undefined;
   if (realOff) {
@@ -505,7 +505,7 @@ function answerPerson(off: Official, target: RelationTarget | undefined, relatio
     }
   }
 
-  // 2026-12-09 P1：褒贬改为"差异驱动"——以被评者真实操守/治绩/隐秘特质为准，
+  // 褒贬改为"差异驱动"——以被评者真实操守/治绩/隐秘特质为准
   // 同派贪墨也得直说短处，异派贤能也肯据实称许；派系只影响措辞直曲，不决定褒贬方向。
   const realCorrupt = realOff?.corruption ?? 40;
   const realAdmin = realOff?.admin ?? 50;
@@ -535,16 +535,16 @@ function answerPerson(off: Official, target: RelationTarget | undefined, relatio
     verdictLine = neutral;
   }
   const prefix = sameFaction && !blunt ? '论及' : `${relation}`;
-  // 2026-12-15 甲案：压缩为「一句据实定性 + 一句褒贬」，删去套话「臣素知其人」与
+  // 甲案：压缩为「一句据实定性 + 一句褒贬」，删去套话「臣素知其人」与
   // 逐人性格旁白（性格在 generateSummonDialogue 末尾 flavorAnswer 处统一体现，不丢失）。
   // 不改动 rng.pick 调用，主种子零漂移。
   return `${prefix}${who}：${factLine ? `${factLine}。` : ''}${verdictLine}`;
 }
 
 /**
- * 2026-12-09 P0：按召见次数递进披露的"独家信息"片段（只有问了才知道）。
- * - 第 1 问：空（只给定性，维持黑箱）；
- * - 第 2 问：带出一条外朝旧案 dossierNotes；
+ * 按召见次数递进披露的"独家信息"片段（只有问了才知道）。
+ * - 第 1 问：空（只给定性，维持黑箱）
+ * - 第 2 问：带出一条外朝旧案 dossierNotes
  * - 第 3 问起：带出一条御前密谈 hiddenSecrets。
  * 措辞可靠度按来源操守/承办可靠度决定：可信者用"据实/可稽"，可疑者用"风闻/未敢遽信"。
  * 纯读、不掷骰、不改状态。
@@ -581,10 +581,7 @@ export function generateSummonDialogue(
   const labelMap: Record<SummonQuestionId, string> = {
     duty: '问职掌近况',
     advice: '问施政建议',
-    // 旧存档中可能仍保留 superior/subordinate 的提问记录，保留标签仅用于显示兼容
-    superior: '问上官',
     peer: '问其同僚',
-    subordinate: '问下属',
     grain: '问钱粮积欠',
     bandits: '问盗贼治安',
     people: '问民情流徙',
@@ -607,12 +604,12 @@ export function generateSummonDialogue(
     let answer = '';
     let intel: SummonDialogueExchange['intel'];
     const targetNames: string[] = [];
-    /** 2026-12-03：被评者 id，供澄闻殿互证对质定位本季述职官 */
+    /** 被评者 id，供澄闻殿互证对质定位本季述职官 */
     const targetIds: string[] = [];
-    /** 2026-12-09 P0：本轮问对带出的独家披露文本（供 intel 与可靠度展示） */
+    /** 本轮问对带出的独家披露文本（供 intel 与可靠度展示） */
     let exclusiveText = '';
     if (q === 'doubt') {
-      // 2026-12-09 P3：问本季疑点——把卷宗已凝练的问对疑点当面质问，答语引疑点文本并请覆核。
+      // 问本季疑点——把卷宗已凝练的问对疑点当面质问，答语引疑点文本并请覆核。
       // 县级官不在 officials 字典，按 county:xxx 归集；其余按 official:xxx。
       const countyId = official.officeId?.startsWith('county:') ? official.officeId.slice(7) : undefined;
       const doubts = countyId ? getCountyQuestionDoubts(state, countyId) : getOfficialQuestionDoubts(state, official.id);
@@ -650,18 +647,14 @@ export function generateSummonDialogue(
       }
     }
     else {
-      // 问其同僚：按上官→同级→下属三层各举一人；某层无人则在任者照答、该层跳过。
-      const layers: { kind: RelationKind; relation: '上官' | '同僚' | '下属' }[] = q === 'peer'
-        ? [{ kind: 'superior', relation: '上官' }, { kind: 'peer', relation: '同僚' }, { kind: 'subordinate', relation: '下属' }]
-        : [{ kind: q as RelationKind, relation: q === 'superior' ? '上官' : '下属' }];
+      // 问其同僚：按上官→同级→下属三层各举一人；跨层去重，道级同僚限 2 人。
+      const layers: { kind: RelationKind; relation: '上官' | '同僚' | '下属' }[] = [
+        { kind: 'superior', relation: '上官' },
+        { kind: 'peer', relation: '同僚' },
+        { kind: 'subordinate', relation: '下属' },
+      ];
       const parts: string[] = [];
-      // P0：逐次问对只带出一条独家披露（第2问旧案、第3问起密谈），避免三层各刷一条
       let disclosed = false;
-      // 2026-12-15 甲案：跨层去重 + 道级同僚限 2 人。
-      // 同一人被上官/同僚/下属多层同时命中时只评一次，归属首次出现的层级（去重键优先官方 id，
-      // 无 id 者用「官职+姓名」）；道级同僚层最多展示 2 人，解决「同一人汇报两次 + 文案过长」。
-      // 主 RNG 零漂移：先照常对每个 target 走完 answerPerson（消耗与改前完全一致），
-      // 去重与限流只在展示/留痕层生效，不改变 rngSeed 的推进节奏。
       const seenTargets = new Set<string>();
       let peerShown = 0;
       // 道级文武述职召对，同僚一层须把本道转运使一并带上（同为道级副手、非上下级）
@@ -678,7 +671,7 @@ export function generateSummonDialogue(
           if (layer.kind === 'peer' && isDaoOfficer && peerShown >= 2) continue;
           seenTargets.add(dedupKey);
           if (layer.kind === 'peer' && isDaoOfficer) peerShown++;
-          // P0 独家披露：反复问同一人，逐步揭开被评者卷宗里的旧案/密谈
+          // 独家披露：反复问同一人，逐步揭开被评者卷宗里的旧案/密谈
           if (!disclosed && target.officialId) {
             const peer = state.officials[target.officialId];
             const extra = exclusiveDisclosure(peer, discloseCount, official);
@@ -711,7 +704,7 @@ export function generateSummonDialogue(
           : `${official.name}于澄闻殿/召见论及${targetNames.join('、')}，据实短评详见述职卷宗。`,
         category: 'capital_official',
         refKeys: [...targetNames, ...targetIds.map((id) => `official:${id}`)],
-        // P3：把披露可靠度显式供给 UI 展示（确凿/风闻）
+        // 把披露可靠度显式供给 UI 展示（确凿/风闻）
         reliability: exclusiveText
           ? ((official.clerkReliability === 'reliable' || (official.corruption ?? 40) < 30) ? '确凿' : '风闻')
           : undefined,
@@ -734,8 +727,8 @@ export function generateSummonDialogue(
 }
 
 /**
- * 2026-12-03 互证对质：被评者当殿自陈，与提问官此前评价比对。
- * 结论只按可查考的客观档案（吏治/操守/治下情势）裁定，不凭派系或性格臆断；
+ * 互证对质：被评者当殿自陈，与提问官此前评价比对。
+ * 结论只按可查考的客观档案（吏治/操守/治下情势）裁定，不凭派系或性格臆断
  * 性格只影响自陈措辞（直认 / 辩解），不影响 verdict。
  */
 export function buildConfrontation(
@@ -782,9 +775,9 @@ export function getStatRange(trueValue: number, summonCount: number): string {
 }
 
 /**
- * 派系倾向的模糊描述（2026-12-09 P1：拆掉伪黑箱）。
- * 旧版把固定的 off.faction 连 push 三次进 stanceHistory，必然"三度一致"，是假证据。
- * 新版改读真实 stanceSignals——每次问对的政策倾向由 recordStanceSignal 落库，
+ * 派系倾向的模糊描述（P1：拆掉伪黑箱）。
+ * 按实际历次表态记录 stanceHistory。
+ * 新版改读真实 stanceSignals——每次问对的政策倾向由 recordStanceSignal 落库
  * 连观三次同向才由 v12Systems 解锁 dossierUnlocked；解锁后带出最近一次的问答 context
  * （独家信息：他上一次到底就何事表态），措辞才从"渐明"转为明确倾向。
  */

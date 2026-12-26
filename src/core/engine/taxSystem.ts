@@ -17,13 +17,13 @@ import { addTaggedChronicle } from './eventTag';
  * 设计依据：架构书税赋与财政制度第九至十四节。
  *
  * 核心约束（来自用户）：
- *  - 同时在征的加税不得超过两项（硬上限）；同一税目不得叠加加征。
- *  - 每开一项加税累加一层苛敛值；苛敛值不显示为数字，只以民情奏报/御史弹章/州县抗税透出。
- *  - 苛敛值随蠲免逐年回落；蠲除当季即少一笔收入，已收不退。
- *  - 反复开关同一税目记为"朝令夕改"，实收递减。
- *  - 捐纳留"鬻爵"污点，反复使用者终局难入上谥。
+ * 同时在征的加税不得超过两项（硬上限）；同一税目不得叠加加征。
+ * 每开一项加税累加一层苛敛值；苛敛值不显示为数字，只以民情奏报/御史弹章/州县抗税透出。
+ * 苛敛值随蠲免逐年回落；蠲除当季即少一笔收入，已收不退。
+ * 反复开关同一税目记为"朝令夕改"，实收递减。
+ * 捐纳留"鬻爵"污点，反复使用者终局难入上谥。
  *
- * v2.6 配平口径：常规岁入低于常态岁出属有意设计，结构性偏紧正是加税/杂征/青苗/转运等
+ * 配平口径：常规岁入低于常态岁出属有意设计，结构性偏紧正是加税/杂征/青苗/转运等
  * 理财操作的张力来源；本轮白盒核查不调整田赋与商税基准，仅在此留痕避免后人误判为算错。
  */
 import {
@@ -247,7 +247,7 @@ export function levyTax(
     state.factions[fid].favor = clamp(state.factions[fid].favor + 5, 0, 100);
   });
   if (eunuchSupervised) {
-    // 2026-12-05：白名单反向——复用宦官督税
+    // 白名单反向——复用宦官督税
     noteEunuchAppeasement(state, 'reuse');
     adjustFavor(state, 'eunuch', 6);
     state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 10, 0, 100);
@@ -329,7 +329,7 @@ function computeTaxYield(state: GameState, tax: ActiveAdditionalTax): number {
   const totalCommerce = counties.reduce((s, c) => s + (c.commerce ?? 30), 0);
   switch (def.scaleBy) {
     case 'pop':
-      // 2026-12-10 方案B：普通县在册丁 ×8，加税锚点同比放大，维持原加税基线
+      // 方案B：普通县在册丁 ×8，加税锚点同比放大，维持原加税基线
       factor = totalPop / 1740000;
       break;
     case 'land':
@@ -412,7 +412,7 @@ export function settleTaxSystem(state: GameState): { addedRevenue: number; taxNe
     if ((state.austerityValue ?? 0) >= 3 && state.nationalMorale < 55) {
       c.taxResistance = (c.taxResistance ?? 0) + 1;
       if (c.taxResistance >= 2) {
-        // P2-②：宗族衰弱放大抗税流民压力；2026-12-05：承办官可靠度叠加；原有 nationalMorale < 55 阈值绝不改动
+    // 宗族衰弱放大抗税流民压力；叠加承办官可靠度
         const hubuClerk = state.centralOffices.hubu?.holderId ? state.officials[state.centralOffices.hubu.holderId] : undefined;
         c.refugees += 8 + Math.round(clampP2Modifier(
           'localUnrest',

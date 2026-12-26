@@ -1,5 +1,5 @@
 /**
- * 朝仪系统（2026-11-21 新增）
+ * 朝仪系统
  *  1) 年度财政账：每季结算后累积收入/支出构成，年末大朝会汇总展示（真实值来自平时结算，非反推）。
  *  2) 年末大朝会：turn%4===0（冬季）季末生成，玩家必须处理；六部述职 + 一件待定夺事 + 尚书令总结。
  *  3) 常驻廷议：每季一件必须裁决的议事，可延至下季；连续2季不裁决触发怠政弹劾。
@@ -44,8 +44,8 @@ export interface LedgerExpenseParts {
   royalStipend: number;      // 宗室俸禄
   bonus: number;             // 绩优加俸
   campaign: number;          // 远征追加补给
-  retirementPension?: number; // v2.5 致仕半俸养老支出（旧档缺省）
-  reserveStipend?: number;    // v2.5 候缺廪给（候补三成薄俸，旧档缺省）
+  retirementPension?: number; // 致仕半俸养老支出
+  reserveStipend?: number;    // 候缺廪给（候补三成薄俸，旧档缺省）
 }
 
 export function accumulateAnnualLedger(
@@ -72,7 +72,7 @@ export function accumulateAnnualLedger(
   addPart(led.income, '羁縻岁贡', parts.tribute);
   addPart(led.income, '其他入项', Math.max(0, parts.seasonRevenue - parts.taxRevenue - parts.commercial - parts.tribute));
   if (parts.expenseParts) {
-    // v2.1 账本单列：现银支出分项 + 禄米折俸（折算值，供占比呈现）
+    // 账本单列：现银支出分项 + 禄米折俸（折算值，供占比呈现）
     const e = parts.expenseParts;
     addPart(led.expense, '官员俸禄', e.officialSalary);
     addPart(led.expense, '禄米折俸', e.salaryGrainSilver);
@@ -96,7 +96,7 @@ function currentTaxBase(state: GameState): number {
 }
 
 /**
- * v2.2.2 现金口径支出合计：账本里「禄米折俸」是按 3 石=1 两折算的呈现值，
+ * 现金口径支出合计：账本里「禄米折俸」是按 3 石=1 两折算的呈现值
  * 本色禄米已直接从仓廪扣除、国库并未支银，故不计入"支银/赤字"。
  * 账本分项仍保留该项供占比呈现，仅收支相抵时剔除，避免赤字虚高。
  */
@@ -145,7 +145,7 @@ export function annualDisasterStats(state: GameState, year: number) {
 }
 
 /**
- * 年度刑狱统计：御史台（弹劾）与大理寺（覆核）述职共用口径，避免两份奏报数字打架（纯读取、零 RNG、零新增字段）。
+ * 年度刑狱统计：御史台（弹劾）与大理寺（覆核）述职共用口径，避免两份奏报数字打架（纯读取、零新增字段）。
  * 弹劾按结案季归年、覆核折按落折季归年；turn↔year 换算与 archiveAnnualRecord 一致（(year-1)*4+1 ~ year*4）。
  */
 export function annualJusticeStats(state: GameState, year: number) {
@@ -170,13 +170,13 @@ export function annualJusticeStats(state: GameState, year: number) {
 }
 
 /**
- * v2.7 大朝会补充述职统计（中书/门下 + 刑狱/军备/民生三类分项）。
- * 全部纯读现有按年档案与当季折类：零主 RNG、零新增存档字段、旧档缺省走定性兜底，
+ * 大朝会补充述职统计（中书/门下 + 刑狱/军备/民生三类分项）。
+ * 全部纯读现有按年档案与当季折类：零主 RNG、零新增存档字段、旧档缺省走定性兜底
  * 不报 0 也不造数。只读 history/当年归档，不读跨年已翻新的 current。
- * - 中书：诏敕拟颁与建言采纳，取当年「政事」编年中涉诏敕/建言者为据；
- * - 门下：封驳与门下异议，取当年编年涉封驳/涂归者为据，另有径发中旨仅作定性；
- * - 刑狱 B：立案/查实/论决/覆核/特旨刑（复用 annualJusticeStats，不另立口径）；
- * - 军备 C：出征胜负、边患升降（annualWarStats）、军报折的战死/斩获/缴获净耗；
+ * - 中书：诏敕拟颁与建言采纳，取当年「政事」编年中涉诏敕/建言者为据
+ * - 门下：封驳与门下异议，取当年编年涉封驳/涂归者为据，另有径发中旨仅作定性
+ * - 刑狱 B：立案/查实/论决/覆核/特旨刑（复用 annualJusticeStats，不另立口径）
+ * - 军备 C：出征胜负、边患升降（annualWarStats）、军报折的战死/斩获/缴获净耗
  * - 民生 D：灾异奏报/勘实/赈济（annualDisasterStats）、流民归农、隐田清丈、加征榷课。
  */
 export function annualBriefingStats(state: GameState, year: number) {
@@ -214,7 +214,7 @@ export function annualBriefingStats(state: GameState, year: number) {
     extraLevy: yearDeeds.filter((d) => d.action === 'extra_levy').length,
     commercialTax: yearDeeds.filter((d) => d.action === 'commercial_tax').length,
   };
-  // v2.7 散官荣养：按授衔/起复回合归年纯读在册记录，旧档无册兜底为 0
+  // 散官荣养：按授衔/起复回合归年纯读在册记录，旧档无册兜底为 0
   const roster = state.honoraryRoster ?? [];
   const honorary = {
     promoted: roster.filter((r) => Math.floor((r.promotedTurn - 1) / 4) + 1 === year).length,
@@ -224,8 +224,8 @@ export function annualBriefingStats(state: GameState, year: number) {
 }
 
 /**
- * v2.6 年度补充统计：科举、岁务钦定课报、司农岁计、派系消长、天家年报、
- * 钱粮细项与宣召次数。全部从现有按年归档纯读取，零主 RNG、零新增字段、旧档缺省兜底。
+ * 年度补充统计：科举、岁务钦定课报、司农岁计、派系消长、天家年报、
+ * 钱粮细项与宣召次数。全部从现有按年归档纯读取、零新增字段、旧档缺省兜底。
  * 口径：只读 history 不读 current（跨年 current 已翻新）；金额嵌在 detail 文本中，只数条数不解析。
  */
 export function annualExtraStats(state: GameState, year: number) {
@@ -235,7 +235,7 @@ export function annualExtraStats(state: GameState, year: number) {
 
   const keju = (state.kejuRecords ?? []).filter((r) => r.year === year);
   const admitted = keju.flatMap((r) => r.admitted ?? []);
-  // v2.9：武科举按年归档（与文举分列，旧档 ?? [] 兜底）；武科不设寒门/士林字段
+  // 武科举按年归档（与文举分列，旧档 ?? [] 兜底）；武科不设寒门/士林字段
   const wukeju = (state.wukejuRecords ?? []).filter((r) => r.year === year);
   const wuAdmitted = wukeju.flatMap((r) => r.admitted ?? []);
   const agendaReports = (state.ministryAgenda?.history ?? []).filter((r) => r.year === year);
@@ -294,7 +294,7 @@ export function annualExtraStats(state: GameState, year: number) {
 }
 
 /**
- * 跨年归档账本：冬季结算完成后调用。旧账原样留档供春季大朝会读完整四季，
+ * 跨年归档账本：冬季结算完成后调用。旧账原样留档供春季大朝会读完整四季
  * 新账从下一年度起重新累积，税基起点取归档时的实际值。
  */
 export function archiveAnnualLedger(state: GameState, nextYear: number): void {
@@ -305,7 +305,7 @@ export function archiveAnnualLedger(state: GameState, nextYear: number): void {
 
 /**
  * 历代年度总录归档：跨年时在 archiveAnnualLedger 之前调用。
- * 不只留上一年的财赋账，而是将每年的官员出入、派系消长、皇嗣宗室变动与编年大事一并留档，
+ * 不只留上一年的财赋账，而是将每年的官员出入、派系消长、皇嗣宗室变动与编年大事一并留档
  * 玩家换季后仍可在宣政殿「大朝会」页签逐年回看。
  */
 export function archiveAnnualRecord(state: GameState): void {
@@ -358,7 +358,7 @@ export function archiveAnnualRecord(state: GameState): void {
       favor: f.favor ?? 0,
       powerDelta: before ? (f.power ?? 0) - before.power : 0,
       favorDelta: before ? (f.favor ?? 0) - before.favor : 0,
-      // P2-④ 归档定性来源；开关关闭时留 undefined，不写入新字段
+      // 归档定性来源；开关关闭时留 undefined，不写入新字段
       ...(P2_FLAGS.stanceTrend ? { stanceTrend: f.stanceTrend ?? 0 } : {}),
     };
   });
@@ -411,7 +411,7 @@ const GRAND_COURT_ACTING: Record<string, { label: string; note: string }> = {
   yushi_zhongcheng: { label: '侍御史（代署）', note: '（御史中丞缺员，臣暂署台事。）' },
   dasinong_qing: { label: '司农寺少卿（代署）', note: '（司农寺卿缺员，臣暂署寺事。）' },
   zongzheng_qing: { label: '宗正寺少卿（代署）', note: '（宗正寺卿缺员，臣暂署寺事。）' },
-  // v2.7：中书侍郎/门下侍郎只用于述职缺员代署文案，与六部侍郎、寺卿少卿同例，不新增实体官槽
+  // 中书侍郎/门下侍郎只用于述职缺员代署文案，与六部侍郎、寺卿少卿同例，不新增实体官槽
   zhongshuling: { label: '中书侍郎（代署）', note: '（中书令缺员，臣暂署草诏事。）' },
   shizhong: { label: '门下侍郎（代署）', note: '（侍中缺员，臣暂署封驳事。）' },
 };
@@ -447,7 +447,7 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
 
   const yearWord = led.year < state.year ? '去岁' : '今岁';
   const reports: GrandCourt['reports'][number][] = [];
-  // v2.7 中书令/侍中述职：只据当年编年与折牍作定性陈述，缺档则用「未见…奏牍」兜底，不报 0、不造数
+  // 中书令/侍中述职：只据当年编年与折牍作定性陈述，缺档则用「未见…奏牍」兜底，不报 0、不造数
   const briefing = annualBriefingStats(state, led.year);
   const cabinetLine = briefing.cabinet.edicts + briefing.cabinet.counsel > 0
     ? `${yearWord}中书参议军国、草拟诏敕${briefing.cabinet.edicts + briefing.cabinet.counsel}事，一依圣裁损益。`
@@ -554,7 +554,7 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const reserveLine = militaryReserveCount === 0
     ? '武职候补无人在册，边将出缺唯临时奏补。'
     : `在册武职候补${militaryReserveCount}人，积功者候缺有序，足备缓急。`;
-  // v2.7 军备分项：军报折只有带斩获/缴获字段者才列出，旧档无明细不杜撰；0 起战役只报边患升降
+  // 军备分项：军报折只有带斩获/缴获字段者才列出，旧档无明细不杜撰；0 起战役只报边患升降
   const warLedger = briefing.war;
   const spoilsLine = warLedger.enemyKills > 0 || warLedger.lootSilver > 0 || warLedger.lootGrain > 0
     ? `军报分项：战死约${warLedger.deaths.toLocaleString()}人、斩获约${warLedger.enemyKills.toLocaleString()}人，` +
@@ -573,7 +573,7 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     `${yearWord}祭祀规格${ritual.sacrifice}、朝会仪轨${ritual.courtRitual}、服色车舆${ritual.dressCode}，` +
     `更定礼制${ritualDeeds.length}次；崇元庙岁时致祭、册封赐名如仪，宗室安宁。士林风向：${scholarMoodLabel(state)}。`
   ));
-  // v2.9：文武科举各占一条独立述职子项。礼部主持开科取士；文举由礼部评定三甲，武举由枢密院评定三甲。
+  // 文武科举各占一条独立述职子项。礼部主持开科取士；文举由礼部评定三甲，武举由枢密院评定三甲。
   const kejuTierKnown = extra.keju.first + extra.keju.second + extra.keju.third > 0;
   const kejuLine = extra.keju.total === 0
     ? `${yearWord}未开科取士。`
@@ -609,7 +609,7 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
     `${justiceWord}${justiceBLine}律令持平，民少冤滥。` +
     (xingbu?.faction === 'qingliu' ? '臣愿陛下慎刑恤狱。' : '乱世用重典，臣请严惩奸宄。')
   ));
-  // 大理寺卿：三法司复核之司，述职取会审署名与覆核折真实台账（v2.6 新增实缺）
+  // 大理寺卿：三法司复核之司，述职取会审署名与覆核折真实台账
   const daliqing = offName('dali_qing');
   const daliWord = justiceStats.withDali === 0 && justiceStats.reviewCount === 0
     ? `${yearWord}会审诸狱臣署理无多，录囚清狱一循成例。`
@@ -638,7 +638,7 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   ));
   const sinong = offName('dasinong_qing');
   const surveyDone = doneDeeds('land_survey');
-  // 2026-12-10：编审改跨季工程，只以竣工为准；兼容旧档中尚存的即时台账。
+  // 编审改跨季工程，只以竣工为准；兼容旧档中尚存的即时台账。
   const registrationDone = [...doneDeeds('register_population'), ...instantDeeds('register_population')];
   const outline = extra.sinong;
   const outlineLine = !outline.record
@@ -677,11 +677,11 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
 }
 
 /**
- * 大朝会待定夺事（v2.2 重构）：
- * - 殿最年（本次考课完结、下次考课开始的那次大朝会）：固定「殿最宽严」题，其政策窗口覆盖下一次三载考课期；
+ * 大朝会待定夺事：
+ * - 殿最年（本次考课完结、下次考课开始的那次大朝会）：固定「殿最宽严」题，其政策窗口覆盖下一次三载考课期
  * - 其它年份：从外朝事件池确定性去重轮换（近 3 年不重复），灾情/边备局势题亦入池候选，杜绝"年年问考课"。
  *
- * RNG 零漂移：保留改版前的 `chance(0.25)`（及命中时的一次 `next()`）消费骨架，
+ * RNG 零漂移：保留改版前的 `chance(0.25)`（及命中时的一次 `next`）消费骨架
  * 但结果不再决定选题；选题改用 year 派生的确定性哈希，全程不额外消费主 RNG。
  */
 function buildDecision(
@@ -706,7 +706,7 @@ function buildDecision(
   const shangshuSpeaker = shangshu ? '尚书令' : '尚书左仆射';
   const shangshuNote = shangshuActing?.note ?? '';
   const actingForSeat = (seat: string) => seat === 'hanlin' ? GRAND_COURT_ACTING.hanlin_xueshi : GRAND_COURT_ACTING[seat];
-  // 与吏部述职同一口径：只数地方实缺，避免"缺员尚多"与六部奏报打架；纯读取，不消费 RNG
+  // 与吏部述职同一口径：只数地方实缺，避免"缺员尚多"与六部奏报打架；纯读取
   const localVacancies = Object.values(state.localOffices).filter((slot) => !slot.holderId).length;
   const vacancyWord = localVacancies === 0
     ? '今岁铨补粗毕，诸司无甚悬缺'
@@ -825,7 +825,7 @@ function buildDecision(
 
 /**
  * 生成某列席者对当前待定夺事的定性看法。
- * 在派系+性格基础上，叠加身份（三师/枢密/台阁/述职官）、辖区实况（灾情/边患）、与玩家忠诚，
+ * 在派系+性格基础上，叠加身份（三师/枢密/台阁/述职官）、辖区实况（灾情/边患）、与玩家忠诚
  * 使每个人回复更贴身。仅定性文案：不报精确数、不改数值、不写卷宗。
  */
 function buildCourtOpinion(
@@ -839,7 +839,7 @@ function buildCourtOpinion(
   const label = a.officeLabel ?? '';
   const ref = a.refId ? state.officials[a.refId] : undefined;
 
-  // v0.35 心腹近臣拱卫圣意、宗室持中：答话取襄赞／中立口径，不对圣意所问之政吐异议
+  // 心腹近臣拱卫圣意、宗室持中：答话取襄赞／中立口径，不对圣意所问之政吐异议
   const imperialRole = confidantStanceFor(ref);
   if (imperialRole === 'support') {
     return `${name}奏对：关于「${decisionTitle}」，臣受国厚恩，敢不竭愚诚，拱卫圣意，唯陛下所向是从。`;
@@ -899,7 +899,7 @@ function buildCourtOpinion(
   return `${name}奏对：关于「${decisionTitle}」，${identityWord}臣以为${localeWord}。${loyaltyWord}${tone}`;
 }
 
-/** 朝班公问六题：玩家先选题再点官员，答案按题折叠对照（2026-12-10） */
+/** 朝班公问六题：玩家先选题再点官员，答案按题折叠对照 */
 export const COURT_QUESTIONS: { id: CourtQuestionId; label: string; hint: string }[] = [
   { id: 'decision',  label: '问本议', hint: '当前待定夺事，各人支持哪一边' },
   { id: 'treasury',  label: '问财赋', hint: '国库盈虚、加征或节用' },
@@ -1055,7 +1055,7 @@ function qaDecisionTopic(title: string): CourtQuestionId {
   return 'decision';
 }
 
-/** 生成全朝班六题公问：纯字符串、零 RNG、不写卷宗，旧档缺字段时回退 opinions */
+/** 生成全朝班六题公问：纯字符串、不写卷宗，旧档缺字段时回退 opinions */
 export function buildCourtQa(
   state: GameState,
   attendees: Attendee[],
@@ -1076,7 +1076,7 @@ export function buildCourtQa(
       const preferred = QA_STANCE_PREFERENCE[q.id][faction];
       let pick = preferred !== undefined && ((h >> 3) % 10) < 6 ? preferred : (h >> 2) % 3;
       if (a.personality === 'adaptable' || a.personality === 'weak') pick = 2;
-      // v0.35 心腹近臣恒拱卫圣意，宗室持中不投反对
+      // 心腹近臣恒拱卫圣意，宗室持中不投反对
       const imperialRole = confidantStanceFor(ref);
       if (imperialRole === 'support') pick = 0;
       else if (imperialRole === 'neutral') pick = 2;
@@ -1152,7 +1152,7 @@ export function buildGrandCourt(
   const supplied = options?.ledger ?? state.annualLedger;
   const led = supplied?.year === year ? supplied : fallbackLedger;
   const reports = buildGrandCourtReports(state, led);
-  // 殿最年判定：考课在 turn - lastAppraisalTurn >= 12 的冬季触发并即时写 lastAppraisalTurn；
+  // 殿最年判定：考课在 turn - lastAppraisalTurn >= 12 的冬季触发并即时写 lastAppraisalTurn
   // 紧随其后的春季大朝会即"本次考课完结、下次考课开始"那次，差值恒为 1（跨季 1 季）。
   const isAppraisalCourt = state.turn - state.lastAppraisalTurn === 1;
   const { decision, eventId, agendaKey } = buildDecision(state, rng, { year, isAppraisalCourt });

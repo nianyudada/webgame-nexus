@@ -11,7 +11,7 @@ export interface SignatureSummary {
   agree: string[];      // 附议条目（含枢密副使附议）
   neutral: string[];    // 中立条目：同列附署、六部/三师元老署名（无立场字段）
   disagree: string[];   // 驳议条目（含枢密副使异议与另荐）
-  /** 2026-12-04：与上面三组逐条对应的姓名引用，供名录点击卷宗。 */
+  /** 与上面三组逐条对应的姓名引用，供名录点击卷宗。 */
   entries: {
     agree: SignatureEntry[];
     neutral: SignatureEntry[];
@@ -42,9 +42,9 @@ export function numberToChinese(n: number): string {
 /**
  * 汇总一位候选人身后的签字人，分附议/中立/驳议三组。
  * 统计口径（与展开明细严格一致）：
- *  - 附议：peerOpinions 中 stance=agree + 枢密副使 deputyStance=agree
- *  - 驳议：peerOpinions 中 stance=disagree + 枢密副使 deputyStance=disagree（副使只计一人，另荐附其后）
- *  - 中立：endorsements（同列附署）+ coSignatures（六部尚书/三师元老署名），二者皆无立场字段
+ * 附议：peerOpinions 中 stance=agree + 枢密副使 deputyStance=agree
+ * 驳议：peerOpinions 中 stance=disagree + 枢密副使 deputyStance=disagree（副使只计一人，另荐附其后）
+ * 中立：endorsements（同列附署）+ coSignatures（六部尚书/三师元老署名），二者皆无立场字段
  */
 export function buildSignatureSummary(
   nominee: Partial<OfficeNominee>,

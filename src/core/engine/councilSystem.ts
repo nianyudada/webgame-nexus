@@ -1,6 +1,6 @@
 /**
- * 三省议处系统（2026-11-21 新增）
- * 季末未批的可委托奏折（县官举荐/退休补缺/考课等），自动转尚书令/中书令/侍中按各自派系立场推演，
+ * 三省议处系统
+ * 季末未批的可委托奏折（县官举荐/退休补缺/考课等），自动转尚书令/中书令/侍中按各自派系立场推演
  * 得出一个"议处结果"附在奏章上，下季呈报。
  */
 import { FactionId, GameState, Memorial } from '../types/game';
@@ -10,7 +10,7 @@ import { SeededRng } from './rng';
 /** 可委托给三省议处的奏章类型 */
 const DELEGABLE_KINDS = new Set(['county_recommendation', 'routine_ministry', 'appraisal_report', 'retirement_request']);
 
-/** 折子类别 → 议处主官与会签官（2026-11-25：按职权分工，不再固定取第一个在任长官） */
+/** 折子类别 → 议处主官与会签官（按职权分工，不再固定取第一个在任长官） */
 type CouncilLeader = { name: string; faction: FactionId; coNames: string[] };
 
 function officeLeader(state: GameState, oid: keyof GameState['centralOffices']): { name: string; faction: FactionId } | null {
@@ -141,7 +141,7 @@ export function delegatePendingMemorials(state: GameState, rng: SeededRng): numb
 
 /**
  * 玩家主动把某一封奏折发三省议处（紫宸殿内侍都知"发三省议处"）。
- * 复用与自动委托相同的推演逻辑：立即写入 councilProposal，奏折仍留在待批列表，
+ * 复用与自动委托相同的推演逻辑：立即写入 councilProposal，奏折仍留在待批列表
  * 玩家可在奏章页看到"三省议曰……"后照准或改判（后续处理逻辑不变）。
  */
 export function referMemorialToCouncil(prevState: GameState, memorialId: string): GameState {

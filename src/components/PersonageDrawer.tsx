@@ -22,10 +22,10 @@ interface PersonageDrawerProps {
   state: GameState;
   personId: string;
   onClose: () => void;
-  /** 2026-12-04：卷宗内已带 ID 的亲属/配偶继续可点开对应卷宗 */
+  /** 卷宗内已带 ID 的亲属/配偶继续可点开对应卷宗 */
   onInspectOfficial?: (officialId: string) => void;
   onInspectPersonage?: (personId: string) => void;
-  /** 2026-12-05 御览备忘角标：纯玩家批注入口 */
+  /** 御览备忘角标：纯玩家批注入口 */
   onOpenMemo?: (target: MemoTarget) => void;
 }
 
@@ -62,7 +62,7 @@ export const PersonageDrawer: React.FC<PersonageDrawerProps> = ({ state, personI
         .filter((o) => o.id !== personId && (o.isCrownPrince ? '太子' : o.relation) === groupKey && o.portrait)
         .map((o) => o.portrait as string)
     : [];
-  // v0.35：外戚任官者优选官职相，与外戚册、官员名录、卷宗同源；其余沿用既有口径
+  // 外戚任官者优选官职相，与外戚册、官员名录、卷宗同源；其余沿用既有口径
   const portraitSrc = consort
     ? resolvePersonagePortrait('女', consort.age, consort.portrait, CONSORT_PORTRAITS[consort.rank], consort.id)
     : royal!.relation === '外戚'

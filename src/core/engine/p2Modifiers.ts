@@ -1,9 +1,9 @@
 /**
- * P2 慢变量统一修正出口（2026-12-03 用户定稿）。
+ * 慢变量统一修正出口。
  *
  * 硬约束：
  * - 所有来自「举荐信用 / 派系 stanceTrend / 阶段国策 / 乡绅模式 / 皇子潜邸 /
- *   县令依附度 / 地方积案」的系数修正，一律经 clampP2Modifier 收口后再作用于判定，
+ * 县令依附度 / 地方积案」的系数修正，一律经 clampP2Modifier 收口后再作用于判定
  *   禁止散落在各分支里各写上限。
  * - 每个通道独立硬边界，多个 buff 叠加后仍不得越界（正反两端都钳）。
  * - 只输出概率 / 系数类偏移，禁止直接替换 rebellionThreshold、factionCrisisThreshold
@@ -59,13 +59,13 @@ export function clampP2Modifier(channel: P2ModifierChannel, ...sources: (number 
 export const P2_FLAGS = {
   recommendationCredit: true,
   gentryPattern: true,
-  /** P2-③ 国是方针；用户口径 nationalPolicyEnabled。关闭时整套候选生成、修正、惩罚、迁移短路。 */
+  /** 国是方针；用户口径 nationalPolicyEnabled。关闭时整套候选生成、修正、惩罚、迁移短路。 */
   nationalPolicy: true,
-  /** P2-④ 派系倾向；用户口径 stanceTrendEnabled。关闭时埋点、结算、修正、展示、迁移全部短路。 */
+  /** 派系倾向；用户口径 stanceTrendEnabled。关闭时埋点、结算、修正、展示、迁移全部短路。 */
   stanceTrend: true,
-  /** P2-⑤ 皇子潜邸；关闭时埋点、结算、宫变修正、展示、迁移全部短路。 */
+  /** 皇子潜邸；关闭时埋点、结算、宫变修正、展示、迁移全部短路。 */
   princelyHouse: true,
-  /** 2026-12-05 钱粮承办官可靠度（第二批）；关闭时生成、修正、展示全部短路。与勾当官可靠度独立。 */
+  /** 钱粮承办官可靠度；关闭时生成、修正、展示全部短路。与勾当官可靠度独立。 */
   clerkReliability: true,
   /** 第4项 县令地方依附度；关闭时生成、慢变量、上报偏差、转任脉冲全部短路。 */
   countyAttachment: true,
@@ -85,7 +85,7 @@ export const P2_FLAGS = {
   eventTag: true,
   /** 第7项③ 鬻爵定向封顶例外；关闭时记账与豁免短路，回到 stain>=1 即封顶的旧行为。 */
   juannaEarmark: true,
-  /** v2.2 派系坐大硬后果；关闭时连续越线计数仍写，但所有实祸修正与质变折短路。 */
+  /** 派系坐大硬后果；关闭时连续越线计数仍写，但所有实祸修正与质变折短路。 */
   factionEntrenchment: true,
 } as const;
 

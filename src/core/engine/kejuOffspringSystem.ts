@@ -1,13 +1,9 @@
 /**
- * v0.34 科举按才具竞争与官员子嗣应举（方案甲＋Y 完整配套）。
+ * 科举按才具竞争与官员子嗣应举。
  *
- * 设计要点（守项目铁律）：
- * - 应试池扩至录取名额 4 倍（四取一，录取率约 25%），子嗣占池内至多三成、平民始终占多数；
- * - 身份只影响「成长环境→才具分布」，不设名额、不加分：子嗣下限高（教育托底、方差小），
- *   平民上限高（方差大、既出天才亦多落第）；全员统一按才具降序取前 N 中榜，余者落第；
- * - 主 RNG 零漂移：文举/恩科前 4 名造人仍走主 rng（与旧版逐位一致），扩池与落第候选一律派生 RNG；
- * - 中榜子嗣写 fatherId/clanId/childrenIds/clan.memberIds 入族谱，平民中榜者无家族链；
- * - 玩家侧只给定性中文，不露概率/公式/数值；旧档无 offspring 时全部退化为纯平民扩池、无感兼容。
+ * - 应试池扩至录取名额 4 倍（四取一，录取率约 25%），子嗣占池内至多三成
+ * - 身份只影响成长环境与才具分布，全员统一按才具降序取前 N 中榜，余者落第
+ * - 中榜子嗣写入父祖与家族链，平民中榜者无家族链。
  */
 import { FactionId, GameState, Official, OffspringRecord } from '../types/game';
 import { SeededRng } from './rng';
@@ -49,10 +45,10 @@ export function selectExamWinners<T>(candidates: ExamCandidate<T>[], quota: numb
 }
 
 /**
- * v0.34 武举录取（A1）：按武略降序取前 quota，并保池内武略最高的勋贵至少占「勋贵过半」席
+ * 武举录取（A1）：按武略降序取前 quota，并保池内武略最高的勋贵至少占「勋贵过半」席
  * （floor = max(1, ceil(quota*0.6))，与 wukejuFactionPlan 勋贵过半口径一致：正科 3/5、恩科 2/3）。
- * 若武略择优结果中勋贵不足 floor，从落第者中按武略降序取勋贵，替换榜内非勋贵且武略最低者；
- * 榜内最终名次仍由 rankWukeAdmitted 纯按武略重排（零 rng、主 RNG 零消耗、不露配额）。
+ * 若武略择优结果中勋贵不足 floor，从落第者中按武略降序取勋贵，替换榜内非勋贵且武略最低者
+ * 榜内最终名次仍由 rankWukeAdmitted 纯按武略重排（零 rng、不露配额）。
  */
 export function selectWukeWinners<T extends { faction: FactionId }>(
   candidates: ExamCandidate<T>[],

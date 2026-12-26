@@ -1,14 +1,14 @@
 /**
- * 异族亲我倾向（2026-12-05 军政外交线第③块）
+ * 异族亲我倾向（军政外交线第③块）
  *
  * 与原有 hawkPower / dovePower / rulingFaction（战和维度）正交：
- * - "鹰派但亲我"（愿交易、对外强硬）与"鸽派但厌我"（主和内厌、不乐互市朝贡）都可成立；
+ * - "鹰派但亲我"（愿交易、对外强硬）与"鸽派但厌我"（主和内厌、不乐互市朝贡）都可成立
  * - 连续区间 0-100（50 中性），隐藏，不直接展示给玩家。
  *
  * 硬边界：
- * - 独立 P2 开关 P2_FLAGS.proOurInclination；关闭时不生成、不扰动、三处修正为 0、不校验；
- * - 只负责：朝贡成色、开市门槛、背盟基础概率；
- * - 不碰 threatLevel / pressure / 派系 favor / 皇权，不改原有战和变量与阈值常量；
+ * - 独立 P2 开关 P2_FLAGS.proOurInclination；关闭时不生成、不扰动、三处修正为 0、不校验
+ * - 只负责：朝贡成色、开市门槛、背盟基础概率
+ * - 不碰 threatLevel / pressure / 派系 favor / 皇权，不改原有战和变量与阈值常量
  * - 扰动不掷骰（纯事件埋点），全部修正走 clampP2Modifier 新通道收口。
  */
 import { DiplomacyState, FrontierFactionId, GameState } from '../types/game';

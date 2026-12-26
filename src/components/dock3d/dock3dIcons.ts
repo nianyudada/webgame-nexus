@@ -16,7 +16,7 @@ export interface DockIconPalette {
 
 /**
  * 集中创建宫城十殿与九州舆图的真实 3D 微缩雕塑图标：
- * 每一枚均忠实呼应 ChineseHallIcons.tsx 的传统宋韵器物轮廓，
+ * 每一枚均忠实呼应 ChineseHallIcons.tsx 的传统宋韵器物轮廓
  * 由多件几何体组合而成，在左上→右向主光下呈现清晰立体明暗与长影。
  */
 export function build3DHallIcon(

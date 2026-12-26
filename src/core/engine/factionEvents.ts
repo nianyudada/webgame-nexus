@@ -1,8 +1,8 @@
 /**
- * 派系专属随机事件（2026-11-21，用户随机事件文档①）
+ * 派系专属随机事件（用户随机事件文档①）
  *
  * 五派（清流/勋贵/世家/豪强/宦官）× 良/中/恶三性 × 4 变体 = 60 条。
- * 制衡原则（用户确认"后者"）：大部分事件零和——一派得利必有另一派受损，
+ * 制衡原则（用户确认"后者"）：大部分事件零和——一派得利必有另一派受损
  * 杜绝完美收益；仅少数真正善政允许"小幅正和"（民心/财政极微增长）。
  *
  * 数值仅表影响方向，量级由本文件统一控制（不照搬用户文档数值）。
@@ -89,7 +89,7 @@ const PROFILES: FactionProfile[] = [
 /** 制衡：受益派 ±、对立派反向 ±；宦官走忠诚缓冲入口 */
 function shiftFavor(state: GameState, fid: FactionId, delta: number): void {
   adjustFavor(state, fid, delta);
-  // P2-④ 白名单埋点：派系事件好感损益带出士风倾向；不劫持 adjustFavor 本身
+  // 白名单埋点：派系事件好感损益带出士风倾向；不劫持 adjustFavor 本身
   noteFactionEventStanceTrend(state, fid, delta);
 }
 

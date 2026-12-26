@@ -32,6 +32,7 @@ import { tuntianDeployVetoAssessment } from '../core/engine/powerSystem';
 import { isDaoRemitted } from '../core/engine/taxSystem';
 import { turnActionUsed } from '../core/engine/turnScope';
 import { enemyTroopsEstimate, enemyPopulationEstimate, difficultyLabelOf } from '../core/engine/frontierIntelView';
+import { isZoneBorderingEmpire, isZoneInEmpire } from '../core/data/zoneAdjacency';
 import { computeTacticalSelection, TacticalNodeRef } from '../core/data/mapTacticalAdjacency';
 import { MemoBadge } from './MemoBadge';
 import { WarExpeditionPanel } from './halls/shumi/WarExpeditionPanel';
@@ -90,7 +91,7 @@ interface StrategicMapProps {
   onInspectOffice?: (officeId: string) => void;
   /** 公共出征部署面板主帅/留守姓名可点官员卷宗 */
   onInspectOfficial?: (officialId: string) => void;
-  /** 2026-12-05 御览备忘角标：批注系于二级政区 */
+  /** 御览备忘角标：批注系于二级政区 */
   onOpenMemo?: (target: MemoTarget) => void;
   /** 全屏浮层模式：仅保留纯净舆图画布，右侧信息浮层在点击选中政区/道牌/据点后浮现 */
   overlayMode?: boolean;
@@ -99,7 +100,7 @@ interface StrategicMapProps {
   viewMode?: MapViewMode;
   onViewModeChange?: (mode: MapViewMode) => void;
   /** 是否显示三视图切换 tab（枢密院嵌入式舆图固定战守视图时传 false）
-   *  v2.5：大地图负责阅览（三视图只读），枢密院小地图负责指挥（锁定战守视图） */
+ *  大地图负责阅览（三视图只读），枢密院小地图负责指挥（锁定战守视图） */
   showViewTabs?: boolean;
   /** 只读态势图：隐藏募兵/移屯/驰援/进讨/收复/长城工程/禁军调拨等实操入口，仅保留阅览与跳转 */
   readOnly?: boolean;
@@ -130,9 +131,9 @@ type Pt = MapPt;
 type RiverNode = readonly [number, number, number]; // [x, y, halfWidth]
 
 export const MAP_VIEW_MODES: ReadonlyArray<{ id: MapViewMode; label: string; hint: string }> = [
-  { id: 'overview', label: '总览舆图', hint: '暖宣全图，纵览七道山川、政区与三方边疆' },
+  { id: 'overview', label: '总览舆图', hint: '暖宣全图，纵览七道山川、政区与域外诸部疆域地名' },
   { id: 'census', label: '版籍舆图', hint: '青白粉笺行政视图，色块专辨州县贫富，图徽另标流民、重赋与灾情' },
-  { id: 'war', label: '战守舆图', hint: '玄铁兵要视图，检视驻军城防、长城关隘并直接调兵驰援' },
+  { id: 'war', label: '战守舆图', hint: '玄铁兵要视图，详察接壤敌情、驻军城防与长城关隘；未接壤敌境为迷雾所蔽' },
 ];
 
 /** 各视图内嵌凡例项（label + 图元种类），随视图切换。 */
@@ -145,7 +146,7 @@ const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
     { label: '已筑长城', kind: 'line', color: '#4E3E2E' },
     { label: '峻岭山脉', kind: 'mountain' },
     { label: '正在行军', kind: 'arrow', color: '#B57414' },
-    { label: '敌境 / 新附', kind: 'swatch', color: 'rgba(152,102,62,0.24)' },
+    { label: '域外诸部 / 新附', kind: 'swatch', color: 'rgba(152,102,62,0.24)' },
   ],
   census: [
     { label: '殷富之地', kind: 'swatch', color: '#B6D8BE' },
@@ -166,6 +167,7 @@ const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
     { label: '边镇固守', kind: 'swatch', color: '#C5D5CE' },
     { label: '城防吃紧', kind: 'swatch', color: '#E0C4B8' },
     { label: '受围 / 失陷', kind: 'swatch', color: '#CFA39E' },
+    { label: '未接壤迷雾', kind: 'swatch', color: '#B4BEBF' },
     { label: '已筑长城', kind: 'line', color: '#224438' },
     { label: '关城 / 首府', kind: 'citadel', color: '#2C5347' },
     { label: '我方接壤可攻', kind: 'arrow', color: '#246A52' },
@@ -176,7 +178,7 @@ const MAP_LEGENDS: Record<MapViewMode, LegendItem[]> = {
 
 /**
  * 复杂曲折折线变宽河道生成器：
- * 先对河道中轴做 3 层确定性曲折细分（河口末端渐变平缓以严密锚定海岸线），
+ * 先对河道中轴做 3 层确定性曲折细分（河口末端渐变平缓以严密锚定海岸线）
  * 再沿两岸附加古木刻自然岸礁微折，使江河与复杂多边形地界风格浑然一体。
  */
 function buildJaggedRiverRibbon(
@@ -416,7 +418,7 @@ function buildMingGreatWall(polyline: readonly Pt[]): {
 // 共享拓扑节点与 3 层高曲折分形边库（画布 1080 x 680，7道 + 25府州军 + 域外大陆严密共边）
 // ============================================================================
 
-// --- 核心顶点 ---
+// -- 核心顶点 ---
 const H_SW: Pt = [196, 296];
 const H_W_MID: Pt = [204, 240];
 const H_W_N: Pt = [200, 196];
@@ -499,7 +501,7 @@ const XR_INT_SW: Pt = [88, 244];
 const XR_INT_NE: Pt = [154, 174];
 const XR_INT_P: Pt = [152, 246];
 
-// --- 预生成所有 3 层高曲折规范边（折线复杂程度为原先 2 倍，共享边严格零缝隙） ---
+  // --- 预生成所有 3 层高曲折规范边（共享边严格零缝隙） ---
 const EDGES = {
   // 瀚宁外疆与内部边
   hw_s: fractureEdge([H_SW, [202, 268], H_W_MID], 101, 0.25, 3),
@@ -600,7 +602,7 @@ const EDGES = {
   ci_e: fractureEdge([C_INT, [362, 466], C_T_MID], 165, 0.2, 3),
   ci_sw: fractureEdge([C_INT, [260, 506], C_SW_MID], 166, 0.2, 3),
 
-  // --- 域外非大靖大陆严密共边折线多边形（采用尺度自适应古舆图分形，外廓与内界锯齿密度与中土七道完全一致） ---
+  // -- 域外非大靖大陆严密共边折线多边形（采用尺度自适应古舆图分形，外廓与内界锯齿密度与中土七道完全一致） ---
   // 东北域外海岸线（由朔方东北角延展至图框右上，岬角海湾交错）
   ne_coast_outer: fractureCartographicEdge(
     [S_NE, [798, 144], [826, 152], [860, 120], [894, 128], [924, 92], [954, 98], [978, 56], NE_COAST_TOP],
@@ -769,7 +771,7 @@ const EDGES = {
   }),
 };
 
-// --- 25 个二级地块（府 / 州 / 军）几何与严格错开的竖排标签中心 ---
+// -- 25 个二级地块（府 / 州 / 军）几何与严格错开的竖排标签中心 ---
 
 const PREFECTURE_SPECS: PrefectureGeoSpec[] = [
   // 瀚宁道 (3)
@@ -1066,7 +1068,7 @@ const PREFECTURE_SPECS: PrefectureGeoSpec[] = [
   },
 ];
 
-// --- 七道外廓与错位竖排椭圆道牌位置 ---
+// -- 七道外廓与错位竖排椭圆道牌位置 ---
 const DAO_OUTLINE_META: Record<DaoId, DaoOutlineSpec> = {
   hanning: {
     edges: [
@@ -1691,7 +1693,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   const [localSelectedPfId, setLocalSelectedPfId] = useState<string | null>(null);
   const [internalSelectionKind, setInternalSelectionKind] = useState<MapSelectionKind>(null);
   const [showDaoCartouches, setShowDaoCartouches] = useState<boolean>(true);
-  // v2.3 视图与下钻（支持外部受控切换，供全屏舆图浮层左侧悬浮菜单复用）
+  // 视图与下钻（支持外部受控切换，供全屏舆图浮层左侧悬浮菜单复用）
   const [internalViewMode, setInternalViewMode] = useState<MapViewMode>('overview');
   const viewMode = controlledViewMode ?? internalViewMode;
   const effectiveSelectionKind = overlayMode ? selectionKind : (selectionKind ?? internalSelectionKind);
@@ -1716,6 +1718,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
   const paintRafRef = useRef<number | null>(null);
   const tacticalAnimRafRef = useRef<number | null>(null);
   const tacticalAnimTimeRef = useRef<number>(0);
+  const lastHoverHitTsRef = useRef<number>(0);
   const dragRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -2111,7 +2114,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     []
   );
 
-  // 供 3D 沙盘使用的稳定渲染参数快照（避免悬停期间无谓重绘）
+  // 供 3D 沙盘使用的稳定渲染参数快照（避免悬停期间无谓重绘与 2048×1290 贴图反复上传）
   const map3DRenderParams = useMemo<RenderStrategicMapParams>(
     () => ({
       state,
@@ -2129,7 +2132,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       mountainChains: MING_MOUNTAIN_CHAINS,
       prefectureMetrics,
       activePfId,
-      hoveredPfId,
+      hoveredPfId: null,
       selectedDaoId,
       selectedZoneId,
       showDaoCartouches,
@@ -2140,6 +2143,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       wallBlockedSegments,
       daoActivities: regionalActivities.daoKinds,
       animTime: 0,
+      skipStaticCache: true,
     }),
     [
       state,
@@ -2149,7 +2153,6 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       focus,
       prefectureMetrics,
       activePfId,
-      hoveredPfId,
       selectedDaoId,
       selectedZoneId,
       showDaoCartouches,
@@ -2265,11 +2268,12 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     paintNow,
   ]);
 
-  // 动态流光箭头时钟：在总览/战守存在在途行军，或战守存在接壤可攻/可犯箭头、长城阻断段时运行轻量 rAF
+  // 动态流光箭头时钟：仅在 2D 模式且存在在途行军/接壤战术箭头/长城阻断段时运行限频 rAF（~30fps，复用离屏静态底图缓存）
   useEffect(() => {
     const hasActiveCampaigns = viewMode !== 'census' && state.campaigns.length > 0;
     const shouldAnimate =
-      hasActiveCampaigns || (viewMode === 'war' && (tacticalArrows.length > 0 || wallBlockedSegments.length > 0));
+      !show3D &&
+      (hasActiveCampaigns || (viewMode === 'war' && (tacticalArrows.length > 0 || wallBlockedSegments.length > 0)));
     if (!shouldAnimate) {
       if (tacticalAnimRafRef.current !== null) {
         cancelAnimationFrame(tacticalAnimRafRef.current);
@@ -2280,9 +2284,23 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
     }
 
     const startTs = performance.now();
+    let lastPaintTs = 0;
+    let nextIntervalMs = 33;
     const tick = (now: number) => {
-      tacticalAnimTimeRef.current = (now - startTs) / 1000;
-      paintNow();
+      // 页面隐藏、正在镜头缩放动画、或未达自适应帧间隔时跳过，防止慢设备/软件合成器帧堆积卡死
+      if (
+        !document.hidden &&
+        animRafRef.current === null &&
+        paintRafRef.current === null &&
+        now - lastPaintTs >= nextIntervalMs
+      ) {
+        const frameStart = performance.now();
+        tacticalAnimTimeRef.current = (now - startTs) / 1000;
+        paintNow();
+        const frameCost = performance.now() - frameStart;
+        lastPaintTs = now;
+        nextIntervalMs = frameCost > 12 ? Math.min(200, Math.max(33, frameCost * 2.5)) : 33;
+      }
       tacticalAnimRafRef.current = requestAnimationFrame(tick);
     };
     tacticalAnimRafRef.current = requestAnimationFrame(tick);
@@ -2305,7 +2323,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       const rect = container.getBoundingClientRect();
       const w = Math.max(1, Math.round(rect.width));
       const h = Math.max(1, Math.round(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvasSizeRef.current = { w, h, dpr };
       const targetW = Math.round(w * dpr);
       const targetH = Math.round(h * dpr);
@@ -2361,7 +2379,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         setInternalSelectionKind('zone');
       }
       onSelectZone(z);
-      // v2.6：异族据点只选中、不缩放——域外据点无详情可下钻，放大反遮挡接壤进攻箭头
+      // 异族据点只选中、不缩放——域外据点无详情可下钻，放大反遮挡接壤进攻箭头
     },
     [overlayMode, onSelectZone]
   );
@@ -2381,11 +2399,33 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
 
   const handleViewMode = (mode: MapViewMode) => {
     if (viewMode !== mode) playSound('wood');
+    // 若当前选中的是未接壤的域外敌境，切入战守舆图时自动取消选中，避免迷雾区域信息泄露
+    if (
+      mode === 'war' &&
+      selectedZoneId &&
+      selectedZoneId !== 'bd_wall_pass' &&
+      !isZoneBorderingEmpire(state, selectedZoneId)
+    ) {
+      onClearSelection?.();
+      if (!overlayMode) setInternalSelectionKind('dao');
+    }
     if (onViewModeChange) onViewModeChange(mode);
     else setInternalViewMode(mode);
     setFocus({ kind: 'all' });
     animateCameraTo({ cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 });
   };
+
+  useEffect(() => {
+    if (
+      viewMode === 'war' &&
+      selectionKind === 'zone' &&
+      selectedZoneId &&
+      selectedZoneId !== 'bd_wall_pass' &&
+      !isZoneBorderingEmpire(state, selectedZoneId)
+    ) {
+      onClearSelection?.();
+    }
+  }, [viewMode, selectionKind, selectedZoneId, state, onClearSelection]);
 
   const handleResetView = () => {
     playSound('wood');
@@ -2492,7 +2532,10 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
       return;
     }
 
-    // 非拖拽态：轻量命中更新光标与 Canvas 悬停高亮（浮层模式零 React 状态更新）
+    // 非拖拽态：限频轻量命中更新光标与 Canvas 悬停高亮（约 30Hz 节流，防止高回报率鼠标堵塞主线程）
+    const nowTs = performance.now();
+    if (nowTs - lastHoverHitTsRef.current < 32) return;
+    lastHoverHitTsRef.current = nowTs;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     renderParamsRef.current.camera = cameraRef.current;
@@ -2942,7 +2985,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      // v2.3：地图入口不再预设占地性质，统一入议事择作战方式（野战不占地，强攻/长围可占地）
+                      // 地图入口不再预设占地性质，统一入议事择作战方式（野战不占地，强攻/长围可占地）
                       onOpenWarCouncil(selectedZoneObj.id, counterSourceDaoId, 'dao', 'conquest');
                     }}
                     className="w-full py-1.5 text-xs font-serif font-semibold bg-[var(--color-cinnabar-dark)] hover:bg-[var(--color-cinnabar)] text-white rounded-none transition-colors"
@@ -3334,7 +3377,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
             onClick={(e) => e.stopPropagation()}
             className="absolute top-3 right-3 sm:right-4 bottom-3 z-10 flex flex-col items-end pointer-events-none"
           >
-            <div className="pointer-events-auto w-[312px] sm:w-[356px] max-h-full flex flex-col bg-[var(--color-paper-bright)]/96 backdrop-blur-md border border-[rgba(31,28,24,0.28)] shadow-[0_18px_48px_rgba(0,0,0,0.44)] rounded-none overflow-hidden">
+            <div className="pointer-events-auto w-[312px] sm:w-[356px] max-h-full flex flex-col bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.28)] shadow-[0_18px_48px_rgba(0,0,0,0.44)] rounded-none overflow-hidden">
               {/* 浮层抬头：选中对象标题 + 图面快捷控制 + 关闭 */}
               <div className="shrink-0 px-3.5 py-2.5 bg-[var(--color-paper)]/95 border-b border-[rgba(31,28,24,0.14)] flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -3373,7 +3416,9 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
                       : selectionKind === 'dao' && selectedDaoObj
                       ? `${selectedDaoObj.armyType}驻防 · 辖 ${selectedDaoPrefectures.length} 府州军 · ${visibleDisasterInfo(selectedDaoObj)?.badge ?? '境内无灾情'}`
                       : selectionKind === 'zone' && selectedZoneObj
-                      ? `${selectedZoneObj.tierLabel} · ${zoneStatusLabel[selectedZoneObj.status] ?? '态势未详'}`
+                      ? viewMode === 'war' || isZoneInEmpire(selectedZoneObj)
+                        ? `${selectedZoneObj.tierLabel} · ${zoneStatusLabel[selectedZoneObj.status] ?? '态势未详'}`
+                        : `${selectedZoneObj.tierLabel} · 域外疆域`
                       : activeModeMeta?.hint}
                   </p>
                 </div>
@@ -3810,72 +3855,114 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
 
                 {/* 选中类型 C：边疆据点 / 玄朔关 / 南蛮峒寨 */}
                 {selectionKind === 'zone' && selectedZoneObj && (
-                  <>
-                    <section className="px-3.5 py-3 space-y-2.5 text-xs">
-                      <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono tabular-nums text-[var(--color-ink-soft)]">
-                        <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">部族</div>
-                          <strong className="font-sans text-xs text-[var(--color-ink)]">
-                            {state.frontiers[selectedZoneObj.factionId]?.name ?? '该族'}
-                          </strong>
+                  viewMode !== 'war' ? (
+                    <>
+                      {/* 总览舆图（及版籍）：纯地理图志口径，仅示地名、部族归属与地望，不展敌情兵备详数 */}
+                      <section className="px-3.5 py-3 space-y-2.5 text-xs">
+                        <div className="grid grid-cols-2 gap-1.5 text-[11px] text-[var(--color-ink-soft)]">
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] text-[var(--color-ink-muted)]">部族</div>
+                            <strong className="font-serif text-xs text-[var(--color-ink)]">
+                              {state.frontiers[selectedZoneObj.factionId]?.name ?? '域外诸部'}
+                            </strong>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] text-[var(--color-ink-muted)]">疆域归属</div>
+                            <strong className="font-serif text-xs text-[var(--color-ink)]">
+                              {isZoneInEmpire(selectedZoneObj)
+                                ? (zoneStatusLabel[selectedZoneObj.status] ?? '已入版图')
+                                : '域外异族领地'}
+                            </strong>
+                          </div>
                         </div>
-                        <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">威慑阶位</div>
-                          <strong
-                            className={`font-sans text-xs ${
-                              (state.frontiers[selectedZoneObj.factionId]?.threatLevel ?? 0) >= 4
-                                ? 'text-[var(--color-cinnabar)]'
-                                : 'text-[var(--color-ink)]'
-                            }`}
+                        {selectedZoneObj.locationNote && (
+                          <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                            地望：{selectedZoneObj.locationNote}
+                          </p>
+                        )}
+                        <div className="pt-2 border-t border-dashed border-[rgba(31,28,24,0.14)] space-y-2">
+                          <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                            总览舆图仅载山川疆域与各地名称，不录敌情兵备；欲详察接壤敌情或调兵筹划，请切至战守舆图。
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleViewMode('war')}
+                            className="btn-base btn-secondary btn-sm w-full justify-center text-xs"
                           >
-                            {state.frontiers[selectedZoneObj.factionId]
-                              ? state.frontiers[selectedZoneObj.factionId].threatLabels[state.frontiers[selectedZoneObj.factionId].threatLevel - 1]
-                              : '—'}
-                          </strong>
+                            切至战守舆图
+                          </button>
                         </div>
-                        <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">攻取难易</div>
-                          <strong className="text-xs text-[var(--color-ink)]">{difficultyLabelOf(selectedZoneObj.difficulty)}</strong>
-                        </div>
-                        <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                          <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">守敌规模</div>
-                          <strong className="text-xs text-[var(--color-ink)]">
-                            约{enemyTroopsEstimate(selectedZoneObj.enemyTroops)}
-                          </strong>
-                        </div>
-                        <div className="col-span-2 px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] flex items-center justify-between">
-                          <span className="text-[10px] font-sans text-[var(--color-ink-muted)]">部众</span>
-                          <strong className="text-xs text-[var(--color-ink)]">
-                            约{enemyPopulationEstimate(selectedZoneObj.population)}
-                          </strong>
-                        </div>
-                      </div>
-                      {selectedZoneObj.locationNote && (
-                        <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
-                          地望：{selectedZoneObj.locationNote}
-                        </p>
-                      )}
-                    </section>
-                    {viewMode === 'war' && renderTacticalAdjacencySection()}
-                    {selectedZoneObj.id === 'bd_wall_pass' && renderGreatWallCompact()}
-                    {/* v0.35：战守舆图浮层选中敌境时就地渲染枢密院同源出征部署面板，可直接在舆图内开议 */}
-                    {viewMode === 'war' && !readOnly && onOpenWarCouncil && (
-                      <section className="px-3.5 py-3 border-t border-[rgba(31,28,24,0.14)] space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <strong className="font-serif text-xs text-[var(--color-ink)]">出征部署 · 就地开议</strong>
-                          <span className="text-[10px] text-[var(--color-ink-muted)]">与枢密院同源</span>
-                        </div>
-                        <WarExpeditionPanel
-                          state={state}
-                          zone={selectedZoneObj}
-                          inspectors={{ onInspectOfficial }}
-                          onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) =>
-                            onOpenWarCouncil(zoneId, sourceDaoId, armySource, purpose)
-                          }
-                        />
                       </section>
-                    )}
-                  </>
+                      {selectedZoneObj.id === 'bd_wall_pass' && renderGreatWallCompact()}
+                    </>
+                  ) : (selectedZoneObj.id === 'bd_wall_pass' || isZoneBorderingEmpire(state, selectedZoneObj.id)) ? (
+                    <>
+                      <section className="px-3.5 py-3 space-y-2.5 text-xs">
+                        <div className="grid grid-cols-2 gap-1.5 text-[11px] font-mono tabular-nums text-[var(--color-ink-soft)]">
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">部族</div>
+                            <strong className="font-sans text-xs text-[var(--color-ink)]">
+                              {state.frontiers[selectedZoneObj.factionId]?.name ?? '该族'}
+                            </strong>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">威慑阶位</div>
+                            <strong
+                              className={`font-sans text-xs ${
+                                (state.frontiers[selectedZoneObj.factionId]?.threatLevel ?? 0) >= 4
+                                  ? 'text-[var(--color-cinnabar)]'
+                                  : 'text-[var(--color-ink)]'
+                              }`}
+                            >
+                              {state.frontiers[selectedZoneObj.factionId]
+                                ? state.frontiers[selectedZoneObj.factionId].threatLabels[state.frontiers[selectedZoneObj.factionId].threatLevel - 1]
+                                : '—'}
+                            </strong>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">攻取难易</div>
+                            <strong className="text-xs text-[var(--color-ink)]">{difficultyLabelOf(selectedZoneObj.difficulty)}</strong>
+                          </div>
+                          <div className="px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
+                            <div className="text-[10px] font-sans text-[var(--color-ink-muted)]">守敌规模</div>
+                            <strong className="text-xs text-[var(--color-ink)]">
+                              约{enemyTroopsEstimate(selectedZoneObj.enemyTroops)}
+                            </strong>
+                          </div>
+                          <div className="col-span-2 px-2.5 py-1.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)] flex items-center justify-between">
+                            <span className="text-[10px] font-sans text-[var(--color-ink-muted)]">部众</span>
+                            <strong className="text-xs text-[var(--color-ink)]">
+                              约{enemyPopulationEstimate(selectedZoneObj.population)}
+                            </strong>
+                          </div>
+                        </div>
+                        {selectedZoneObj.locationNote && (
+                          <p className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
+                            地望：{selectedZoneObj.locationNote}
+                          </p>
+                        )}
+                      </section>
+                      {renderTacticalAdjacencySection()}
+                      {selectedZoneObj.id === 'bd_wall_pass' && renderGreatWallCompact()}
+                      {/* 战守舆图浮层选中敌境时就地渲染枢密院同源出征部署面板，可直接在舆图内开议 */}
+                      {!readOnly && onOpenWarCouncil && (
+                        <section className="px-3.5 py-3 border-t border-[rgba(31,28,24,0.14)] space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <strong className="font-serif text-xs text-[var(--color-ink)]">出征部署 · 就地开议</strong>
+                            <span className="text-[10px] text-[var(--color-ink-muted)]">与枢密院同源</span>
+                          </div>
+                          <WarExpeditionPanel
+                            state={state}
+                            zone={selectedZoneObj}
+                            inspectors={{ onInspectOfficial }}
+                            onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) =>
+                              onOpenWarCouncil(zoneId, sourceDaoId, armySource, purpose)
+                            }
+                          />
+                        </section>
+                      )}
+                    </>
+                  ) : null
                 )}
 
                 {/* 折叠凡例 */}
@@ -4082,7 +4169,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         </div>
       </div>
 
-      {/* v2.3 视图切换行（tab-bar 紧跟抬头之下）与下钻返回、道牌开关；枢密院嵌入式舆图 showViewTabs=false 隐藏三视图切换 */}
+      {/* 视图切换行（tab-bar 紧跟抬头之下）与下钻返回、道牌开关；枢密院嵌入式舆图 showViewTabs=false 隐藏三视图切换 */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[rgba(31,28,24,0.12)] py-1.5">
         {showViewTabs && (
           <div className="tab-bar" role="tablist" aria-label="舆图视图模式">
@@ -4234,7 +4321,7 @@ export const StrategicMap: React.FC<StrategicMapProps> = ({
         </div>
       )}
 
-      {/* v2.5 下钻详情：版籍列辖县与县官，战守列据点边备实况 */}
+      {/* 下钻详情：版籍列辖县与县官，战守列据点边备实况 */}
       {viewMode === 'census' && focus.kind === 'prefecture' && drilledCounties.length > 0 && (
         <div className="bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.12)] px-4 py-2.5">
           <div className="flex items-center justify-between text-xs text-[var(--color-ink-soft)] mb-1.5">

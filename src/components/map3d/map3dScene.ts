@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { DaoId, GreatWallSegmentId } from '../../core/types/game';
 import { ZONE_COORDS, type MapPt } from '../../core/data/mapGeometry';
+import { isZoneBorderingEmpire } from '../../core/data/zoneAdjacency';
 import { GREAT_WALL_SEGMENT_ORDER, getGreatWallState } from '../../core/engine/greatWallSystem';
 import {
   MAP_THEMES,
@@ -241,7 +242,9 @@ export class StrategicMap3DController {
   private renderRequested = false;
   private disposed = false;
   private lastFrameTs = 0;
+  private lastRenderTs = 0;
   private pendingFence: WebGLSync | null = null;
+  private pendingFenceTs = 0;
   private resizeObserver: ResizeObserver;
 
   // Reusable shared materials for dynamic props (disposed on teardown)
@@ -884,6 +887,7 @@ export class StrategicMap3DController {
       camera: { cx: MAP_WORLD_W / 2, cy: MAP_WORLD_H / 2, zoom: 1 },
       tacticalArrows: params.tacticalArrows,
       animTime: 0,
+      skipStaticCache: true,
     };
     this.mapCtx.save();
     this.mapCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1263,7 +1267,7 @@ export class StrategicMap3DController {
       if (params.selectedZoneId === 'bd_wall_pass') {
         wx = XUANSHUO_PASS_POS[0];
         wy = XUANSHUO_PASS_POS[1];
-      } else {
+      } else if (params.viewMode !== 'war' || isZoneBorderingEmpire(params.state, params.selectedZoneId)) {
         const pt = ZONE_COORDS[params.selectedZoneId];
         if (pt) {
           wx = pt.x;
@@ -1382,7 +1386,7 @@ export class StrategicMap3DController {
   private handlePointerMove = (e: PointerEvent): void => {
     if (this.pointerDownPos || this.isDraggingOrbit) return;
     const now = performance.now();
-    if (now - this.hoverThrottleTs < 48) return;
+    if (now - this.hoverThrottleTs < 64) return;
     this.hoverThrottleTs = now;
 
     const hit = this.performHitTest(e.clientX, e.clientY);
@@ -1443,6 +1447,24 @@ export class StrategicMap3DController {
     this.rafId = null;
     if (this.disposed) return;
 
+    if (document.hidden) {
+      if (this.needsContinuousAnimation() || this.renderRequested) {
+        this.rafId = requestAnimationFrame(this.tick);
+      }
+      return;
+    }
+
+    const isInteractive =
+      this.camAnim !== null || this.isDraggingOrbit || this.renderRequested;
+    // 空闲态箭头/烽火/选中环呼吸限频至 ~30fps（软件渲染放宽至 ~18fps），避免无操作时满载 GPU 队列
+    const idleInterval = this.isSoftwareGl ? 56 : 32;
+    if (!isInteractive && now - this.lastRenderTs < idleInterval) {
+      if (this.needsContinuousAnimation()) {
+        this.rafId = requestAnimationFrame(this.tick);
+      }
+      return;
+    }
+
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTs) / 1000));
     this.lastFrameTs = now;
 
@@ -1450,7 +1472,7 @@ export class StrategicMap3DController {
     if (this.isWebGL2 && this.pendingFence) {
       const gl2 = this.gl as WebGL2RenderingContext;
       const status = gl2.clientWaitSync(this.pendingFence, 0, 0);
-      if (status === gl2.TIMEOUT_EXPIRED) {
+      if (status === gl2.TIMEOUT_EXPIRED && now - this.pendingFenceTs < 250) {
         this.rafId = requestAnimationFrame(this.tick);
         return;
       }
@@ -1508,10 +1530,12 @@ export class StrategicMap3DController {
 
     if (this.renderRequested || didAnimate || dampingChanged) {
       this.renderRequested = false;
+      this.lastRenderTs = now;
       this.renderer.render(this.scene, this.camera);
       if (this.isWebGL2) {
         const gl2 = this.gl as WebGL2RenderingContext;
         this.pendingFence = gl2.fenceSync(gl2.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        this.pendingFenceTs = now;
         gl2.flush();
       }
     }

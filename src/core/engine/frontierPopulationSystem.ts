@@ -2,7 +2,7 @@ import { FrontierFactionId, FrontierZone, GameState } from '../types/game';
 import { getDifficultyConfig } from './difficulty';
 
 /**
- * 异族人口系统（2026-11-26）
+ * 异族人口系统
  *
  * 丁口为源，可征兵额 = 丁口 × 征兵率，战力随兵额成长。
  * 旧档无 population 字段时按 enemyTroops ÷ 征兵率反推，保证存档兼容。
@@ -80,9 +80,9 @@ export function applyPopulationLoss(
   state: GameState,
   zone: FrontierZone,
   kind: 'raid' | 'crush' | 'occupy' | 'disaster',
-  /** v2.3 可选额外折损比例（监军核实军功，惩创加成）；缺省 0，旧调用零漂移 */
+  /** 可选额外折损比例（监军核实军功，惩创加成）；缺省 0，旧调用零漂移 */
   extraRate = 0,
-  /** v2.5 军报歼敌下限：战后丁口折损不得少于军报斩获，旧调用 0 零漂移 */
+  /** 军报歼敌下限：战后丁口折损不得少于军报斩获，旧调用 0 零漂移 */
   minLoss = 0
 ): number {
   const lossRate: Record<typeof kind, number> = {
@@ -102,7 +102,7 @@ export function applyPopulationLoss(
       peer.population = Math.round(populationOf(peer) * 0.85);
     });
   }
-  // v2.5：歼敌数来自军报，丁口折损取「档位比例」与「军报歼敌」较大者；
+  // 歼敌数来自军报，丁口折损取「档位比例」与「军报歼敌」较大者
   // 保留千丁底数，避免一次战役把据点从人口层面抹平。
   const targetLoss = Math.min(before - 1000, Math.max(Math.round(before * rate), Math.max(0, Math.round(minLoss))));
   zone.population = Math.max(1000, Math.round(before - Math.max(0, targetLoss)));

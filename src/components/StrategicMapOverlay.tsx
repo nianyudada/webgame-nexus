@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { BookOpen, Compass, Swords, X } from 'lucide-react';
 import { DaoId, FrontierZone, GameState, GreatWallSegmentId } from '../core/types/game';
 import { MemoTarget } from '../core/engine/memoNotes';
@@ -71,7 +71,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
   const [selectedPrefectureId, setSelectedPrefectureId] = useState<string | null>(() => initialFocus?.prefectureId ?? null);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(() => initialFocus?.zoneId ?? null);
 
-  // 浮层常驻时若再次收到殿内定位（token 变化），同步选中目标；纯 UI，不改存档、不消费 RNG。
+  // 浮层常驻时若再次收到殿内定位（token 变化），同步选中目标；纯 UI，不改存档。
   useEffect(() => {
     if (!initialFocus) return;
     setViewMode('war');
@@ -83,12 +83,12 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
 
   useEscapeClose(onClose, true);
 
-  const handleClearSelection = () => {
+  const handleClearSelection = useCallback(() => {
     setSelectionKind(null);
     setSelectedDaoId(null);
     setSelectedPrefectureId(null);
     setSelectedZoneId(null);
-  };
+  }, []);
 
   const handleSelectDao = (id: DaoId) => {
     playSound('wood');
@@ -119,7 +119,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="九州舆图"
-      className="fixed inset-0 z-40 bg-black/75 backdrop-blur-[2px] overflow-hidden"
+      className="fixed inset-0 z-40 bg-black/78 overflow-hidden"
     >
       {/* 左上角悬浮关闭按钮：玄漆描金样式，不独立占据行高 */}
       <button

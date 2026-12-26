@@ -9,7 +9,7 @@ interface ImperialSealButtonProps {
 
 /**
  * 底部右端「结束本季」红漆主推进钮：
- * 保留经典朱红御批按钮本体，于按钮文字左侧配以宋制青黄玉盘龙传国玉玺 3D 实物；
+ * 保留经典朱红御批按钮本体，于按钮文字左侧配以宋制青黄玉盘龙传国玉玺 3D 实物
  * 常态微悬蓄势、悬停时触发玉玺直落盖印动效（印身下压、底影收紧并泛朱金印痕微芒）。
  */
 export const ImperialSealButton: React.FC<ImperialSealButtonProps> = ({

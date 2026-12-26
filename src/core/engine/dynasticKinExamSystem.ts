@@ -1,15 +1,15 @@
 /**
- * 皇权势力宗支应试与后备链（2026-12-23 用户定版）。
+ * 皇权势力宗支应试与后备链（用户定）。
  *
  * 设定：
- * - 皇权势力（血亲/远支/外戚）除皇帝直授的宗正寺卿、提举皇城司外，
+ * - 皇权势力（血亲/远支/外戚）除皇帝直授的宗正寺卿、提举皇城司外
  *   任何人不得凭身份直接授官；远支宗室与外戚入仕唯一途径是科举。
- * - 每届文举（turn%12===9）全员参加文举、每届武举（turn%12===11）全员参加武举，
+ * - 每届文举（turn%12===9）全员参加文举、每届武举（turn%12===11）全员参加武举
  *   按当届那一科才具排名，每榜至多取 2 名，与民间进士同轨入仕（一甲入翰林/武英院候选、
  *   二三甲待诏散馆，再自县级正常升迁）；落第者留待下届自动再考，无惩罚。
  * - 宗正寺卿缺员且无成年远支时，寻访宗支确定性补入 1 名成年远支，保证永不断档。
  *
- * 铁律：全程派生 RNG（rngSeed + turn + 序号），主 RNG 零消耗；新字段 optional，旧档无感。
+ * 铁律：全程派生 RNG（rngSeed + turn + 序号）；新字段 optional。
  */
 import { FactionId, GameState, Official, RoyalMember, TalentPoolEntry } from '../types/game';
 import { SeededRng } from './rng';
@@ -22,7 +22,7 @@ import { CLAN_KIN_PORTRAITS, pickPortraitDistinct } from '../data/portraits';
 /** 每榜宗支应试取士上限（用户定版：至多 2 名） */
 export const DYNASTIC_EXAM_QUOTA = 2;
 
-/** 宗支应试派生 RNG：只依赖 rngSeed + turn + 科目盐，主 RNG 零消耗 */
+/** 宗支应试派生 RNG：只依赖 rngSeed + turn + 科目盐 */
 export function dynasticExamRng(state: GameState, salt: number): SeededRng {
   return new SeededRng(state.rngSeed + state.turn * 7919 + salt);
 }
@@ -69,7 +69,7 @@ export function runDynasticKinExam(state: GameState, usedNames: Set<string>, sub
   const pool = state.talentPool ?? (state.talentPool = []);
 
   const r = dynasticExamRng(state, subject === '文' ? 440011 : 440027);
-  // 才具排名：以玉牒 talent 为底、派生微调排序，零主 RNG；外戚与远支同榜按才竞争。
+  // 才具排名：以玉牒 talent 为底、派生微调排序；外戚与远支同榜按才竞争。
   const scored = candidates
     .map((c) => ({ c, score: c.talent + r.int(-6, 6) }))
     .sort((a, b) => b.score - a.score || a.c.id.localeCompare(b.c.id))
@@ -142,8 +142,8 @@ function kinLabelOf(n: number): string {
 }
 
 /**
- * 宗正寺卿后备兜底：缺员且无成年未任官远支时，寻访宗支确定性补入 1 名成年远支，
- * 挂玉牒、不建官员实体（待钦点直任），保证宗正寺卿永不断档。派生 RNG、零主 RNG。
+ * 宗正寺卿后备兜底：缺员且无成年未任官远支时，寻访宗支确定性补入 1 名成年远支
+ * 挂玉牒、不建官员实体（待钦点直任），保证宗正寺卿永不断档。派生 RNG。
  */
 export function ensureZongzhengReserve(state: GameState): void {
   const holderId = state.centralOffices.zongzheng_qing?.holderId;
@@ -182,7 +182,7 @@ export function ensureZongzhengReserve(state: GameState): void {
 
 /**
  * 直任候选：宗正寺卿限未任官成年远支；提举皇城司限未任官成年远支/外戚。
- * 已任官者（含宗正寺卿/皇城司现任）不重复列出；纯查询、零 RNG。
+ * 已任官者（含宗正寺卿/皇城司现任）不重复列出；纯查询。
  */
 export function directAppointKinPool(state: GameState, officeId: 'zongzheng_qing' | 'chenghuangsi'): RoyalMember[] {
   const clan = (state.royals ?? []).filter(

@@ -1,10 +1,10 @@
 /**
- * 质子与和亲公主风闻（2026-12-05 内廷、宗室、后妃线第③块）
+ * 质子与和亲公主风闻（内廷、宗室、后妃线第③块）
  *
  * 和亲成立 / 廷议留质子后，持续产出低等级情报风闻，归入皇城司同一情报池。
  *
  * 硬边界：
- * - 独立开关 P2_FLAGS.diplomaticRumor；关闭时字段写入、季末产出、校验全旁路，
+ * - 独立开关 P2_FLAGS.diplomaticRumor；关闭时字段写入、季末产出、校验全旁路
  *   回到旧行为（廷议仍只有一次性文案，和亲不写情报池）。
  * - 风闻只进 intelligence.surveillanceLog；不直接改 threatLevel / pressure /
  *   covenant / 派系好感 / 皇权，也不新增独立压力值。
@@ -79,7 +79,7 @@ export function noteHostageFromMarriage(
 export function noteHostageFromDebate(state: GameState, note: string): void {
   if (!P2_FLAGS.diplomaticRumor) return;
   if (!note.includes('质子')) return;
-  // 现有廷议中「只受其质子，不纳部众」对应西戎河湟部（evt_061）；
+  // 现有廷议中「只受其质子，不纳部众」对应西戎河湟部（evt_061）
   // 未来自定义事件可按来源扩展，此处只写风闻源，不改 event effect。
   const fid: FrontierFactionId = 'xirong';
   const d = state.diplomacy?.[fid];

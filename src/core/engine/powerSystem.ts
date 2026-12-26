@@ -1,13 +1,13 @@
 /**
- * 权力运行层（2026-11-21）
+ * 权力运行层
  *
  * 设计要旨（用户第7条）：
  * - 除"奏折类"皇帝可直接批准外，其余政事通过向主管官员下命令实现，而非皇帝直接安排。
  * - 侍中（门下省）掌封驳——但【不能封驳军事命令】；枢密使可封驳军事命令。
  * - 命令被封驳后，方可由皇帝找内侍都知走"中旨"机制，直接越过主管官员下达。
- * - 中旨按结果奖惩（2026-12-03 改）：
- *     · 胜：皇权威权涨，枢密使威望降（过低触发请辞剧情），违制黑账不记。
- *     · 败：皇权威权降，枢密使日后封驳概率提高，前线将领收到中旨更谨慎；违制黑账记一次。
+ * - 中旨按结果奖惩：
+ * 胜：皇权威权涨，枢密使威望降（过低触发请辞剧情），违制黑账不记。
+ * 败：皇权威权降，枢密使日后封驳概率提高，前线将领收到中旨更谨慎；违制黑账记一次。
  *
  * 本模块只负责"逻辑与文本"，UI 交互在 App / 各 hall 组件中接线。
  */
@@ -115,9 +115,9 @@ export interface ShumiChief {
 }
 
 /**
- * 枢密院实际主事者（2026-11-23 用户设定）：
- * - 枢密使在任 → 枢密使主事；
- * - 枢密使空缺、同知在任 → 同知暂代枢密使，直至玩家新授枢密使；
+ * 枢密院实际主事者：
+ * - 枢密使在任 → 枢密使主事
+ * - 枢密使空缺、同知在任 → 同知暂代枢密使，直至玩家新授枢密使
  * - 两职并缺 → 枢密院停摆，return undefined（宣政殿军国急递触发补授）。
  */
 export function getShumiChief(state: GameState): ShumiChief | undefined {
@@ -137,7 +137,7 @@ export function getShizhong(state: GameState): Official | undefined {
 /**
  * 判断枢密使是否封驳一道军事命令。
  * 倾向 = 基础概率 + 枢密使封驳倾向偏置 + 威望越高越敢封驳 + 命令规模越大越易封驳
- *      - 枢密使对皇帝好感加成 - 勋贵派系好感加成。
+ * 枢密使对皇帝好感加成 - 勋贵派系好感加成。
  * 侍中不参与军事命令封驳（用户明确要求）。
  * 调用前须先确认便殿问策立场为持重：主战者不封驳，故本函数只在 cautious 分支调用。
  */
@@ -147,13 +147,13 @@ export function shumishiWillVeto(state: GameState, rng: SeededRng, scale: 'conse
   const prestige = state.shumishiPrestige ?? 55;
   const chief = getShumiChief(state);
   const favor = chief ? chief.official.loyalty : 50;
-  // 2026-12-10：叠加现任枢密使个人声望（50 为基准，±7.5 个百分点），才具高者更敢封驳
+  // 叠加现任枢密使个人声望（50 为基准，±7.5 个百分点），才具高者更敢封驳
   const personalPrestige = chief ? (effectiveStats(chief.official).prestige - 50) * 0.15 : 0;
   const xunguiFavor = state.factions.xungui?.favor ?? 60;
   const scaleMod = scale === 'allout' ? 20 : scale === 'normal' ? 8 : scale === 'custom' ? 10 : -6;
   const raw = 18 + bias + (prestige - 50) * 0.35 + personalPrestige + scaleMod - (favor - 50) * 0.25 - (xunguiFavor - 60) * 0.2;
-  // 中立立场封驳概率减半：让 bias/威望在更多战役参与，但不致封驳过频（2026-12-01）
-  // P2-③ 国是方针（整军经武）与 P2-④ 派系倾向（仅持重分支）线性叠加后统一钳位，不改写封驳硬边界
+  // 中立立场封驳概率减半：让 bias/威望在更多战役参与，但不致封驳过频
+  // 国是方针（整军经武）与 P2-④ 派系倾向（仅持重分支）线性叠加后统一钳位，不改写封驳硬边界
   const vetoMod = clampP2Modifier(
     'vetoChance',
     nationalPolicyModifierSource(state, 'vetoChance'),
@@ -161,13 +161,11 @@ export function shumishiWillVeto(state: GameState, rng: SeededRng, scale: 'conse
     shijiaVetoChanceSource(state),
     stance === 'cautious' ? stanceTrendModifierSource(state, 'vetoChance') : undefined,
   );
-  // v2.5 皇权闭环：皇权越低枢密使越敢封驳（通用 ±15 百分点修正 + 低落 <30 再加 8）。
+  // 皇权闭环：皇权越低枢密使越敢封驳（通用 ±15 百分点修正 + 低落 <30 再加 8）。
   const authorityAdjPct = vetoChanceAuthorityAdj(state) * 100 + shumiLowAuthorityBias(state);
-  const chance = clamp((stance === 'neutral' ? raw * 0.5 : raw) + vetoMod * 100 + authorityAdjPct, 3, 92);
-  const fired = rng.chance(chance / 100);
-  // v0.35 枢密使为心腹近臣时拱卫圣意、不封驳军令（保留原掷骰链，零主 RNG 漂移）
   if (chief?.official.confidant) return false;
-  return fired;
+  const chance = clamp((stance === 'neutral' ? raw * 0.5 : raw) + vetoMod * 100 + authorityAdjPct, 3, 92);
+  return rng.chance(chance / 100);
 }
 
 /** 枢密使拒绝出兵时的封驳说辞（与便殿问策立场一致：持重者才封驳） */
@@ -192,7 +190,7 @@ export function buildShumishiVetoReason(
 }
 
 /**
- * 2026-12-05：枢密使所属派系是否持重（stanceTrend <= -1）。
+ * 枢密使所属派系是否持重（stanceTrend <= -1）。
  * 用于中旨强推后的「恕不奉诏」强叙事分支——纯文案烈度，不改封驳判定与概率。
  */
 function shumiChiefIsSteadfast(state: GameState): boolean {
@@ -210,13 +208,13 @@ function shumiChiefIsSteadfast(state: GameState): boolean {
  */
 export function issueWarEdict(prevState: GameState): GameState {
   const state = cloneState(prevState);
-  // v2.5 皇权闭环：强推须付代价，发中旨即时扣 4 点皇权（此前 +1 等于免费强推）。
+  // 皇权闭环：强推须付代价，发中旨即时扣 4 点皇权（此前 +1 等于免费强推）。
   // 胜负奖惩仍在 settleWarEdictOutcome 另计：胜净 +2、败净 −9。
-  // 2026-12-03：发令本身不记违制黑账；只有战败结算才累加违制黑账。
+  // 发令本身不记违制黑账；只有战败结算才累加违制黑账。
   state.imperialAuthority = clamp((state.imperialAuthority ?? 50) - EDICT_FORCE_AUTHORITY_COST, 0, 100);
   state.factions.eunuch.eventModifier = (state.factions.eunuch.eventModifier ?? 0) + 4;
   state.factions.eunuch.favor = clamp(state.factions.eunuch.favor + 3, 0, 100);
-  // 2026-12-05：军议「恕不奉诏」强叙事——枢密使所属派系持重时措辞更尖锐；只改文案，不改封驳判定
+  // 军议「恕不奉诏」强叙事——枢密使所属派系持重时措辞更尖锐；只改文案，不改封驳判定
   const chronicle = shumiChiefIsSteadfast(state)
     ? '枢密使封驳军令，明言「恕不奉诏」。帝不从，经入内内侍省都知径下中旨于前线将领，越枢密院而专军令；枢府士风持重，君臣相持之迹益著。'
     : '枢密使封驳军令，帝不从，经入内内侍省都知径下中旨于前线将领，越枢密院而专军令。';
@@ -225,7 +223,7 @@ export function issueWarEdict(prevState: GameState): GameState {
 }
 
 /**
- * 枢密使请辞折（2026-12-01）：中旨屡越、威望跌破 28 时正式呈御案。
+ * 枢密使请辞折：中旨屡越、威望跌破 28 时正式呈御案。
  * 两条处置：慰留（威望回补、不再请辞）/ 允准（解印归第，出缺走军国急递补授）。
  */
 export function buildShumiResignMemorial(state: GameState, chief: Official, chiefLabel: string): Memorial | null {
@@ -243,7 +241,7 @@ export function buildShumiResignMemorial(state: GameState, chief: Official, chie
     urgent: true,
     body:
       `臣${chief.name}谨顿首：臣备位枢府，本当折冲樽俎、镇抚四夷。今陛下数下中旨，径命前线，臣之言不见用，军令不出于枢府。` +
-      // 2026-12-05：枢密使士风持重时，追述封驳用「恕不奉诏」强叙事（纯文案）
+      // 枢密使士风持重时，追述封驳用「恕不奉诏」强叙事（纯文案）
       (shumiChiefIsSteadfast(state) ? `臣前封还军令，已斗胆言「恕不奉诏」，陛下终不听。` : '') +
       `臣才薄位高，尸位素餐，无面目复对三司百僚。伏乞解印归第，别简贤能，以重军国。`,
     choices: [
@@ -272,7 +270,7 @@ export function buildShumiResignMemorial(state: GameState, chief: Official, chie
  */
 export function settleWarEdictOutcome(state: GameState, victory: boolean, zoneName: string, edictChiefId?: string, edictChiefLabel?: string): string[] {
   const notes: string[] = [];
-  // 中旨奖惩须落在"当初被越过的主事者"身上，而非跨季换帅后的现任（2026-12-01 修正）
+  // 中旨奖惩须落在"当初被越过的主事者"身上，而非跨季换帅后的现任
   // 职衔也用当时存档的 label，不能按当前 holderId 反推（否则换帅后枢密使会被误标为权署同知）
   const chief = edictChiefId && state.officials[edictChiefId]
     ? {
@@ -298,7 +296,7 @@ export function settleWarEdictOutcome(state: GameState, victory: boolean, zoneNa
       addRumor(state, '宦官密报', `${chief.label}${chief.official.name}屡见中旨越过，威望扫地，已上疏乞休。陛下可慰留或允准。`);
     }
   } else {
-    // 2026-12-03：违制黑账只在败局记一次（胜局不记），与政事中旨的 bad 档口径一致
+    // 违制黑账只在败局记一次（胜局不记），与政事中旨的 bad 档口径一致
     state.emperor.bypassedShizhongCount = (state.emperor.bypassedShizhongCount ?? 0) + 1;
     state.imperialAuthority = clamp((state.imperialAuthority ?? 50) - 5, 0, 100);
     state.shumishiVetoBias = clamp((state.shumishiVetoBias ?? 12) + 14, 0, 100);
@@ -317,7 +315,7 @@ export function settleWarEdictOutcome(state: GameState, victory: boolean, zoneNa
  */
 export function warEdictExecutionFactor(state: GameState): number {
   const caution = state.frontierEdictCaution ?? 0;
-  // v2.2 入内内侍省都知：吏治高中旨传递不走样、贪腐高则内廷采办虚耗致执行打折。
+  // 入内内侍省都知：吏治高中旨传递不走样、贪腐高则内廷采办虚耗致执行打折。
   const distortion = neishiEdictDistortionFactor(state).factor;
   return clamp((1 - caution / 250) * distortion, 0.6, 1);
 }
@@ -325,12 +323,12 @@ export function warEdictExecutionFactor(state: GameState): number {
 // ==================== 作战议事生成 ====================
 
 /**
- * 2026-12-03：军议立场依官员真实性格/忠诚/派系推演，不再由难度硬编码。
+ * 军议立场依官员真实性格/忠诚/派系推演，不再由难度硬编码。
  * 强硬/勋贵/高忠诚偏主战；持重/刚直/低忠诚偏慎重；机变/软弱随难度摇摆。
  */
 function warStanceOf(off: Official | undefined, difficulty: number, fallback: 'hawk' | 'cautious' | 'neutral'): { stance: 'hawk' | 'cautious' | 'neutral'; why: string } {
   if (!off) return { stance: fallback, why: '（缺员，按旧例）' };
-  // v0.35 心腹近臣随圣意所向、拱卫军议，不因性格持重而主和掣肘出师
+  // 心腹近臣随圣意所向、拱卫军议，不因性格持重而主和掣肘出师
   if (off.confidant) return { stance: 'hawk', why: '拱卫圣意' };
   const p = off.personality ?? 'steady';
   const loyalty = off.loyalty ?? 50;
@@ -343,9 +341,9 @@ function warStanceOf(off: Official | undefined, difficulty: number, fallback: 'h
 }
 
 /**
- * v2.5：屯田净额换算单一真相源（屯田折与廷议事件共用）。
- * 以已施加比例为锚点，先除旧乘数再乘新乘数，保留清丈/水利/自然垦辟等非屯田增益；
- * 隐田、仓储、士气均按 applied→target 净差对称回退，零 RNG。
+ * 屯田净额换算单一真相源（屯田折与廷议事件共用）。
+ * 以已施加比例为锚点，先除旧乘数再乘新乘数，保留清丈/水利/自然垦辟等非屯田增益
+ * 隐田、仓储、士气均按 applied→target 净差对称回退。
  */
 export function applyTuntianDelta(
   state: GameState,
@@ -377,7 +375,7 @@ export function applyTuntianDelta(
 }
 
 /**
- * 2026-12-10：镇军移屯实边的枢密院核议评估。
+ * 镇军移屯实边的枢密院核议评估。
  * 兵源道有战事、或拟抽调后留守不足一万二千人时，持重之议显著加重。
  * 只返回内部概率与定性理由；玩家界面只显示定性警告，不暴露确切数值。
  */
@@ -404,7 +402,7 @@ export function tuntianDeployVetoAssessment(
     risk += 0.35;
     reasons.push('抽调后守备不足一万二千人');
   }
-  // 只要触碰两条高风险线，即便枢密使本席主战也不得把封驳压成低概率；
+  // 只要触碰两条高风险线，即便枢密使本席主战也不得把封驳压成低概率
   // 两条同时命中则几乎必驳，迫玩家换兵源、减兵或待来季。
   if (atWar || remainingTroops < 12000) {
     risk = Math.max(risk, 0.65);
@@ -455,7 +453,7 @@ export function buildWarCouncil(state: GameState, zoneId: string, sourceDaoId: D
   }
 
   // 固定班底第三席：佥书枢密院事（武官集团，佐议军务、核军实；无封驳权）
-  // 2026-12-15 佥书甲：数据层早已有佥书，此前问策名单漏列；今补齐，插在同知之后、殿前司之前。
+  // 佥书甲：数据层早已有佥书，此前问策名单漏列；今补齐，插在同知之后、殿前司之前。
   // 立场依边情研判：难则持重、易则主战、中等观望，口吻为「佐议、核军籍军械」。
   const qianshuId = state.centralOffices.shumi_qianshu?.holderId;
   const qianshu = qianshuId ? state.officials[qianshuId] : undefined;
@@ -521,7 +519,7 @@ export function buildWarCouncil(state: GameState, zoneId: string, sourceDaoId: D
   }
 
   const baseTroops = armySource === 'guard' ? ensureImperialGuard(state).troops : dao.troops;
-  // v2.5：出兵档只表投入规模与决心（label 已含偏师试探/克期进讨/倾巢一举），
+  // 出兵档只表投入规模与决心（label 已含偏师试探/克期进讨/倾巢一举）
   // 不再附会"胜算"定性，避免暗示系统算过敌我强弱、给玩家假信号。胜负另由提示定性说明。
   const scaleDefs: { id: string; label: string; ratio: number; costPerTroop: number; grainPerTroop: number }[] = [
     { id: 'conservative', label: '保守·偏师试探', ratio: 0.35, costPerTroop: 0.22, grainPerTroop: 0.3 },
@@ -569,8 +567,8 @@ export function buildWarCouncil(state: GameState, zoneId: string, sourceDaoId: D
 }
 
 /**
- * 2026-12-10：禁军为皇帝直属，殿前司都指挥使统兵，不受枢密院管辖。
- * 这里只沿用 buildWarCouncil 的兵额规模与战场信息，替换问策席与发文口径，
+ * 禁军为皇帝直属，殿前司都指挥使统兵，不受枢密院管辖。
+ * 这里只沿用 buildWarCouncil 的兵额规模与战场信息，替换问策席与发文口径
  * 彻底移除枢密使/同知枢密院事席位，使 UI 与 decideWarCouncilAction 都不会走封驳路径。
  */
 export function buildImperialGuardCouncil(state: GameState, zoneId: string, sourceDaoId: DaoId): WarCouncil | null {

@@ -1,9 +1,9 @@
 /**
- * 崇元庙系统（2026-11-21 新增）
+ * 崇元庙系统
  * - 先帝本纪：单条，登基首朝拟谥后生成（虚拟先帝结局），新开局覆盖，不占玩家结局评价。
  * - 列祖本纪：玩家自己的历代结局，仍由 annals.ts 存于 localStorage（UI 迁入崇元庙殿）。
  * - 三年一祭：耗银粮，小幅加皇权；祭期由礼部尚书上奏提醒，不在崇元庙设待办。
- * - v2.9 错峰：祭期定为第10季（第三年夏）起、每12季一次，夹在文举第9季与武举第11季之间；
+ * - 错峰：祭期定为第10季（第三年夏）起、每12季一次，夹在文举第9季与武举第11季之间
  *   与考课第12季、殿最第13季依次错开，避免固定年份折子扎堆。
  */
 import { GameState, PredecessorAnnalsEntry, Memorial } from '../types/game';
@@ -33,7 +33,7 @@ export function canPerformSacrifice(state: GameState): boolean {
   return state.turn - rec.lastSacrificeTurn >= SACRIFICE_INTERVAL;
 }
 
-/** 祭祀耗费与收益（2026-12-03 三档规格：小祭/中祭/大祭） */
+/** 祭祀耗费与收益（三档规格：小祭/中祭/大祭） */
 export type SacrificeTier = '小祭' | '中祭' | '大祭';
 export const SACRIFICE_TIERS: Record<SacrificeTier, { silver: number; grain: number; favor: number; morale: number; blessingMerit: number }> = {
   '小祭': { silver: 1500 * ECONOMY_SCALE, grain: 1000 * ECONOMY_SCALE, favor: 2, morale: 1, blessingMerit: 1 },
@@ -53,7 +53,7 @@ export function performSacrifice(prev: GameState, tier: SacrificeTier = '中祭'
 
   state.treasury -= spec.silver;
   state.grain -= spec.grain;
-  // 2026-12-03：列祖法度落地——祭祀得先帝遗范庇佑，规格越高庇佑越厚
+  // 列祖法度落地——祭祀得先帝遗范庇佑，规格越高庇佑越厚
   const pred = state.predecessorAnnals;
   const merit = Math.max(spec.blessingMerit, pred ? clamp(Math.round(pred.totalScore / 25), 1, 4) : 2);
   state.templeSacrifice = {

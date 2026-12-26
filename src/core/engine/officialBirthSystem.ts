@@ -1,11 +1,11 @@
 /**
- * v0.34 官员动态子嗣与后台生育（方案甲＋Y 完整）。
+ * 官员动态子嗣与后台生育（方案甲＋Y 完整）。
  *
  * 设计要点：
  * - 不设妻子、不设母亲实体：适龄官员按后台口径参照玩家生育规则（年龄窗口、6 季冷却、
- *   胎次上限、概率随年龄递减、性别比）添丁，名册挂在 state.offspring（全 optional，旧档无感）；
- * - 子随父姓、挂父 clanId 与 fatherId，成年男丁经科举/恩荫转正入仕，未仕子弟亦入族谱；
- * - 全程派生 RNG（rngSeed + turn + 稳定盐），主 RNG 零消耗、旧档零迁移负担；
+ * 胎次上限、概率随年龄递减、性别比）添丁，名册挂在 state.offspring（全 optional，旧档无感）
+ * - 子随父姓、挂父 clanId 与 fatherId，成年男丁经科举/恩荫转正入仕，未仕子弟亦入族谱
+ * - 全程派生 RNG（rngSeed + turn + 稳定盐）、旧档零迁移负担
  * - 玩家侧只给定性中文（档案「诞育」、卷宗家族区「某（未仕）」），不露概率/公式/数值。
  */
 import { GameState, Official, OffspringRecord } from '../types/game';
@@ -70,7 +70,7 @@ function surnameOf(off: Official, state: GameState): string {
 
 /**
  * 年度推进：先在册子嗣增岁、淘汰超龄未仕者，再为适龄官员后台添丁。
- * 每年∈isNewYear 调用一次，与 advanceLineageBirths 同处；全程派生 RNG、主 RNG 零消耗。
+ * 每年∈isNewYear 调用一次，与 advanceLineageBirths 同处；全程派生 RNG。
  */
 export function advanceOfficialBirths(state: GameState): void {
   const list = state.offspring ?? (state.offspring = []);
@@ -86,7 +86,7 @@ export function advanceOfficialBirths(state: GameState): void {
     if (o.age >= UNMARRIED_RETIRE_AGE) list.splice(i, 1);
   }
 
-  // 2. 适龄官员后台添丁：每人独立派生 RNG，主 RNG 零消耗
+  // 2. 适龄官员后台添丁：每人独立派生 RNG
   const usedNames = collectAllUsedNames(state);
   let born = 0;
   const fathers = Object.values(state.officials).filter((o) => {

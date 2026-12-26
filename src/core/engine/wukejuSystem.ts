@@ -1,15 +1,15 @@
 /**
- * v2.9：武科举真相源。三年一届、与文科举及考课错峰举行，武进士补入武英院候补名录。
+ * 武科举真相源。三年一届、与文科举及考课错峰举行，武进士补入武英院候补名录。
  *
  * 设计要点（与文科举对齐、守项目铁律）：
- * - 周期 12 回合（一年四季、三载一科），放榜回合 turn % 12 === 11（第11季，第三年秋）；
- *   文举第9季（turn % 12 === 9）、考课第12季（turn % 12 === 0）、殿最第13季；
- *   取士（文9武11）在考课（12）之前，保证先有候选官员、再行黜陟，避免贬官无人可用；
- * - 名额：武正科 5、武恩科 3（武官总量少于文官，取额从减）；
- * - 派系配额按届确定性轮转、不掷骰：勋贵过半，世家/豪强一般，清流与远支宗室极少，宦官不取；
- * - 排名纯按武略（military）降序、零 rng，复用 kejuTierForRank 的三甲切分；
- * - 武一甲免教习直接入池，二三甲入武英院待诏、枢密使（缺则佥书）执教，成效随武略；
- * - 全程派生 RNG（rngSeed + turn*常量 + 序号），主 RNG 零消耗、旧档零迁移负担。
+ * - 周期 12 回合（一年四季、三载一科），放榜回合 turn % 12 === 11（第11季，第三年秋）
+ * 文举第9季（turn % 12 === 9）、考课第12季（turn % 12 === 0）、殿最第13季
+ * 取士（文9武11）在考课（12）之前，保证先有候选官员、再行黜陟，避免贬官无人可用
+ * - 名额：武正科 5、武恩科 3（武官总量少于文官，取额从减）
+ * - 派系配额按届确定性轮转、不掷骰：勋贵过半，世家/豪强一般，清流与远支宗室极少，宦官不取
+ * - 排名纯按武略（military）降序、零 rng，复用 kejuTierForRank 的三甲切分
+ * - 武一甲免教习直接入池，二三甲入武英院待诏、枢密使（缺则佥书）执教，成效随武略
+ * - 全程派生 RNG（rngSeed + turn*常量 + 序号）、旧档零迁移负担。
  */
 
 import { FactionId, GameState, Official, TalentPoolEntry } from '../types/game';
@@ -32,7 +32,7 @@ export function isWukejuDue(state: GameState): boolean {
 }
 
 /**
- * 派系配额：按届（turn）确定性轮转，零 RNG。
+ * 派系配额：按届（turn）确定性轮转。
  * 每届名额分布——勋贵过半、世家与豪强一般、清流与远支宗室极少、宦官不取。
  * 轮转仅调"极少"两席在清流/宗室/世家/豪强间的落点，保证各派长期有机会而不失衡。
  */
@@ -40,7 +40,7 @@ export function wukejuFactionPlan(turn: number, count: number): FactionId[] {
   const plan: FactionId[] = [];
   const core = Math.max(1, Math.ceil(count * 0.6)); // 勋贵过半
   for (let i = 0; i < core; i++) plan.push('xungui');
-  // 轮转池：2026-12-23 皇权势力改由宗支应试链按才录取，武科抽签池不再设 imperial 名额；
+  // 轮转池：皇权势力由宗支应试链按才录取，武科抽签池不设 imperial 名额
   // 保留原数组长度，主 RNG 零漂移（本函数本就零 RNG）。
   const rotation: FactionId[] = ['shijia', 'haoqiang', 'qingliu', 'shijia', 'haoqiang', 'haoqiang'];
   const round = Math.floor(turn / WUKE_INTERVAL);
@@ -123,7 +123,7 @@ export function wukejuTeacherName(state: GameState): string {
   return qianshu ? `佥书枢密院事${qianshu.name}` : '武英院教习';
 }
 
-/** 武科派生 RNG：全员走派生，主 RNG 零消耗 */
+/** 武科派生 RNG：全员走派生 */
 export function wukejuRng(state: GameState, salt: number): SeededRng {
   return new SeededRng(state.rngSeed + state.turn * 6151 + salt);
 }

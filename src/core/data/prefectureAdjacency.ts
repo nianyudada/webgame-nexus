@@ -8,8 +8,8 @@ import { DaoId, FrontierFactionId } from '../types/game';
 
 /**
  * 25 州府邻接（无向，双向可走）
- * V1.4 修订：按用户对照游戏地图逐府核定的"东/南/西/北接壤表"整表替换（2026-11-22）。
- * 旧表由地图多边形共享边自动推导，外廓大边把 pf_songzhou（嵩州）误判为处处接壤；
+ * V1.4 修订：按用户对照游戏地图逐府核定的"东/南/西/北接壤表"整表替换。
+ * 旧表由地图多边形共享边自动推导，外廓大边把 pf_songzhou（嵩州）误判为处处接壤
  * 新表为人工核定版，全部双向对称，共 50 条接壤边。
  */
 export const PREFECTURE_ADJACENCY: Record<string, string[]> = {
@@ -49,7 +49,7 @@ export const PREFECTURE_ADJACENCY: Record<string, string[]> = {
 
 /**
  * 异族入侵登陆点：仅列出**真正与异族据点接壤**的州府，开局即为前沿。
- * 2026-12-11 修正：旧表误把治所府城当入口——定朔府/靖瀚府不与异族直接接壤，
+ * 修正：旧表误把治所府城当入口——定朔府/靖瀚府不与异族直接接壤
  * 须待外围军寨失守后才成为前沿（见 prefectureTroops.ts 的分防说明与 staticData 的隘口方向）。
  */
 export const INVASION_ENTRY_PREFECTURES: Record<FrontierFactionId, string[]> = {

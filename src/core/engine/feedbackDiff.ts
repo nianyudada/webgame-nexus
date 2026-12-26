@@ -1,7 +1,6 @@
 import { formatYear, formatEraYear } from '../utils/chrono';
 import { FACTION_META, getQualitativeRoyalTalent } from '../data/staticData';
 import { isTreasuryDeficit, treasuryDeficitAmount } from './economyScale';
-import { cleanResolutionNote } from './officeLabel';
 import { DaoId, FactionId, GameState } from '../types/game';
 
 export type DeltaTone = 'positive' | 'negative' | 'neutral' | 'warning';
@@ -91,7 +90,6 @@ const ACTION_TITLES: Record<string, string> = {
   visit_consort: '临幸后宫',
   designate_heir: '册立皇太子',
   educate_child: '择师教养皇嗣',
-  marry_princess: '皇女赐婚联姻',
   // 崇文殿
   predecessor_shiyi: '崇文殿追改先帝谥号',
   expand_keju: '崇文殿特开恩科',
@@ -118,7 +116,7 @@ const ACTION_TITLES: Record<string, string> = {
 };
 
 /**
- * 对比操作前后的完整 GameState 快照，提取所有发生变动的数值指标，
+ * 对比操作前后的完整 GameState 快照，提取所有发生变动的数值指标
  * 并根据事件等级与变动幅度自动区分“悬浮 Toast”或“朝政弹窗”。
  */
 export function buildActionFeedback(
@@ -756,7 +754,7 @@ export function buildActionFeedback(
 
   // 12. 换季特殊大事件检测（战事完结/主帅阵亡/违例监军/饥荒/科举/皇弟交权）
   if (context.kind === 'advance_season') {
-    // 2026-12-07：主帅阵亡专项提示——旧检测只对非 pf: 职位生效，武官主帅多为府州/道级，
+    // 主帅阵亡专项提示——旧检测只对非 pf: 职位生效，武官主帅多为府州/道级
     // 常漏报。这里按"上季在任→本季 status=dead 且衔为阵亡殉国"逐人检出，强弹并明列死因。
     const fallenGenerals = Object.values(next.officials).filter((no) => {
       const po = prev.officials[no.id];
@@ -853,8 +851,8 @@ export function buildActionFeedback(
   const addedPendingProjectNow =
     (next.pendingProjects?.length ?? 0) > (prev.pendingProjects?.length ?? 0);
 
-  // 2026-12-05：当季"只上折/入队、下季才出结果"的命令同样属于已施行。
-  // 这类操作当季零数值变化（只把待批折子 unshift 到御案或打一个跨季标记），
+  // 当季"只上折/入队、下季才出结果"的命令同样属于已施行。
+  // 这类操作当季零数值变化（只把待批折子 unshift 到御案或打一个跨季标记）
   // 若不计入，会被 isNoOp 误判为"政令未行"。用 id 差集判定新增折子，避免批复既有折子时误算。
   const addedMemorialNow = next.memorials.some(
     (nm) => !prev.memorials.some((pm) => pm.id === nm.id)
@@ -932,7 +930,7 @@ export function buildActionFeedback(
   if (context.kind === 'finance' && (actionKey === 'relieve_disaster' || actionKey === 'extra_levy')) {
     forceModal = true;
   }
-  if (context.kind === 'royal' && (actionKey === 'designate_heir' || actionKey === 'marry_princess')) {
+  if (context.kind === 'royal' && actionKey === 'designate_heir') {
     forceModal = true;
   }
   if (context.kind === 'investigation' && (actionKey === 'arrest_and_blame' || actionKey === 'confiscate_incumbent')) {
@@ -973,11 +971,7 @@ export function buildActionFeedback(
     const resolvedMem = next.memorials.find((m) => m.id === context.memorialId);
     if (resolvedMem) {
       title = `朱批 · ${resolvedMem.title}`;
-      // 2026-12-26：轮转折旧档可能残留折叠块与内部回退明细，反馈弹窗原文渲染，兜底剥离。
-      const note = resolvedMem.kind === 'rotation_report'
-        ? cleanResolutionNote(resolvedMem.resolutionNote)
-        : resolvedMem.resolutionNote;
-      summary = note || next.toastMessage || '奏章已批复归档。';
+      summary = resolvedMem.resolutionNote || next.toastMessage || '奏章已批复归档。';
     }
   } else if (context.kind === 'advance_season') {
     const settledSeason = prev.season;
@@ -1010,7 +1004,7 @@ export function buildActionFeedback(
   // 排序：高幅度变动优先展示
   deltas.sort((a, b) => b.magnitude - a.magnitude);
 
-  // 换季一律走 toast：季末结算已有专属确认框，若再因赤字/皇嗣/灾异等弹朝报 modal，
+  // 换季一律走 toast：季末结算已有专属确认框，若再因赤字/皇嗣/灾异等弹朝报 modal
   // 会同结算框、大朝会催请叠成多层弹窗。结算框内已列收支/奏折/灾异要点，信息不丢失。
   const mode: FeedbackDisplayMode = context.kind === 'advance_season' ? 'toast' : forceModal ? 'modal' : 'toast';
   const severity: FeedbackSeverity = dangerFlag

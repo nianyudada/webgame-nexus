@@ -32,9 +32,9 @@ interface WenhuaHallProps {
   onInspectOfficial?: (officialId: string) => void;
   /** 崇文殿待制：指定待制与空缺起补 */
   onAppointDaizhi?: (officialId: string, officeId: string) => void;
-  /** v2.7 散官荣养：有阙时玩家主动起复 */
+  /** 散官荣养：有阙时玩家主动起复 */
   onRestoreHonorary?: (officialId: string, officeId: string) => void;
-  /** 2026-12-03：跨殿跳转——起复/议谥实际操作在宣政殿奏折里 */
+  /** 跨殿跳转——起复/议谥实际操作在宣政殿奏折里 */
   onGoHall?: (hall: 'xuanzheng') => void;
   /** 左侧二级悬浮菜单点击直达（focus token 触发，不改 GameState） */
   focusView?: string | null;
@@ -150,7 +150,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
     ? state.officials[state.centralOffices.hanlin_xueshi.holderId]
     : null;
 
-  // v2.9：文举第9季（turn%12===9）放榜，按相位算倒计时，开局首次亦准
+  // 文举第9季（turn%12===9）放榜，按相位算倒计时，开局首次亦准
   const nextKejuIn = (9 - (state.turn % 12) + 12) % 12 || 12;
 
   const viewMeta: Record<WenhuaSubView, { heading: string; subtitle: string }> = {
@@ -1193,7 +1193,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         </HallSection>
       )}
 
-      {/* ===== v2.7 散官荣养录 ===== */}
+      {/* ===== 散官荣养录 ===== */}
       {subView === 'honorary' && (() => {
         const roster = honoraryRosterActive(state);
         const groups: Array<{ tier: string; label: string; ranks: string[] }> = [
