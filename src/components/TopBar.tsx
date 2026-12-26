@@ -120,9 +120,11 @@ function useIsDesktopLg(): boolean {
 /**
  * 顶部飞檐斗拱御栏（滚动全程固定）：
  * - 背景与匾额：默认 2D 矢量飞檐与竖式御匾，可在设置切换 3D 宫殿飞檐与立体御匾
- * - 左翼：独立「御衡」朱印 + 单行无标「年号 · 季节 · 季度」纪年时令牌
- * - 中央：居中竖式御匾
- * - 右翼：合体「年龄 · 银 · 粮 · 民情」朝政牌（点击向下展开圣躬、财赋民情、朝廷威柄与五派态势）+「待办」与「中枢」
+ * - 最左：独立「御衡」朱印
+ * - 贴匾左翼（浅底宣纸描金）：单行无标「年号 · 季节 · 季度」
+ * - 正中：竖式御匾
+ * - 贴匾右翼（浅底宣纸描金）：合体「年龄 · 银 · 粮 · 民情」展开条与「待办」入口
+ * - 最右：独立深紫檀「设置」入口（下拉含御览备忘与系统设置）
  */
 export const TopBar: React.FC<TopBarProps> = ({
   state,
@@ -178,12 +180,6 @@ export const TopBar: React.FC<TopBarProps> = ({
       : state.emperor.health >= 48
       ? '微有劳损'
       : '龙体告急';
-  const pulseTone =
-    state.emperor.health >= 72
-      ? 'text-[#8EC6AE]'
-      : state.emperor.health >= 48
-      ? 'text-[#E8C57B]'
-      : 'text-[#F28E8A]';
   const pulsePaperTone =
     state.emperor.health >= 72
       ? 'text-[var(--color-jade)]'
@@ -191,14 +187,14 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? 'text-[var(--color-ochre)]'
       : 'text-[var(--color-cinnabar)]';
 
-  const seasonTone =
+  const seasonPaperTone =
     state.season === '春'
-      ? 'text-[#94CBB0]'
+      ? 'text-[var(--color-jade)]'
       : state.season === '夏'
-      ? 'text-[#F0A892]'
+      ? 'text-[var(--color-cinnabar)]'
       : state.season === '秋'
-      ? 'text-[#F0CB7C]'
-      : 'text-[#9EC6EE]';
+      ? 'text-[var(--color-ochre)]'
+      : 'text-[#2C4766]';
 
   const isTaxSeason = state.season === '夏' || state.season === '秋';
   const deficit = isTreasuryDeficit(state);
@@ -210,17 +206,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const polityHasAlert =
     state.emperor.health < 48 || deficit || rebellionTier === 'critical' || hasFactionCrisis;
 
-  // 暗紫檀檐牌上的高对比民情语义色
-  const rebellionHudTone =
-    rebellionTier === 'critical'
-      ? 'text-[#F4908C]'
-      : rebellionTier === 'boiling'
-      ? 'text-[#EFC472]'
-      : rebellionTier === 'unrest'
-      ? 'text-[#E7D8BE]'
-      : 'text-[#8EC6AE]';
-
-  // 宣纸展开面板上的民情语义色
+  // 浅底宣纸上的民情语义色（顶栏贴匾翼笺与展开面板共用）
   const rebellionPaperTone =
     rebellionTier === 'critical'
       ? 'text-[var(--color-cinnabar)]'
@@ -254,60 +240,87 @@ export const TopBar: React.FC<TopBarProps> = ({
         />
       )}
 
-      <div className="relative z-10 flex flex-wrap lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-x-2.5 lg:gap-x-3 gap-y-2 min-h-[62px]">
-        {/* 左翼：独立「御衡」朱印 + 单行无标「年号 · 季节 · 季度」 */}
-        <div className="order-1 lg:justify-self-start flex items-center gap-2.5 min-w-0">
+      <div className="relative z-10 flex flex-wrap lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-x-2 gap-y-2 min-h-[62px]">
+        {/* 最左：仅留独立「御衡」朱印 */}
+        <div className="order-1 lg:justify-self-start flex items-center shrink-0">
           <span className="topbar-logo-seal" aria-label="御衡">
             御衡
           </span>
+        </div>
 
+        {/* 正中对称组：嵌套 1fr_auto_1fr 保证左右两翼宣纸条自动取较大者严格等宽，且中央御匾始终严密居中 */}
+        <div className="order-3 lg:order-2 w-full lg:w-auto flex flex-wrap lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-center gap-2 lg:gap-0 min-w-0">
+          {/* 贴匾左翼（浅底宣纸描金，4 格）：待办 · 年号 · 季节 · 季度 */}
           <div
-            className="topbar-tablet"
-            aria-label={`本朝纪年：${state.emperor.dynastyName}·${state.emperor.eraName}${formatYear(state.year)}，${state.season}季，第${state.turn}季`}
+            className={`topbar-wing ${use3DPlaque ? '' : 'lg:-mr-2 lg:pr-1.5'}`}
+            aria-label={`待办与纪年：${state.emperor.dynastyName}·${state.emperor.eraName}${formatYear(state.year)}，${state.season}季，第${state.turn}季`}
           >
-            <span className="topbar-tablet-cell font-serif tracking-wide">
+            <button
+              type="button"
+              onClick={onOpenTodos}
+              title={pendingCount > 0 ? `本季有 ${pendingCount} 项待办事项` : '查看本季案头待办'}
+              aria-label={pendingCount > 0 ? `待办事项，${pendingCount} 项待处理` : '待办事项'}
+              data-alert={pendingCount > 0 ? 'true' : undefined}
+              className="topbar-wing-cell topbar-wing-action-cell"
+            >
+              <Bell
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  pendingCount > 0 ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ochre)]'
+                }`}
+              />
+              <span className="font-serif">待办</span>
+              {pendingCount > 0 && (
+                <span className="px-1.5 py-[1px] text-[11px] font-mono tabular-nums font-semibold leading-none bg-[var(--color-cinnabar)] text-[#FFF8EB]">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+
+            <span aria-hidden="true" className="topbar-wing-divider" />
+
+            <span className="topbar-wing-cell font-serif tracking-wide">
               {state.emperor.dynastyName}·{state.emperor.eraName}{formatYear(state.year)}
             </span>
 
-            <span aria-hidden="true" className="topbar-tablet-divider" />
+            <span aria-hidden="true" className="topbar-wing-divider" />
 
-            <span className={`topbar-tablet-cell font-serif ${seasonTone}`}>
+            <span className={`topbar-wing-cell font-serif ${seasonPaperTone}`}>
               {state.season}季
             </span>
 
-            <span aria-hidden="true" className="topbar-tablet-divider" />
+            <span aria-hidden="true" className="topbar-wing-divider" />
 
-            <span className="topbar-tablet-cell font-mono tabular-nums text-[#F4DDA8]">
+            <span className="topbar-wing-cell font-mono tabular-nums text-[var(--color-ochre)]">
               第 {state.turn} 季
             </span>
           </div>
-        </div>
 
-        {/* 中（突出居中竖向悬匾）：桌面端 3D 模式由场景绘制御匾，2D/窄屏/降级渲染 2D 竖匾 */}
-        <div className="order-3 lg:order-2 w-full lg:w-auto flex justify-center lg:justify-self-center min-w-0">
-          {use3DPlaque ? (
-            <div
-              title={hallInfo.subtitle ? `${hallInfo.title} · ${hallInfo.subtitle}` : hallInfo.title}
-              aria-label={`${hallInfo.title}：${hallInfo.subtitle}`}
-              className="w-[132px] h-[64px] shrink-0"
-            >
-              <span className="sr-only">{hallInfo.title}</span>
-            </div>
-          ) : (
-            <div className="lg:-mb-12 lg:-mt-1">
-              <ImperialPlaque
-                activeHall={activeHall}
-                title={hallInfo.title}
-                subtitle={hallInfo.subtitle}
-              />
-            </div>
-          )}
-        </div>
+          {/* 正中（突出居中竖向悬匾）：桌面端 3D 模式由场景绘制御匾，2D/窄屏/降级渲染 2D 竖匾 */}
+          <div className="flex justify-center relative z-20 shrink-0">
+            {use3DPlaque ? (
+              <div
+                title={hallInfo.subtitle ? `${hallInfo.title} · ${hallInfo.subtitle}` : hallInfo.title}
+                aria-label={`${hallInfo.title}：${hallInfo.subtitle}`}
+                className="w-[124px] h-[64px] shrink-0"
+              >
+                <span className="sr-only">{hallInfo.title}</span>
+              </div>
+            ) : (
+              <div className="lg:-mb-12 lg:-mt-1">
+                <ImperialPlaque
+                  activeHall={activeHall}
+                  title={hallInfo.title}
+                  subtitle={hallInfo.subtitle}
+                />
+              </div>
+            )}
+          </div>
 
-        {/* 右翼：紧邻匾额右侧的合体「年龄 · 银 · 粮 · 民情」牌 + 最右「待办」与「中枢」 */}
-        <div className="order-2 lg:order-3 w-full lg:w-auto flex items-center justify-end lg:justify-between gap-2 min-w-0">
-          {/* 圣寿与政况合体牌（点击向下展开朝政实况与五派态势） */}
-          <div className="relative shrink-0" ref={polityRef}>
+          {/* 贴匾右翼（浅底宣纸描金，4 格，与左翼严格等宽）：年龄 · 银 · 粮 · 民情 */}
+          <div
+            className={`relative flex items-stretch ${use3DPlaque ? '' : 'lg:-ml-2'}`}
+            ref={polityRef}
+          >
             <button
               type="button"
               onClick={() => {
@@ -320,47 +333,47 @@ export const TopBar: React.FC<TopBarProps> = ({
               title={polityOpen ? '收起朝政实况' : '点击展开圣寿、国库、仓廪、民情与五派态势'}
               data-active={polityOpen ? 'true' : undefined}
               data-alert={polityHasAlert ? 'true' : undefined}
-              className="topbar-tablet topbar-tablet-btn"
+              className={`topbar-wing topbar-wing-btn flex-1 ${use3DPlaque ? '' : 'lg:pl-1.5'}`}
             >
-              <span className="topbar-tablet-cell" title={`圣寿 ${state.emperor.age} 岁 · ${stage}（${pulseShort}）`}>
-                <HeartPulse className={`w-3.5 h-3.5 shrink-0 ${pulseTone}`} />
+              <span className="topbar-wing-cell" title={`圣寿 ${state.emperor.age} 岁 · ${stage}（${pulseShort}）`}>
+                <HeartPulse className={`w-3.5 h-3.5 shrink-0 ${pulsePaperTone}`} />
                 <span className="font-mono tabular-nums">{state.emperor.age}岁</span>
               </span>
 
-              <span aria-hidden="true" className="topbar-tablet-divider" />
+              <span aria-hidden="true" className="topbar-wing-divider" />
 
-              <span className="topbar-tablet-cell" title={`国库现银：${formatSilver(state.treasury)}`}>
+              <span className="topbar-wing-cell" title={`国库现银：${formatSilver(state.treasury)}`}>
                 <Coins
                   className={`w-3.5 h-3.5 shrink-0 ${
-                    deficit ? 'text-[#F4908C]' : 'text-[#DBAF56]'
+                    deficit ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ochre)]'
                   }`}
                 />
                 <span
                   className={`font-mono tabular-nums ${
-                    deficit ? 'text-[#F4908C]' : 'text-[#F8F2E6]'
+                    deficit ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink)]'
                   }`}
                 >
                   {formatSilver(state.treasury)}
                 </span>
               </span>
 
-              <span aria-hidden="true" className="topbar-tablet-divider" />
+              <span aria-hidden="true" className="topbar-wing-divider" />
 
-              <span className="topbar-tablet-cell" title={`全国仓廪：${formatGrain(state.grain)}`}>
-                <Wheat className="w-3.5 h-3.5 shrink-0 text-[#8EC6AE]" />
+              <span className="topbar-wing-cell" title={`全国仓廪：${formatGrain(state.grain)}`}>
+                <Wheat className="w-3.5 h-3.5 shrink-0 text-[var(--color-jade)]" />
                 <span className="font-mono tabular-nums">{formatGrain(state.grain)}</span>
               </span>
 
-              <span aria-hidden="true" className="topbar-tablet-divider" />
+              <span aria-hidden="true" className="topbar-wing-divider" />
 
-              <span className="topbar-tablet-cell" title={`天下民情：${REBELLION_TIER_LABEL[rebellionTier]}`}>
-                <Users className={`w-3.5 h-3.5 shrink-0 ${rebellionHudTone}`} />
-                <span className={`font-serif ${rebellionHudTone}`}>
+              <span className="topbar-wing-cell" title={`天下民情：${REBELLION_TIER_LABEL[rebellionTier]}`}>
+                <Users className={`w-3.5 h-3.5 shrink-0 ${rebellionPaperTone}`} />
+                <span className={`font-serif ${rebellionPaperTone}`}>
                   {REBELLION_TIER_LABEL[rebellionTier]}
                 </span>
                 <ChevronDown
-                  className={`w-3 h-3 shrink-0 text-[#DBAF56] transition-transform duration-150 ${
-                    polityOpen ? 'rotate-180 text-[#F9E3A6]' : ''
+                  className={`w-3 h-3 shrink-0 text-[var(--color-ochre)] transition-transform duration-150 ${
+                    polityOpen ? 'rotate-180 text-[var(--color-cinnabar)]' : ''
                   }`}
                 />
               </span>
@@ -375,7 +388,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   exit={{ opacity: 0, y: -6, scale: 0.985 }}
                   transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                   aria-label="朝政实况与五派态势"
-                  className="absolute right-0 xl:left-0 xl:right-auto top-full mt-2 w-[min(94vw,480px)] bg-[var(--color-paper-bright)] border border-[rgba(219,175,86,0.56)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_24px_52px_rgba(12,9,6,0.44)] overflow-hidden z-50"
+                  className="absolute left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-0 xl:left-0 xl:right-auto top-full mt-2 w-[min(94vw,470px)] bg-[var(--color-paper-bright)] border border-[rgba(219,175,86,0.56)] border-t-[3px] border-t-[var(--color-cinnabar)] shadow-[0_24px_52px_rgba(12,9,6,0.44)] overflow-hidden z-50"
                 >
                   <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-[rgba(145,114,64,0.26)] bg-gradient-to-b from-[#F5EEDD] to-[#ECE1CB]">
                     <div className="flex items-center gap-2 text-sm text-[var(--color-ink)]">
@@ -461,7 +474,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     </div>
                   </div>
 
-                  {/* 五派朝堂态势（定性展示，不露势力实数） */}
+                  {/* 五派朝堂态势 */}
                   <div className="border-t border-[rgba(145,114,64,0.22)] px-5 py-3.5">
                     <div className="flex items-baseline justify-between gap-2 mb-2">
                       <span className="font-serif text-xs font-bold text-[var(--color-ink)] tracking-wide">
@@ -521,87 +534,62 @@ export const TopBar: React.FC<TopBarProps> = ({
               )}
             </AnimatePresence>
           </div>
+        </div>
 
-          {/* 最右：待办与中枢（同款单行紫檀描金檐牌） */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenTodos}
-              title={pendingCount > 0 ? `本季有 ${pendingCount} 项待办事项` : '查看本季案头待办'}
-              aria-label={pendingCount > 0 ? `待办事项，${pendingCount} 项待处理` : '待办事项'}
-              data-alert={pendingCount > 0 ? 'true' : undefined}
-              className="topbar-tablet topbar-tablet-btn"
+        {/* 最右：仅留独立「设置」入口（紫檀描金檐牌，展开御览备忘与系统设置） */}
+        <div className="order-2 lg:order-3 lg:justify-self-end relative shrink-0" ref={hubRef}>
+          <button
+            type="button"
+            onClick={() => {
+              playSound('wood');
+              setPolityOpen(false);
+              setHubOpen((v) => !v);
+            }}
+            title="设置与御览备忘"
+            aria-label="打开设置"
+            aria-expanded={hubOpen}
+            data-active={hubOpen ? 'true' : undefined}
+            className="topbar-tablet topbar-tablet-btn"
+          >
+            <span className="topbar-tablet-cell">
+              <Settings className="w-3.5 h-3.5 shrink-0 text-[#DBAF56]" />
+              <span className="font-serif">设置</span>
+              <ChevronDown
+                className={`w-3 h-3 shrink-0 text-[#CBB386] transition-transform duration-150 ${
+                  hubOpen ? 'rotate-180 text-[#F9E3A6]' : ''
+                }`}
+              />
+            </span>
+          </button>
+
+          {hubOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full mt-2 z-50 w-52 border border-[rgba(219,175,86,0.48)] border-t-2 border-t-[#DBAF56] lacquer-dropdown py-1 shadow-[0_16px_36px_rgba(10,7,5,0.52)]"
             >
-              <span className="topbar-tablet-cell">
-                <Bell
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    pendingCount > 0 ? 'text-[#F4908C]' : 'text-[#DBAF56]'
-                  }`}
-                />
-                <span className="font-serif">待办</span>
-                {pendingCount > 0 && (
-                  <span className="px-1.5 py-[1px] text-[11px] font-mono tabular-nums font-semibold leading-none bg-[#9E2A2B] text-[#FFF8EB] border border-[rgba(249,227,166,0.48)]">
-                    {pendingCount}
-                  </span>
-                )}
-              </span>
-            </button>
-
-            <div className="relative" ref={hubRef}>
               <button
                 type="button"
-                onClick={() => {
-                  playSound('wood');
-                  setPolityOpen(false);
-                  setHubOpen((v) => !v);
-                }}
-                title="中枢：御览备忘与系统设置"
-                aria-label="打开中枢"
-                aria-expanded={hubOpen}
-                data-active={hubOpen ? 'true' : undefined}
-                className="topbar-tablet topbar-tablet-btn"
+                role="menuitem"
+                onClick={() => openHubItem(onOpenMemoBook)}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-xs text-[var(--color-ivory)] hover:bg-[rgba(219,175,86,0.14)] transition-colors"
               >
-                <span className="topbar-tablet-cell">
-                  <Settings className="w-3.5 h-3.5 shrink-0 text-[#DBAF56]" />
-                  <span className="font-serif">中枢</span>
-                  <ChevronDown
-                    className={`w-3 h-3 shrink-0 text-[#CBB386] transition-transform duration-150 ${
-                      hubOpen ? 'rotate-180 text-[#F9E3A6]' : ''
-                    }`}
-                  />
-                </span>
+                <ScrollText className="w-3.5 h-3.5 shrink-0 text-[var(--color-gold)]" />
+                <span className="flex-1 font-serif">御览备忘</span>
+                {memoCount > 0 && (
+                  <span className="font-mono tabular-nums text-[10px] text-[var(--color-gold-bright)]">{memoCount}</span>
+                )}
               </button>
-
-              {hubOpen && (
-                <div
-                  role="menu"
-                  className="absolute right-0 top-full mt-2 z-50 w-52 border border-[rgba(219,175,86,0.48)] border-t-2 border-t-[#DBAF56] lacquer-dropdown py-1 shadow-[0_16px_36px_rgba(10,7,5,0.52)]"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => openHubItem(onOpenMemoBook)}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-xs text-[var(--color-ivory)] hover:bg-[rgba(219,175,86,0.14)] transition-colors"
-                  >
-                    <ScrollText className="w-3.5 h-3.5 shrink-0 text-[var(--color-gold)]" />
-                    <span className="flex-1 font-serif">御览备忘</span>
-                    {memoCount > 0 && (
-                      <span className="font-mono tabular-nums text-[10px] text-[var(--color-gold-bright)]">{memoCount}</span>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => openHubItem(onOpenSettings)}
-                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-xs text-[var(--color-ivory)] hover:bg-[rgba(219,175,86,0.14)] transition-colors"
-                  >
-                    <Settings className="w-3.5 h-3.5 shrink-0 text-[var(--color-gold)]" />
-                    <span className="flex-1 font-serif">系统设置</span>
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => openHubItem(onOpenSettings)}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-xs text-[var(--color-ivory)] hover:bg-[rgba(219,175,86,0.14)] transition-colors"
+              >
+                <Settings className="w-3.5 h-3.5 shrink-0 text-[var(--color-gold)]" />
+                <span className="flex-1 font-serif">系统设置</span>
+              </button>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </header>

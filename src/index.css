@@ -421,6 +421,137 @@
     );
   }
 
+  /* 顶栏贴匾浅底宣纸描金翼笺（年号/季节/季度 · 年龄/银/粮/民情 · 待办）
+   * 与最右深紫檀设置按钮形成明暗分层：暖宣纸亮底、古金细框、浓墨字迹，紧贴御匾两侧 */
+  .topbar-wing {
+    display: inline-flex;
+    align-items: stretch;
+    min-height: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    position: relative;
+    background-color: #F7F1E3;
+    background-image: linear-gradient(
+      180deg,
+      #FCF8EE 0%,
+      #F4ECDA 62%,
+      #E9DEC6 100%
+    );
+    border: 1px solid rgba(196, 152, 74, 0.76);
+    color: var(--color-ink);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.86),
+      inset 0 -1px 0 rgba(154, 114, 54, 0.28),
+      0 5px 14px rgba(14, 7, 5, 0.34);
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+  }
+
+  @media (min-width: 640px) {
+    .topbar-wing {
+      min-height: 40px;
+      height: 40px;
+    }
+  }
+
+  .topbar-wing-btn {
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .topbar-wing-btn:hover:not(:disabled) {
+    background-color: #FFFBF1;
+    background-image: linear-gradient(
+      180deg,
+      #FFFDF7 0%,
+      #F9F2E2 60%,
+      #EFE4CC 100%
+    );
+    border-color: rgba(182, 132, 48, 0.96);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -1px 0 rgba(154, 114, 54, 0.34),
+      0 7px 18px rgba(14, 7, 5, 0.42);
+  }
+
+  .topbar-wing-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .topbar-wing-btn[data-active="true"] {
+    background-image: linear-gradient(
+      180deg,
+      #FFFDF8 0%,
+      #F7EFE0 62%,
+      #EDE1C8 100%
+    );
+    border-color: var(--color-cinnabar);
+    box-shadow:
+      inset 0 2px 0 var(--color-cinnabar),
+      inset 0 -1px 0 rgba(154, 114, 54, 0.28),
+      0 7px 18px rgba(14, 7, 5, 0.44);
+  }
+
+  .topbar-wing-btn[data-alert="true"]:not([data-active="true"]) {
+    border-color: rgba(176, 62, 54, 0.78);
+    box-shadow:
+      inset 0 2px 0 var(--color-cinnabar),
+      inset 0 -1px 0 rgba(154, 114, 54, 0.28),
+      0 5px 14px rgba(14, 7, 5, 0.36);
+  }
+
+  .topbar-wing-cell {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.28rem;
+    padding: 0 0.48rem;
+    min-width: 0;
+    font-size: 12px;
+    line-height: 1.15;
+    font-weight: 600;
+    color: var(--color-ink);
+    white-space: nowrap;
+  }
+
+  @media (min-width: 1280px) {
+    .topbar-wing-cell {
+      gap: 0.32rem;
+      padding: 0 0.64rem;
+      font-size: 13px;
+    }
+  }
+
+  .topbar-wing-action-cell {
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .topbar-wing-action-cell:hover:not(:disabled) {
+    background-color: rgba(196, 152, 74, 0.16);
+  }
+
+  .topbar-wing-action-cell:active:not(:disabled) {
+    background-color: rgba(196, 152, 74, 0.24);
+  }
+
+  .topbar-wing-action-cell[data-alert="true"] {
+    box-shadow: inset 0 2px 0 var(--color-cinnabar);
+  }
+
+  .topbar-wing-divider {
+    width: 1px;
+    align-self: stretch;
+    margin: 8px 0;
+    flex-shrink: 0;
+    background-image: linear-gradient(
+      180deg,
+      rgba(154, 114, 54, 0.06) 0%,
+      rgba(154, 114, 54, 0.38) 50%,
+      rgba(154, 114, 54, 0.06) 100%
+    );
+  }
+
   /* 统一分段页签容器与项（实心古籍牙签槽，不透底纹） */
   .tab-bar {
     display: flex;
