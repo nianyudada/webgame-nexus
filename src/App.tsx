@@ -86,6 +86,7 @@ import {
 import { SummonDialogueModal, SeasonSettlementModal } from './components/CeremonyModals';
 import { DaoId, FactionId, GameState, HallId } from './core/types/game';
 import { playSound, setSoundMuted, SoundKind } from './core/utils/sound';
+import { BgmSceneId, setBgmScene } from './core/utils/bgm';
 import { EndgameModal } from './components/EndgameModal';
 import { AnnalsModal } from './components/AnnalsModal';
 import { EventOutcomeModal, ToastStack } from './components/FeedbackOverlay';
@@ -104,7 +105,7 @@ import { BottomDock } from './components/BottomDock';
 import { HallSubNav } from './components/HallSubNav';
 import { HallBackdrop } from './components/HallBackdrop';
 import { HALL_VIEWS, HallViewFocus } from './components/hallViews';
-import { MapJumpFocus } from './components/StrategicMap';
+import { MapJumpFocus, MapViewMode } from './components/StrategicMap';
 import { StrategicMapOverlay } from './components/StrategicMapOverlay';
 import { TodoPanel } from './components/TodoPanel';
 import { NamingPopup } from './components/NamingPopup';
@@ -185,6 +186,7 @@ export default function App() {
   const [showMapOverlay, setShowMapOverlay] = useState(false);
   /** 殿内「于舆图查看」携带的定位目标：打开全局舆图时预置视图与选中项，纯 UI 不入存档 */
   const [mapOverlayFocus, setMapOverlayFocus] = useState<MapJumpFocus | null>(null);
+  const [mapOverlayViewMode, setMapOverlayViewMode] = useState<MapViewMode>('overview');
   const [showAnnals, setShowAnnals] = useState(false);
   const [showLetter, setShowLetter] = useState(false);
   /** 御览备忘：纯 UI 辅助层，不入任何引擎判定 */
@@ -284,6 +286,7 @@ export default function App() {
     setShowTodos(false);
     setShowMapOverlay(false);
     setMapOverlayFocus(null);
+    setMapOverlayViewMode('overview');
     setShowAnnals(false);
     setShowLetter(false);
     setShowMemoBook(false);
@@ -680,6 +683,43 @@ export default function App() {
     setState({ ...next, toastMessage: state.toastMessage });
   }, [state?.activeHall, state?.turn, state?.intelligence?.surveillanceLog?.length]);
 
+  // 多场景古风背景音乐路由（纯表现层，不入存档、不消费 RNG）
+  const currentXuanzhengSubView =
+    activeHallSubViews.xuanzheng ?? HALL_VIEWS.xuanzheng?.[0]?.id ?? 'memorials';
+  const bgmScene: BgmSceneId = (() => {
+    if (!state || state.phase === 'ENDGAME' || state.tutorial?.stage === 'entry') {
+      return 'title';
+    }
+    if (
+      state.warCouncil ||
+      (showMapOverlay && mapOverlayViewMode === 'war') ||
+      state.activeHall === 'shumi'
+    ) {
+      return 'war';
+    }
+    if (
+      state.activeHall === 'xuanzheng' &&
+      (currentXuanzhengSubView === 'debate' ||
+        currentXuanzhengSubView === 'activeConvening' ||
+        currentXuanzhengSubView === 'grandCourt' ||
+        currentXuanzhengSubView === 'impeachments')
+    ) {
+      return 'debate';
+    }
+    if (
+      state.activeHall === 'yuqin' ||
+      state.activeHall === 'zongzheng' ||
+      state.activeHall === 'zongmiao'
+    ) {
+      return 'inner';
+    }
+    return 'court';
+  })();
+
+  useEffect(() => {
+    setBgmScene(bgmScene);
+  }, [bgmScene]);
+
   if (!state) {
     return (
       <>
@@ -787,6 +827,7 @@ export default function App() {
   /** 殿内「于舆图查看」：打开全局舆图并携选中目标（纯 UI，不改 GameState） */
   const openMapWithFocus = (focus?: MapJumpFocus) => {
     setMapOverlayFocus(focus ?? null);
+    setMapOverlayViewMode(focus ? 'war' : 'overview');
     setShowMapOverlay(true);
   };
 
@@ -1828,6 +1869,7 @@ export default function App() {
           state={state}
           initialFocus={mapOverlayFocus}
           enable3D={uiMode === '3d'}
+          onViewModeChange={setMapOverlayViewMode}
           onClose={() => setShowMapOverlay(false)}
           onGoShumi={(focus) => {
             setShowMapOverlay(false);
@@ -1944,6 +1986,7 @@ export default function App() {
           onOpenMap={() => {
             playSound('page', state.settings.muted);
             setMapOverlayFocus(null); // 底部入口仍按总览舆图打开；殿内定位走 onOpenMap(focus)
+            setMapOverlayViewMode('overview');
             setShowMapOverlay((v) => !v);
           }}
           onSelectHall={handleSelectHall}

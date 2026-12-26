@@ -25,6 +25,7 @@ description: 《御衡》核心 Hooks、公共模块复用速查表及核心规�
 | 银两/粮食/赤字口径 | `src/core/engine/economyScale.ts` | `formatSilver`、`formatGrain`、`isTreasuryDeficit`、`treasuryDeficitAmount`、`financeCost` |
 | 纪年与日期展示 | `src/core/utils/chrono.ts` | `formatYear`、`formatEraYear` |
 | 古风拟声音效 | `src/core/utils/sound.ts` | `playSound(kind, muted?)`、`setSoundMuted`/`getSoundVolume`/`setSoundVolume`（内置防叠音冷却） |
+| 多场景背景音乐 | `src/core/utils/bgm.ts` | `setBgmScene(scene)`、`setBgmPreview`、`setBgmEnabled`/`setBgmVolume`/`subscribeBgmState`（双通道无缝循环与淡入淡出） |
 | 存档读写与校验 | `src/core/engine/saveSystem.ts` + `src/components/SaveModal.tsx` | 本地多槽、自动档、JSON 导入导出、存档码互导；严格校验 `CURRENT_SCHEMA_VERSION` |
 | 人物/官职译名与跳转 | `src/core/engine/personArchiveRef.ts` + `src/core/engine/officeLabel.ts` + `src/components/PersonNameLink.tsx` | 统一解析中文全称与点击跳转对应卷宗；严禁展示裸内部 ID |
 | 全站统一人物卡 | `src/components/PersonCard.tsx` + `src/components/Portrait.tsx` | `PersonCard`、`PresidingOfficeCard`、`getOfficialDisplayPortrait`、`getKinDisplayPortrait` |
@@ -68,5 +69,5 @@ description: 《御衡》核心 Hooks、公共模块复用速查表及核心规�
         ├── engine/                 # 147 个纯 TypeScript 规则引擎模块
         ├── data/                   # 14 个静态配置、几何、文案、版本历史（versionHistory.ts）
         ├── types/game.ts           # 全量 GameState 与领域类型
-        └── utils/                  # chrono.ts / sound.ts
+        └── utils/                  # chrono.ts / sound.ts / bgm.ts
 ```

@@ -281,31 +281,38 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 0.46rem;
     min-height: 38px;
     height: 38px;
-    padding: 0 0.68rem;
+    padding: 0 0.82rem 0 0.48rem;
     flex-shrink: 0;
     font-family: var(--font-display);
     font-synthesis-weight: none;
-    font-size: 14.5px;
+    font-size: 19px;
     line-height: 1;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.14em;
     color: #FFF8EB;
-    background-image: linear-gradient(180deg, #B22B27 0%, #891A19 58%, #631111 100%);
-    border: 1px solid rgba(235, 198, 122, 0.64);
+    background-image: linear-gradient(180deg, #4B251C 0%, #2E1510 58%, #1E0D09 100%);
+    border: 1px solid rgba(235, 198, 122, 0.58);
     box-shadow:
-      inset 0 1px 0 rgba(255, 228, 186, 0.32),
-      inset 0 -1px 0 rgba(44, 7, 7, 0.56),
+      inset 0 1px 0 rgba(255, 228, 186, 0.28),
+      inset 0 -1px 0 rgba(30, 8, 5, 0.64),
       0 6px 16px rgba(10, 5, 3, 0.48);
     user-select: none;
   }
 
+  .topbar-logo-title {
+    margin-right: -0.14em;
+    text-shadow: 0 1px 2px rgba(10, 4, 2, 0.62);
+  }
+
   @media (min-width: 640px) {
     .topbar-logo-seal {
+      gap: 0.52rem;
       min-height: 42px;
       height: 42px;
-      padding: 0 0.78rem;
-      font-size: 15.5px;
+      padding: 0 0.94rem 0 0.54rem;
+      font-size: 22px;
     }
   }
 
@@ -1841,6 +1848,221 @@
     border-top: 0;
     background-color: var(--color-paper-muted);
     padding: 0.625rem 0.875rem;
+  }
+
+  /* ==========================================================================
+   * 标题扉页：大作化居中主徽标、御书大字与纵向玄漆描金主菜单
+   * ========================================================================== */
+  .title-logo-frame {
+    position: relative;
+    padding: 5px;
+    background-image: linear-gradient(
+      145deg,
+      rgba(235, 198, 122, 0.62) 0%,
+      rgba(138, 96, 40, 0.42) 48%,
+      rgba(229, 190, 114, 0.56) 100%
+    );
+    border: 1px solid rgba(244, 217, 158, 0.62);
+    box-shadow:
+      0 22px 54px rgba(8, 4, 2, 0.72),
+      0 0 42px rgba(188, 134, 58, 0.16),
+      inset 0 1px 0 rgba(255, 242, 206, 0.42);
+  }
+
+  .title-logo-frame::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border: 1px solid rgba(208, 172, 102, 0.26);
+    pointer-events: none;
+  }
+
+  .title-main-heading {
+    font-family: var(--font-display);
+    font-synthesis-weight: none;
+    color: #FBF4E4;
+    text-shadow:
+      0 2px 4px rgba(10, 5, 3, 0.82),
+      0 10px 28px rgba(8, 4, 2, 0.72),
+      0 0 36px rgba(226, 184, 104, 0.2);
+  }
+
+  .title-side-column {
+    background: transparent;
+    text-shadow: 0 1px 3px rgba(8, 5, 3, 0.92), 0 0 10px rgba(8, 5, 3, 0.58);
+    opacity: 0.76;
+    transition: opacity 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .title-side-column:hover {
+    opacity: 0.96;
+  }
+
+  .title-menu-btn {
+    position: relative;
+    width: 100%;
+    min-height: 54px;
+    padding: 0.75rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1875rem;
+    border-radius: 0;
+    border: 1px solid rgba(212, 174, 102, 0.46);
+    text-align: center;
+    user-select: none;
+    transition:
+      background-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .title-menu-btn::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border: 1px solid rgba(244, 217, 158, 0.16);
+    pointer-events: none;
+    transition: border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .title-menu-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .title-menu-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .title-menu-btn:focus-visible {
+    outline: 2px solid var(--color-gold-bright);
+    outline-offset: 3px;
+  }
+
+  .title-menu-btn-primary {
+    background-color: rgba(138, 28, 29, 0.92);
+    background-image: linear-gradient(
+      180deg,
+      rgba(176, 44, 44, 0.95) 0%,
+      rgba(138, 28, 29, 0.96) 54%,
+      rgba(98, 19, 20, 0.98) 100%
+    );
+    border-color: rgba(238, 202, 128, 0.72);
+    color: #FFF8EA;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 232, 188, 0.34),
+      inset 0 -1px 0 rgba(42, 6, 6, 0.56),
+      0 12px 28px rgba(8, 3, 2, 0.54),
+      0 0 24px rgba(161, 42, 43, 0.22);
+  }
+
+  .title-menu-btn-primary:hover:not(:disabled) {
+    background-image: linear-gradient(
+      180deg,
+      rgba(194, 52, 50, 0.98) 0%,
+      rgba(154, 33, 34, 0.98) 54%,
+      rgba(112, 22, 23, 0.99) 100%
+    );
+    border-color: rgba(252, 226, 166, 0.94);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 240, 204, 0.48),
+      inset 0 -1px 0 rgba(42, 6, 6, 0.52),
+      0 16px 34px rgba(8, 3, 2, 0.64),
+      0 0 28px rgba(214, 164, 82, 0.24);
+  }
+
+  .title-menu-btn-primary:hover:not(:disabled)::before {
+    border-color: rgba(252, 226, 166, 0.36);
+  }
+
+  .title-menu-btn-secondary {
+    background-color: rgba(26, 19, 14, 0.78);
+    background-image: linear-gradient(
+      180deg,
+      rgba(48, 35, 26, 0.82) 0%,
+      rgba(28, 20, 15, 0.86) 56%,
+      rgba(19, 13, 10, 0.9) 100%
+    );
+    backdrop-filter: blur(8px);
+    border-color: rgba(208, 172, 102, 0.42);
+    color: #F4EAD6;
+    box-shadow:
+      inset 0 1px 0 rgba(244, 217, 158, 0.16),
+      inset 0 -1px 0 rgba(8, 4, 2, 0.62),
+      0 10px 24px rgba(8, 4, 2, 0.46);
+  }
+
+  .title-menu-btn-secondary:hover:not(:disabled) {
+    background-image: linear-gradient(
+      180deg,
+      rgba(68, 48, 34, 0.9) 0%,
+      rgba(42, 29, 21, 0.92) 56%,
+      rgba(28, 19, 14, 0.95) 100%
+    );
+    border-color: rgba(242, 208, 138, 0.82);
+    color: #FFFBF0;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 236, 190, 0.32),
+      inset 0 -1px 0 rgba(8, 4, 2, 0.62),
+      0 14px 30px rgba(8, 4, 2, 0.58),
+      0 0 20px rgba(208, 166, 90, 0.16);
+  }
+
+  .title-menu-btn-secondary:hover:not(:disabled)::before {
+    border-color: rgba(242, 208, 138, 0.3);
+  }
+
+  .title-menu-ornament {
+    font-size: 9px;
+    line-height: 1;
+    color: rgba(229, 198, 130, 0.58);
+    transition:
+      color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .title-menu-btn:hover:not(:disabled) .title-menu-ornament-left {
+    color: #FCE2A6;
+    transform: translateX(-3px);
+  }
+
+  .title-menu-btn:hover:not(:disabled) .title-menu-ornament-right {
+    color: #FCE2A6;
+    transform: translateX(3px);
+  }
+
+  .title-enter {
+    animation: titleFadeUp 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .title-enter-delay-1 {
+    animation: titleFadeUp 520ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both;
+  }
+
+  .title-enter-delay-2 {
+    animation: titleFadeUp 560ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+  }
+
+  @keyframes titleFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .title-enter,
+    .title-enter-delay-1,
+    .title-enter-delay-2 {
+      animation: none;
+    }
   }
 }
 

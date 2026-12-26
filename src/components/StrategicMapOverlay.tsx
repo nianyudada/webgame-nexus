@@ -12,6 +12,7 @@ interface StrategicMapOverlayProps {
   initialFocus?: MapJumpFocus | null;
   /** 是否启用 3D 沙盘舆图（默认 false，使用经典 2D 古舆图） */
   enable3D?: boolean;
+  onViewModeChange?: (mode: MapViewMode) => void;
   onClose: () => void;
   onGoShumi: (focus?: MapJumpFocus) => void;
   onGoDasinong?: () => void;
@@ -50,6 +51,7 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
   state,
   initialFocus,
   enable3D = false,
+  onViewModeChange,
   onClose,
   onGoShumi,
   onGoDasinong,
@@ -80,6 +82,10 @@ export const StrategicMapOverlay: React.FC<StrategicMapOverlayProps> = ({
     setSelectedPrefectureId(initialFocus.prefectureId);
     setSelectedZoneId(initialFocus.zoneId);
   }, [initialFocus?.token]);
+
+  useEffect(() => {
+    onViewModeChange?.(viewMode);
+  }, [viewMode, onViewModeChange]);
 
   useEscapeClose(onClose, true);
 

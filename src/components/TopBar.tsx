@@ -27,6 +27,7 @@ import { playSound } from '../core/utils/sound';
 import { ImperialPlaque } from './ImperialPlaque';
 import { PalaceEavesBackdrop } from './PalaceEavesBackdrop';
 import { TopBar3D } from './topbar3d/TopBar3D';
+import knockerMarkImg from '../assets/images/yuheng_knocker_mark.webp';
 
 interface TopBarProps {
   state: GameState;
@@ -241,10 +242,16 @@ export const TopBar: React.FC<TopBarProps> = ({
       )}
 
       <div className="relative z-10 flex flex-wrap lg:grid lg:grid-cols-[1fr_auto_1fr] items-center justify-between gap-x-2 gap-y-2 min-h-[62px]">
-        {/* 最左：仅留独立「御衡」朱印 */}
+        {/* 最左：独立「御衡」主徽标（原图精抠青铜兽首衔环与放大御书文字共置于同一框内） */}
         <div className="order-1 lg:justify-self-start flex items-center shrink-0">
           <span className="topbar-logo-seal" aria-label="御衡">
-            御衡
+            <img
+              src={knockerMarkImg}
+              alt=""
+              aria-hidden="true"
+              className="h-[28px] sm:h-[32px] w-auto object-contain shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.68)]"
+            />
+            <span className="topbar-logo-title">御衡</span>
           </span>
         </div>
 

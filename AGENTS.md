@@ -24,7 +24,7 @@
    - **禁止原生弹窗**：严禁使用 `window.alert` / `window.confirm` / `window.open`；可关闭浮层一律复用 `useEscapeClose`。
 
 5. **每次改动必须双轨留痕并保持存档口径一致**
-   - 涉及功能、玩法、平衡、UI、交互或规范的改动，收尾前须同步更新 `src/core/data/versionHistory.ts`（玩家口径）与 `docs/architecture-changelog.md`（技术口径），同一自然日合并至同一 `v0.XX` 版本条目。
+   - 涉及功能、玩法、平衡、UI、交互或规范的改动，收尾前须同步更新 `src/core/data/versionHistory.ts`（玩家口径）与 `docs/architecture-changelog.md`（技术口径），同一自然日合并至同一 `v0.XX` 版本条目；两处均须严格按版本与日期倒序（最新置顶），玩家日志每条须以「新增了 / 修改了 / 删除了 / 修复了 / 优化了 / 调整了」开头。
    - 本项目**不保留旧版存档迁移兼容层**，存档以 `saveSystem.ts` 的 `CURRENT_SCHEMA_VERSION` 为准；若确需变更存档结构，按铁律 1 先与用户确认。
 
 ---

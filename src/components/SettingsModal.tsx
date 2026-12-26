@@ -7,6 +7,7 @@ import {
   History,
   Layers,
   LogOut,
+  Music,
   Save,
   Shield,
   SlidersHorizontal,
@@ -23,6 +24,16 @@ import {
 import { formatGrain, formatSilver } from '../core/engine/economyScale';
 import { greatWallStatusLabel, isGreatWallFullyRestored } from '../core/engine/greatWallSystem';
 import { GameState } from '../core/types/game';
+import {
+  BGM_TRACK_ORDER,
+  BGM_TRACKS,
+  BgmSnapshot,
+  getBgmSnapshot,
+  setBgmEnabled,
+  setBgmPreview,
+  setBgmVolume,
+  subscribeBgmState,
+} from '../core/utils/bgm';
 import { getSoundVolume, playSound, setSoundVolume, SoundKind } from '../core/utils/sound';
 import { SaveManagerPanel } from './SaveModal';
 import { useEscapeClose } from '../hooks/useEscapeClose';
@@ -81,6 +92,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [volumePct, setVolumePct] = useState<number>(() => Math.round(getSoundVolume() * 100));
+  const [bgmSnap, setBgmSnap] = useState<BgmSnapshot>(() => getBgmSnapshot());
   const [savedNotice, setSavedNotice] = useState(false);
   const [debugEnabled, setDebugEnabled] = useState<boolean>(() => {
     try {
@@ -95,7 +107,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setActiveTab(initialTab);
   }, [initialTab]);
 
+  useEffect(() => {
+    const unsub = subscribeBgmState(setBgmSnap);
+    return () => {
+      unsub();
+      setBgmPreview(null);
+    };
+  }, []);
+
   useEscapeClose(onClose);
+
+  const bgmVolumePct = Math.round(bgmSnap.volume * 100);
+  const currentBgmTrack = BGM_TRACKS[bgmSnap.effectiveScene];
 
   const hideNoDoubt = currentState?.settings.hideNoDoubtSummon ?? false;
   const detailAppraisalReview = currentState?.detailAppraisalReview === true;
@@ -240,6 +263,106 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <Box className="w-3.5 h-3.5 shrink-0" />
                     <span>3D 立体</span>
                   </button>
+                </div>
+              </section>
+
+              {/* Background Music (BGM) Section */}
+              <section className="pb-6 border-b border-[rgba(31,28,24,0.1)] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-serif text-base font-semibold text-[var(--color-ink)]">
+                      古风背景音乐
+                    </h3>
+                    <p className="text-xs text-[var(--color-ink-muted)] mt-0.5">
+                      随场景自动淡入淡出无缝循环，与拟声音效独立调节；当前状态：
+                      <span className="font-medium text-[var(--color-ink)] ml-1">
+                        {bgmSnap.enabled ? '已开启' : '已关闭'}
+                      </span>
+                      {bgmSnap.enabled && (
+                        <>
+                          <span className="mx-1.5">·</span>
+                          <span>
+                            {bgmSnap.previewScene ? '正在试听：' : '当前乐章：'}
+                            <span className="font-medium text-[var(--color-ink)]">
+                              {currentBgmTrack.label}
+                            </span>
+                            （{currentBgmTrack.sceneHint}）
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSound('wood');
+                      setBgmEnabled(!bgmSnap.enabled);
+                    }}
+                    className={`btn-base btn-md shrink-0 ${bgmSnap.enabled ? 'btn-primary' : 'btn-secondary'}`}
+                  >
+                    {bgmSnap.enabled ? <Music className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                    {bgmSnap.enabled ? '关闭音乐' : '开启音乐'}
+                  </button>
+                </div>
+
+                {/* 背景音乐音量调节滑块 */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                  <label htmlFor="yuheng-bgm-volume" className="text-xs text-[var(--color-ink-soft)] shrink-0">
+                    音乐音量
+                    <span className="font-mono tabular-nums font-medium text-[var(--color-ink)] ml-1.5">
+                      {bgmSnap.enabled ? `${bgmVolumePct}%` : '已关闭'}
+                    </span>
+                  </label>
+                  <input
+                    id="yuheng-bgm-volume"
+                    type="range"
+                    min={5}
+                    max={100}
+                    step={5}
+                    disabled={!bgmSnap.enabled}
+                    value={bgmVolumePct}
+                    onChange={(e) => {
+                      const nextPct = Number(e.target.value);
+                      setBgmVolume(nextPct / 100);
+                    }}
+                    className="w-full sm:w-56 accent-[var(--color-cinnabar)] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  />
+                </div>
+
+                {/* 五大场景乐章试听（关闭设置后自动切回当前场景配乐） */}
+                <div>
+                  <div className="text-xs text-[var(--color-ink-soft)] mb-2">
+                    乐章试听
+                    {!bgmSnap.enabled
+                      ? '（请先开启背景音乐后试听）'
+                      : bgmSnap.previewScene
+                      ? '（再次点击或关闭设置即恢复当前场景配乐）'
+                      : '（点击可试听各场景乐章，关闭设置自动恢复）'}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {BGM_TRACK_ORDER.map((id) => {
+                      const track = BGM_TRACKS[id];
+                      const isPreviewing = bgmSnap.previewScene === id;
+                      const isLiveActive = !bgmSnap.previewScene && bgmSnap.scene === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          disabled={!bgmSnap.enabled}
+                          title={track.sceneHint}
+                          onClick={() => {
+                            playSound('wood');
+                            setBgmPreview(isPreviewing ? null : id);
+                          }}
+                          className={`btn-base btn-sm ${
+                            isPreviewing || isLiveActive ? 'btn-accent' : 'btn-secondary'
+                          }`}
+                        >
+                          {track.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </section>
 
