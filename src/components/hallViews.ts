@@ -63,6 +63,7 @@ export const HALL_VIEWS: Partial<Record<HallId, HallViewDef[]>> = {
     { id: 'cases', label: '核查事务', icon: Search },
     { id: 'winds', label: '派系风闻', icon: Eye },
     { id: 'summon', label: '单独召见', icon: UserCheck },
+    { id: 'confidants', label: '心腹近臣', icon: Crown },
     { id: 'audience', label: '宣召面圣', icon: Send },
     { id: 'letter', label: '先帝遗诏', icon: FileText },
     { id: 'eunuchs', label: '内廷宦官', icon: Shield },

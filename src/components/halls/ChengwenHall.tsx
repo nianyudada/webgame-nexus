@@ -4,6 +4,7 @@ import { getLocalOfficePortrait } from '../../core/data/portraits';
 import { PersonCard } from '../PersonCard';
 import { HallSection } from '../HallSection';
 import { GameState, SummonQuestionId } from '../../core/types/game';
+import { prefectureIdForAudit } from '../../core/engine/localLedger';
 import { exchangeHasPublicIssue, stripPersonalityAside } from '../../core/engine/summonDialogue';
 import { displayOfficeText } from '../../core/engine/officeLabel';
 import { getOfficialQuestionDoubts, getCountyQuestionDoubts } from '../../core/engine/dossierView';
@@ -22,6 +23,10 @@ interface ChengwenHallProps {
   onQuestionAudit: (auditId: string, questions: SummonQuestionId[]) => void;
   /** 县级官卷宗（知县/寨主/堡监押不在 officials 字典，走专用抽屉） */
   onInspectCounty?: (countyId: string) => void;
+  /** v0.35：府州军台账（汇总下辖县寨堡） */
+  onInspectPrefecture?: (prefectureId: string) => void;
+  /** v0.35：道台账（汇总全部辖区，含府一级与县一级） */
+  onInspectDao?: (daoId: string) => void;
   /** 2026-12-04：述职官与问对涉及人物可点卷宗（县级官仍走 onInspectCounty） */
   onInspectOfficial?: (officialId: string) => void;
   onInspectPersonage?: (personId: string) => void;
@@ -102,7 +107,7 @@ function orderedAuditOptions(
  * 官员在此所言比奏章近实情，亦更会藏私；疑点可转紫宸殿遣御史或中使核查。
  */
 export const ChengwenHall: React.FC<ChengwenHallProps> = ({
-  state, onQuestionAudit, onInspectCounty, onInspectOfficial, onInspectPersonage, onInvestigateCounty, onPublishExchange, onConfrontExchange,
+  state, onQuestionAudit, onInspectCounty, onInspectPrefecture, onInspectDao, onInspectOfficial, onInspectPersonage, onInvestigateCounty, onPublishExchange, onConfrontExchange,
 }) => {
   const inspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty };
   const [questionsByAudit, setQuestionsByAudit] = useState<Record<string, SummonQuestionId[]>>({});
@@ -113,16 +118,27 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
   // 未问过的题才允许勾选；已问过的不可重复问
   const getAsked = (id: string): SummonQuestionId[] =>
     audits.find((a) => a.id === id)?.askedQuestions ?? [];
+  /** v0.35：默认预选满四题，边地官员默认把「问边情备战」选上 */
+  const defaultQuestionsForAudit = (a: { id: string; daoId: string; isFrontier: boolean }): SummonQuestionId[] => {
+    const available = optionsForAudit(a, state).map((q) => q.id);
+    const wanted: SummonQuestionId[] = a.isFrontier
+      ? ['duty', 'advice', 'border', 'peer']
+      : ['duty', 'advice', 'peer', 'grain'];
+    return wanted.filter((q) => available.includes(q)).slice(0, QUESTION_LIMIT);
+  };
   const getQuestions = (id: string): SummonQuestionId[] => {
     const asked = getAsked(id);
-    const picked = questionsByAudit[id] ?? ['duty', 'advice', 'peer'];
+    const audit = audits.find((a) => a.id === id);
+    const picked = questionsByAudit[id] ?? (audit ? defaultQuestionsForAudit(audit) : ['duty', 'advice', 'peer']);
     return picked.filter((q) => !asked.includes(q));
   };
   const toggleQuestion = (auditId: string, q: SummonQuestionId) => {
     if (getAsked(auditId).includes(q)) return;
     setQuestionsByAudit((prev) => {
       const asked = getAsked(auditId);
-      const cur = (prev[auditId] ?? ['duty', 'advice', 'peer']).filter((x) => !asked.includes(x));
+      const audit = audits.find((a) => a.id === auditId);
+      const fallback = audit ? defaultQuestionsForAudit(audit) : ['duty', 'advice', 'peer'];
+      const cur = (prev[auditId] ?? fallback).filter((x) => !asked.includes(x));
       if (cur.includes(q)) return { ...prev, [auditId]: cur.filter((x) => x !== q) };
       if (cur.length >= QUESTION_LIMIT) return prev;
       return { ...prev, [auditId]: [...cur, q] };
@@ -139,7 +155,40 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* ═══ 第一部分：述职问对（本季轮番述职与宣召抵京） ═══ */}
+      {/* ═══ 第一部分：问对规制（置顶，便于初入殿即了解规则） ═══ */}
+      <section
+        id="chengwen-rules-section"
+        aria-labelledby="chengwen-rules-heading"
+        className="space-y-4 scroll-mt-24"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h2
+              id="chengwen-rules-heading"
+              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
+            >
+              问对规制
+            </h2>
+            <span className="text-xs text-[var(--color-ink-muted)]">
+              接见范围 · 留中宣付 · 疑点覆核
+            </span>
+          </div>
+        </div>
+
+        <HallSection
+          zone="display"
+          title="澄闻殿问对规制"
+        >
+          <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
+            非京官一律于此殿接见：含本季轮番述职官与降旨宣召抵京者（宣召不占三名名额），中央官与京畿道文武长官在紫宸殿召见。此处不设朝会、无起居注在侧，
+            可问其<strong className="text-[var(--color-ink)]">本职近况</strong>、<strong className="text-[var(--color-ink)]">施政建议</strong>、
+            <strong className="text-[var(--color-ink)]">钱粮／盗贼／民情／边情</strong>诸事，亦可问其对<strong className="text-[var(--color-ink)]">上官、同僚、下属</strong>的据实短评。
+            专题所答依本道真实情势而定，疑点入卷宗可供查考。问答可<strong className="text-[var(--color-ink)]">留中</strong>（皇帝独知）或<strong className="text-[var(--color-ink)]">宣付外朝</strong>（载入朝议、影响派系与声望）；问同僚若涉本季述职者，可<strong className="text-[var(--color-ink)]">传其对质</strong>，两说互异则记疑点入卷宗。问出疑点可转紫宸殿遣御史或中使核查。每季限问四题。
+          </p>
+        </HallSection>
+      </section>
+
+      {/* ═══ 第二部分：述职问对（本季轮番述职与宣召抵京） ═══ */}
       <section aria-labelledby="chengwen-audits-heading" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
@@ -157,13 +206,6 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
             <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">
               本季待问 {audits.length} 员
             </span>
-            <button
-              type="button"
-              onClick={() => document.getElementById('chengwen-rules-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              className="text-[var(--color-ink-soft)] hover:text-[var(--color-cinnabar)] hover:underline underline-offset-4 cursor-pointer"
-            >
-              问对规制 ↓
-            </button>
           </div>
         </div>
 
@@ -338,7 +380,7 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
                   actionsClassName="sm:flex-col sm:items-stretch sm:justify-center sm:w-44"
                   actions={
                     <>
-                      {a.countyId && onInspectCounty && (
+                      {a.level === '县' && a.countyId && onInspectCounty && (
                         <button
                           type="button"
                           onClick={() => onInspectCounty(a.countyId!)}
@@ -346,6 +388,26 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
                           title="查看本县县况台账（人物卷宗请点上方姓名）"
                         >
                           查看本县县况 ›
+                        </button>
+                      )}
+                      {a.level === '府' && onInspectPrefecture && prefectureIdForAudit(state, a.officialId) && (
+                        <button
+                          type="button"
+                          onClick={() => onInspectPrefecture(prefectureIdForAudit(state, a.officialId)!)}
+                          className="btn-base btn-secondary btn-sm flex-1 sm:flex-none"
+                          title="查看本府州军台账（汇总下辖县寨堡县况）"
+                        >
+                          查看本{state.prefectures[prefectureIdForAudit(state, a.officialId)!]?.type ?? '府'}台账 ›
+                        </button>
+                      )}
+                      {a.level === '道' && onInspectDao && (
+                        <button
+                          type="button"
+                          onClick={() => onInspectDao(a.daoId)}
+                          className="btn-base btn-secondary btn-sm flex-1 sm:flex-none"
+                          title="查看本道台账（汇总全部府州军与县寨堡）"
+                        >
+                          查看本道台账 ›
                         </button>
                       )}
                       <button
@@ -364,39 +426,6 @@ export const ChengwenHall: React.FC<ChengwenHallProps> = ({
           </div>
         )}
       </HallSection>
-      </section>
-
-      {/* ═══ 第二部分：问对规制 ═══ */}
-      <section
-        id="chengwen-rules-section"
-        aria-labelledby="chengwen-rules-heading"
-        className="space-y-4 scroll-mt-24"
-      >
-        <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h2
-              id="chengwen-rules-heading"
-              className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide"
-            >
-              问对规制
-            </h2>
-            <span className="text-xs text-[var(--color-ink-muted)]">
-              接见范围 · 留中宣付 · 疑点覆核
-            </span>
-          </div>
-        </div>
-
-        <HallSection
-          zone="display"
-          title="澄闻殿问对规制"
-        >
-          <p className="text-xs text-[var(--color-ink-soft)] leading-relaxed">
-            非京官一律于此殿接见：含本季轮番述职官与降旨宣召抵京者（宣召不占三名名额），中央官与京畿道文武长官在紫宸殿召见。此处不设朝会、无起居注在侧，
-            可问其<strong className="text-[var(--color-ink)]">本职近况</strong>、<strong className="text-[var(--color-ink)]">施政建议</strong>、
-            <strong className="text-[var(--color-ink)]">钱粮／盗贼／民情／边情</strong>诸事，亦可问其对<strong className="text-[var(--color-ink)]">上官、同僚、下属</strong>的据实短评。
-            专题所答依本道真实情势而定，疑点入卷宗可供查考。问答可<strong className="text-[var(--color-ink)]">留中</strong>（皇帝独知）或<strong className="text-[var(--color-ink)]">宣付外朝</strong>（载入朝议、影响派系与声望）；问同僚若涉本季述职者，可<strong className="text-[var(--color-ink)]">传其对质</strong>，两说互异则记疑点入卷宗。问出疑点可转紫宸殿遣御史或中使核查。每季限问四题。
-          </p>
-        </HallSection>
       </section>
     </div>
   );

@@ -93,8 +93,8 @@ function pickUniqueName(
 }
 
 export function generateOfficialName(rng: SeededRng, faction: FactionId, usedNames: Set<string>, royalSurname: string): string {
-  // 皇权派(imperial)含宗室本支与皇帝亲信，并非人人国姓。
-  // 但"宗室授爵"入仕只认国姓：故非宗室亲信的抽名池严格排除国姓，避免杂姓官员被误标宗室。
+  // v0.35：新档起皇权势力仅宗室血亲/远支/外戚，宗室用国姓、外戚从驸马姓，均由玉牒/另册定名。
+  // 此处保留旧派系抽名链（含国姓分支）以维持主 RNG 零漂移；无玉牒身份者在造人阶段纯写字段重定。
   const rawSurnamePool =
     faction === 'eunuch'
       ? SURNAMES.eunuch
@@ -282,6 +282,11 @@ export function createOfficial(
     forcedClerkTrack?: '文' | '武';
     overrideName?: string;
     royalMemberId?: string;
+    /**
+     * v0.35：新档起皇权势力只含宗室血亲/远支/外戚，开局无玉牒身份者改归此派系。
+     * 掷骰链仍按原 faction 走完（零主 RNG 漂移），仅在物名/出身/派系/履历/志文上纯写字段重定。
+     */
+    openingImperialReassign?: FactionId;
   }
 ): Official {
   const name = opts?.overrideName ?? generateOfficialName(rng, faction, usedNames, royalSurname);
@@ -378,11 +383,37 @@ export function createOfficial(
   const tenureSeasons = hasPost ? rng.int(1, 7) : 0;
   const personality = generatePersonality(rng);
   if (hasPost) rng.int(1, 7); // 原履历季数掷骰保留次数、结果弃用（本任与履历共用 tenureSeasons）
+
+  // v0.35：新档起皇权势力仅宗室血亲/远支/外戚；开局无玉牒身份者改归指定派系。
+  // 以上掷骰链全部按原 faction 走完、分毫未动，以下只做纯写字段重定：去国姓、去宗室出身、改派系与志文。
+  const reassignFaction =
+    faction === 'imperial' && !opts?.royalMemberId && opts?.openingImperialReassign
+      ? opts.openingImperialReassign
+      : undefined;
+  let finalName = name;
+  let finalEntryPath = entryPath;
+  if (reassignFaction) {
+    if (finalName.startsWith(royalSurname)) {
+      const pool = SURNAMES.xungui.filter((s) => s !== royalSurname);
+      const hash = [...id].reduce((a, c) => a + c.charCodeAt(0), 0);
+      for (let k = 0; k < pool.length; k++) {
+        const candidate = pool[(hash + k) % pool.length] + finalName.slice(royalSurname.length);
+        if (!usedNames.has(candidate)) {
+          usedNames.delete(finalName);
+          usedNames.add(candidate);
+          finalName = candidate;
+          break;
+        }
+      }
+    }
+    if (finalEntryPath === '宗室授爵') finalEntryPath = '荫补';
+  }
+  const finalFaction = reassignFaction ?? faction;
   const official: Official = {
     id,
-    name,
-    faction,
-    entryPath,
+    name: finalName,
+    faction: finalFaction,
+    entryPath: finalEntryPath,
     age,
     lifespan: Math.max(age + 6, lifespan),
     admin,
@@ -407,7 +438,7 @@ export function createOfficial(
     }] : [],
     hasHeir: faction !== 'eunuch' && rng.chance(0.84),
     hometownDaoId,
-    bio: `${entryPath}出身，籍贯${RAW_GEO_TABLE.find((d) => d.id === hometownDaoId)?.name ?? '京畿道'}，${FACTION_META[faction].name}脉络人物。`,
+    bio: `${finalEntryPath}出身，籍贯${RAW_GEO_TABLE.find((d) => d.id === hometownDaoId)?.name ?? '京畿道'}，${FACTION_META[finalFaction].name}脉络人物。`,
     scandalFlag: corruption > 60 && rng.chance(0.45),
     cliqueTag: rng.pick(['同乡故旧', '座师门生', '世姻联宗', '旧部同袍']),
   };
@@ -568,8 +599,9 @@ export function calculateAllFactionPowers(state: GameState): void {
     if (slot.holderId) {
       const off = state.officials[slot.holderId];
       if (off && off.status === 'active') {
-        // 皇权势力（血亲/远支/外戚）不计入任何派系势力值，避免宗室做实顶高皇权警戒线
-        if (off.kinClass) return;
+        // 皇权势力（血亲/远支/外戚）与皇帝心腹近臣不计入任何派系势力值，避免顶高警戒线；
+        // 心腹转出原派系时原派系少一份职位权重、皇权不涨，五派配平守恒
+        if (off.kinClass || off.confidant) return;
         if (lockedFactionOfOffice(oid, state)) return;
         const def = CENTRAL_OFFICES[oid];
         totals[off.faction] += def.weight;
@@ -583,7 +615,7 @@ export function calculateAllFactionPowers(state: GameState): void {
     if (!slot.holderId) return;
     const off = state.officials[slot.holderId];
     if (!off || off.status !== 'active') return;
-    if (off.kinClass) return; // 皇权势力不计任何派系势力
+    if (off.kinClass || off.confidant) return; // 皇权势力与心腹近臣不计任何派系势力
     if (lockedFactionOfOffice(oid, state)) return;
     const isDao = oid.startsWith('dao:');
     const weight = isDao ? 4.5 : 1.8;
@@ -595,8 +627,8 @@ export function calculateAllFactionPowers(state: GameState): void {
   // 边境堡寨知县/县尉锁勋贵，不计势力；内地知县为可竞争职位照旧计入。
   Object.values(state.counties).forEach((c) => {
     if (c.magistrateFaction && c.magistrateName) {
-      // 皇权势力任知县亦不计任何派系势力
-      if (c.magistrateOfficialId && state.officials[c.magistrateOfficialId]?.kinClass) return;
+      // 皇权势力与心腹近臣任知县亦不计任何派系势力
+      if (c.magistrateOfficialId && (state.officials[c.magistrateOfficialId]?.kinClass || state.officials[c.magistrateOfficialId]?.confidant)) return;
       if (lockedFactionOfOffice(`county:${c.id}`, state)) return;
       totals[c.magistrateFaction] += c.isFrontierFort ? 0.95 : 0.75;
     }
@@ -905,6 +937,8 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       officeLabel: `${rawDao.name}防御使`,
       hometownDaoId: rawDao.id,
       minMilitary: 65,
+      // v0.35：皇权势力仅宗室血亲/远支/外戚；无玉牒身份的内地防御使改归勋贵，掷骰链不变
+      openingImperialReassign: 'xungui',
     });
     officials[defenseOff.id] = defenseOff;
     localOffices[milOfficeId] = { officeId: milOfficeId, holderId: defenseOff.id, vacantSeasons: 0 };
@@ -991,6 +1025,8 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
         officeLabel: `${rawPf.name}${pfMilTitle}`,
         hometownDaoId: rawDao.id,
         minMilitary: 55,
+        // v0.35：皇权势力仅宗室血亲/远支/外戚；无玉牒身份的内地府州武官改归勋贵，掷骰链不变
+        openingImperialReassign: 'xungui',
       });
       officials[pfMilOff.id] = pfMilOff;
       localOffices[pfMilOfficeId] = { officeId: pfMilOfficeId, holderId: pfMilOff.id, vacantSeasons: 0 };
@@ -1110,6 +1146,8 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
         forcedEntryPath: forced,
         // v2.6 第14批：开局吏员分轨——清流2名县署文吏、勋贵2名武英院武吏；确定性、零 RNG。
         forcedClerkTrack: forced === '吏员迁转' ? (fid === 'xungui' ? '武' : '文') : undefined,
+        // v0.35：皇权势力仅宗室血亲/远支/外戚；原皇权候补改归勋贵/世家，名额与主掷骰链不变。
+        openingImperialReassign: fid === 'imperial' ? (i < 2 ? 'xungui' : 'shijia') : undefined,
       });
     }
   });
@@ -1643,7 +1681,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     councilResolvedThisTurn: 0,
     appointedOfficesThisTurn: [],
     intelligence: {
-      level: 0, // 开局未设司：内帑足六万两后由提举奏请，玩家准奏方立
+      level: 0, // 开局已置提举、察微局未置：满八季且内帑足六万两后由提举奏请置局募密探，玩家准奏方立
       chiefId: 'off_c_chenghuangsi',
       gouDangOfficers: [],
       factionReports: {},
@@ -1834,7 +1872,10 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
     localUsed.add(name);
     const member: RoyalMember = {
       id: `external_pred_${i + 1}`, name, relation: '外戚', gender: '男',
-      age: derive.int(20, 42), health: derive.int(70, 90), talent: derive.int(46, 80),
+      // v0.35：首位外戚即开局提举皇城司，年龄收年轻（22~28），避免大龄早卒致其他外戚未成年而空挡；
+      // 仍为一次 derive.int 调用，派生种子、主 RNG 零漂移；其余外戚年龄区间不变。
+      age: i === 0 ? derive.int(22, 28) : derive.int(20, 42),
+      health: derive.int(70, 90), talent: derive.int(46, 80),
       title: '外戚', isCrownPrince: false, childrenCount: 0, alive: true,
       parentName: motherName, spouseName: fuName, surname: fuSurname, isExternal: true, birthTurn: 0,
     };
@@ -1844,6 +1885,9 @@ function installOpeningDynasticKin(state: GameState, usedNames: Set<string>, see
   const hcsOff = state.officials['off_c_chenghuangsi'];
   if (hcsOff && state.externalRelatives[0]) {
     retag(hcsOff, state.externalRelatives[0].name, 'consort', state.externalRelatives[0].id);
+    // v0.35：提举皇城司年龄与外戚册首位同步取年轻值，并延寿以免早卒留空挡；纯写字段、零主 RNG。
+    hcsOff.age = state.externalRelatives[0].age;
+    hcsOff.lifespan = Math.max(hcsOff.lifespan, hcsOff.age + 45);
   }
 
   // 4. 宗室远支／外戚男性立绘：按专属池分配，同组不撞脸；女性不设置立绘（无实际作用）。

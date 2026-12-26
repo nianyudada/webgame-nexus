@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Crown, Users, ScrollText, ChevronDown, ChevronRight } from 'lucide-react';
 import { FACTION_META, getQualitativeRoyalPower } from '../../core/data/staticData';
-import { getEmperorPortrait, getOfficePortrait, isCurrentZongzhengQingRoyal, resolveKinPortrait } from '../../core/data/portraits';
+import { getEmperorPortrait, getKinDisplayPortrait, getOfficePortrait, isCurrentZongzhengQingRoyal, resolveKinPortrait } from '../../core/data/portraits';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { RoyalActionType } from '../../core/engine/simulation';
 import { turnActionUsed } from '../../core/engine/turnScope';
@@ -607,7 +607,8 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
               <div className="p-3 space-y-2">
                 {(state.externalRelatives ?? []).map((r) => {
                   const surname = r.surname ?? r.name.slice(0, 1);
-                  const portraitSrc = resolveKinPortrait(r);
+                  // v0.35：外戚册任官者优选官职相，与官员名录、卷宗同源；未任官者回落外戚立绘池
+                  const portraitSrc = getKinDisplayPortrait(state, r);
                   return (
                     <PersonCard
                       key={r.id}

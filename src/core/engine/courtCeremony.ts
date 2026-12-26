@@ -23,6 +23,7 @@ import { displayOfficialLabel } from './officeLabel';
 import { EXTERNAL_COURT_EXCLUDED_EUNUCH_IDS } from './directAppointmentOffices';
 import { countMeritReserve } from './militaryReserveFallback';
 import type { DebateEventDef } from './debateEvents';
+import { confidantStanceFor } from './confidantSystem';
 
 /** 城防分布只给定性大势，不报道数 */
 function strongFortificationLine(state: GameState): string {
@@ -838,6 +839,15 @@ function buildCourtOpinion(
   const label = a.officeLabel ?? '';
   const ref = a.refId ? state.officials[a.refId] : undefined;
 
+  // v0.35 心腹近臣拱卫圣意、宗室持中：答话取襄赞／中立口径，不对圣意所问之政吐异议
+  const imperialRole = confidantStanceFor(ref);
+  if (imperialRole === 'support') {
+    return `${name}奏对：关于「${decisionTitle}」，臣受国厚恩，敢不竭愚诚，拱卫圣意，唯陛下所向是从。`;
+  }
+  if (imperialRole === 'neutral') {
+    return `${name}奏对：关于「${decisionTitle}」，臣备位宗支，不预外朝短长，唯以宗社安危为念。`;
+  }
+
   // 1) 派系立场
   const stanceWord = faction === 'qingliu' ? '当核实情、恤民隐，不可徒事苛敛'
     : faction === 'xungui' ? '以边备军心为本，宜宽其约束、厚其赏'
@@ -1066,10 +1076,15 @@ export function buildCourtQa(
       const preferred = QA_STANCE_PREFERENCE[q.id][faction];
       let pick = preferred !== undefined && ((h >> 3) % 10) < 6 ? preferred : (h >> 2) % 3;
       if (a.personality === 'adaptable' || a.personality === 'weak') pick = 2;
+      // v0.35 心腹近臣恒拱卫圣意，宗室持中不投反对
+      const imperialRole = confidantStanceFor(ref);
+      if (imperialRole === 'support') pick = 0;
+      else if (imperialRole === 'neutral') pick = 2;
       let effAccess = access;
-      if (ref?.loyalty !== undefined && ref.loyalty <= 40 && h >= 65) effAccess = '套话';
-      const stance: CourtQaEntry['stance'] = effAccess === '套话'
-        ? 'evasive' : pick === 0 ? 'support' : pick === 1 ? 'oppose' : 'neutral';
+      if (ref?.loyalty !== undefined && ref.loyalty <= 40 && h >= 65 && !imperialRole) effAccess = '套话';
+      const stance: CourtQaEntry['stance'] = imperialRole === 'support' ? 'support'
+        : imperialRole === 'neutral' ? 'neutral'
+        : effAccess === '套话' ? 'evasive' : pick === 0 ? 'support' : pick === 1 ? 'oppose' : 'neutral';
       const reliability: CourtQaEntry['reliability'] = effAccess === '套话' ? '套话'
         : effAccess === '亲掌' || effAccess === '据册' ? '确凿'
         : effAccess === '闻见' ? '风闻' : '未确';
@@ -1110,7 +1125,9 @@ export function buildCourtQa(
         }
         const factWord = facts.length ? `${facts.join('；')}。` : '';
         const prefix = q.id === 'decision' ? `关于「${decision.title}」，` : '';
-        body = `${prefix}${courtQaIdentity(state, a)}，${factWord}${words[pick]}`;
+        const stanceWord = imperialRole === 'support' ? '臣受国厚恩，敢不竭愚诚，拱卫圣意，唯陛下所向是从。'
+          : imperialRole === 'neutral' ? '臣备位宗支，不预外朝短长，唯以宗社安危为念。' : words[pick];
+        body = `${prefix}${courtQaIdentity(state, a)}，${factWord}${stanceWord}`;
       }
       result[`${attendeeKey}:${q.id}`] = {
         questionId: q.id, attendeeKey, scope,

@@ -4,6 +4,7 @@ import { Portrait } from './Portrait';
 import { FACTION_META } from '../core/data/staticData';
 import {
   CONSORT_PORTRAITS,
+  getKinDisplayPortrait,
   getOfficePortrait,
   isCurrentZongzhengQingRoyal,
   resolvePersonagePortrait,
@@ -61,8 +62,11 @@ export const PersonageDrawer: React.FC<PersonageDrawerProps> = ({ state, personI
         .filter((o) => o.id !== personId && (o.isCrownPrince ? '太子' : o.relation) === groupKey && o.portrait)
         .map((o) => o.portrait as string)
     : [];
+  // v0.35：外戚任官者优选官职相，与外戚册、官员名录、卷宗同源；其余沿用既有口径
   const portraitSrc = consort
     ? resolvePersonagePortrait('女', consort.age, consort.portrait, CONSORT_PORTRAITS[consort.rank], consort.id)
+    : royal!.relation === '外戚'
+    ? getKinDisplayPortrait(state, royal!, usedPortraits)
     : isCurrentZongzhengQingRoyal(state, royal!.id)
     ? getOfficePortrait('zongzheng_qing')
     : resolveKinPortrait(royal!, usedPortraits);

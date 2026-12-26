@@ -49,6 +49,14 @@ import {
 import { FORBIDDEN_EUNUCH_OFFICES } from '../core/engine/v12Systems';
 import { isDaizhi } from '../core/engine/daizhiSystem';
 import { directAppointKinPool } from '../core/engine/dynasticKinExamSystem';
+import {
+  canManualPromoteConfidant,
+  confidantOriginLabel,
+  confidantPromoteHint,
+  isConfidant,
+  showConfidantPromoteEntry,
+} from '../core/engine/confidantSystem';
+import { formatYear } from '../core/utils/chrono';
 
 interface OfficialDrawerProps {
   state: GameState;
@@ -71,6 +79,8 @@ interface OfficialDrawerProps {
   onJumpOfficial?: (officialId: string) => void;
   /** 2026-12-05 御览备忘角标：纯玩家批注入口 */
   onOpenMemo?: (target: MemoTarget) => void;
+  /** v0.35 皇帝心腹近臣：卷宗破格亲擢（与季末自动渐转并列的两条通道之一） */
+  onPromoteConfidant?: (officialId: string) => void;
 }
 
 const PUNISHMENT_OPTIONS: {
@@ -99,6 +109,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   onInspectOfficial,
   onJumpOfficial,
   onOpenMemo,
+  onPromoteConfidant,
 }) => {
   useEscapeClose(onClose);
   // 卷宗/任免默认进入现任卷宗；空缺官署自动落到任免遴选，防止空白页
@@ -106,6 +117,12 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   const [showNonXunguiOverride, setShowNonXunguiOverride] = useState(false);
   /** 三公甲：重刑行内二次确认，记录当前待确认的处置 id（不用原生 confirm） */
   const [confirmPunishId, setConfirmPunishId] = useState<PunishmentType | null>(null);
+  /** 心腹近臣：破格亲擢行内二次确认，纯 UI，不写存档 */
+  const [confirmConfidant, setConfirmConfidant] = useState(false);
+  useEffect(() => {
+    setConfirmConfidant(false);
+    setConfirmPunishId(null);
+  }, [officialId, officeId]);
   /** 嫌迹稽核：分组与单条详情默认收起状态，纯 UI，不写存档。 */
   const [expandedScrutinyGroups, setExpandedScrutinyGroups] = useState<Record<string, boolean>>({});
   const [expandedScrutinyEntries, setExpandedScrutinyEntries] = useState<Record<string, boolean>>({});
@@ -449,11 +466,11 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   </div>
                 )}
                 <div className="text-xs text-[var(--color-ink-soft)] flex flex-wrap gap-x-2 gap-y-1 mb-3">
-                  <span title={targetOfficial.faction === 'imperial' ? '皇权派兼收宗室本支与皇帝亲信；国姓者出自宗室，非国姓者为亲信恩荫或举荐。' : undefined}>
+                  <span title={targetOfficial.faction === 'imperial' ? '皇权派兼收宗室血亲、远支、外戚与心腹近臣；国姓者出自玉牒，非国姓而列皇权者为心腹近臣，由天子门生、战功亲拔或破格亲擢而来。' : undefined}>
                     派系：{FACTION_META[targetOfficial.faction].name}
                   </span>
                   <span>·</span>
-                  <span title={targetOfficial.faction === 'imperial' && !targetOfficial.name.startsWith(state.emperor.surname) ? '皇帝亲信，非宗室本支。' : undefined}>
+                  <span title={targetOfficial.faction === 'imperial' && !targetOfficial.name.startsWith(state.emperor.surname) ? '心腹近臣，出自亲拔，非宗室本支。' : undefined}>
                     入仕：{originDetailLabel(targetOfficial)}
                   </span>
                   <span>·</span>
@@ -480,6 +497,15 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     </>
                   )}
                 </div>
+                {isConfidant(targetOfficial) && targetOfficial.confidant && (() => {
+                  const c = targetOfficial.confidant;
+                  const year = Math.max(1, Math.floor((c.sinceTurn - 1) / 4) + 1);
+                  return (
+                    <div className="mb-2 text-xs text-[var(--color-cinnabar)]">
+                      心腹近臣 · {confidantOriginLabel(c.reason)} · {state.emperor.eraName}{formatYear(year)}入列 · 拱卫圣意
+                    </div>
+                  );
+                })()}
                 <p className="text-sm text-[var(--color-ink-soft)] leading-relaxed">{targetOfficial.bio}</p>
                 {(() => {
                   const recommender = findRecommender(state, targetOfficial);
@@ -721,6 +747,32 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                       <UserCheck className="w-3.5 h-3.5" />
                       单独召见
                     </button>
+                    {onPromoteConfidant && showConfidantPromoteEntry(targetOfficial, state) && (() => {
+                      const eligible = canManualPromoteConfidant(targetOfficial, state);
+                      const hint = confidantPromoteHint(targetOfficial, state);
+                      return (
+                        <button
+                          type="button"
+                          disabled={!eligible}
+                          onClick={() => {
+                            if (!confirmConfidant) { setConfirmConfidant(true); return; }
+                            setConfirmConfidant(false);
+                            onPromoteConfidant(targetOfficial.id);
+                          }}
+                          className={`px-3.5 py-2 text-xs flex items-center gap-1.5 border border-[var(--color-cinnabar)] transition-colors ${
+                            !eligible
+                              ? 'text-[var(--color-ink-muted)] opacity-50 cursor-not-allowed border-[rgba(31,28,24,0.14)]'
+                              : confirmConfidant
+                              ? 'btn-base btn-danger btn-sm'
+                              : 'bg-[var(--color-paper-bright)] hover:bg-[var(--color-cinnabar)] hover:text-[var(--color-paper-bright)] text-[var(--color-cinnabar)]'
+                          }`}
+                          title={eligible ? `${hint}${confirmConfidant ? ' · 擢列心腹后恒拱卫圣意，请再确认' : ''}` : hint}
+                        >
+                          <Crown className="w-3.5 h-3.5" />
+                          {confirmConfidant ? '确认擢列心腹' : '擢为心腹近臣'}
+                        </button>
+                      );
+                    })()}
                     {onProposeSanshi && isSanshiEligible(targetOfficial) && vacantSanshiTitle(state) && (
                       <button
                         type="button"

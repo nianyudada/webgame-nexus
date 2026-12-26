@@ -21,6 +21,8 @@ import { resolveLevel } from '../../core/engine/officialRelations';
 import { recentAuditNote } from '../../core/engine/auditSystem';
 import { formatSilver } from '../../core/engine/economyScale';
 import { hasOfficialQuestionDoubt } from '../../core/engine/dossierView';
+import { activeConfidants, confidantOriginLabel } from '../../core/engine/confidantSystem';
+import { formatYear } from '../../core/utils/chrono';
 import {
   DEFAULT_QUESTION_PRESET,
   QUESTION_PRESETS,
@@ -127,7 +129,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
   focusToken,
 }) => {
   const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor };
-  const [subTab, setSubTabState] = useState<'memorials' | 'cases' | 'winds' | 'summon' | 'audience' | 'letter' | 'eunuchs'>('memorials');
+  const [subTab, setSubTabState] = useState<'memorials' | 'cases' | 'winds' | 'summon' | 'confidants' | 'audience' | 'letter' | 'eunuchs'>('memorials');
   useEffect(() => {
     if (focusView) setSubTabState(focusView as typeof subTab);
   }, [focusView, focusToken]);
@@ -287,13 +289,25 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                       </div>
                       {inv.status === 'in_progress' ? (
                         <p className="text-sm text-[var(--color-ink-soft)]">
-                          差遣尚在途中核查家世、田产与乡评，请于下季回紫宸殿查阅奏报并作最终裁决。期间该县由属官暂署。
+                          {inv.targetKind === 'official'
+                            ? '御史尚在按验所评同僚之才守案牍，请于下季回紫宸殿查阅奏报并作最终裁决。'
+                            : '差遣尚在途中核查家世、田产与乡评，请于下季回紫宸殿查阅奏报并作最终裁决。期间该县由属官暂署。'}
                         </p>
                       ) : (
                         <>
                           <p className="text-sm text-[var(--color-ink)] leading-relaxed bg-[var(--color-paper-bright)] p-3.5 border border-[rgba(31,28,24,0.12)]">{inv.reportText}</p>
                           <div className="flex flex-wrap items-center gap-2 pt-1">
-                            {inv.targetKind === 'candidate' ? (
+                            {inv.targetKind === 'official' ? (
+                              <>
+                                {(inv.resultType === 'corrupt' || inv.resultType === 'public_only') && (
+                                  <button type="button" onClick={() => onResolveInvestigation(inv.id, 'dismiss_incumbent')} className="btn-base btn-danger btn-sm">查实有亏，夺俸记名以俟黜陟</button>
+                                )}
+                                <button type="button" onClick={() => onResolveInvestigation(inv.id, 'monitor_approve')} className="btn-base btn-secondary btn-sm">留任申饬、记名考察</button>
+                                {(inv.resultType === 'clean' || inv.resultType === 'obstructed') && (
+                                  <button type="button" onClick={() => onResolveInvestigation(inv.id, 'close_case')} className="btn-base btn-secondary btn-sm">{inv.resultType === 'obstructed' ? '查无确据，暂予销案（留任，疑点存卷）' : '查无实据，销案了结（留任）'}</button>
+                                )}
+                              </>
+                            ) : inv.targetKind === 'candidate' ? (
                               <>
                                 <button type="button" onClick={() => onResolveInvestigation(inv.id, 'approve')} className="btn-base btn-accent btn-sm">准奏授任</button>
                                 <button type="button" onClick={() => onResolveInvestigation(inv.id, 'reject')} className="btn-base btn-secondary btn-sm">驳回另举</button>
@@ -929,6 +943,69 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
           </HallSection>
         </section>
       )}
+
+      {subTab === 'confidants' && (() => {
+        const confidants = activeConfidants(state);
+        return (
+          <section aria-labelledby="zichen-confidants-heading" className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-[rgba(154,122,68,0.35)]">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <h2 id="zichen-confidants-heading" className="font-serif text-lg font-bold text-[var(--color-ink)] tracking-wide">
+                  心腹近臣
+                </h2>
+                <span className="text-xs text-[var(--color-ink-muted)]">
+                  腹心之寄 · 拱卫圣意
+                </span>
+              </div>
+            </div>
+            <HallSection
+              zone="action"
+              title="现任心腹近臣"
+              subtitle="天子门生、战功亲拔与破格亲擢之臣，日侍左右、襄赞圣意；于官员卷宗可擢列或检视"
+            >
+              {confidants.length === 0 ? (
+                <p className="text-sm text-[var(--color-ink-muted)]">尚无擢列心腹近臣者。</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {confidants.map((off) => {
+                    const c = off.confidant!;
+                    const year = Math.max(1, Math.floor((c.sinceTurn - 1) / 4) + 1);
+                    return (
+                      <PersonCard
+                        key={off.id}
+                        layout="card"
+                        portraitSize="md"
+                        tone="paper"
+                        portraitSrc={getOfficialDisplayPortrait(state, off)}
+                        portraitAlt={off.name}
+                        name={onInspectOfficial ? (
+                          <PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} />
+                        ) : (
+                          off.name
+                        )}
+                        role={off.officeLabel}
+                        status={<span className="text-[var(--color-cinnabar)]">{confidantOriginLabel(c.reason)}</span>}
+                        meta={`${off.age}岁 · ${state.emperor.eraName}${formatYear(year)}入列`}
+                        details={(
+                          <>
+                            <div>本出{FACTION_META[c.originFaction].name} · 拱卫圣意</div>
+                            <div className="text-[var(--color-ochre)] mt-1">心腹近臣不预五派势力，唯以帝眷为归。</div>
+                          </>
+                        )}
+                        actions={onInspectOfficial ? (
+                          <button type="button" onClick={() => onInspectOfficial(off.id)} className="btn-base btn-accent btn-sm">
+                            阅卷宗
+                          </button>
+                        ) : undefined}
+                      />
+                    );
+                  })}
+                </div>
+              )}
+            </HallSection>
+          </section>
+        );
+      })()}
     </div>
   );
 };

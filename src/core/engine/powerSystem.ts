@@ -164,7 +164,10 @@ export function shumishiWillVeto(state: GameState, rng: SeededRng, scale: 'conse
   // v2.5 皇权闭环：皇权越低枢密使越敢封驳（通用 ±15 百分点修正 + 低落 <30 再加 8）。
   const authorityAdjPct = vetoChanceAuthorityAdj(state) * 100 + shumiLowAuthorityBias(state);
   const chance = clamp((stance === 'neutral' ? raw * 0.5 : raw) + vetoMod * 100 + authorityAdjPct, 3, 92);
-  return rng.chance(chance / 100);
+  const fired = rng.chance(chance / 100);
+  // v0.35 枢密使为心腹近臣时拱卫圣意、不封驳军令（保留原掷骰链，零主 RNG 漂移）
+  if (chief?.official.confidant) return false;
+  return fired;
 }
 
 /** 枢密使拒绝出兵时的封驳说辞（与便殿问策立场一致：持重者才封驳） */
@@ -327,6 +330,8 @@ export function warEdictExecutionFactor(state: GameState): number {
  */
 function warStanceOf(off: Official | undefined, difficulty: number, fallback: 'hawk' | 'cautious' | 'neutral'): { stance: 'hawk' | 'cautious' | 'neutral'; why: string } {
   if (!off) return { stance: fallback, why: '（缺员，按旧例）' };
+  // v0.35 心腹近臣随圣意所向、拱卫军议，不因性格持重而主和掣肘出师
+  if (off.confidant) return { stance: 'hawk', why: '拱卫圣意' };
   const p = off.personality ?? 'steady';
   const loyalty = off.loyalty ?? 50;
   if (p === 'strong' || p === 'upright') return { stance: 'hawk', why: `性${p === 'strong' ? '刚烈' : '刚直'}` };

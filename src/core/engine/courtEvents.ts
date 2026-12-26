@@ -1885,7 +1885,8 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
     defaultFaction: 'shijia',
     build: (state, _rng, sender) => {
       const topic = pickShizhongVetoTopic(state);
-      const protect = (sender?.faction ?? 'shijia') === 'shijia';
+      // v0.35 侍中为心腹近臣时拱卫圣意，不行封驳
+      const protect = !sender?.confidant && (sender?.faction ?? 'shijia') === 'shijia';
       const name = sender?.name ?? '门下侍中';
       return {
         title: `${protect ? '门下省封驳' : '门下省请行'}${topic.dept}${topic.edict}诏书折`,
@@ -1903,7 +1904,7 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
     },
     resolve: (state, rng, choiceId, _daoId, minister) => {
       const topic = pickShizhongVetoTopic(state);
-      const protect = (minister?.faction ?? 'shijia') === 'shijia';
+      const protect = !minister?.confidant && (minister?.faction ?? 'shijia') === 'shijia';
       if (choiceId === 'negotiate_shizhong') {
         const tier = rollCourtOutcome(rng, minister, 'admin', 0.21, 0.32);
         if (tier === 'great') {

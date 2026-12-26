@@ -311,6 +311,7 @@ import {
   retireOldestDaizhi, DAIZHI_CAP, DAIZHI_WAIT_SEASONS,
 } from './daizhiSystem';
 import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
+import { settleConfidants, confidantOriginLabel } from './confidantSystem';
 import { generateGuanfengRotation, generateGuanfengVacancyRecommendation, appointGuanfeng } from './guanfengSystem';
 import { generatePrinceNameCandidates, generatePrincessNameCandidates, applyRoyalName } from './royalNaming';
 import {
@@ -1228,6 +1229,10 @@ export function appointToOffice(
   candidate.officeId = officeId;
   candidate.officeLabel = actingAppointment ? actingLabel(meta.label) : meta.label;
   candidate.tenureSeasons = 0;
+  // v0.35 心腹近臣门槛：本朝经实授非权署实职次数（仅本朝授职链累加，开局造人不走此链）
+  if (!actingAppointment) {
+    candidate.courtAppointCount = (candidate.courtAppointCount ?? 0) + 1;
+  }
   if (previousOfficeId) {
     const prevGrade = gradeOfOffice(previousOfficeId, state);
     const nextGrade = gradeOfOffice(officeId, state);
@@ -2890,19 +2895,19 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== 提举皇城司奏请建司折：准奏拨银立司 / 暂缓四季度 ====
+  // ==== 提举皇城司奏请置察微局募密探折：准奏拨银置局 / 暂缓四季度 ====
   if (mem.kind === 'intel_establishment') {
     if (choiceId === 'approve') {
       const before = state.intelligence?.level ?? 0;
       approveIntelEstablishment(state);
       if ((state.intelligence?.level ?? 0) > before) {
         mem.resolved = true;
-        mem.resolutionNote = '朱批：准奏。拨内帑六万两建皇城司，勾当公事四员轮值密奏，直达御前。';
-        addChronicle(state, '政事', '帝准提举皇城司之请，拨内帑建司，天子耳目始立。');
+        mem.resolutionNote = '朱批：准奏。拨内帑六万两，于皇城司置察微局、募密探，勾当公事四员轮值密奏，直达御前。';
+        addChronicle(state, '政事', '帝准提举皇城司之请，拨内帑置察微局、广募密探，天子耳目始周。');
       } else {
-        // 内帑在奏章待批期间被支用：建司未成，折子保留未决，不启动四季度冷却。
+        // 内帑在奏章待批期间被支用：置局未成，折子保留未决，不启动四季度冷却。
         mem.resolved = false;
-        mem.resolutionNote = '内帑已不足六万两，建司之请暂格，待内帑稍充再准。';
+        mem.resolutionNote = '内帑已不足六万两，置局之请暂格，待内帑稍充再准。';
         state.toastMessage = mem.resolutionNote;
         return state;
       }
@@ -4769,7 +4774,6 @@ function resolveMemorialCore(
         });
         state.intelligence.surveillanceLog = state.intelligence.surveillanceLog.slice(-60);
       }
-      state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 2, 0, 100);
       addChronicle(state, '政事', `帝从紫宸殿密参，命御史台按验${speaker}所奏${tpl}事。`, false);
       mem.resolutionNote = `已命御史台按验此事，卷宗在案。`;
     } else if (choiceId === 'urge') {
@@ -4788,7 +4792,28 @@ function resolveMemorialCore(
     const countyId = mem.countyId;
     const daoId = mem.daoId;
     if (choiceId === 'investigate') {
-      if (countyId && state.counties[countyId]) {
+      if (tpl === 'personnel') {
+        // v0.35 方案二：臧否同僚折按被评同僚立案核查（御史明察，下季回报），
+        // 使选项文案、核查事务、好感结算三者一致；旧档无被评身份时退回记名考察，不立案、不加好感。
+        const target = mem.peerTargetOfficialId ? state.officials[mem.peerTargetOfficialId] : undefined;
+        if (target && target.status === 'active') {
+          state.investigations.unshift({
+            id: `inv_peer_${state.turn}_${target.id}`,
+            type: 'yushi',
+            targetKind: 'official',
+            title: `澄闻殿问对覆核·${target.name}`,
+            targetOfficialId: target.id,
+            daoId: mem.daoId,
+            startedTurn: state.turn,
+            dueTurn: state.turn + 1,
+            silverSpent: 0,
+            status: 'in_progress',
+          });
+          mem.resolutionNote = `已命御史按验${target.name}，下季回报，卷宗在案。`;
+        } else {
+          mem.resolutionNote = `已命吏部将${mem.peerTargetName ?? '所评同僚'}记名考察，以俟黜陟。`;
+        }
+      } else if (countyId && state.counties[countyId]) {
         // 县官劣迹：直接立案（御史明察，下季回报），不调用会 clone 状态的 dispatchCountyInvestigation
         const c = state.counties[countyId];
         c.underInvestigation = true;
@@ -4804,10 +4829,9 @@ function resolveMemorialCore(
           silverSpent: 0,
           status: 'in_progress',
         });
-        state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 2, 0, 100);
         mem.resolutionNote = `已遣巡按御史赴${c.name}覆核，下季回报。`;
       } else if (daoId) {
-        // 道级：御史台按验，抬升积欠/治安的核查机会（以卷宗密档留痕）
+        // 道级：御史台按验，以卷宗密档留痕
         if (state.intelligence) {
           state.intelligence.surveillanceLog = state.intelligence.surveillanceLog ?? [];
           state.intelligence.surveillanceLog.push({
@@ -4819,10 +4843,7 @@ function resolveMemorialCore(
             intelLevel: 2,
           });
         }
-        state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 2, 0, 100);
         mem.resolutionNote = `已命御史台按验${mem.title.replace(/^澄闻殿问对陈情·/, '')}，卷宗在案。`;
-      } else if (tpl === 'personnel') {
-        mem.resolutionNote = `已命吏部将${mem.body.replace(/^臣[^今]*今于澄闻殿备问同僚：/, '').split('，')[0]}所评同僚记名考察，以俟黜陟。`;
       } else {
         mem.resolutionNote = '已命有司覆核此事。';
       }
@@ -5704,10 +5725,30 @@ export function resolveInvestigation(
       const closeReason = inv.resultType === 'obstructed' ? '查无确据、疑点存卷' : '查无实据';
       addChronicle(state, '人事', `核查${county.name}知县${county.magistrateName ?? ''}，${closeReason}，销案了结，留任如故。`);
     }
+  } else if (inv.targetKind === 'official' && inv.targetOfficialId) {
+    // v0.35 方案二：臧否同僚覆核结案——按被评官员处置，纯写字段、零主 RNG 漂移。
+    const target = state.officials[inv.targetOfficialId];
+    if (target) {
+      if (action === 'dismiss_incumbent') {
+        // 查实劣迹：夺俸贬秩、记名黜陟，仍在任（官员黜落另走考课/弹劾链，不在此越权罢免）
+        target.prestige = clamp((target.prestige ?? 50) - 8, 0, 100);
+        target.loyalty = clamp((target.loyalty ?? 60) - 6, 0, 100);
+        addChronicle(state, '人事', `御史按验${target.name}才守有亏，帝命夺俸示惩、吏部记名以俟黜陟。`);
+      } else if (action === 'monitor_approve') {
+        target.loyalty = clamp((target.loyalty ?? 60) - 2, 0, 100);
+        addChronicle(state, '人事', `御史按验${target.name}，帝命留任申饬、记名考察。`);
+      } else {
+        addChronicle(state, '人事', `御史按验${target.name}，查无实据，销案了结，留任如故。`);
+      }
+    }
   }
 
   // 记录最终处置结果，供「已结核查卷宗」展示（旧档无此字段则不显示）
-  const resolutionLabel = action === 'approve' ? '准奏授任'
+  const resolutionLabel = inv.targetKind === 'official'
+    ? (action === 'dismiss_incumbent' ? '查实有亏，夺俸记名'
+      : action === 'monitor_approve' ? '留任申饬、记名考察'
+      : (inv.resultType === 'obstructed' ? '查无确据，暂予销案' : '查无实据，销案了结'))
+    : action === 'approve' ? '准奏授任'
     : action === 'reject' ? '驳回另举'
     : action === 'monitor_approve' ? (inv.targetKind === 'candidate' ? '暂准其任并派耳目监视' : '留任密监')
     : action === 'arrest_and_blame' ? '拿问候补并追究举荐人'
@@ -7172,7 +7213,10 @@ export function requestTuntianDeployAction(
   const assessment = tuntianDeployVetoAssessment(state, from, remaining);
   const rng = new SeededRng((state.rngSeed ^ stableHash(`tuntian:${from.id}:${to.id}:${troops}:${term}:${state.turn}`)) >>> 0);
   state.rngSeed = rng.seed;
-  if (rng.chance(assessment.risk)) {
+  const vetoed = rng.chance(assessment.risk);
+  // v0.35 枢密使为心腹近臣时拱卫圣意、不封驳移屯（保留原掷骰链，零主 RNG 漂移）
+  const shumiConfidant = Boolean(getShumiChief(state)?.official.confidant);
+  if (vetoed && !shumiConfidant) {
     state.tuntianDeployVetoLockedKeys = [...(state.tuntianDeployVetoLockedKeys ?? []), lockKey];
     state.toastMessage = `枢密使封驳${from.name}赴${to.name}移屯之请：${assessment.reasons.join('、')}。本季不得再以此组合奏请。`;
     addChronicle(state, '军务', `枢密使封驳${from.name}赴${to.name}移屯奏请（${assessment.reasons.join('、')}）。`);
@@ -9015,6 +9059,19 @@ export function advanceSeason(prevState: GameState): GameState {
           inv.resultType = 'corrupt';
         }
         inv.reportText = buildCountyIncumbentReport(county, 'yushi', inv.resultType);
+      } else if (inv.targetKind === 'official' && inv.targetOfficialId) {
+        // v0.35 方案二：臧否同僚覆核按被评官员真实档案定性回报（纯读，不消费主 RNG）
+        const target = state.officials[inv.targetOfficialId];
+        if (target) {
+          const graft = (target.corruption ?? 0) >= 55 || target.hiddenTrait === '贪墨';
+          const lazy = (target.admin ?? 60) < 40;
+          inv.resultType = graft ? 'corrupt' : lazy ? 'public_only' : 'clean';
+          inv.reportText = graft
+            ? `【御史按验回报】核${target.name}操守与案牍，查有贪墨或操守有亏之实，请旨申饬究问。`
+            : lazy
+            ? `【御史按验回报】${target.name}治事平平、庶政多滞，未得贪墨实据，宜加策励。`
+            : `【御史按验回报】核${target.name}才守，与述职所评相合，查无实据，可销案了结。`;
+        }
       }
       addRumor(state, '御史风闻', `${inv.title}已呈报紫宸殿，静候御览处置。`, 'qingliu');
     }
@@ -9493,6 +9550,22 @@ export function advanceSeason(prevState: GameState): GameState {
     generateWeddingRequests(state);
     // 2026-12-23：宗正寺卿缺员且宗支暂乏时寻访宗支补员，杜绝无人可任
     ensureZongzhengReserve(state);
+  }
+
+  // === v0.35 心腹近臣季末结算：失眷退回本出派系，达标者循资渐转（纯写字段、零主 RNG）===
+  {
+    const res = settleConfidants(state);
+    res.lost.forEach((item) => {
+      if (item.lostFavor) {
+        addChronicle(state, '人事', `${item.name}失帝眷，复归${FACTION_META[item.originFaction].name}。`, true);
+      }
+    });
+    if (res.gained) {
+      const g = res.gained;
+      addChronicle(state, '人事', `帝眷${g.name}日隆，擢列心腹近臣，以${confidantOriginLabel(g.reason)}见知，拱卫圣意。`, true);
+      pushSeasonNotice(state, `${g.name}累著忠绩，帝擢列心腹近臣。`);
+    }
+    calculateAllFactionPowers(state);
   }
 
   // === STEP E: 定期科举与考课（三载一举，错峰举行） ===
@@ -11248,10 +11321,26 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
     const brief = computeLocalBrief(state, audit.daoId);
     let issue = '';
     let template = '';
-    // 优先：本次问对中"问其同僚"等人事题，据实生成臧否/荐举折，不套地方治理模板。
+    let peerTargetOfficialId: string | undefined;
+    let peerTargetName: string | undefined;
+    // 优先：本次问对中"问其同僚"确有可查弊端/疑点或对质互异，才据实生成臧否折；
+    // 纯称许、纯中性或全无实据的泛评不再出折，避免无端要求"参酌黜陟"。零主 RNG 漂移。
     const peerExchange = freshDialogue.find((d) => d.questionId === 'peer' && d.targetName);
-    if (peerExchange) {
-      issue = `同僚${peerExchange.targetName}才守短长，臣已据实评骘`;
+    if (peerExchange && exchangeHasPublicIssue(peerExchange)) {
+      // 纯读从问同僚情报的官籍索引里定位被评者：优先取确有劣迹/疑点者，其次取首位在任实体。
+      const refIds = (peerExchange.intel?.refKeys ?? [])
+        .map((k) => /^official:(.+)$/.exec(k)?.[1])
+        .filter((id): id is string => Boolean(id));
+      const suspects = refIds
+        .map((id) => state.officials[id])
+        .filter((o) => o && o.status === 'active');
+      const target = suspects.find((o) => o.corruption >= 55 || o.admin < 40 || o.hiddenTrait === '贪墨')
+        ?? suspects[0];
+      peerTargetOfficialId = target?.id;
+      peerTargetName = target?.name;
+      issue = peerTargetName
+        ? `同僚${peerTargetName}才守有可查之疑，臣已据实评骘`
+        : `同僚才守有可查之疑，臣已据实评骘`;
       template = 'personnel';
     }
     // 其次：本次问对的地方专题（钱粮/盗贼/民情/边情），直接引用本季问答所揭之弊。
@@ -11302,8 +11391,12 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
         resolved: false,
         countyId,
         daoId: audit.daoId,
+        peerTargetOfficialId,
+        peerTargetName,
         choices: [
-          { id: 'investigate', label: '遣使覆核', hint: '县事由御史/中使密查；道级由御史台按验', style: 'primary' },
+          { id: 'investigate', label: '遣使覆核', hint: template === 'personnel'
+              ? '按所评同僚立案核查，下季回报，卷宗在案'
+              : '县事由御史/中使密查；道级由御史台按验', style: 'primary' },
           { id: 'urge', label: '下旨催办', hint: '责令有司限期办结，稍增民心压力', style: 'secondary' },
           { id: 'archive', label: '留中备案', hint: '卷宗存查，暂不处置', style: 'secondary' },
         ],

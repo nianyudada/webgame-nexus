@@ -113,6 +113,8 @@ function canDisobeyDecree(off: Official): 'strong' | 'soft' | null {
   if (p === 'greedy' || p === 'weak' || p === 'adaptable') return null;
   if ((off.loyalty ?? 100) >= DISOBEY_LOYALTY_MAX) return null;
   if (!hasDisobeyOffice(off)) return null;
+  // v0.35 心腹近臣拱卫圣意，虽居枢密使／侍中等封驳要职亦不封还诏书
+  if (off.confidant) return null;
   return p === 'strong' ? 'strong' : 'soft'; // upright / steady 局部放宽
 }
 

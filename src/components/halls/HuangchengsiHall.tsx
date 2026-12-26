@@ -32,7 +32,7 @@ interface HuangchengsiHallProps {
   onDisasterInquiry?: (daoId: DaoId, method: 'yushi' | 'zhongshi') => void;
 }
 
-const INTEL_LEVEL_NAMES = ['未设皇城司', '风闻', '密档', '洞察'] as const;
+const INTEL_LEVEL_NAMES = ['察微局未置', '风闻', '密档', '洞察'] as const;
 
 const CAT_LABEL: Record<string, string> = {
   capital_official: '京官', local_official: '地方官', border: '边境', civil: '民情',
@@ -41,7 +41,7 @@ const CAT_LABEL: Record<string, string> = {
 
 /**
  * 皇城司（西列后列·察，2026-11-21 按宫城文档单列）
- * 宫城宿卫、官员卷宗与缉察。开局未设，内帑足额后由提举奏请建司。
+ * 宫城宿卫、官员卷宗与缉察。开局已置提举，属官密探未备；满八季且内帑足额后由提举奏请置察微局募密探。
  * 与紫宸殿探查事务互为表里：紫宸殿派出密查所得归入卷宗；卷宗旧账又是下次探查起点。
  */
 export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
@@ -117,7 +117,8 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
       diffTags.push({ text: reporterRel === 'unreliable' ? '署者素多风闻' : '署者素称审慎', tone: reporterRel === 'unreliable' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]' });
     }
     const open = Boolean(expandedLogs[key]);
-    const core = briefIntelCore(l.text);
+    const core = briefIntelCore(l.core ?? l.text);
+    const hasFullText = l.text !== core;
     const canInquire = urgent && l.category === 'disaster' && l.refKeys?.some((k) => k.startsWith('dao:')) && onDisasterInquiry;
     return (
       <div
@@ -137,7 +138,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
         <p className="text-[var(--color-ink)]">
           {l.reportKind === 'merit' ? '系边将邀功之报，' : ''}{open ? l.text : core}
         </p>
-        {(open || diffTags.length > 0 || canInquire || l.informantDepth !== undefined) && (
+        {(open || hasFullText || diffTags.length > 0 || canInquire || l.informantDepth !== undefined) && (
           <button
             type="button"
             onClick={() => setExpandedLogs((prev) => ({ ...prev, [key]: !prev[key] }))}
@@ -254,7 +255,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
               role={chiefHolder ? '提举皇城司' : '直禀帝王'}
               status={
                 <span className={intelLevel > 0 ? 'text-[var(--color-jade)] font-medium' : 'text-[var(--color-ink-muted)]'}>
-                  {intelLevel > 0 ? '已设司' : '尚未设司'}
+                  {intelLevel > 0 ? '察微局已置' : '察微局未置'}
                 </span>
               }
               meta={chiefHolder ? `${chiefHolder.age}岁 · 任 ${chiefHolder.tenureSeasons} 季` : '内廷缉察服制'}
@@ -263,7 +264,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
                   皇城司主官，直禀帝王，掌侦缉密探之事。
                   {intelLevel > 0
                     ? `配副手勾当皇城司公事 ${(intel?.gouDangOfficers ?? []).length} 员，专司探查，朝野、边境，百官、外族动向，密奏直达御前。`
-                    : '今尚未设司，须内帑积足、提举奏请方立。'}
+                    : '今察微局未置，须满八季、内帑积足，由提举奏请置局募密探方立。'}
                 </>
               }
               actions={
@@ -293,7 +294,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
                   label="情报层级"
                   value={INTEL_LEVEL_NAMES[intelLevel]}
                   mono={false}
-                  note={intelLevel === 0 ? '内帑足六万两时，提举将奏请建司' : '层级越高，每季密档越详'}
+                  note={intelLevel === 0 ? '满八季且内帑足六万两时，提举将奏请置察微局募密探' : '层级越高，每季密档越详'}
                 />
                 <MetricCard
                   label="在档密报"
@@ -315,14 +316,14 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
                 className="btn-base btn-primary btn-md w-full justify-center"
               >
                 {intelLevel === 0
-                  ? '未设司 · 待提举奏请'
+                  ? '察微局未置 · 待提举奏请'
                   : intelLevel >= 3
                     ? '已臻洞察之境'
                     : `升至${INTEL_LEVEL_NAMES[(intelLevel + 1) as 1 | 2 | 3]} · 耗内帑 ${formatSilver(INTEL_UPGRADE_COST[(intelLevel + 1) as 1 | 2 | 3])}`}
               </button>
               {intelLevel === 0 && (
                 <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
-                  内帑足六万两时，提举皇城司将奏请建司；未准则四季度内不再奏。
+                  满八季且内帑足六万两时，提举皇城司将奏请置察微局、募密探；未准则四季度内不再奏。
                 </div>
               )}
             </div>
@@ -351,7 +352,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
               {urgentLogs.length > 0 && (
                 <div>
                   <div className="text-xs font-semibold text-[var(--color-cinnabar)] mb-1.5">
-                    【急递密报 · {urgentLogs.length} 条】灾情与重大边情，置顶勿遗漏，不随时间归档
+                    【急递密报 · {urgentLogs.length} 条】灾情与重大边情
                   </div>
                   <div className="space-y-2">
                     {urgentLogs.slice().reverse().map((l, i) => renderLog(l, `u_${l.turn}_${i}`, true))}

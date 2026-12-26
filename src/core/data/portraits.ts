@@ -536,3 +536,26 @@ export function getDebateOpinionPortrait(state: DebatePortraitState, op: {
   }
   return getOfficePortrait(op.officeId ?? '');
 }
+
+/**
+ * 玉牒／外戚册展示取像（v0.35）：
+ * 该成员若已任实职（按 royalMemberId 关联官员实体），优选官职相，与官员名录、卷宗同源；
+ * 否则回落人物专属立绘池（远支宗室池／外戚池／皇室池）。
+ * 纯展示函数，零 RNG、旧档无感。
+ */
+export function getKinDisplayPortrait(
+  state: {
+    officials?: Record<string, UnassignedOfficialHint & { id?: string; royalMemberId?: string }>;
+    talentPool?: { id: string; militaryReserve?: boolean; clerkTrack?: '文' | '武'; source?: string }[];
+  } | undefined,
+  r: { id: string; relation: string; gender: '男' | '女'; age: number; portrait?: string; isCrownPrince?: boolean },
+  usedPortraits: string[] = [],
+): string | undefined {
+  const off = Object.values(state?.officials ?? {}).find(
+    (o) => o.royalMemberId === r.id && o.officeId && o.status !== 'dead' && o.status !== 'reserve',
+  );
+  if (off) {
+    return getOfficialDisplayPortrait(state, off, off.officeId, off.officeLabel);
+  }
+  return resolveKinPortrait(r, usedPortraits);
+}

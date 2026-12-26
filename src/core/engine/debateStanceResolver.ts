@@ -10,7 +10,7 @@
  * - 旧档缺 stanceLevel / choiceMomentum / reshapeCount 时按原稿 stance 与势均兜底。
  */
 import {
-  CourtDebate, DebateOpinion, DebateStanceLevel, FactionId, GameState, FrontierFactionId,
+  CourtDebate, DebateOpinion, DebateStanceLevel, FactionId, GameState, FrontierFactionId, Official,
 } from '../types/game';
 import {
   FACTION_STANCE_WEIGHTS, LEVEL_LABEL, LEVEL_TONE, LEVEL_VALUE, StanceDim, StanceLevel,
@@ -22,6 +22,7 @@ import { isTreasuryDeficit } from './economyScale';
 import { effectiveAppraisalStrictness } from './governanceAppraisal';
 import { SeededRng } from './rng';
 import { vetoChanceAuthorityAdj } from './imperialForceSystem';
+import { confidantStanceFor } from './confidantSystem';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const round2 = (v: number) => Math.round(v * 100) / 100;
@@ -38,6 +39,11 @@ export interface StanceActor {
   loyalty?: number;
   corruption?: number;
   lastAppraisal?: string;
+  /** 心腹近臣／宗室身份标记（不露数值，只用于表态裁定） */
+  confidant?: Official['confidant'];
+  kinClass?: Official['kinClass'];
+  royalMemberId?: Official['royalMemberId'];
+  id?: string;
 }
 
 /** 选项效果中参与政见推导的字段（结构兼容 DebateChoiceEffect / ActiveChoice.effect） */
@@ -182,6 +188,14 @@ export function resolveSeatStance(
   tags: string[],
   anchor?: StanceLevel,
 ): SeatStance {
+  // v0.35 心腹近臣恒附议、拱卫圣意；宗室血亲／远支／外戚不投反对、最多中立
+  const imperialRole = confidantStanceFor(actor);
+  if (imperialRole === 'support') {
+    return { level: 'support', score: LEVEL_VALUE.support / 2, motive: '拱卫圣意' };
+  }
+  if (imperialRole === 'neutral') {
+    return { level: 'neutral', score: 0, motive: '拱卫宗社' };
+  }
   if (actor.faction === 'imperial') {
     return { level: 'support', score: LEVEL_VALUE.support / 2, motive: '拱卫宗社' };
   }
@@ -259,8 +273,28 @@ export function applyDebateStanceLevels(
 ): void {
   const tags = tagsByChoice[0] ?? [];
   debate.debate.forEach((op) => {
+    const actor = actorOf(state, op);
+    const imperialRole = confidantStanceFor(actor);
+    // v0.35 心腹近臣恒附议、拱卫圣意：不受原稿方向钳制，并改写表态文案为襄赞措辞，杜绝徽记与话术相左
+    if (imperialRole === 'support') {
+      op.stanceLevel = 'support';
+      op.motive = '拱卫圣意';
+      op.stance = 'support';
+      op.publicText = '臣受国厚恩，敢不竭愚诚，谨附圣议以赞襄盛举。';
+      op.privateText = '臣列腹心，义当拱卫圣意，唯陛下所向是从。';
+      return;
+    }
+    // 宗室血亲／远支／外戚：不投反对，最多中立；原稿若写死反对，改判中立并换措辞
+    if (imperialRole === 'neutral') {
+      op.stanceLevel = 'neutral';
+      op.motive = '拱卫宗社';
+      op.stance = 'neutral';
+      op.publicText = '臣备位宗支，不预外朝短长，唯以宗社安危为念。';
+      op.privateText = '臣系宗室，于朝议持中以观，不敢妄参末议。';
+      return;
+    }
     const anchor = levelFromStance(op.stance);
-    const resolved = resolveSeatStance(state, actorOf(state, op), tags, anchor);
+    const resolved = resolveSeatStance(state, actor, tags, anchor);
     const level = clampLevelToAnchorDirection(resolved.level, anchor);
     op.stanceLevel = level;
     op.motive = resolved.motive;
@@ -352,6 +386,10 @@ export function tryReshapeSeat(
     return { ok: false, note: `${op.name}具述其详，然本场劝改之机已尽。`, flipped: false };
   }
   const off = state.officials[officialId];
+  // v0.35 心腹近臣恒附议、拱卫圣意，不入拉拢翻档对象；宗室持中亦不翻档
+  if (confidantStanceFor(off)) {
+    return { ok: false, note: `${op.name}志在拱卫圣意，此人不可干以私。`, flipped: false };
+  }
   const loyalty = off?.loyalty ?? 50;
   const ambition = off?.ambition ?? 50;
   const corruption = off?.corruption ?? 50;

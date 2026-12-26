@@ -3,9 +3,11 @@ import { motion } from 'motion/react';
 import { formatYear } from './core/utils/chrono';
 import { HALL_META } from './core/data/staticData';
 import { ActionContext, buildActionFeedback } from './core/engine/feedbackDiff';
-import { createInitialGameState, NewDynastyConfig } from './core/engine/initGame';
+import { calculateAllFactionPowers, createInitialGameState, NewDynastyConfig } from './core/engine/initGame';
+import { promoteConfidant } from './core/engine/confidantSystem';
 import { AUTO_SLOT_ID, loadFromLocalSlot, saveToLocalSlot } from './core/engine/saveSystem';
 import {
+  addChronicle,
   advanceSeason,
   appointCountyOfficialAction,
   appointDaizhi,
@@ -91,6 +93,7 @@ import { recordAnnals } from './core/engine/annals';
 import { OfficialDrawer } from './components/OfficialDrawer';
 import { PersonageDrawer } from './components/PersonageDrawer';
 import { CountyOfficialDrawer } from './components/CountyOfficialDrawer';
+import { LocalLedgerDrawer } from './components/LocalLedgerDrawer';
 import { EmperorDrawer } from './components/EmperorDrawer';
 import { SettingsModal, SettingsTab, UiVisualMode } from './components/SettingsModal';
 import { TitleScreen } from './components/TitleScreen';
@@ -196,12 +199,14 @@ export default function App() {
    * 下列 inspecting* 变量由栈顶派生，渲染层与既有回调零改动。
    */
   const [dossierTrail, setDossierTrail] = useState<
-    Array<{ kind: 'office' | 'official' | 'county' | 'personage' | 'emperor'; id: string }>
+    Array<{ kind: 'office' | 'official' | 'county' | 'prefecture' | 'dao' | 'personage' | 'emperor'; id: string }>
   >([]);
   const dossierTop = dossierTrail[dossierTrail.length - 1] ?? null;
   const inspectingOfficeId = dossierTop?.kind === 'office' ? dossierTop.id : null;
   const inspectingOfficialId = dossierTop?.kind === 'official' ? dossierTop.id : null;
   const inspectingCountyId = dossierTop?.kind === 'county' ? dossierTop.id : null;
+  const inspectingPrefectureId = dossierTop?.kind === 'prefecture' ? dossierTop.id : null;
+  const inspectingDaoId = dossierTop?.kind === 'dao' ? dossierTop.id : null;
   const inspectingPersonageId = dossierTop?.kind === 'personage' ? dossierTop.id : null;
   const showEmperorArchive = dossierTop?.kind === 'emperor';
 
@@ -236,7 +241,7 @@ export default function App() {
 
   /** 打开/下钻卷宗：压入栈顶；回到同类型同一实体时不重复堆叠 */
   const pushDossier = useCallback(
-    (kind: 'office' | 'official' | 'county' | 'personage' | 'emperor', id: string) => {
+    (kind: 'office' | 'official' | 'county' | 'prefecture' | 'dao' | 'personage' | 'emperor', id: string) => {
       setDossierTrail((prev) => {
         const top = prev[prev.length - 1];
         if (top && top.kind === kind && top.id === id) return prev;
@@ -1125,6 +1130,8 @@ export default function App() {
               applyTransition(state, next, { kind: 'summon', actionKey: 'audit_question' }, 'page');
             }}
             onInspectCounty={(cid) => pushDossier('county', cid)}
+            onInspectPrefecture={(pid) => pushDossier('prefecture', pid)}
+            onInspectDao={(did) => pushDossier('dao', did)}
             onInspectOfficial={openOfficialDrawer}
             onInspectPersonage={(pid) => pushDossier('personage', pid)}
             onPublishExchange={(auditId, index) => {
@@ -1534,6 +1541,26 @@ export default function App() {
             )
           }
           onInspectOfficial={openOfficialDrawer}
+          onPromoteConfidant={(offId) => {
+            const next = structuredClone(state);
+            const res = promoteConfidant(next, offId);
+            if (!res.ok) {
+              pushToast({
+                id: `fb_confidant_${Date.now()}`,
+                mode: 'toast',
+                severity: 'warning',
+                stamp: '紫宸圣裁',
+                title: '未擢心腹近臣',
+                summary: res.note,
+                highlights: [],
+                deltas: [],
+              });
+              return;
+            }
+            addChronicle(next, '人事', `帝亲擢${next.officials[offId].name}列心腹近臣，以破格亲擢见知，拱卫圣意。`, true);
+            calculateAllFactionPowers(next);
+            applyTransition(state, next, { kind: 'royal', actionKey: 'promote_confidant' }, 'seal', true);
+          }}
         />
       )}
 
@@ -1545,6 +1572,18 @@ export default function App() {
           onOpenMemo={openMemo}
           onClose={popDossier}
           onInspectOfficial={openOfficialDrawer}
+        />
+      )}
+
+      {/* v0.35 地方台账：府州军台账与道台账（汇总县寨堡县况） */}
+      {(inspectingPrefectureId || inspectingDaoId) && (
+        <LocalLedgerDrawer
+          state={state}
+          scope={inspectingPrefectureId ? 'prefecture' : 'dao'}
+          id={(inspectingPrefectureId ?? inspectingDaoId)!}
+          onClose={popDossier}
+          onInspectCounty={(cid) => pushDossier('county', cid)}
+          onInspectPrefecture={(pid) => pushDossier('prefecture', pid)}
         />
       )}
 

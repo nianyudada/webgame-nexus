@@ -5,7 +5,8 @@
  * - 皇城司归属皇权，设三级：风闻/密档/洞察，投资逐级升级，用内帑而非国库。
  * - 内帑（皇帝私库）五项来源：夏税拨付5% + 皇庄皇店 + 罚赎籍没20% + 地方土贡 + 捐纳抽成30%，
  *   由内侍都知每季拨付并奏报。支出：皇城司经费 + 秘密赏赐拉拢官员。
- * - 开局未设司（level 0）：内帑攒至60,000两后，提举皇城司奏请建司；未准四季度内不再奏。
+ * - 开局皇城司已置提举，惟属官密探未备（level 0）：满八季（第三年春）起、内帑攒至60,000两后，
+ *   提举奏请于本司名下别置「察微局」募密探；未准四季度内不再奏。
  * - 主动耳目：设司后每季自动产出官员动向/地方灾情/异族情报，随等级细化。
  * - 五命令：察朝局/刺百官/探派系/监边境/反间，按内帑余额百分比扣费（设下限与上限）。
  * - 皇城司直属皇权、为天子耳目，不受百官猜忌；旧版"朝野疑忌/请罢皇城司"机制已废。
@@ -28,6 +29,9 @@ import {
 } from './frontierReport';
 import { maybeGeneratePalaceLiaisonIntel } from './palaceLiaison';
 import { maybeGenerateDiplomaticRumorIntel } from './diplomaticRumor';
+import { factionPopulation } from './frontierPopulationSystem';
+import { enemyTroopsOf } from './frontierBattleSystem';
+import { enemyTroopsEstimate, factionStrengthBrief } from './frontierIntelView';
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -38,8 +42,8 @@ export const BRIBE_OFFICIAL_COST = 1500 * ECONOMY_SCALE;
 
 /**
  * 各等级升级费用（内帑银两，绝对额）。
- * 2026-12-02 澄清：内帑收入按 ECONOMY_SCALE 缩放，但建司门槛为叙事口径的"六万两"绝对数，
- * 故此处不乘 ECONOMY_SCALE；若乘 20 则开局数十年内绝无可能攒足，与"内帑足六万两奏请建司"矛盾。
+ * 2026-12-02 澄清：内帑收入按 ECONOMY_SCALE 缩放，但置察微局门槛为叙事口径的"六万两"绝对数，
+ * 故此处不乘 ECONOMY_SCALE；若乘 20 则开局数十年内绝无可能攒足，与"内帑足六万两奏请置局"矛盾。
  */
 export const INTEL_UPGRADE_COST: Record<1 | 2 | 3, number> = {
   1: 60000, // 设司（风闻）
@@ -294,6 +298,7 @@ export function ensureGouDangOfficers(state: GameState): GouDangOfficer[] {
 export function cleanIntelCore(raw: string): string {
   return raw
     .replace(/^【[^】]*】\s*/, '')
+    .replace(/^臣勾当皇城司公事[^，。]*，恭问陛下圣安。近日探得：\s*/, '')
     .replace(/^(?:皇城司(?:密档|密报|耳目报|外报|边报|急报|民报)|外州风闻|风闻|边报)[：:]\s*/, '')
     .replace(/^(?:此为平时耳目所得)[^\s]*/, '')
     .trim();
@@ -538,7 +543,7 @@ export function upgradeIntelligence(prev: GameState): GameState {
   ensurePurser(state);
   const cur = state.intelligence!.level;
   if (cur === 0) {
-    state.toastMessage = '皇城司尚未设立。须俟提举奏请建司，御批准奏方立。';
+    state.toastMessage = '察微局尚未置备。须俟提举皇城司奏请置局募密探，御批准奏方立。';
     return state;
   }
   if (cur >= 3) {
@@ -676,14 +681,13 @@ function resolveIntelCommandContent(
       const directedFk = frontierKeys.find((fk) => fk === targetId);
       const fk = directedFk ?? rng.pick(frontierKeys);
       effectiveTargetId = fk;
-      const frontier = state.frontiers[fk]?.name ?? '沿边';
+      const fr = state.frontiers[fk];
+      const frontier = fr?.name ?? '沿边';
       target = frontier;
-      const level = rng.int(1, 4);
-      // v2.5：边情报可观察迹象，不写「对面举烽燧/大军调动」这类我方无从直见的断言；
-      // 以巡逻骑马、斥候往来、边市商旅等探报可见的变化列状，结论只作谨慎推断。rng 次数不变。
-      text = frontierLevel >= 2
-        ? `${frontier}沿边密报：${level >= 3 ? '沿边巡逻骑马较常时增多、斥候往来频仍、边市商旅骤减，恐有异动' : '边市开闭如常、斥候巡边如旧'}，边将已有所备。`
-        : `${frontier}边情平稳中略有异闻，细节未明。`;
+      const level = rng.int(1, 4); // 保留原掷骰链，零主 RNG 漂移
+      // v0.35：专项监边境同样只列人口/部众/据点守军与攻前调动迹象，详尽程度随级别与探报强度递进。
+      const detail = Math.max(2, frontierLevel) + (level >= 3 ? 1 : 0);
+      text = foreignIntelText(state, fk, detail, (fr?.threatLevel ?? 1) >= 4 || (fr?.pressure ?? 0) >= 60);
       // 2026-12-02：监边境回写对应外族最近密查回合，供边报保底与口径统一消费
       if (state.frontiers[fk]) state.frontiers[fk].lastIntelTurn = state.turn;
       break;
@@ -731,7 +735,7 @@ export function intelligenceCommand(prev: GameState, command: IntelCommand, targ
   ensurePurser(state);
   const intel = state.intelligence!;
   if (intel.level === 0) {
-    state.toastMessage = '皇城司尚未设立，无从差遣。须俟提举皇城司奏请建司，御批准奏后方可差遣。';
+    state.toastMessage = '察微局尚未置备，无从差遣。须俟提举皇城司奏请置局募密探，御批准奏后方可差遣。';
     return state;
   }
   const kind = INTEL_TARGET_KIND[command];
@@ -915,6 +919,57 @@ function observedLocalEvents(corruption: number): string[] {
   return ['有人见其赴乡间踏勘田契', '常见其亲坐堂前理事', '案牍多亲自批阅', '数与本地豪右宴饮'];
 }
 
+/**
+ * v0.35：异族三族秘报——只列可观察事实并标注「据边臣密报」来源，详尽程度随情报级别递进。
+ * 依托引擎既有的丁口同比、部众规模、据点守军规模、威胁阶与压力累积纯派生，
+ * 攻前（压力升高／威胁将升阶）补「斥候频繁出动、沿边巡骑增多、边市商旅骤减、控弦之众增多」等调动迹象，
+ * 便于玩家预见进犯方向、提前部署；不露内部数值、零主 RNG、旧档无感。
+ */
+function foreignIntelText(
+  state: GameState,
+  fk: 'beidi' | 'xirong' | 'nanman',
+  level: number,
+  urgent: boolean,
+): string {
+  const fr = state.frontiers[fk];
+  const name = fr.name;
+  const pop = factionPopulation(state, fk);
+  const strength = factionStrengthBrief(pop);
+  const cur = pop;
+  const last = fr.lastYearPopulation ?? cur;
+  const diff = cur - last;
+  const trend = diff > cur * 0.02 ? '生齿渐蕃' : diff < -cur * 0.02 ? '生齿稍耗' : '生齿持平';
+  const zones = Object.values(state.frontierZones).filter(
+    (z) => z.factionId === fk && z.status !== 'annexed',
+  );
+  const maxTroops = zones.reduce((m, z) => Math.max(m, enemyTroopsOf(z, state)), 0);
+  const garrison = enemyTroopsEstimate(maxTroops);
+  // 接壤道名取自该族未并版图据点的 linkedDaoId（去重、动态取名，兼容旧档，不硬编码）
+  const linkedDaoNames = Array.from(
+    new Set(zones.map((z) => z.linkedDaoId).filter(Boolean)),
+  )
+    .map((id) => state.daos[id]?.name)
+    .filter((n): n is string => Boolean(n));
+  const direction = linkedDaoNames.length ? `，恐指向${linkedDaoNames.join('、')}` : '';
+  // 攻前迹象：威胁达高阶，或压力已积至将升阶（纯读，不外露数值）
+  const stirring = urgent || fr.pressure >= 60;
+  const source = '据边臣密报';
+
+  if (level <= 1) {
+    return stirring
+      ? `皇城司急报：${source}，${name}近塞斥候往来频仍、沿边巡骑增多${direction}，边情吃紧。`
+      : `边报：${source}，${name}${strength}，斥候巡边如旧、边市交易平稳。`;
+  }
+  if (level === 2) {
+    return stirring
+      ? `皇城司急报：${source}，${name}${strength}，${trend}；近塞斥候频繁出动、沿边巡骑较常时增多、边市商旅骤减，其控弦之众近来增多${direction}，边情吃紧。`
+      : `皇城司边报：${source}，${name}${strength}，${trend}；沿边诸栅守军${garrison}，斥候巡边如旧、边市交易平稳，未见增兵迹象。`;
+  }
+  return stirring
+    ? `皇城司急报：${source}，${name}${strength}，${trend}；沿边诸栅守军${garrison}，近塞斥候频繁出动、沿边巡骑较常时增多、边市商旅骤减，其控弦之众近来增多${direction}，边情吃紧，宜早为边备。`
+    : `皇城司边报：${source}，${name}${strength}，${trend}；沿边诸栅守军${garrison}，斥候巡边如旧、边市交易平稳，未见增兵迹象。`;
+}
+
 /** 按类别收集本季全部候选情报（无所不查：官/民/灾/边/派） */
 function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidate[] {
   const out: IntelCandidate[] = [];
@@ -993,12 +1048,8 @@ function collectIntelCandidates(state: GameState, rng: SeededRng): IntelCandidat
       refKeys: [`frontier:${fk}`],
       priority: urgent ? 5 : 2,
       urgent,
-      // v2.5：异族边情改列可观察迹象 + 谨慎推断，去「烽燧增举、部众集结」式直见断言。
-      text: urgent
-        ? `皇城司急报：${name}近塞斥候往来频仍、沿边巡骑增多、边市交易骤减，恐有异动，边情吃紧。`
-        : level >= 2
-        ? `皇城司边报：${name}与边市往来如常，斥候巡边如旧，未见增兵迹象。`
-        : `边报：${name}暂无异动。`,
+      // v0.35：异族秘报按级别列人口/部众/据点守军与攻前调动迹象，一律标来源、不露数值。
+      text: foreignIntelText(state, fk, level, urgent),
     });
   }
   const fortCounties = Object.values(state.counties).filter((c) => c.isFrontierFort).slice(0, 6);
@@ -1202,9 +1253,9 @@ export function processIntelligenceSeason(prev: GameState, rng: SeededRng): Game
 
   // === 内侍都知每季奏报（内帑收支） ===
   // 风闻只报总额：五项细目原样存档于内帑账册，不再每季向玩家铺陈。
-  addRumorInternal(state, eunuch, `内侍都知${eunuch}奏内帑：本季入银 ${totalIncome} 两，${intel.level > 0 ? `皇城司经费支出 ${upkeep} 两` : '未设皇城司，无经费支出'}，现内帑存银 ${purser.balance} 两。细目存内廷账册。`);
+  addRumorInternal(state, eunuch, `内侍都知${eunuch}奏内帑：本季入银 ${totalIncome} 两，${intel.level > 0 ? `察微局经费支出 ${upkeep} 两` : '察微局未置，无经费支出'}，现内帑存银 ${purser.balance} 两。细目存内廷账册。`);
 
-  // === 设司奏请：内帑足六万两后提举上奏；未准四季度内不再奏 ===
+  // === 置察微局奏请：满八季（第三年春）起、内帑足六万两后提举上奏；未准四季度内不再奏 ===
   maybeProposeEstablishIntel(state);
   // === 拨内帑济国用：国库吃紧或内帑积储过丰时户部上奏（官员只知风闻估计） ===
   maybeProposePurserGrant(state, rng);
@@ -1213,13 +1264,16 @@ export function processIntelligenceSeason(prev: GameState, rng: SeededRng): Game
 }
 
 /**
- * 内帑攒够设司之资（60,000两）后，提举皇城司奏请建司。
- * 玩家驳回或暂缓则记 establishDeferTurn，四季度内不再重复提醒；其后内帑仍足则再奏。
- * 设司折属内廷密折，归紫宸殿；准奏时扣银、立司、生成四名勾当公事（见 simulation.resolveMemorial）。
+ * 满八季（第三年春）起、内帑攒够置局之资（60,000两）后，提举皇城司奏请于本司名下别置「察微局」募密探。
+ * 提前不奏，以免新朝伊始机制骤增、玩家尚未熟习；玩家驳回或暂缓则记 establishDeferTurn，
+ * 四季度内不再重复提醒；其后内帑仍足则再奏。
+ * 置局折属内廷密折，归紫宸殿；准奏时扣银、立察微局、生成四名勾当公事（见 simulation.resolveMemorial）。
  */
 export function maybeProposeEstablishIntel(state: GameState): boolean {
   const intel = state.intelligence;
   const purser = state.imperialPurser;
+  // v0.35 方案甲：满八季（第三年春，turn=9）方准奏请，第二季不再骤增内容
+  if (state.turn < 9) return false;
   if (!intel || intel.level !== 0 || !purser || purser.balance < INTEL_UPGRADE_COST[1]) return false;
   if (state.memorials.some((m) => !m.resolved && m.kind === 'intel_establishment')) return false;
   const last = intel.establishDeferTurn;
@@ -1230,23 +1284,23 @@ export function maybeProposeEstablishIntel(state: GameState): boolean {
     id: `mem_intel_establish_${state.turn}`,
     turn: state.turn,
     kind: 'intel_establishment',
-    title: '提举皇城司奏请建司折',
+    title: '提举皇城司奏请置察微局募密探折',
     senderName: chief,
     senderOffice: '提举皇城司',
     senderFaction: 'imperial',
-    body: `臣${chief}谨奏：陛下初登大宝，朝野情伪、边镇动静，皆不可不察。臣请于内帑拨银六万两，略置耳目，设皇城司，分遣勾当公事数员专司探刺，密奏直达御前，不经外朝。此后岁费亦从内帑支给，不烦户部、不扰州县。伏候圣旨。`,
+    body: `臣${chief}谨奏：皇城司直属御前，掌宫禁缉察，然新朝初定，属官未备，耳目未周。朝野情伪、边镇动静、百官私议，臣虽有案牍可稽，终虑闻见不广。臣请于本司名下别置「察微局」，拨内帑六万两，募充密探、增置勾当公事数员，分遣探访，密奏直达御前，不经外朝。此后岁费亦从内帑支给，不烦户部、不扰州县。伏候圣旨。`,
     resolved: false,
     urgent: true,
     choices: [
-      { id: 'approve', label: '准奏建司（拨内帑六万两）', costEnergy: 1, hint: '设皇城司·风闻，此后每季呈报密档', style: 'primary' },
+      { id: 'approve', label: '准奏（拨内帑六万两，置察微局募密探）', costEnergy: 1, hint: '置察微局·风闻，此后每季呈报密档', style: 'primary' },
       { id: 'defer', label: '时方多事，暂缓', costEnergy: 1, hint: '四季度内不再奏请', style: 'secondary' },
     ],
   });
-  pushSeasonNotice(state, `提举皇城司${chief}上《奏请建司折》，请至紫宸殿裁决。`);
+  pushSeasonNotice(state, `提举皇城司${chief}上《奏请置察微局募密探折》，请至紫宸殿裁决。`);
   return true;
 }
 
-/** 准奏建司：扣内帑、立司、生成勾当公事（由 resolveMemorial 在 clone 态调用） */
+/** 准奏置察微局：扣内帑、立局、生成勾当公事（由 resolveMemorial 在 clone 态调用） */
 export function approveIntelEstablishment(state: GameState): void {
   ensurePurser(state);
   const cost = INTEL_UPGRADE_COST[1];

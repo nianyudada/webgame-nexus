@@ -8,6 +8,7 @@ import {
   getLocalOfficePortrait,
   getOfficePortrait,
   getOfficialDisplayPortrait,
+  getKinDisplayPortrait,
   getUnassignedPortrait,
   isCurrentZongzhengQingRoyal,
   resolveKinPortrait,
@@ -271,7 +272,9 @@ const MemorialSenderCard: React.FC<{
     if (consort) {
       portraitSrc = resolvePersonagePortrait('女', consort.age, consort.portrait, CONSORT_PORTRAITS[consort.rank] ?? CONSORT_PORTRAITS['贵妃'], consort.id);
     } else if (royal) {
-      portraitSrc = isCurrentZongzhengQingRoyal(state, royal.id)
+      portraitSrc = royal.relation === '外戚'
+        ? getKinDisplayPortrait(state, royal)
+        : isCurrentZongzhengQingRoyal(state, royal.id)
         ? getOfficePortrait('zongzheng_qing')
         : resolveKinPortrait(royal);
     }

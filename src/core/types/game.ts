@@ -444,6 +444,14 @@ export interface Official {
   royalMemberId?: string;
   /** 皇权势力身份分层（血亲/远支/外戚）；旧档缺省者非宗室身份，不追溯重判。远支/外戚亦复用 royalMemberId 关联玉牒 */
   kinClass?: 'blood' | 'clan' | 'consort';
+  /** v0.35 皇帝心腹近臣标记：由来、本出派系、入列回合；与宗室身份分列，心腹终究是臣僚、不享宗室权限。旧档缺省无 */
+  confidant?: {
+    sinceTurn: number;
+    originFaction: FactionId;
+    reason: '天子门生' | '战功亲拔' | '破格亲擢';
+  };
+  /** v0.35 本朝经实授非权署实职的次数（心腹门槛用，旧档缺省按 0 计） */
+  courtAppointCount?: number;
   // ==== 2026-11-21：家族图谱（按姓氏建族；父子/兄弟关系据实登记，不随机生成） ====
   /** 所属家族ID（对应 GameState.clans） */
   clanId?: string;
@@ -1106,7 +1114,7 @@ export type MemorialKind =
   | 'wedding_request'            // 宗正寺卿/礼部尚书奏请为年二十未婚皇弟/皇子选妃
   | 'marriage_shortlist'        // 宗正寺卿呈赐婚候选名单（各派系1名+可选指定，皇帝钦点其一/再选）
   | 'goudang_rotation'          // 提举皇城司奏勾当公事 retirement/病故与补授（知会折，紫宸殿阅）
-  | 'intel_establishment'       // 提举皇城司奏请建司折（内帑足六万两后奏请，紫宸殿密折）
+  | 'intel_establishment'       // 提举皇城司奏请置察微局募密探折（满八季、内帑足六万两后奏请，紫宸殿密折）
   | 'purser_grant'              // 户部尚书请拨内帑以济国用折（可御笔改额，宣政殿面议）
   // ==== 2026-11-24：灾情瞒报链 / 勘灾 / 科举登科录 ====
   | 'disaster_urgent'           // 地方急递·灾异请赈折（道长官奏报灾情）
@@ -1353,6 +1361,9 @@ export interface Memorial {
   deployTroops?: number;
   /** 镇军移屯折：屯田季数（满期归还） */
   deploySeasons?: number;
+  /** v0.35：澄闻殿臧否同僚折所评同僚身份（遣使覆核据此按被评者立案核查；旧档缺省） */
+  peerTargetOfficialId?: string;
+  peerTargetName?: string;
   /** 是否在该折的"改金额"选项上显示御笔酌定输入框 */
   customAmountField?: boolean;
   /** 宗室封爵折：对应玉牒宗室ID与已拟封号（用于全局去重） */

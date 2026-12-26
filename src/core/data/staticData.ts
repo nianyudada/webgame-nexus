@@ -49,7 +49,7 @@ export const FACTION_META: Record<
     coreDemand: '扩兵、立功、荫补子弟',
     crisisName: '边将坐大',
     crisisDesc: '勋贵越线拥兵自重，坐大成藩镇，逼迫朝廷在军费与人事让步。',
-    warningThreshold: 205,
+    warningThreshold: 245,
   },
   shijia: {
     name: '世家',
