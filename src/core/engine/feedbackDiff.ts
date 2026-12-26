@@ -1,6 +1,7 @@
 import { formatYear, formatEraYear } from '../utils/chrono';
 import { FACTION_META, getQualitativeRoyalTalent } from '../data/staticData';
 import { isTreasuryDeficit, treasuryDeficitAmount } from './economyScale';
+import { cleanResolutionNote } from './officeLabel';
 import { DaoId, FactionId, GameState } from '../types/game';
 
 export type DeltaTone = 'positive' | 'negative' | 'neutral' | 'warning';
@@ -972,7 +973,11 @@ export function buildActionFeedback(
     const resolvedMem = next.memorials.find((m) => m.id === context.memorialId);
     if (resolvedMem) {
       title = `朱批 · ${resolvedMem.title}`;
-      summary = resolvedMem.resolutionNote || next.toastMessage || '奏章已批复归档。';
+      // 2026-12-26：轮转折旧档可能残留折叠块与内部回退明细，反馈弹窗原文渲染，兜底剥离。
+      const note = resolvedMem.kind === 'rotation_report'
+        ? cleanResolutionNote(resolvedMem.resolutionNote)
+        : resolvedMem.resolutionNote;
+      summary = note || next.toastMessage || '奏章已批复归档。';
     }
   } else if (context.kind === 'advance_season') {
     const settledSeason = prev.season;

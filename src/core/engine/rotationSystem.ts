@@ -674,7 +674,6 @@ export function resolveRotation(
       const off = cur.officials[m.officialId];
       return !off || off.status !== 'active' || off.officeId !== m.fromOfficeId;
     });
-    if (stale) res.notes.push(`「${plan.label}」中原任已变，本组本届免调。`);
     return !stale;
   });
 
@@ -696,7 +695,6 @@ export function resolveRotation(
       });
       if (stale) {
         // 兜底：理论上已在 activePlans 过滤，真遇到也只免调，不产生失败组。
-        res.notes.push(`「${plan.label}」原任已变，本组本届免调。`);
         continue;
       }
 
@@ -714,7 +712,7 @@ export function resolveRotation(
         return Boolean(holder && !groupSourceOfficialIds.has(holder)); // 组外人才算占位
       });
       if (targetBlocked) {
-        res.notes.push(`「${plan.label}」目标任所本季已改授，整组暂缓，来届再议。`);
+        // 2026-12-26：整组暂缓属内部回退，不向玩家展示失败明细；仅留在统计里，摘要只报实迁/暂留/暂缓。
         continue;
       }
 
@@ -722,27 +720,22 @@ export function resolveRotation(
       const targetIds = plan.moves.map((m) => m.toOfficeId);
       let groupState = prepare ? prepare(cur, sourceIds) : cur;
       let groupFailed = 0;
-      const groupNotes: string[] = [];
 
       for (const move of plan.moves) {
         const off = groupState.officials[move.officialId];
         if (!off || off.status !== 'active') {
           groupFailed += 1;
-          groupNotes.push(`${move.name}原任已变，本组未能全数落实。`);
           continue;
         }
         const outcome = appoint(groupState, move.toOfficeId, move.officialId);
         if (!outcome.ok) {
           groupFailed += 1;
-          const why = outcome.state.toastMessage ? `（${outcome.state.toastMessage}）` : '';
-          groupNotes.push(`${move.name}迁转未成，暂留原任${why}`);
           continue;
         }
         const next = outcome.state;
         const moved = next.officials[move.officialId];
         if (!moved || moved.officeId !== move.toOfficeId) {
           groupFailed += 1;
-          res.notes.push(`${move.name}任命未落地，暂留原任。`);
           continue;
         }
         // 本道平调累计一次；同秩迁重、跨道或升官即清零。
@@ -750,19 +743,15 @@ export function resolveRotation(
         if (isCross || move.moveKind === 'heavier') moved.rotationDaoLateralStreak = 0;
         else moved.rotationDaoLateralStreak = (moved.rotationDaoLateralStreak ?? 0) + 1;
         groupState = next;
-        groupNotes.push(`${move.name}自${move.fromOfficeLabel}调${move.toOfficeLabel}。`);
       }
 
       if (groupFailed > 0) {
         res.failed += groupFailed;
-        res.notes.push(...groupNotes);
-        res.notes.push(`「${plan.label}」整组未成，已回退。`);
         continue;
       }
       finalizeRotationVacancies(groupState, plan.moves.map((m) => m.fromOfficeId), targetIds);
       cur = groupState;
       res.moved += plan.moves.length;
-      res.notes.push(...groupNotes);
     }
   }
 

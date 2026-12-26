@@ -20,6 +20,7 @@ import { resolveSeat } from './debateEvents';
 import { SeededRng } from './rng';
 import { appraisalScoreBonus } from './governanceAppraisal';
 import { tuituiOfficeLabel } from './officeLabel';
+import { vacancyEligibility } from './vacancyEligibility';
 // 2026-12-09：官职显示名口径上移至 officeLabel.ts 统一维护，此处 re-export 保持既有调用点不变。
 export { tuituiOfficeLabel } from './officeLabel';
 
@@ -200,6 +201,9 @@ export function tuituiCandidates(state: GameState, officeId: string): Official[]
     if (guardCommanderRestrictions(state, officeId, off)) return false;
     // 2026-12-12：后妃之父同族不得入枢密/兵部/殿前司廷推名单，避免准奏撞外戚典兵红线。
     if (FORBIDDEN_EUNUCH_OFFICES.includes(officeId) && isConsortClanMember(state, off)) return false;
+    // 2026-12-26：统一接入择阙四道关（逐级擢升／出身文武分轨／祖制红线／派系锁），
+    // 杜绝五品知府进二品三省／枢密使廷推，或「折上列出、准奏被任命链打回」。
+    if (vacancyEligibility(state, off, officeId)) return false;
     return true;
   });
 }

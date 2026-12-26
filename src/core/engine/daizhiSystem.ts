@@ -12,7 +12,7 @@
 import { GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
 import { gradeOfOffice } from './promotionRules';
-import { originAppointmentCheck } from './officialOrigin';
+import { vacancyEligibility } from './vacancyEligibility';
 
 export const DAIZHI_TITLE = '崇文殿待制';
 export const DAIZHI_CAP = 5;
@@ -131,9 +131,8 @@ export function daizhiVacantOffices(
   Object.entries(CENTRAL_OFFICES).forEach(([oid, def]) => {
     const slot = state.centralOffices[oid as keyof typeof state.centralOffices];
     if (!slot || slot.holderId) return;
-    if (def.lockedFaction && def.lockedFaction !== off.faction) return;
-    // 出身资格预筛：杜绝"列得出、点了被打回"（如武职荫补被列出中央文职）
-    if (!originAppointmentCheck(off, oid, state).allowed) return;
+    // 择阙四道关预筛（逐级擢升／出身文武分轨／祖制红线／派系锁）：杜绝越级二品空缺与「列得出、点了被打回」
+    if (vacancyEligibility(state, off, oid)) return;
     const diff = fromW === undefined ? 99 : Math.abs(def.weight - fromW);
     out.push({ officeId: oid, label: def.name, sameTier: diff <= 4 });
   });
@@ -141,7 +140,7 @@ export function daizhiVacantOffices(
     const oid = `dao:${dao.id}:civil`;
     const slot = state.localOffices[oid];
     if (!slot || slot.holderId) return;
-    if (!originAppointmentCheck(off, oid, state).allowed) return;
+    if (vacancyEligibility(state, off, oid)) return;
     out.push({
       officeId: oid,
       label: `${dao.name}观察使`,

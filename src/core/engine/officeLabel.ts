@@ -20,6 +20,12 @@ export function isSlotIdLabel(label: string | null | undefined): boolean {
   return /^(pf|dao|county):[^:]+:[A-Za-z]+$/.test(label) || /^county:[^:]+$/.test(label);
 }
 
+/** 内部官职标识：带前缀槽位 ID 与裸中央官 ID（如 shumi_fushi、hubu、chenghuangsi）均须译中文，不得外露。 */
+export function isInternalOfficeId(label: string | null | undefined): boolean {
+  if (!label) return false;
+  return isSlotIdLabel(label) || label in CENTRAL_OFFICES || label === 'chenghuangsi';
+}
+
 /** 官职显示名（与 simulation.getOfficeMeta 口径一致） */
 export function tuituiOfficeLabel(state: GameState, officeId: string): string {
   if (officeId in CENTRAL_OFFICES) return CENTRAL_OFFICES[officeId as keyof typeof CENTRAL_OFFICES].name;
@@ -52,8 +58,8 @@ export function tuituiOfficeLabel(state: GameState, officeId: string): string {
 export function displayOfficialLabel(state: GameState, off: Pick<Official, 'officeLabel' | 'officeId'> | null | undefined): string {
   if (!off) return '';
   const label = off.officeLabel ?? '';
-  if (!isSlotIdLabel(label)) return label;
-  const id = off.officeId && isSlotIdLabel(off.officeId) ? off.officeId : (off.officeId || label);
+  if (!isInternalOfficeId(label)) return label;
+  const id = off.officeId && isInternalOfficeId(off.officeId) ? off.officeId : (off.officeId || label);
   return tuituiOfficeLabel(state, id);
 }
 
@@ -120,7 +126,11 @@ export function getPostLocationLabel(state: GameState, officeId: string | null |
 export function displayOfficeText(state: GameState, label: string | null | undefined, fallback = ''): string {
   const l = label ?? '';
   if (!l) return fallback;
-  return isSlotIdLabel(l) ? tuituiOfficeLabel(state, l) : l;
+  // 中央槽位内部 ID（如 shumi_fushi）与带前缀槽位 ID 均须译中文，避免拟补之阙等处泄露拼音 ID。
+  if (isInternalOfficeId(l)) {
+    return tuituiOfficeLabel(state, l);
+  }
+  return l;
 }
 
 /** 上奏人官衔兜底：从 Official 取 officeLabel，脏 ID 自动译中文。 */
@@ -183,6 +193,28 @@ export function namedOfficeSender(
 }
 
 /**
+ * 玩家可见裁决说明清洗（2026-12-26）：
+ * 旧档轮转折的 resolutionNote 可能残留「⟦FOLD:逐员调动明细⟧…⟦/FOLD⟧」折叠块
+ * 与「整组未成／迁转未成／任命未落地／未成N次」等内部回退明细；反馈弹窗原文渲染
+ * 本字段，故统一剥离，只留定性摘要。纯字符串清理、零 rng、幂等。
+ */
+export function cleanResolutionNote(text: string | null | undefined): string | undefined {
+  if (!text) return undefined;
+  let out = text;
+  // 成对折叠块（含逐员调动明细与整组未成等内部行）整体剥离
+  out = out.replace(/⟦FOLD:[^⟧]*⟧[\s\S]*?⟦\/FOLD⟧/g, '');
+  out = out.replace(/\[\[FOLD:[^\]]*\]\][\s\S]*?\[\[\/FOLD\]\]/g, '');
+  // 结尾孤立的闭合标记
+  out = out.replace(/⟦\/FOLD⟧|\[\[\/FOLD\]\]/g, '');
+  // 摘要中的失败计数
+  out = out.replace(/[、，,]未成\s*\d+\s*次/g, '');
+  // 兜底：仍残留的内部失败明细行（不含在折叠块内的极端旧档）
+  const internalLine = /整组未成|迁转未成|任命未落地|目标任所本季已改授|原任已变|本组本届免调|本组未能全数落实|逐员调动明细/;
+  out = out.split('\n').filter((line) => !internalLine.test(line)).join('\n');
+  return out.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
  * 存量清洗：读档时把官员字典里脏的 officeLabel 就地改为中文官名。
  * 纯字段值整理，不消费 rng、不升 schemaVersion，重复调用幂等。
  * 返回被修正的条数，供迁移日志/诊断核对。
@@ -191,26 +223,36 @@ export function migrateOfficeLabels(state: GameState): number {
   let fixed = 0;
   Object.values(state.officials ?? {}).forEach((off) => {
     const label = off.officeLabel ?? '';
-    if (!isSlotIdLabel(label)) return;
-    const id = off.officeId && isSlotIdLabel(off.officeId) ? off.officeId : (off.officeId || label);
+    if (!isInternalOfficeId(label)) return;
+    const id = off.officeId && isInternalOfficeId(off.officeId) ? off.officeId : (off.officeId || label);
     off.officeLabel = tuituiOfficeLabel(state, id);
     fixed++;
+    // 2026-12-26：历任履历的官名不入上例，而卷宗「历任履历」直接渲染，须一并译中文。
+    off.careerHistory?.forEach((rec) => {
+      const v = isInternalOfficeId(rec.officeLabel)
+        ? tuituiOfficeLabel(state, rec.officeId || rec.officeLabel) : rec.officeLabel;
+      if (v !== rec.officeLabel) { rec.officeLabel = v; fixed++; }
+    });
   });
-  // 已持久化的派生字段（旧档里可能是清洗前生成的）：label 本身就是槽位 ID，直接就地翻译。
-  const cleanDerived = (label: string): string => isSlotIdLabel(label) ? tuituiOfficeLabel(state, label) : label;
+  // 已持久化的派生字段（旧档里可能是清洗前生成的）：label 本身就是内部 ID，直接就地翻译。
+  const cleanDerived = (label: string): string => isInternalOfficeId(label) ? tuituiOfficeLabel(state, label) : label;
   const gc = state.grandCourt;
   if (gc) {
     gc.reports?.forEach((r) => { const v = cleanDerived(r.officeLabel); if (v !== r.officeLabel) { r.officeLabel = v; fixed++; } });
     gc.attendees?.forEach((a) => { const v = cleanDerived(a.officeLabel); if (v !== a.officeLabel) { a.officeLabel = v; fixed++; } });
     gc.regionalReports?.forEach((r) => { const v = cleanDerived(r.officeLabel); if (v !== r.officeLabel) { r.officeLabel = v; fixed++; } });
+    // 大朝会「待定夺事」的上奏人官衔同样会被渲染，一并清洗。
+    if (gc.decision?.proposerOffice) {
+      const v = cleanDerived(gc.decision.proposerOffice);
+      if (v !== gc.decision.proposerOffice) { gc.decision.proposerOffice = v; fixed++; }
+    }
   }
   state.currentAudits?.forEach((a) => { const v = cleanDerived(a.officeLabel); if (v !== a.officeLabel) { a.officeLabel = v; fixed++; } });
 
-  // 2026-12-12：廷议上奏人官衔的裸槽位 ID（如 hubu / dao:xxx:civil）译回中文。
-  // 中央槽位 ID 不匹配 isSlotIdLabel，需单独判断 CENTRAL_OFFICES / chenghuangsi。
+  // 2026-12-12：廷议上奏人官衔的内部 ID（如 hubu / shumi_fushi / dao:xxx:civil）译回中文。
   const cleanProposerOffice = (label: string | null | undefined): string | null | undefined => {
     if (!label) return label;
-    if (isSlotIdLabel(label) || label in CENTRAL_OFFICES || label === 'chenghuangsi') {
+    if (isInternalOfficeId(label)) {
       const v = tuituiOfficeLabel(state, label);
       return v || label;
     }
@@ -227,11 +269,22 @@ export function migrateOfficeLabels(state: GameState): number {
   // 2026-12-10：文本固化类泄漏——ID 已被拼进 senderOffice / 正文 / 报告文本。
   // 用正则把文本中任何形如 pf:xxx:gov / dao:xxx:civil 的槽位 ID 就地译成中文；幂等、零 rng。
   const SLOT_ID_IN_TEXT = /(?:pf|dao):[^:：\s，。；、（）()]+:[A-Za-z]+/g;
+  // 2026-12-26：中央槽位内部 ID（如 shumi_fushi）也会随「拟补某职之阙」固化为正文，一并译中文。
+  const CENTRAL_ID_IN_TEXT = /\b[a-z][a-z0-9_]*\b/g;
   const cleanText = (text: string | undefined): string | undefined => {
-    if (!text || !SLOT_ID_IN_TEXT.test(text)) return text;
-    SLOT_ID_IN_TEXT.lastIndex = 0;
-    return text.replace(SLOT_ID_IN_TEXT, (token) => {
-      if (!isSlotIdLabel(token)) return token;
+    if (!text) return text;
+    let out = text;
+    if (SLOT_ID_IN_TEXT.test(out)) {
+      SLOT_ID_IN_TEXT.lastIndex = 0;
+      out = out.replace(SLOT_ID_IN_TEXT, (token) => {
+        if (!isSlotIdLabel(token)) return token;
+        const translated = tuituiOfficeLabel(state, token);
+        return translated && translated !== token ? translated : token;
+      });
+    }
+    CENTRAL_ID_IN_TEXT.lastIndex = 0;
+    return out.replace(CENTRAL_ID_IN_TEXT, (token) => {
+      if (!(token in CENTRAL_OFFICES) && token !== 'chenghuangsi') return token;
       const translated = tuituiOfficeLabel(state, token);
       return translated && translated !== token ? translated : token;
     });
@@ -241,7 +294,8 @@ export function migrateOfficeLabels(state: GameState): number {
     if (so !== undefined && so !== m.senderOffice) { m.senderOffice = so; fixed++; }
     const body = cleanText(m.body);
     if (body !== undefined && body !== m.body) { m.body = body; fixed++; }
-    const note = cleanText(m.resolutionNote);
+    const stripped = m.kind === 'rotation_report' ? cleanResolutionNote(m.resolutionNote) : m.resolutionNote;
+    const note = cleanText(stripped);
     if (note !== undefined && note !== m.resolutionNote) { m.resolutionNote = note; fixed++; }
   });
   state.investigations?.forEach((inv) => {

@@ -422,7 +422,7 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
     const entry: AppraisalEntry = {
       officialId: off.id,
       name: off.name,
-      officeLabel: displayOfficialLabel(state, off) || off.officeId || '',
+      officeLabel: displayOfficialLabel(state, off) || '某职',
       grade,
       score: Math.round(score),
       evidence: military ? null : governanceEvidence(state, off),

@@ -9,8 +9,8 @@
  */
 import { AppraisalGrade, CentralOfficeId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
-import { guardCommanderRestrictions } from './royalPeerageSystem';
-import { classifyMove, crossesGate, gradeOfOffice } from './promotionRules';
+import { classifyMove, crossesGate } from './promotionRules';
+import { vacancyEligibility } from './vacancyEligibility';
 import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
 import { tuituiOfficeLabel } from './officeLabel';
 
@@ -55,10 +55,10 @@ export function findAppraisalVacancy(
     const isCentral = v.officeId in CENTRAL_OFFICES;
     const isLocal = Boolean(state.localOffices?.[v.officeId]);
     if (!isCentral && !isLocal) continue;
-    if (guardCommanderRestrictions(state, v.officeId, candidate)) continue;
-    // 高级职位（三省/枢密）须 6 季高级履历，本模块不越级，交由廷推权署处理
+    // 高级职位（三省）须 6 季高级履历，本模块不越级，交由廷推权署处理
     if (isCentral && CENTRAL_OFFICES[v.officeId as CentralOfficeId]?.requiresSeniorExperience) continue;
     const move = classifyMove(candidate, v.officeId, state);
+    if (vacancyEligibility(state, candidate, v.officeId, { move })) continue;
     const acting = candidate.officeId ? crossesGate(candidate.officeId, v.officeId, state) : false;
     if (move === 'promotion' && canPromote) {
       return { officeId: v.officeId, kind: 'promotion', acting };
@@ -94,15 +94,17 @@ export function diagnoseVacancyRejection(
       reason = '本届已授他人';
     } else if (!(oid in CENTRAL_OFFICES) && !state.localOffices?.[oid]) {
       reason = '非在册职阙';
-    } else if (guardCommanderRestrictions(state, oid, candidate)) {
-      reason = '禁军血亲祖制限制';
     } else if (oid in CENTRAL_OFFICES && CENTRAL_OFFICES[oid as CentralOfficeId]?.requiresSeniorExperience) {
       reason = '须六季高级履历，由廷推权署处理';
     } else {
+      // 与 findAppraisalVacancy 共用四道关，口径一致，避免诊断文案与实际择阙漂移
       const move = classifyMove(candidate, oid, state);
-      if (move === 'promotion' && grade === '上上') continue;
-      if (move === 'lateral_heavier') continue;
-      reason = '品级路线不合（考课只补晋升或同秩迁重）';
+      const block = vacancyEligibility(state, candidate, oid, { move });
+      if (block) {
+        reason = block;
+      } else if (move === 'promotion' && grade === '上上') continue;
+      else if (move === 'lateral_heavier') continue;
+      else reason = '品级路线不合（考课只补晋升或同秩迁重）';
     }
     if (reason) {
       const line = `${tuituiOfficeLabel(state, oid)}：${reason}`;

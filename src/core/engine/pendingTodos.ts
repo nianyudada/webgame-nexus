@@ -202,7 +202,7 @@ export function getPendingTodos(state: GameState): PendingTodo[] {
   if (readyDaizhi > 0) {
     todos.push({
       id: 'daizhiReady', label: '待制可起补',
-      detail: `崇文殿待制录 ${readyDaizhi} 员有同级空缺可起补视事`,
+      detail: `崇文殿待制录 ${readyDaizhi} 员有合例空缺可起补视事`,
       hall: 'wenhua', badge: `${readyDaizhi}`, order: 11,
     });
   }

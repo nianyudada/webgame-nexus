@@ -235,7 +235,7 @@ import {
   resolveStrongPushVeto, topicBehaviorTags, tryReshapeSeat,
 } from './debateStanceResolver';
 import { parseNominationChoice, tuituiOfficeLabel } from './courtNominationSystem';
-import { gradeOfOffice, hasGradeCredential, isDeputyShumishiTransferForbidden, postWeight } from './promotionRules';
+import { gradeOfOffice, hasGradeCredential, isDeputyShumishiTransferForbidden, isNextCareerStepOffice, postWeight } from './promotionRules';
 // ==== 2026-11-23 三法司会审（御史弹劾 → 刑部主持 → 定罪） ====
 import {
   buildImpeachmentMemorial, createImpeachmentCase, pickAutoImpeachmentTarget,
@@ -307,9 +307,10 @@ import { evaluateRetirement, buildRetirementMemorial, isStationInWar } from './r
 import { calculateOfficialSalaries, calculateRetirementPensions, calculateReserveStipends, freezeRetirementHalfSalary } from './salarySystem';
 import { buildRotationMemorial, resolveRotation, type RotationDueEntry, type RotationAppointProbe } from './rotationSystem';
 import {
-  isDaizhi, daizhiList, getOfficeWeight, markDaizhi, markDemotedDaizhi, clearDaizhi,
-  retireOldestDaizhi, DAIZHI_CAP, DAIZHI_WAIT_SEASONS,
+  isDaizhi, daizhiList, markDaizhi, markDemotedDaizhi, clearDaizhi,
+  retireOldestDaizhi, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiEffectiveGrade,
 } from './daizhiSystem';
+import { vacancyEligibility } from './vacancyEligibility';
 import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
 import { settleConfidants, confidantOriginLabel } from './confidantSystem';
 import { generateGuanfengRotation, generateGuanfengVacancyRecommendation, appointGuanfeng } from './guanfengSystem';
@@ -1515,61 +1516,66 @@ export function appointCountyOfficialAction(
 }
 
 // ===== 崇文殿待制：候缺满一年改授 + 手动起补（2026-11-30） =====
-/** 为待制寻找低一级空缺：中央职中 weight 低于原职且最接近者，其次道级文职 */
+/**
+ * 为待制寻找改授空缺：不升品级（同级优先、其次降补），且须过择阙四道关。
+ * 2026-12-26：旧口径仅按中央 weight 取低于原职者，原任为地方官（无中央权重）时
+ * 会从全部中央空缺取权重最高者（二品三省／枢密使），甚至文官入殿前司、武官入枢密使；
+ * 现以「被顶替前原职」的有效品级封顶，并统一复用四道关，杜绝越级与串轨。
+ */
 function findLowerVacancyForDaizhi(state: GameState, off: Official): string | null {
-  const fromW = getOfficeWeight(off.displacedFromOfficeId ?? '');
-  const list: Array<{ id: string; w: number }> = [];
+  const fromGrade = daizhiEffectiveGrade(off, state);
+  const list: Array<{ id: string; grade: number; w: number }> = [];
   Object.entries(CENTRAL_OFFICES).forEach(([oid, def]) => {
     const slot = state.centralOffices[oid as CentralOfficeId];
     if (!slot || slot.holderId) return;
-    if (def.lockedFaction && def.lockedFaction !== off.faction) return;
-    if (fromW !== undefined && def.weight >= fromW) return;
-    list.push({ id: oid, w: def.weight });
+    const grade = gradeOfOffice(oid, state);
+    // 品级数字越小越高：改授不得升品级
+    if (fromGrade !== undefined && grade < fromGrade) return;
+    if (vacancyEligibility(state, off, oid)) return;
+    list.push({ id: oid, grade, w: def.weight });
   });
   if (list.length) {
-    list.sort((a, b) => b.w - a.w); // 最接近原职的低一级
+    list.sort((a, b) => a.grade - b.grade || b.w - a.w); // 同级优先、同类最接近原职
     return list[0].id;
   }
   const dao = Object.values(state.daos).find((d) => {
-    const slot = state.localOffices[`dao:${d.id}:civil`];
-    return slot && !slot.holderId;
+    const oid = `dao:${d.id}:civil`;
+    const slot = state.localOffices[oid];
+    if (!slot || slot.holderId) return false;
+    const grade = gradeOfOffice(oid, state);
+    if (fromGrade !== undefined && grade < fromGrade) return false;
+    return !vacancyEligibility(state, off, oid);
   });
   return dao ? `dao:${dao.id}:civil` : null;
 }
 
 /** 每季结算：待缺满 12 季按才具改授低一级职；无相当阙则转普通候补 */
 function autoReassignDaizhi(state: GameState): void {
-  const due = daizhiList(state).filter(
-    (o) => state.turn - (o.displacedTurn ?? state.turn) >= DAIZHI_WAIT_SEASONS
-  );
-  for (const off of due) {
+  const dueIds = daizhiList(state)
+    .filter((o) => state.turn - (o.displacedTurn ?? state.turn) >= DAIZHI_WAIT_SEASONS)
+    .map((o) => o.id);
+  for (const id of dueIds) {
+    const off = state.officials[id];
+    if (!isDaizhi(off)) continue;
     const oid = findLowerVacancyForDaizhi(state, off);
-    if (!oid) {
+    // 2026-12-26：改走既有任命链（含出身／祖制／派系／履历与派系反应），不再直接写槽位；
+    // 任命链纯判定、不消费主 RNG，失败则改归待缺候补，口径与手动起补一致。
+    const result = oid ? appointToOffice(state, oid, id, false, false) : null;
+    if (!result || result.officials[id]?.officeId !== oid) {
       clearDaizhi(off);
       off.officeLabel = '待缺候补';
       addChronicle(state, '人事', `${off.name}候缺逾年，无相当阙可补，改归待缺候补之列。`);
       continue;
     }
-    const meta = getOfficeMeta(oid, state);
-    if (meta.isCentral) {
-      state.centralOffices[oid as CentralOfficeId].holderId = off.id;
-      state.centralOffices[oid as CentralOfficeId].vacantSeasons = 0;
-    } else {
-      state.localOffices[oid].holderId = off.id;
-    }
-    clearDaizhi(off);
-    off.status = 'active';
-    off.officeId = oid;
-    off.officeLabel = meta.label;
-    off.tenureSeasons = 0;
-    openCareer(off, oid, meta.label, state.turn);
-    addChronicle(state, '人事', `${off.name}以崇文殿待制改授${meta.label}，仍归班视事。`);
+    Object.assign(state, result);
+    addChronicle(state, '人事', `${state.officials[id].name}以崇文殿待制改授${getOfficeMeta(oid!, state).label}，仍归班视事。`);
   }
 }
 
 /** 崇文殿手动起补：玩家指定待制与空缺，走既有任命链（含派系反应与履历） */
 export function appointDaizhi(prevState: GameState, officialId: string, officeId: string): GameState {
-  if (!isDaizhi(prevState.officials[officialId])) return prevState;
+  const candidate = prevState.officials[officialId];
+  if (!isDaizhi(candidate) || vacancyEligibility(prevState, candidate, officeId)) return prevState;
   const state = appointToOffice(prevState, officeId, officialId, false, false);
   const cur = state.officials[officialId];
   if (cur?.officeId !== officeId) return state;
@@ -2872,6 +2878,11 @@ function resolveMemorialCore(
     const off = offId ? state.officials[offId] : undefined;
     if (!off || !target) return state;
     if (choiceId === 'approve') {
+      // 2026-12-26：旧档折子若残留越级拟授，裁决时亦须守逐级擢升，不落地越级授官。
+      if (!isNextCareerStepOffice(off.officeId, target, state)) {
+        state.toastMessage = '此阙非下一迁之职，须逐级擢升，特旨亦不越资序。';
+        return state;
+      }
       const next = appointToOffice(state, target, offId!, false, false, false, true);
       const placed = next.officials[offId!];
       if (placed?.officeId !== target) {
@@ -4091,18 +4102,17 @@ function resolveMemorialCore(
     const r = outcome.resolution;
     if (rotatedMem) {
       rotatedMem.resolved = true;
-      // 2026-12-15：逐员调动明细改为可折叠块，摘要保持一行；全文仍随折子存档，不丢信息。
-      const rotationSummary = choiceId === 'hold_all'
+      // 2026-12-26：裁决说明只保留玩家可见摘要（实迁/暂留待阙/战事暂缓）。
+      // 内部回退明细、逐员「自某职调某职」、失败计数与折叠标记一律不外露；
+      // 逐员调动由批阅台结构化方案区块呈现，不写进 resolutionNote。
+      rotatedMem.resolutionNote = choiceId === 'hold_all'
         ? `奉旨本届秩满尽留：${r.retained}员未迁，久任之弊渐积。`
-        : `奉旨秩满轮转：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员${r.failed > 0 ? `、未成${r.failed}次` : ''}。`;
-      rotatedMem.resolutionNote = r.notes.length
-        ? `${rotationSummary}\n⟦FOLD:逐员调动明细（${r.notes.length}条）⟧\n${r.notes.join('\n')}\n⟦/FOLD⟧`
-        : rotationSummary;
+        : `奉旨秩满轮转：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员。`;
     }
     addChronicle(
       rotated,
       '人事',
-      `地方官全员轮转：实迁${r.moved}员、暂留${r.retained}员、暂缓${r.exempt}员${r.failed > 0 ? `，未成${r.failed}次` : ''}。`,
+      `地方官全员轮转：实迁${r.moved}员、暂留${r.retained}员、暂缓${r.exempt}员。`,
     );
     return rotated;
   } else if (mem.kind === 'merit_displacement') {
@@ -7829,6 +7839,8 @@ function buildYinSpecialPromotionMemorial(state: GameState): Memorial | null {
       if (def?.lockedFaction && def.lockedFaction !== off.faction) return false;
       if (isFrontierCommandOffice(state, oid) && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
       if (yinMilitary !== isMilitaryTrackOffice(oid)) return false;
+      // 2026-12-26：特旨仅免出身上限，不越逐级阶梯；武荫补不得绕开佥书直升枢密使。
+      if (!isNextCareerStepOffice(off.officeId, oid, state)) return false;
       return hasGradeCredential(off, oid, state)
         && originAppointmentCheck(off, oid, state, { specialPromotion: true }).allowed;
     });

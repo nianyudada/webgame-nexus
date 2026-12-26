@@ -41,6 +41,7 @@ import {
   nextCareerStepOrder,
 } from './promotionRules';
 import { magistrateModeFor, originAppointmentCheck } from './officialOrigin';
+import { vacancyEligibility } from './vacancyEligibility';
 
 /** 高级官员职位集合：六部尚书、御史中丞、翰林学士、各道文武主官 */
 const SENIOR_OFFICE_IDS = new Set<string>([
@@ -357,6 +358,9 @@ export function eligibleCandidatesForOffice(
     if (!originAppointmentCheck(off, officeId, state).allowed) return false;
     // v2.0 起授资格：科举/荫补/军功无履历者只能从六级起授；削职者从县起；贬官限原职降1~2级。
     if (!relaxGrade && !hasGradeCredential(off, officeId, state)) return false;
+    // 2026-12-26：放宽档跳过品级凭证，须以择阙四道关兜底，杜绝待制／贬后候补越级补二品
+    // 三省／枢密使或文武串轨（严格档已由品级凭证把关，此处仅补放宽档缺口）。
+    if (relaxGrade && vacancyEligibility(state, off, officeId)) return false;
     return true;
   });
 }
