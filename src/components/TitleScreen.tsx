@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Dices } from 'lucide-react';
+import { BookOpen, Check, Dices } from 'lucide-react';
 import { formatYear } from '../core/utils/chrono';
 import { CURRENT_VERSION } from '../core/data/versionHistory';
 import { BACKGROUNDS } from '../core/data/portraits';
@@ -506,31 +506,50 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               </div>
 
               <div className="mb-5">
-                <span className="block text-sm font-serif font-semibold text-[var(--color-ink)] mb-2">治世难度</span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <span id="setup-difficulty-label" className="block text-sm font-serif font-semibold text-[var(--color-ink)] mb-2">治世难度</span>
+                <div
+                  role="radiogroup"
+                  aria-labelledby="setup-difficulty-label"
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+                >
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={difficulty === 'normal'}
                     onClick={() => {
                       playSound('wood');
                       setDifficulty('normal');
                       setFormError('');
                     }}
-                    className={`text-left px-4 py-3 border transition-colors ${
+                    className={`group text-left px-4 py-3 border transition-colors ${
                       difficulty === 'normal'
                         ? 'border-[var(--color-cinnabar)] bg-[#FCF3F0]'
-                        : 'border-[rgba(138,108,62,0.32)] bg-[#FFFFFF] hover:bg-[#F7F1E4]'
+                        : 'border-[rgba(138,108,62,0.32)] bg-[#FFFFFF] hover:border-[rgba(161,42,43,0.45)] hover:bg-[#F7F1E4]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 font-serif font-semibold text-[var(--color-ink)]">
-                      <span className={`inline-block w-3 h-3 rounded-full border ${difficulty === 'normal' ? 'border-[var(--color-cinnabar)] bg-[var(--color-cinnabar)]' : 'border-[rgba(31,28,24,0.4)]'}`} />
-                      常制
+                    <div className="flex items-center gap-2.5 font-serif font-semibold text-[var(--color-ink)] leading-snug">
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex items-center justify-center w-4 h-4 rounded-full border shrink-0 transition-colors ${
+                          difficulty === 'normal'
+                            ? 'border-[var(--color-cinnabar)] bg-white'
+                            : 'border-[rgba(92,76,54,0.48)] bg-white group-hover:border-[rgba(161,42,43,0.65)]'
+                        }`}
+                      >
+                        {difficulty === 'normal' && (
+                          <span className="w-2 h-2 rounded-full bg-[var(--color-cinnabar)]" />
+                        )}
+                      </span>
+                      <span>常制</span>
                     </div>
-                    <p className="text-xs text-[var(--color-ink-soft)] mt-1 leading-relaxed">
+                    <p className="text-xs text-[var(--color-ink-soft)] mt-1 leading-relaxed pl-[26px]">
                       承平之世，边患缓、仓廪足。得谥"上"可启难制。
                     </p>
                   </button>
                   <button
                     type="button"
+                    role="radio"
+                    aria-checked={difficulty === 'hard' && hardUnlocked}
                     disabled={!hardUnlocked}
                     title={!hardUnlocked ? '须于常制下得一上谥，方启难制' : undefined}
                     onClick={() => {
@@ -543,19 +562,34 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                       setDifficulty('hard');
                       setFormError('');
                     }}
-                    className={`text-left px-4 py-3 border transition-colors ${
+                    className={`group text-left px-4 py-3 border transition-colors ${
                       !hardUnlocked
                         ? 'border-[rgba(138,108,62,0.2)] bg-[#EFEAE0] text-[#8F8576] cursor-not-allowed'
                         : difficulty === 'hard'
                         ? 'border-[var(--color-cinnabar)] bg-[#FCF3F0]'
-                        : 'border-[rgba(138,108,62,0.32)] bg-[#FFFFFF] hover:bg-[#F7F1E4]'
+                        : 'border-[rgba(138,108,62,0.32)] bg-[#FFFFFF] hover:border-[rgba(161,42,43,0.45)] hover:bg-[#F7F1E4]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 font-serif font-semibold text-[var(--color-ink)]">
-                      <span className={`inline-block w-3 h-3 rounded-full border ${difficulty === 'hard' && hardUnlocked ? 'border-[var(--color-cinnabar)] bg-[var(--color-cinnabar)]' : 'border-[rgba(31,28,24,0.4)]'}`} />
-                      难制 {!hardUnlocked && <span className="text-[10px] text-[var(--color-ink-muted)] font-normal">（未开启）</span>}
+                    <div className={`flex items-center gap-2.5 font-serif font-semibold leading-snug ${!hardUnlocked ? 'text-[#766B5B]' : 'text-[var(--color-ink)]'}`}>
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex items-center justify-center w-4 h-4 rounded-full border shrink-0 transition-colors ${
+                          !hardUnlocked
+                            ? 'border-[rgba(118,107,91,0.36)] bg-[#E7E1D5]'
+                            : difficulty === 'hard'
+                            ? 'border-[var(--color-cinnabar)] bg-white'
+                            : 'border-[rgba(92,76,54,0.48)] bg-white group-hover:border-[rgba(161,42,43,0.65)]'
+                        }`}
+                      >
+                        {difficulty === 'hard' && hardUnlocked && (
+                          <span className="w-2 h-2 rounded-full bg-[var(--color-cinnabar)]" />
+                        )}
+                      </span>
+                      <span>
+                        难制 {!hardUnlocked && <span className="text-[11px] text-[var(--color-ink-muted)] font-normal">（未开启）</span>}
+                      </span>
                     </div>
-                    <p className="text-xs text-[var(--color-ink-soft)] mt-1 leading-relaxed">
+                    <p className="text-xs text-[var(--color-ink-soft)] mt-1 leading-relaxed pl-[26px]">
                       {hardUnlocked
                         ? '乱世板荡，三族威胁更深、仓廪更薄。唯此制得谥顶级（武、明、宣、成）。'
                         : '须于常制下得一上谥后开启。'}
@@ -568,21 +602,30 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <div className="mb-5">
                 <button
                   type="button"
+                  role="checkbox"
+                  aria-checked={withScenario}
                   onClick={() => {
                     playSound('wood');
                     setWithScenario((v) => !v);
                   }}
-                  className={`w-full text-left px-4 py-3 border transition-colors ${
+                  className={`group w-full text-left px-4 py-3 border transition-colors ${
                     withScenario
                       ? 'border-[var(--color-cinnabar)] bg-[#FCF3F0]'
-                      : 'border-[rgba(138,108,62,0.32)] bg-[#FFFFFF] hover:bg-[#F7F1E4]'
+                      : 'border-[rgba(138,108,62,0.32)] bg-[#FFFFFF] hover:border-[rgba(161,42,43,0.45)] hover:bg-[#F7F1E4]'
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-serif font-semibold text-[var(--color-ink)]">
-                    <span className={`inline-block w-3.5 h-3.5 border flex items-center justify-center text-[10px] leading-none ${withScenario ? 'border-[var(--color-cinnabar)] bg-[var(--color-cinnabar)] text-white' : 'border-[rgba(31,28,24,0.4)]'}`}>
-                      {withScenario ? '✓' : ''}
+                  <div className="flex items-center gap-2.5 font-serif font-semibold text-[var(--color-ink)] leading-snug">
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex items-center justify-center w-4 h-4 border shrink-0 transition-colors ${
+                        withScenario
+                          ? 'border-[var(--color-cinnabar)] bg-[var(--color-cinnabar)] text-white'
+                          : 'border-[rgba(92,76,54,0.48)] bg-white group-hover:border-[rgba(161,42,43,0.65)]'
+                      }`}
+                    >
+                      {withScenario && <Check className="w-3 h-3" strokeWidth={3} />}
                     </span>
-                    先入东宫习政（约十季）
+                    <span>先入东宫习政（约十季）</span>
                   </div>
                   <p className="text-xs text-[var(--color-ink-soft)] mt-1 leading-relaxed pl-[26px]">
                     演练剧本，可随时跳过，完成后开启正式新局。以储君之身随先帝逐季习政，十季通晓各殿职司与为君之道。

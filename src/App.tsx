@@ -1656,11 +1656,6 @@ export default function App() {
           onChangeUiMode={handleChangeUiMode}
           onToggleHideNoDoubt={handleToggleHideNoDoubt}
           onToggleDetailAppraisalReview={handleToggleDetailAppraisalReview}
-          onSaveAutoNow={() => persistAuto(state, true)}
-          onOpenAnnals={() => {
-            playSound('page', state.settings.muted);
-            setShowAnnals(true);
-          }}
           onLoadState={handleLoadState}
           onReturnToTitle={handleReturnToTitle}
           onDebugCompleteGreatWall={handleDebugCompleteGreatWall}
