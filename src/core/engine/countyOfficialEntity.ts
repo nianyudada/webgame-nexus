@@ -14,6 +14,7 @@ import { FACTION_META } from '../data/staticData';
 import { openCareer } from './nominationSystem';
 import { deriveCounterIntelTrait, deriveHiddenTrait, deriveHiddenSecrets } from './evidenceIntegrity';
 import { deriveExamCohort } from './mentorNetwork';
+import { originDetailLabel } from './officialOrigin';
 
 /** FNV-1a 32-bit，按 id 派生确定性选择 */
 function hashId(id: string): number {
@@ -26,7 +27,31 @@ function hashId(id: string): number {
 }
 
 const PERSONALITIES: PersonalityType[] = ['strong', 'steady', 'weak', 'adaptable', 'upright', 'greedy'];
-const ENTRY_PATHS: Official['entryPath'][] = ['科举', '荫补', '荫补', '吏员迁转']; // v2.6：举荐不再作为入仕来源
+
+/**
+ * 按席位性质与派系分流出身，杜绝文举庶吉士任寨主／堡监押、清流荫补出身。
+ * 纯 id 哈希派生，不消费主 RNG；旧档已有实体不改。
+ */
+function deriveEntryPath(
+  countyType: CountyData['type'],
+  faction: FactionId,
+  h: number,
+): Official['entryPath'] {
+  const pick = (h >>> 8) % 4;
+  if (countyType !== '县') {
+    // 寨主／堡监押属武职：只从武荫补／军功／武吏派生（武略本就达标，开局已定勋贵派系），绝不取文科举。
+    const milPaths: Official['entryPath'][] = ['荫补', '军功', '军功', '吏员迁转'];
+    return milPaths[pick];
+  }
+  if (faction === 'qingliu' || faction === 'shijia') {
+    // 清流以科举为正途、世家重科第，均不取荫补；文吏迁转作为唯一非科甲出身。
+    const civilPaths: Official['entryPath'][] = ['科举', '科举', '科举', '吏员迁转'];
+    return civilPaths[pick];
+  }
+  // 其余派系知县：沿原四选一配比（科举／荫补／荫补／吏员迁转）。
+  const ENTRY_PATHS: Official['entryPath'][] = ['科举', '荫补', '荫补', '吏员迁转']; // v2.6：举荐不再作为入仕来源
+  return ENTRY_PATHS[pick];
+}
 
 /**
  * 由 county 现有字段构造县令 Official；纯函数，不改 state、不掷骰。
@@ -42,7 +67,7 @@ export function buildCountyOfficial(state: Pick<GameState, 'turn'>, county: Coun
   const corruption = county.magistrateCorruption ?? 30;
   const tenure = county.magistrateTenure ?? 1;
   const personality = PERSONALITIES[h % PERSONALITIES.length];
-  const entryPath = ENTRY_PATHS[(h >>> 8) % ENTRY_PATHS.length];
+  const entryPath = deriveEntryPath(county.type, faction, h);
   const label = `${county.name}${county.type === '县' ? '知县' : county.type === '寨' ? '寨主' : '堡监押'}`;
   const off: Official = {
     id,
@@ -65,11 +90,15 @@ export function buildCountyOfficial(state: Pick<GameState, 'turn'>, county: Coun
     careerHistory: [],
     lastAppraisal: undefined,
     hasHeir: ((h >>> 20) % 5) !== 0,
-    bio: `${entryPath}出身，${FACTION_META[faction]?.name ?? '各派'}脉络，见任${label}。`,
+    bio: '',
     hometownDaoId: county.daoId,
     personality,
     isLoneOfficial: false,
   };
+  // 吏员迁转按席位性质显式分轨，避免县域文吏因武略偏高被误判为武吏（或反之）。
+  if (entryPath === '吏员迁转') off.clerkTrack = county.type === '县' ? '文' : '武';
+  // 简介出身称谓与卷宗统一读出身真相源，保证与铨选同一口径。
+  off.bio = `${originDetailLabel(off)}，${FACTION_META[faction]?.name ?? '各派'}脉络，见任${label}。`;
   off.counterIntel = deriveCounterIntelTrait(off.id, off.personality, off.corruption, off.faction);
   // 县级官同样派生黑箱档案，供澄闻殿逐级披露（纯 id hash，不消费 rng）。
   const hiddenTrait = deriveHiddenTrait(off.id, off.corruption, off.admin, off.military, off.personality);

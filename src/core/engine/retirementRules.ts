@@ -50,6 +50,31 @@ export function sanshiRetirementAge(off: Official): number {
 }
 
 /**
+ * 是否已过本职能层「必致年龄」（纯判定、零 RNG）。
+ * 供候补池与荐举／廷推筛选统一过滤：致仕折已决、年岁到线者不再起复补缺，
+ * 杜绝「授任→次年又按年龄必致→再入池」的空转。
+ * - officeId 给定时按拟补职位职能层判定（与任官后 evaluateRetirement 的口径一致）；
+ *   未给定时按候选自身原职／最近实任履历推定，无履历者按三级兜底。
+ * - 观风参议不触发致仕；三师按 75／77 岁线；三师起复、战争豁免等既有特例另行保留。
+ */
+export function isPastMandatoryRetirementAge(
+  state: GameState,
+  off: Official,
+  officeId?: string,
+): boolean {
+  const refId = officeId ?? off.officeId ?? off.displacedFromOfficeId
+    ?? off.careerHistory?.[off.careerHistory.length - 1]?.officeId;
+  const probe: Official = refId && refId !== off.officeId ? { ...off, officeId: refId } : off;
+  const info = classifyForRetirement(probe, state);
+  if (info.sphere === 'observer') return false;
+  // 战争豁免：任职地正在战事／被占领者不受年龄必致线约束，仍可照常任事。
+  if (isStationInWar(state, off)) return false;
+  if (isSanshiHolder(state, off)) return off.age >= sanshiRetirementAge(off);
+  const mandatory = info.rank <= 4 ? 70 : 65;
+  return off.age >= mandatory;
+}
+
+/**
  * 计算某官员本年是否应上致仕折。
  * 只应在跨年（isNewYear）时调用，保证"逐年判定一次"。
  */

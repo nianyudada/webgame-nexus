@@ -2052,30 +2052,54 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
     },
     resolve: (state, rng, choiceId, _daoId, minister) => {
       const frontier = Object.values(state.frontiers).sort((a, b) => (b.threatLevel - a.threatLevel) || (b.pressure - a.pressure))[0];
+      const profile = supervisorProfile(state);
+      const crisis = hasBorderCrisis(state);
+      // 成效贴合当前边情与督公操守：边情吃紧时慰勉更得军心、暗核更易得实；清正督公得实、贪鄙者克扣或走漏
+      const contextAdj = profile.counterIntelAdj + (crisis ? 0.03 : -0.02);
       if (choiceId === 'reward_frontier') {
-        const tier = rollCourtOutcome(rng, minister, 'balanced', 0.2, 0.3);
+        const tier = rollCourtOutcome(rng, minister, 'balanced', 0.2, 0.3, contextAdj);
+        if (profile.quality === 'corrupt') {
+          state.factions.xungui.favor = clamp(state.factions.xungui.favor + (tier === 'great' ? 3 : 1), 0, 100);
+          Object.values(state.daos).filter((d) => d.isFrontier).forEach((d) => { d.armyMorale = clamp(d.armyMorale + 1, 10, 100); });
+          state.treasury = Math.max(0, state.treasury - (tier === 'bad' ? 1400 : 1000));
+          return { tier, note: tier === 'bad'
+            ? '【受挫】赏银经贪鄙督公之手多被克扣，边军怨望，勋贵虽受虚惠而军心不附，徒耗国库。'
+            : '【平妥】温旨虽下，然经手者中饱，边军所得无几，士气仅略得安抚，国库虚耗。' };
+        }
         state.factions.xungui.favor = clamp(state.factions.xungui.favor + (tier === 'great' ? 8 : 4), 0, 100);
-        Object.values(state.daos).filter((d) => d.isFrontier).forEach((d) => { d.armyMorale = clamp(d.armyMorale + (tier === 'great' ? 5 : 2), 10, 100); });
+        Object.values(state.daos).filter((d) => d.isFrontier).forEach((d) => {
+          d.armyMorale = clamp(d.armyMorale + (tier === 'great' ? 5 : 2) + (crisis ? 1 : 0), 10, 100);
+        });
         state.treasury = Math.max(0, state.treasury - (tier === 'bad' ? 1200 : 800));
         return { tier, note: tier === 'great'
-          ? '【上佳】温旨慰勉大得边军之心，勋贵感恩、士气振奋，虽耗银不啻万金之利。'
+          ? `【上佳】${crisis ? '边情正急，' : ''}温旨慰勉大得边军之心，勋贵感恩、士气振奋，虽耗银不啻万金之利。`
           : tier === 'bad'
           ? '【受挫】赏赉偏颇反惹边将争竞，勋贵未尽服，徒耗国库。'
-          : '【平妥】边军稍得慰勉，士气与勋贵好感略有回升。' };
+          : crisis
+          ? '【平妥】边情吃紧之际稍加慰勉，军心赖以粗安，士气与勋贵好感略有回升。'
+          : '【平妥】边尘不惊，边军稍得慰勉，士气与勋贵好感略有回升。' };
       }
       if (choiceId === 'probe_nobles') {
         // 共用监军督公真相源：清正者核勋贵更易得实、贪鄙者更易走漏（不改 rng 次数）
-        const tier = rollCourtOutcome(rng, minister, 'admin', 0.2, 0.34, supervisorProfile(state).counterIntelAdj);
+        const tier = rollCourtOutcome(rng, minister, 'admin', 0.2, 0.34, contextAdj);
         if (tier === 'great' && frontier) {
           frontier.pressure = Math.max(0, frontier.pressure - 10);
           state.factions.xungui.favor = clamp(state.factions.xungui.favor - 6, 0, 100);
-          return { tier, note: '【上佳】密探查实边镇勋贵冒功之情，朝廷按问数人，边患稍缓而勋贵敛迹。', chronicle: '遣监军密核边镇勋贵，冒功者见黜，边政一清。', notable: true };
+          return { tier, note: crisis
+            ? '【上佳】边情正急，密探乘隙查实边镇勋贵虚报军功之情，朝廷按问数人，军心一振而勋贵敛迹。'
+            : '【上佳】密探查实边镇勋贵冒功之情，朝廷按问数人，边患稍缓而勋贵敛迹。', chronicle: '遣监军密核边镇勋贵，冒功者见黜，边政一清。', notable: true };
         }
         if (tier === 'bad') {
           state.factions.xungui.favor = clamp(state.factions.xungui.favor - 8, 0, 100);
-          return { tier, note: '【受挫】密探走漏风声，边镇勋贵汹汹质疑朝廷，反生龃龉。' };
+          return { tier, note: profile.quality === 'corrupt'
+            ? '【受挫】督公贪鄙，密探行踪先为边镇耳目所得，勋贵汹汹质疑朝廷，反生龃龉。'
+            : '【受挫】密探走漏风声，边镇勋贵汹汹质疑朝廷，反生龃龉。' };
         }
-        return { tier, note: '【平妥】暗核未有实据，边镇勋贵略生戒心而止。' };
+        return { tier, note: crisis
+          ? '【平妥】边务倥偬，暗核未得实据，边镇勋贵略生戒心而止。'
+          : profile.quality === 'clean'
+          ? '【平妥】边镇安堵，暗核未见冒功实据，督公察访详实，勋贵益知敛戢。'
+          : '【平妥】边镇安堵，暗核未有实据，勋贵略生戒心而止。' };
       }
       return { tier: 'mixed', note: '【留中】密折存档御前，边情与勋贵之势暂仍旧贯。' };
     },
@@ -2181,16 +2205,15 @@ function hasBorderCrisis(state: GameState): boolean {
 
 /**
  * 监军督公定期密折（独立于随机事件池）：
- * 有边情：每季一封
- * 无边情：距上次至少两季一封。
- * 内容用定性档，不出示精确数值；陈边情与边境勋贵势力。
+ * 有边情：隔季一封（距上次至少两季）；无边情：距上次至少三季一封，冷却期内不连投。
+ * 内容用定性档，不出示精确数值；陈边情与边境勋贵势力，成效贴合当前边情与督公操守。
  */
 export function generateJianjunPeriodicReport(state: GameState, rng: SeededRng): Memorial | null {
   const tpl = COURT_EVENT_TEMPLATES.find((t) => t.id === 'jianjun_periodic_report');
   if (!tpl) return null;
   const crisis = hasBorderCrisis(state);
   const last = state.lastJianjunReportTurn ?? -99;
-  const due = crisis ? state.turn > last : state.turn - last >= 2;
+  const due = state.turn - last >= (crisis ? 2 : 3);
   if (!due) return null;
   // 已有未批的同模板密折则不重复投送
   if (state.memorials.some((m) => !m.resolved && m.eventTemplateId === tpl.id)) return null;

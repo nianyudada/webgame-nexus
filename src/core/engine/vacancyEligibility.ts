@@ -18,6 +18,7 @@ import { guardCommanderRestrictions, isClanKinOfficial, isForbiddenHeirAppointme
 import { isConsortClanMember } from './clanSystem';
 import { isConsortBarredFromOffice, isFrontierCommandOffice } from './appointmentRedlines';
 import { originAppointmentCheck } from './officialOrigin';
+import { isPastMandatoryRetirementAge } from './retirementRules';
 import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
 import {
   classifyMove,
@@ -116,6 +117,11 @@ export function vacancyEligibility(
   officeId: string,
   opts?: { move?: PromotionKind; fromOfficeId?: string | null },
 ): string | null {
+  // 〇、致仕年龄红线：已过本职能层必致年龄者不入候补池、不再起复补缺，
+  // 杜绝「授任→跨年又按年龄必致→再入池」的空转（三师起复与战争豁免按原特例保留）。
+  if (candidate.status !== 'active' && isPastMandatoryRetirementAge(state, candidate, officeId)) {
+    return '年岁已及致仕之限，不合起复补缺';
+  }
   // 一、逐级擢升（覆盖在任、待调、待制、贬后待制与无现职候补／致仕）
   const progressBlock = progressivePromotionCheck(state, candidate, officeId, opts);
   if (progressBlock) return progressBlock;

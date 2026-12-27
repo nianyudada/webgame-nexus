@@ -543,7 +543,27 @@ export function upgradeIntelligence(prev: GameState): GameState {
   ensurePurser(state);
   const cur = state.intelligence!.level;
   if (cur === 0) {
-    state.toastMessage = '察微局尚未置备。须俟提举皇城司奏请置局募密探，御批准奏方立。';
+    // 玩家自建察微局：只受内帑银两限制（足六万两即可拨银立局），不待满八季、不待提举奏请
+    const cost = INTEL_UPGRADE_COST[1];
+    ensurePurser(state);
+    if (state.imperialPurser!.balance < cost) {
+      state.toastMessage = `内帑不足。自建察微局需银 ${cost} 两，今内帑仅 ${state.imperialPurser!.balance} 两。`;
+      return state;
+    }
+    approveIntelEstablishment(state);
+    if ((state.intelligence!.level ?? 0) <= cur) {
+      state.toastMessage = `内帑不足。自建察微局需银 ${cost} 两。`;
+      return state;
+    }
+    // 若已有未决奏请折，一并销案，避免两入口重复裁决
+    for (const m of state.memorials) {
+      if (!m.resolved && m.kind === 'intel_establishment') {
+        m.resolved = true;
+        m.resolutionNote = '朱批：朕已自拨内帑建察微局，此请不必再议。';
+      }
+    }
+    const eunuch = state.tutorial?.eunuchName ?? '王谨';
+    state.toastMessage = `${eunuch}叩首：「奉旨拨内帑 ${cost} 两，于皇城司置察微局、募密探，勾当公事四员轮值密奏，直达御前。」`;
     return state;
   }
   if (cur >= 3) {
@@ -734,7 +754,7 @@ export function intelligenceCommand(prev: GameState, command: IntelCommand, targ
   ensurePurser(state);
   const intel = state.intelligence!;
   if (intel.level === 0) {
-    state.toastMessage = '察微局尚未置备，无从差遣。须俟提举皇城司奏请置局募密探，御批准奏后方可差遣。';
+    state.toastMessage = '察微局尚未置备，无从差遣。可拨内帑六万两自建察微局，或俟提举皇城司奏请置局募密探，御批准奏后差遣。';
     return state;
   }
   const kind = INTEL_TARGET_KIND[command];
@@ -1264,8 +1284,8 @@ export function processIntelligenceSeason(prev: GameState, rng: SeededRng): Game
 
 /**
  * 满八季（第三年春）起、内帑攒够置局之资（60,000两）后，提举皇城司奏请于本司名下别置「察微局」募密探。
- * 提前不奏，以免新朝伊始机制骤增、玩家尚未熟习；玩家驳回或暂缓则记 establishDeferTurn
- * 四季度内不再重复提醒；其后内帑仍足则再奏。
+ * 「满八季且内帑足六万两」仅为奏请前提；玩家自建只受内帑银两限制，若第八季前已自建则 intel.level > 0，此折不再触发。
+ * 玩家驳回或暂缓则记 establishDeferTurn 四季度内不再重复提醒；其后内帑仍足则再奏。
  * 置局折属内廷密折，归紫宸殿；准奏时扣银、立察微局、生成四名勾当公事（见 simulation.resolveMemorial）。
  */
 export function maybeProposeEstablishIntel(state: GameState): boolean {

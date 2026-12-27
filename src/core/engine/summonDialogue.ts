@@ -29,10 +29,11 @@ import { clerkReliabilityOf } from './clerkReliability';
 import { getOfficialQuestionDoubts, getCountyQuestionDoubts } from './dossierView';
 
 /**
- * 澄闻殿宣付门径：只有答话里出现可查的弊端、疑点或不靖之象，才允许宣付外朝。
- * 纯读推导；文案只作中文定性匹配，不涉及内部数值字段。
+ * 澄闻殿宣付门径：只有答话里出现客观可查的公事弊端或不靖之象，才允许出折与宣付外朝。
+ * 纯读推导；只匹配公事可知的行为事实（稽留、积压、逾期、后至、迟报、驳回等），
+ * 不作「才守俱优／操守有亏／尚须覆按」这类主观褒贬或中性套话的判断，把评判留给玩家。
  */
-const PUBLIC_ISSUE_PATTERN = /贪|不靖|积欠|流民|盗|隐田|可议|所议|互异|尚薄|疑点|覆诘|有亏|弊端|拖欠|空额|空虚|见绌|案牍积压|不谨|悬缺/;
+const PUBLIC_ISSUE_PATTERN = /贪|不靖|积欠|流民|盗|隐田|拖欠|空额|空虚|见绌|稽留|积压|逾期|后至|迟|驳回|往复频仍|积案|未结|旷废|愆期|不决|悬缺|先归|先退/;
 
 export function exchangeHasPublicIssue(
   ex: Pick<SummonDialogueExchange, 'answer' | 'intel' | 'confrontation'>,
@@ -469,76 +470,70 @@ function answerCentralTopic(
 /**
  * 生成"问其同僚"中某一层人物的回答片段。
  * - 说人必带官职（RelationTarget.label），如"上官户部尚书王某"。
- * - 据实改造：若能查到对方真实档案（官员四维/县级官治绩操守）
- * 先据实给出一句可查考的评语，再按派系与提问官性格决定褒贬措辞力度
- *   查不到档案时使用通用对答，派系只影响语气。
+ * - 只述公事可知的客观行为事实（案牍稽留、朝参后至、钱粮文报迟滞、词讼积案等），
+ *   不作「才守俱优／操守有亏」等主观评判，判断留给玩家；文案风格贴合宋制公事问对。
+ * - 事实仍从真实档案与言行实录派生，出示可查证的行为现象而不露精确数值。
  * - 只返回片段，由 generateSummonDialogue 合并成一段"臣某谨对"。
+ * - rng.pick 调用次数与改前一致（中性分支一次三选一），主种子零漂移。
  */
 function answerPerson(off: Official, target: RelationTarget | undefined, relation: '上官' | '同僚' | '下属', rng: SeededRng, state: GameState): string {
   if (!target) return '';
   // label 已是官职名（如"兵马都监"或"某某县知县"），与姓名连读即得"官职+人名"。
   const who = `${target.label}${target.name}`;
-  const he = '其人';
   const sameFaction = !!target.faction && off.faction === target.faction;
   const p = off.personality;
+  const blunt = p === 'greedy' || p === 'strong' || p === 'upright';
 
-  // — 据实一句：优先取真实档案，给出可查考的定性，不出示精确数值 ——
-  let factLine = '';
+  // — 客观公事事实：只陈述可查证的行为现象，不作品德才能的褒贬 —
+  const facts: string[] = [];
   const realOff = target.officialId ? state.officials[target.officialId] : undefined;
   if (realOff) {
-    const adminWord = realOff.admin >= 75 ? '长于治事' : realOff.admin >= 55 ? '治事称职' : realOff.admin >= 40 ? '治事平平' : '庶政多滞';
-    const militWord = realOff.military >= 75 ? '颇知兵略' : realOff.military >= 55 ? '武备可倚' : realOff.military >= 40 ? '武略平常' : '不习军旅';
-    const cleanWord = realOff.corruption >= 60 ? '操守颇为人所议' : realOff.corruption >= 40 ? '操守尚有可议' : '操守端谨';
+    if (realOff.admin < 40) facts.push('公事多所稽留，案牍常积至旬日不决');
+    else if (realOff.admin < 55) facts.push('案牍间有稽留，尝经旬而后决');
+    else facts.push('寻常公事依期办结，案牍无积压');
+    if (realOff.corruption >= 55) facts.push('钱粮文报较常每迟一季乃上，属司往复频仍');
+    else if (realOff.corruption >= 40) facts.push('钱粮文报尝有驳回改拟，属司往复');
+    else facts.push('钱粮文报依期申解，未见稽迟');
     const conduct = realOff.conductLog?.slice(-1)[0]?.text;
-    factLine = `${he}${adminWord}，${militWord}，${cleanWord}` + (conduct ? `，近有案可稽：${conduct}` : '');
+    // 内嵌言行实录本身可能以句号结尾，先剥去末尾句号再统一补，杜绝「。。」。
+    if (conduct) facts.push(`近有案可稽：${conduct.replace(/[。.]+$/, '')}`);
   } else {
-    // 县级官：按县卷宗真实治绩/操守
+    // 县级官：按县卷宗真实治绩与治下现象
     const county = Object.values(state.counties).find((c) => c.magistrateName === target.name)
       ?? (target.officialId ? Object.values(state.counties).find((c) => c.magistrateId === target.officialId) : undefined);
     if (county) {
       const admin = county.magistrateAdmin ?? 50;
       const corrupt = county.magistrateCorruption ?? 30;
-      const adminWord = admin >= 75 ? '催科抚民有法' : admin >= 55 ? '治县尚称' : admin >= 40 ? '治县平平' : '案牍积压';
-      const cleanWord = corrupt >= 60 ? '贪墨之名颇著' : corrupt >= 40 ? '操守尚有可议' : '操守清谨';
-      const trouble = (county.refugees ?? 0) >= 30 ? '流民离散' : (county.security ?? 60) < 45 ? '盗案频仍' : (county.taxArrears ?? 0) > 1200 ? '积欠相仍' : '';
-      factLine = `${he}${adminWord}，${cleanWord}` + (trouble ? `，治下${trouble}` : '');
+      if (admin < 40) facts.push('县中词讼积案未结者数事，催科常逾期');
+      else if (admin < 55) facts.push('县中词讼尝有积案，催科间或愆期');
+      else facts.push('县中词讼依限审结，催科如常');
+      if (corrupt >= 60) facts.push('上官文移多有稽留，钱粮文报每迟一季乃上');
+      else if (corrupt >= 40) facts.push('钱粮文报尝有驳回改拟');
+      else facts.push('钱粮文报依期申解，未见留滞');
+      if ((county.refugees ?? 0) >= 30) facts.push('治下流民渐集，抚辑文报未及');
+      else if ((county.security ?? 60) < 45) facts.push('治下盗案频仍，缉捕文报不绝');
+      else if ((county.taxArrears ?? 0) > 1200) facts.push('田赋积欠相仍，催征文移屡下');
     }
   }
 
-  // 褒贬改为"差异驱动"——以被评者真实操守/治绩/隐秘特质为准
-  // 同派贪墨也得直说短处，异派贤能也肯据实称许；派系只影响措辞直曲，不决定褒贬方向。
+  // 中性情形保留一次 rng.pick（三条客观公事观察），与主 RNG 消费次数严格一致。
   const realCorrupt = realOff?.corruption ?? 40;
   const realAdmin = realOff?.admin ?? 50;
   const realMilitary = realOff?.military ?? 50;
   const secret = realOff?.hiddenTrait;
   const isBad = realCorrupt >= 55 || (secret === '贪墨') || realAdmin < 40;
   const isGood = realCorrupt < 35 && realAdmin >= 65 && realMilitary >= 50 && secret !== '贪墨';
-  // 措辞直曲：刚直/强硬/贪鄙者直陈，软弱/机变者委婉；同派再添一层回护语气
-  const blunt = p === 'greedy' || p === 'strong' || p === 'upright';
-  let verdictLine: string;
-  if (isBad) {
-    const criticize = blunt
-      ? `${he}操守或治事有亏，臣不敢以同袍之谊曲护，愿陛下覆按。`
-      : `若论其短，操守治事尚有可议，虚实之间愿陛下兼听覆核。`;
-    verdictLine = criticize;
-  } else if (isGood) {
-    const praise = blunt
-      ? `${he}才守俱优，臣据实称许，此番考绩宜列上等。`
-      : `${he}办事勤勉、识见明达，陛下可放心委任。`;
-    verdictLine = praise;
-  } else {
-    const neutral = rng.pick([
-      `${he}才具如上，短长相参，愿陛下兼听。`,
-      `${he}循分供职，未有过人之处，亦未见大失。`,
-      `若论其短，虚实之间尚须覆按，臣言止于所见。`,
+  if (!isBad && !isGood) {
+    const observation = rng.pick([
+      '朔望朝参未见后至，散值亦无先归',
+      '所管案牍随到随办，上官文移依期而复',
+      '公事循例而行，未闻稽留积压之弊',
     ]);
-    verdictLine = neutral;
+    facts.push(observation);
   }
   const prefix = sameFaction && !blunt ? '论及' : `${relation}`;
-  // 甲案：压缩为「一句据实定性 + 一句褒贬」，删去套话「臣素知其人」与
-  // 逐人性格旁白（性格在 generateSummonDialogue 末尾 flavorAnswer 处统一体现，不丢失）。
-  // 不改动 rng.pick 调用，主种子零漂移。
-  return `${prefix}${who}：${factLine ? `${factLine}。` : ''}${verdictLine}`;
+  // 用分号串接客观事实，末尾统一补一个句号；内嵌实录已剥尾句号，杜绝双句号。
+  return `${prefix}${who}：${facts.map((f) => f.replace(/[。.]+$/, '')).join('；')}。`;
 }
 
 /**
@@ -696,6 +691,8 @@ export function generateSummonDialogue(
     }
     // 六性格修饰召见答对方式（县级官单独召见亦可发言，性格照常体现）
     answer = flavorAnswer(official, answer);
+    // 兜底去重：任何片段拼接（含独家披露、言行实录）都不得出现「。。」。
+    answer = answer.replace(/。{2,}/g, '。');
     // 问同僚据实短评亦是情报资产：被评者入卷宗，供日后弹劾/铨选查考
     if (q === 'peer' && targetNames.length) {
       intel = {

@@ -9254,7 +9254,7 @@ export function advanceSeason(prevState: GameState): GameState {
       off.status === 'active' &&
       off.faction !== 'eunuch' &&
       off.age < 52 &&
-      rng.chance(0.008) &&
+      rng.chance(0.003) &&
       !state.memorials.some((m) => !m.resolved && m.kind === 'mourning_notice')
     ) {
       state.memorials.unshift({
@@ -11330,7 +11330,6 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
   // 陈情折题材改为跟本次问答走（原先写死取本地 brief，导致"问同僚"却出"案牍积压"折）。
   const followupId = `audit_followup_${audit.id}`;
   if (!state.memorials.some((m) => (m.eventTemplateId ?? '').startsWith(followupId))) {
-    const brief = computeLocalBrief(state, audit.daoId);
     let issue = '';
     let template = '';
     let peerTargetOfficialId: string | undefined;
@@ -11355,33 +11354,19 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
         : `同僚才守有可查之疑，臣已据实评骘`;
       template = 'personnel';
     }
-    // 其次：本次问对的地方专题（钱粮/盗贼/民情/边情），直接引用本季问答所揭之弊。
+    // 其次：本次问对的地方专题（钱粮/盗贼/民情/边情），须问答确揭具体弊端或明确疑点才出折。
+    // 甲案：取消「地方常态」兜底出折（田赋积欠/流民渐集/边情吃紧原系地方常态），
+    // 不在问对中揭出具体可查之弊，则不出陈情折，避免几乎人人出事、查实率偏低。
     if (!template) {
       const topicExchange = freshDialogue.find((d) =>
         (d.questionId === 'grain' || d.questionId === 'bandits' || d.questionId === 'people' || d.questionId === 'border')
-        && d.intel && /积欠|不靖|盗|流民|隐田|尚薄|互异|兵额|边情/.test(d.intel.text));
+        && d.intel && /积欠|不靖|盗|流民|隐田|案牍积压|拖欠|空虚|见绌/.test(d.intel.text));
       if (topicExchange) {
         const qLabel = topicExchange.questionLabel.replace(/^问/, '');
         issue = `${audit.daoName}${qLabel}诸事，据问对所见有未安者`;
         template = topicExchange.questionId === 'grain' ? 'arrears'
           : topicExchange.questionId === 'bandits' ? 'bandits'
           : topicExchange.questionId === 'people' ? 'refugees' : 'border';
-      }
-    }
-    // 兜底：本季未问出具体情报时，才回落到地方常态 brief（不再无条件套 bad_official）。
-    if (!template) {
-      if (brief?.tax >= 2) {
-        issue = `${audit.daoName}田赋积欠相仍`;
-        template = 'arrears';
-      } else if (brief?.refugees >= 2) {
-        issue = `${audit.daoName}流民渐集`;
-        template = 'refugees';
-      } else if (audit.isFrontier) {
-        const f = audit.daoId === 'shuofang' ? state.frontiers.beidi : audit.daoId === 'hanning' ? state.frontiers.xirong : state.frontiers.nanman;
-        if (f && f.threatLevel >= 3) {
-          issue = `${audit.daoName}边情「${f.threatLabels[f.threatLevel - 1]}」`;
-          template = 'border';
-        }
       }
     }
     if (issue && template) {

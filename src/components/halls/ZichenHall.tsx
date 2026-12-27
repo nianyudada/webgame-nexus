@@ -140,6 +140,8 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
       Object.values(state.officials)
         .filter((o) => {
           if (o.status !== 'active') return false;
+          // 内廷宦官常侍御前，不预外臣单独召见；宦官另于「内廷宦官」页管理。
+          if (o.faction === 'eunuch') return false;
           const { level, daoId } = resolveLevel(o, state);
           return level === 'central' || (level === 'dao' && daoId === 'jingji');
         })
@@ -192,7 +194,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
     return locals;
   }, [subTab, state.daos, state.localOffices, state.officials, state.prefectures, state.counties]);
 
-  const factionKeys: FactionId[] = ['qingliu', 'xungui', 'shijia', 'haoqiang', 'eunuch'];
+  const factionKeys: FactionId[] = ['qingliu', 'xungui', 'shijia', 'haoqiang'];
 
   const toggleQuestion = (id: SummonQuestionId) => {
     setQuestions((prev) => prev.includes(id) ? prev.filter((q) => q !== id) : [...prev, id]);
@@ -501,7 +503,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
             <HallSection
               zone="display"
               title="待召朝臣名录"
-              subtitle="仅限中央官与京畿道文武长官；地方州县官请于澄闻殿接见"
+              subtitle="仅限中央官与京畿道文武长官；内廷宦官常侍御前不预此列，地方州县官请于澄闻殿接见"
             >
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-1.5">

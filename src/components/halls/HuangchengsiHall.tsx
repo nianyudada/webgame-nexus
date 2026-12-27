@@ -41,7 +41,7 @@ const CAT_LABEL: Record<string, string> = {
 
 /**
  * 皇城司（西列后列·察）
- * 宫城宿卫、官员卷宗与缉察。开局已置提举，属官密探未备；满八季且内帑足额后由提举奏请置察微局募密探。
+ * 宫城宿卫、官员卷宗与缉察。开局已置提举，属官密探未备；玩家可拨内帑六万两自建察微局，满八季且内帑足额后提举亦会奏请置局，两入口互斥去重。
  * 与紫宸殿探查事务互为表里：紫宸殿派出密查所得归入卷宗；卷宗旧账又是下次探查起点。
  */
 export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
@@ -199,7 +199,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
               辑察司务
             </h2>
             <span className="text-xs text-[var(--color-ink-muted)]">
-              提举建制 · 风闻密档 · 定向差遣 · 派系研判
+              提举建制 · {intelLevel === 0 ? '借道在案' : '风闻密档'} · 定向差遣 · 派系研判
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs">
@@ -264,7 +264,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
                   皇城司主官，直禀帝王，掌侦缉密探之事。
                   {intelLevel > 0
                     ? `配副手勾当皇城司公事 ${(intel?.gouDangOfficers ?? []).length} 员，专司探查，朝野、边境，百官、外族动向，密奏直达御前。`
-                    : '今察微局未置，须满八季、内帑积足，由提举奏请置局募密探方立。'}
+                    : '今察微局未置，可拨内帑六万两径行建局募密探；满八季且内帑积足时，提举亦会奏请置局。未置之前，此处在案记录多借他途入档，非皇城司耳目所获。'}
                 </>
               }
               actions={
@@ -294,12 +294,16 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
                   label="情报层级"
                   value={INTEL_LEVEL_NAMES[intelLevel]}
                   mono={false}
-                  note={intelLevel === 0 ? '满八季且内帑足六万两时，提举将奏请置察微局募密探' : '层级越高，每季密档越详'}
+                  note={intelLevel === 0 ? '内帑足六万两即可自建；满八季且内帑足额时提举另奏请置局' : '层级越高，每季密档越详'}
                 />
                 <MetricCard
-                  label="在档密报"
+                  label={intelLevel === 0 ? '在案记录' : '在档密报'}
                   value={`${logs.length} 条`}
-                  note={urgentLogs.length > 0 ? `内含急递密报 ${urgentLogs.length} 条` : `近三季常备 ${recentLogs.length} 条`}
+                  note={intelLevel === 0
+                    ? '察微局未置，此系覆核、勘灾等借道入案之录，非皇城司密档'
+                    : urgentLogs.length > 0
+                    ? `内含急递密报 ${urgentLogs.length} 条`
+                    : `近三季常备 ${recentLogs.length} 条`}
                 />
               </div>
               <div className="text-xs text-[var(--color-ink-soft)] space-y-1 leading-relaxed bg-[var(--color-paper)] p-3.5 border border-[rgba(31,28,24,0.1)]">
@@ -311,48 +315,54 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
             <div className="pt-3 border-t border-[var(--color-paper-deep)] space-y-1.5">
               <button
                 type="button"
-                disabled={intelLevel === 0 || intelLevel >= 3}
+                disabled={intelLevel >= 3 || (intelLevel === 0 && purserBalance < INTEL_UPGRADE_COST[1])}
                 onClick={onUpgradeIntel}
                 className="btn-base btn-primary btn-md w-full justify-center"
               >
                 {intelLevel === 0
-                  ? '察微局未置 · 待提举奏请'
+                  ? purserBalance < INTEL_UPGRADE_COST[1]
+                    ? `内帑未足 · 自建察微局需银 ${formatSilver(INTEL_UPGRADE_COST[1])}`
+                    : `拨内帑 ${formatSilver(INTEL_UPGRADE_COST[1])} · 自建察微局募密探`
                   : intelLevel >= 3
                     ? '已臻洞察之境'
                     : `升至${INTEL_LEVEL_NAMES[(intelLevel + 1) as 1 | 2 | 3]} · 耗内帑 ${formatSilver(INTEL_UPGRADE_COST[(intelLevel + 1) as 1 | 2 | 3])}`}
               </button>
               {intelLevel === 0 && (
                 <div className="text-[11px] text-[var(--color-ink-muted)] leading-relaxed">
-                  满八季且内帑足六万两时，提举皇城司将奏请置察微局、募密探；未准则四季度内不再奏。
+                  自建只须内帑足六万两；满八季且内帑足六万两时，提举皇城司亦会奏请置局募密探（已自建则不重复奏请；奏请未准则四季度内不再奏）。
                 </div>
               )}
             </div>
           </HallSection>
         </div>
 
-        {/* 2. 风闻密档 */}
+        {/* 2. 风闻密档（察微局未置时展示分离：仅列借道入案记录，不冒称皇城司密档） */}
         <HallSection
           zone={urgentLogs.length > 0 ? 'alert' : 'display'}
-          title="风闻密档 · 无所不报"
-          subtitle="皇城司常态广域耳目，官员、民情、灾情、边情、派系无所不查，按等级每季呈报。此为内廷密档，与吏部公开履历分开；事前所得未必针对眼前决策。紫宸殿定向密查所得另归核查卷宗。"
+          title={intelLevel === 0 ? '在案记录 · 借道入档' : '风闻密档 · 无所不报'}
+          subtitle={intelLevel === 0
+            ? '察微局未置，皇城司尚无密探广域密档；以下为紫宸殿遣使覆核、勘灾急报、边塞急递等借他途入案之记录，非皇城司耳目所获，亦不可充作风闻佐证。拨内帑建局之后，方有皇城司密档逐季呈报。'
+            : '皇城司常态广域耳目，官员、民情、灾情、边情、派系无所不查，按等级每季呈报。此为内廷密档，与吏部公开履历分开；事前所得未必针对眼前决策。紫宸殿定向密查所得另归核查卷宗。'}
           right={
             logs.length > 0 ? (
               <span className="text-xs font-mono tabular-nums text-[var(--color-ink-muted)]">
-                在档 {logs.length} 条{urgentLogs.length > 0 ? ` · 急递 ${urgentLogs.length}` : ''}
+                {intelLevel === 0 ? '借道在案' : '在档'} {logs.length} 条{urgentLogs.length > 0 ? ` · 急递 ${urgentLogs.length}` : ''}
               </span>
             ) : undefined
           }
         >
           {logs.length === 0 ? (
             <p className="text-sm text-[var(--color-ink-muted)] py-4 text-center">
-              尚无卷宗奏报。设司之后，此处将逐季填充。
+              {intelLevel === 0
+                ? '尚无借道入案记录。建置察微局后，此处将逐季填充皇城司密档。'
+                : '尚无卷宗奏报。设司之后，此处将逐季填充。'}
             </p>
           ) : (
             <div className="space-y-3 max-h-[420px] overflow-y-auto">
               {urgentLogs.length > 0 && (
                 <div>
                   <div className="text-xs font-semibold text-[var(--color-cinnabar)] mb-1.5">
-                    【急递密报 · {urgentLogs.length} 条】灾情与重大边情
+                    【{intelLevel === 0 ? '急递在案' : '急递密报'} · {urgentLogs.length} 条】灾情与重大边情{intelLevel === 0 ? '（借道入档，非皇城司密探所报）' : ''}
                   </div>
                   <div className="space-y-2">
                     {urgentLogs.slice().reverse().map((l, i) => renderLog(l, `u_${l.turn}_${i}`, true))}
@@ -362,7 +372,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
               {recentLogs.length > 0 && (
                 <div>
                   <div className="text-xs font-semibold text-[var(--color-ink-soft)] mb-1.5">
-                    近三季密档（{recentLogs.length}） · 与眼前决策最相关
+                    {intelLevel === 0 ? `近三季借道在案记录（${recentLogs.length}） · 覆核、边报等他途所录` : `近三季密档（${recentLogs.length}） · 与眼前决策最相关`}
                   </div>
                   <div className="space-y-2">
                     {recentLogs.slice().reverse().map((l, i) => renderLog(l, `r_${l.turn}_${i}`, false))}
@@ -377,7 +387,7 @@ export const HuangchengsiHall: React.FC<HuangchengsiHallProps> = ({
                     className="btn-base btn-ghost btn-sm -ml-2 mb-1"
                   >
                     <span>{historyLogOpen ? '▾' : '▸'}</span>
-                    <span>历史密档（{historyLogs.length}） · 三季以前，点击{historyLogOpen ? '收起' : '展开'}</span>
+                    <span>{intelLevel === 0 ? '历史借道在案记录' : '历史密档'}（{historyLogs.length}） · 三季以前，点击{historyLogOpen ? '收起' : '展开'}</span>
                   </button>
                   {historyLogOpen && (
                     <div className="space-y-2">

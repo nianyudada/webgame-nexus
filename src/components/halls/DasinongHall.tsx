@@ -100,6 +100,17 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
   const fortPlan = projectPlan(selectedDaoId, 'fortify_border');
   const moraleTier = getMoraleTier(state.nationalMorale);
   const activeProjects = (state.pendingProjects ?? []).filter((p) => p.status !== 'done');
+  // 按道汇总在建工程，供分道标签栏与选中道概览条一眼可知（纯页面层，零随机数影响）
+  const projectTypeLabel = (type: string) => type === 'land_survey' ? '清丈隐田'
+    : type === 'register_population' ? '编审人丁'
+    : type === 'water_works' ? '水利屯田' : '修城马场';
+  const projectsByDao = new Map<string, typeof activeProjects>();
+  for (const p of activeProjects) {
+    const list = projectsByDao.get(p.daoId) ?? [];
+    list.push(p);
+    projectsByDao.set(p.daoId, list);
+  }
+  const selectedDaoProjects = projectsByDao.get(selectedDaoId) ?? [];
   const pendingTransports = (state.memorials ?? []).filter((m) => m.kind === 'transport_relief' && !m.resolved);
   const activeTransportCount = Object.values(state.daos).filter(
     (d) => d.transportOfficeId && state.localOffices[d.transportOfficeId]?.holderId
@@ -574,6 +585,9 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
                 className={`tab-item ${selectedDaoId === d.id ? 'tab-item-active' : ''}`}
               >
                 {d.name}
+                {projectsByDao.has(d.id) && (
+                  <span className="ml-1 text-[var(--color-ochre)] font-semibold">【营造中】</span>
+                )}
                 {d.disaster && (d.disasterReported || d.disasterVerified)
                   ? `【${d.disaster}】`
                   : d.disasterConcealed && !d.disasterVerified
@@ -591,6 +605,12 @@ export const DasinongHall: React.FC<DasinongHallProps> = ({
               <span>· 城防 <strong className="text-[var(--color-ink)]">{getShortFortificationLabel(selectedDao.fortification)}</strong></span>
               {selectedDao.stallSeasons > 0 && (
                 <span className="text-[var(--color-ochre)] font-medium">· 中使巡察震恐中（政务暂滞）</span>
+              )}
+              {selectedDaoProjects.length > 0 && (
+                <span className="text-[var(--color-ochre)] font-medium">
+                  · 本道现有 {selectedDaoProjects.length} 项在建工程（{selectedDaoProjects
+                    .map((p) => `${projectTypeLabel(p.type)}·第${p.dueTurn}季告成`).join('、')}）
+                </span>
               )}
             </div>
             {onRequestTransport && (
