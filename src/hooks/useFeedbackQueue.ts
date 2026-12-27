@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionFeedback } from '../core/engine/feedbackDiff';
+import type { SeasonTransitionPayload } from '../components/SeasonTransitionModal';
 
 const MAX_TOASTS = 3;
 const TOAST_TTL_MS = 6200;
 
 /**
- * 统一管理悬浮朱批提示队列（ToastStack）与重大事件结算弹窗（EventOutcomeModal）。
+ * 统一管理悬浮朱批提示队列（ToastStack）、重大事件结算弹窗（EventOutcomeModal）
+ * 与换季专版结卷朝报（SeasonTransitionModal）。
  * 自动限制同屏条数并在卸载时清理全部定时器。
  */
 export function useFeedbackQueue() {
   const [toasts, setToasts] = useState<ActionFeedback[]>([]);
   const [activeModal, setActiveModal] = useState<ActionFeedback | null>(null);
+  const [seasonTransition, setSeasonTransition] = useState<SeasonTransitionPayload | null>(null);
   const toastTimersRef = useRef<Record<string, number>>({});
 
   const dismissToast = useCallback((id: string) => {
@@ -27,6 +30,7 @@ export function useFeedbackQueue() {
     toastTimersRef.current = {};
     setToasts([]);
     setActiveModal(null);
+    setSeasonTransition(null);
   }, []);
 
   const pushToast = useCallback(
@@ -59,6 +63,8 @@ export function useFeedbackQueue() {
     toasts,
     activeModal,
     setActiveModal,
+    seasonTransition,
+    setSeasonTransition,
     pushToast,
     dismissToast,
     clearAllFeedback,

@@ -148,7 +148,7 @@ interface SeasonSettlementModalProps {
   onGoHall?: (hall: HallId) => void;
 }
 
-const SEASON_STYLE: Record<
+export const SEASON_STYLE: Record<
   GameState['season'],
   {
     epithet: string;
