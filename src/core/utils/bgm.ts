@@ -24,7 +24,7 @@ const RESUME_FADE_MS = 600;
 const TICK_INTERVAL_MS = 50;
 
 const BASE_URL = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
-const assetUrl = (filename: string) => `${BASE_URL}assets/aistudio/${filename}`;
+const assetUrl = (filename: string) => `${BASE_URL}audio/${filename}`;
 
 export const BGM_TRACKS: Record<BgmSceneId, BgmTrackMeta> = {
   title: {
