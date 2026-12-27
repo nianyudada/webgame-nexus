@@ -965,6 +965,10 @@ export function generatePrefectureRecommendation(state: GameState, rng: SeededRn
     state.pendingVacancies = queue.filter((v) => v.officeId !== vacancy.officeId);
     return null;
   }
+  // 名单外另荐池：与正荐同源的合例候选，剔除已在正荐名单者，按既定顺序确定性取首位（零 RNG 消费）。
+  const outsidePool = eligiblePool(state, vacancy.officeId).pool
+    .filter((x) => !cands.some((c) => c.id === x.id));
+  let counterUsed = false;
 
   const nominees: OfficeNominee[] = cands.map((c, idx) => {
     const n: OfficeNominee = {
@@ -976,17 +980,19 @@ export function generatePrefectureRecommendation(state: GameState, rng: SeededRn
     };
     if (coSigner && coSigner.id !== mainNominator?.id) {
       const agree = idx === 0 ? rng.chance(0.6) : rng.chance(0.35);
-      const counter = agree ? undefined : cands.find((x) => x.id !== c.id);
+      // 异议另荐全折只保留一次、取自名单外，避免两名正荐互相另荐的循环赘述。
+      const outsidePick = !agree && !counterUsed ? outsidePool[0] : undefined;
+      if (outsidePick) counterUsed = true;
       n.endorsements = [{
         name: coSigner.name, office: coSigner.officeLabel ?? '', faction: coSigner.faction,
         note: agree
           ? `${coSigner.name}（${coSigner.officeLabel ?? '同列'}）附议：此人堪任${title}。`
-          : `${coSigner.name}（${coSigner.officeLabel ?? '同列'}）异议：才具未孚，另有举荐。`,
+          : `${coSigner.name}（${coSigner.officeLabel ?? '同列'}）异议：才具未孚${outsidePick ? '，另有举荐' : '，未敢附署'}。`,
       }];
-      if (!agree && counter) {
-        n.deputyCounterCandidateId = counter.id;
-        n.deputyCounterName = counter.name;
-        n.deputyCounterReason = `${coSigner.name}另荐${counter.officeLabel ?? '候补'}${counter.name}（${FACTION_META[counter.faction].name}）：${nomineeNote(counter, isMil ? 'dao_military' : 'dao_civil', vacancy.officeId, state)}`;
+      if (!agree && outsidePick) {
+        n.deputyCounterCandidateId = outsidePick.id;
+        n.deputyCounterName = outsidePick.name;
+        n.deputyCounterReason = `${coSigner.name}另荐候补${outsidePick.name}（${FACTION_META[outsidePick.faction].name}）：${nomineeNote(outsidePick, isMil ? 'dao_military' : 'dao_civil', vacancy.officeId, state)}`;
       }
     }
     return n;

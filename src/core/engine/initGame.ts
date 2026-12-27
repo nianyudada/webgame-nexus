@@ -637,7 +637,8 @@ function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
     const holder = state.officials[slot.holderId];
     const reason = rng.pick(reasonPool);
     if (holder) {
-      holder.status = reason === 'mourning' ? 'mourning' : reason === 'retirement' ? 'retired' : 'reserve';
+      // 病故与季中病故同口径判「身故」，不再以「候补」身份滞留名册被荐举（仅新档起生效）。
+      holder.status = reason === 'mourning' ? 'mourning' : reason === 'retirement' ? 'retired' : 'dead';
       if (reason === 'mourning') holder.mourningRemaining = 9;
       holder.officeLabel = reason === 'death' ? '前任病故' : reason === 'retirement' ? '致仕荣休' : '丁忧守制';
       holder.officeId = null;

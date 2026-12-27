@@ -178,9 +178,15 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
           }
         });
       });
-      Object.values(state.counties).filter((c) => c.daoId === did && c.magistrateId && c.magistrateName).forEach((c) => {
-        const magTitle = c.type === '寨' ? '寨主' : c.type === '堡' ? '堡监押' : '知县';
-        locals.push({ stableKey: c.magistrateId!, name: c.magistrateName!, officeLabel: `${c.name}${magTitle}`, daoId: did, daoName: dao.name, level: '县', pfId: c.prefectureId, countyId: c.id, countyType: c.type });
+      Object.values(state.counties).filter((c) => c.daoId === did).forEach((c) => {
+        if (c.magistrateId && c.magistrateName) {
+          const magTitle = c.type === '寨' ? '寨主' : c.type === '堡' ? '堡监押' : '知县';
+          locals.push({ stableKey: c.magistrateId, name: c.magistrateName, officeLabel: `${c.name}${magTitle}`, daoId: did, daoName: dao.name, level: '县', pfId: c.prefectureId, countyId: c.id, countyType: c.type });
+        }
+        // 县尉已实体化入官册，宣召面圣一并纳入（仅普通县设县尉）。
+        if (c.type === '县' && c.marshalOfficialId && c.marshalName) {
+          locals.push({ stableKey: c.marshalOfficialId, name: c.marshalName, officeLabel: `${c.name}县尉`, daoId: did, daoName: dao.name, level: '县', pfId: c.prefectureId, countyId: c.id, countyType: c.type });
+        }
       });
     });
     return locals;
@@ -692,7 +698,8 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
       {subTab === 'audience' && (() => {
         const pfOptions = Object.values(state.prefectures).filter((p) => p.daoId === audDao);
         const countyOptions = Object.values(state.counties).filter(
-          (c) => c.daoId === audDao && (!audPf || c.prefectureId === audPf) && c.magistrateId && c.magistrateName
+          (c) => c.daoId === audDao && (!audPf || c.prefectureId === audPf)
+            && ((c.magistrateId && c.magistrateName) || (c.type === '县' && c.marshalOfficialId && c.marshalName))
         );
         const shown = !audDao ? [] : localOfficials.filter((l) => {
           if (l.daoId !== audDao) return false;

@@ -6,7 +6,7 @@ export interface VersionEntry {
   changes: string[];
 }
 
-export const CURRENT_VERSION = 'v0.36';
+export const CURRENT_VERSION = 'v0.37';
 
 /**
  * 《御衡》版本演进记录（严格按版本号与日期倒序排列，最新版本号始终位于第 0 项）
@@ -16,6 +16,17 @@ export const CURRENT_VERSION = 'v0.36';
  * 技术脉络与历史变更详表见 docs/architecture-changelog.md。
  */
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: 'v0.37',
+    date: '2026-12-27',
+    title: '荐举另荐、开局病故与宣召县尉订正',
+    summary: '订正府州荐举疏另荐与正荐重复的弊病，开局病故者不再误入荐举，宣召面圣补入县尉。',
+    changes: [
+      '修复了府州荐举疏同列异议另荐与正荐名单重复的问题，另荐改于名单外另行择人。',
+      '修复了开局病故原任以候补身份滞留名册、仍被列进荐举名单的问题（新档起生效）。',
+      '修改了宣召面圣可宣召的地方官名录，纳入各县县尉。',
+    ],
+  },
   {
     version: 'v0.36',
     date: '2026-12-26',
