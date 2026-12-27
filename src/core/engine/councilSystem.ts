@@ -6,6 +6,7 @@
 import { FactionId, GameState, Memorial } from '../types/game';
 import { FACTION_META } from '../data/staticData';
 import { SeededRng } from './rng';
+import { recommendSentence, SENTENCE_LABEL } from './punishmentSystem';
 
 /** 可委托给三省议处的奏章类型 */
 const DELEGABLE_KINDS = new Set(['county_recommendation', 'routine_ministry', 'appraisal_report', 'retirement_request']);
@@ -107,6 +108,30 @@ function proposeForMemorial(state: GameState, mem: Memorial, leader: CouncilLead
       stanceFaction: leader.faction,
       stanceNote: stance,
       proposedChoiceId: mem.choices.find((c) => c.id === 'approve')?.id ?? mem.choices[0]?.id ?? 'approve',
+    };
+  } else if (mem.kind === 'official_impeachment' && mem.choices.some((c) => c.id === 'sentence_recommended')) {
+    // 刑狱定罪折：以法司建议量刑为基准，不再机械取首项「免罚申诫」，
+    // 避免「法司议罪：依律赐死」与「宜免罚申诫」自相矛盾。
+    const c = mem.impeachmentCaseId
+      ? state.impeachments?.find((x) => x.id === mem.impeachmentCaseId)
+      : undefined;
+    const target = c ? state.officials[c.targetOfficialId] : undefined;
+    const recommended = c ? recommendSentence(c, target, state) : undefined;
+    const recLabel = recommended
+      ? SENTENCE_LABEL[recommended]
+      : (mem.choices.find((ch) => ch.id === 'sentence_recommended')?.label ?? '');
+    // 主导官偏重法度者请依法定拟，其余可陈乞宽之议，但须明示为有司异议，不冒充法司议罪。
+    const favorLaw = leader.faction === 'qingliu' || leader.faction === 'imperial' || leader.faction === 'eunuch';
+    const proposedChoiceId = favorLaw ? 'sentence_recommended' : 'sentence_reduce';
+    const text = favorLaw
+      ? `有司覆奏：${names}等以为罪状既明，宜从法司议罪，${recLabel}，无庸曲宥。`
+      : `有司覆奏：${names}等念其旧劳，乞减等发落（法司议罪为${recLabel}）；此系有司乞宽之议，非改法司定拟，伏候圣裁。`;
+    mem.councilProposal = {
+      text,
+      proposerName: leader.name,
+      stanceFaction: leader.faction,
+      stanceNote: stance,
+      proposedChoiceId,
     };
   } else {
     const choice = mem.choices[0];

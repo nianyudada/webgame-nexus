@@ -1805,7 +1805,7 @@ export interface NationalDebateBlock {
 export interface InvestigationCase {
   id: string;
   type: 'yushi' | 'zhongshi'; // 巡按御史（0银、下季） vs 巡察中使（耗银、当季）
-  targetKind: 'candidate' | 'county_incumbent' | 'official' | 'faction_wind';
+  targetKind: 'candidate' | 'county_incumbent' | 'official' | 'faction_wind' | 'dao_border';
   title: string;
   daoId?: DaoId;
   countyId?: string;

@@ -539,7 +539,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                 {/* 三省议处覆议：已议处的折子显示建议，玩家可照准或改判 */}
                 {selectedMemorial.councilProposal && (
                   <div className="p-3 bg-[var(--color-paper-muted)] border border-[var(--color-paper-deep)] text-xs leading-relaxed">
-                    <div className="font-semibold text-[var(--color-ink)] mb-1">三省议处覆奏 · {selectedMemorial.councilProposal.proposerName}</div>
+                    <div className="font-semibold text-[var(--color-ink)] mb-1">有司覆奏 · {selectedMemorial.councilProposal.proposerName}</div>
                     <div className="text-[var(--color-ink-soft)]">{selectedMemorial.councilProposal.text}</div>
                     <div className="text-[11px] text-[var(--color-ink-muted)] mt-1.5">所议派系：{FACTION_META[selectedMemorial.councilProposal.stanceFaction].name} · {selectedMemorial.councilProposal.stanceNote}</div>
                   </div>
@@ -589,37 +589,57 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   );
                   const logs = allLogs.filter((l) => !movedKeys.has(`${l.turn}|${l.text}`)).slice(-4).reverse();
                   if (logs.length === 0) return null;
+                  // 展示分离：勾当皇城司公事署名者为皇城司耳目／中使密查所录；无署名者为澄闻殿问对、召对或覆核留痕，
+                  // 不冒充皇城司密档，亦不得以察微局未置之身自称「风闻佐证」。
+                  const hcsLogs = logs.filter((l) => Boolean(l.reporterName));
+                  const dialogueLogs = logs.filter((l) => !l.reporterName);
+                  const renderLog = (l: NonNullable<typeof logs>[number], i: number, suffix: string) => {
+                    const key = `${selectedMemorial.id}_${suffix}_${l.turn}_${i}`;
+                    const status = getDossierStatus(state, l);
+                    const corroboration = getDossierCorroborationLabel(state, l);
+                    const statusTone = status === '核验不符作废'
+                      ? 'text-[var(--color-ink-muted)]'
+                      : status === '已移交法司'
+                      ? 'text-[var(--color-jade)]'
+                      : status === '密档待移'
+                      ? 'text-[var(--color-ochre)]'
+                      : 'text-[var(--color-cinnabar)]';
+                    return (
+                      <div key={key} className="pl-3 border-l-2 border-[rgba(31,28,24,0.2)] text-[var(--color-ink-soft)] leading-relaxed">
+                        <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">第 {l.turn} 季 · </span>
+                        <span className={statusTone}>［{status}］</span>
+                        {corroboration && <span className={corroboration === '互见抵牾' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-muted)]'}>［{corroboration}］</span>}
+                        {memorialIntelLine(l.text)}
+                        {l.reporterName ? <span className="text-[var(--color-ink-muted)]">（勾当皇城司公事{l.reporterName}）</span> : null}
+                      </div>
+                    );
+                  };
                   return (
-                    <div className={`p-4 bg-[var(--color-paper)] border space-y-2 text-xs ${isImpeach ? 'border-[var(--color-ink-muted)] border-l-2' : 'border-[rgba(31,28,24,0.12)]'}`}>
-                      <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
-                        {isImpeach ? '御前密参 · 皇城司卷宗（未入法司）' : '皇城司相关密档（事前风闻／密查在案）'}
-                      </div>
-                      <div className="text-[var(--color-ink-muted)] leading-relaxed">
-                        {isImpeach
-                          ? '以下为皇城司直达御前之密记，外朝不得与闻、法司亦未得见；付勘时三法司函询本司，以公文移送后方作按验之据。'
-                          : '以下为皇城司平日耳目或中使密查所录，未必针对本案、亦未必属实；请自行判断其价值，不可径作实据。'}
-                      </div>
-                      {logs.map((l, i) => {
-                        const key = `${selectedMemorial.id}_${l.turn}_${i}`;
-                        const status = getDossierStatus(state, l);
-                        const corroboration = getDossierCorroborationLabel(state, l);
-                        const statusTone = status === '核验不符作废'
-                          ? 'text-[var(--color-ink-muted)]'
-                          : status === '已移交法司'
-                          ? 'text-[var(--color-jade)]'
-                          : status === '密档待移'
-                          ? 'text-[var(--color-ochre)]'
-                          : 'text-[var(--color-cinnabar)]';
-                        return (
-                          <div key={key} className="pl-3 border-l-2 border-[rgba(31,28,24,0.2)] text-[var(--color-ink-soft)] leading-relaxed">
-                            <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">第 {l.turn} 季 · </span>
-                            <span className={statusTone}>［{status}］</span>
-                            {corroboration && <span className={corroboration === '互见抵牾' ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-ink-muted)]'}>［{corroboration}］</span>}
-                            {memorialIntelLine(l.text)}
-                            {l.reporterName ? <span className="text-[var(--color-ink-muted)]">（勾当皇城司公事{l.reporterName}）</span> : null}
+                    <div className="space-y-2">
+                      {hcsLogs.length > 0 && (
+                        <div className={`p-4 bg-[var(--color-paper)] border space-y-2 text-xs ${isImpeach ? 'border-[var(--color-ink-muted)] border-l-2' : 'border-[rgba(31,28,24,0.12)]'}`}>
+                          <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
+                            {isImpeach ? '御前密参 · 皇城司卷宗（未入法司）' : '皇城司相关密档（事前风闻／密查在案）'}
                           </div>
-                        );
-                      })}
+                          <div className="text-[var(--color-ink-muted)] leading-relaxed">
+                            {isImpeach
+                              ? '以下为皇城司直达御前之密记，外朝不得与闻、法司亦未得见；付勘时三法司函询本司，以公文移送后方作按验之据。'
+                              : '以下为皇城司平日耳目或中使密查所录，未必针对本案、亦未必属实；请自行判断其价值，不可径作实据。'}
+                          </div>
+                          {hcsLogs.map((l, i) => renderLog(l, i, 'hcs'))}
+                        </div>
+                      )}
+                      {dialogueLogs.length > 0 && (
+                        <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
+                          <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
+                            问对与覆核在案（非皇城司耳目）
+                          </div>
+                          <div className="text-[var(--color-ink-muted)] leading-relaxed">
+                            以下为澄闻殿问对、紫宸殿召对或御史按验所留之记录，并非皇城司密探所报；不可充作风闻佐证，亦不可径作实据。
+                          </div>
+                          {dialogueLogs.map((l, i) => renderLog(l, i, 'dlg'))}
+                        </div>
+                      )}
                     </div>
                   );
                 })()}

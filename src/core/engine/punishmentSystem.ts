@@ -128,7 +128,7 @@ export function sentenceChoiceHint(
     : choiceId === 'sentence_reduce' ? '减等拟'
     : choiceId === 'sentence_aggravate' ? '加等拟'
     : '法司议';
-  return `${lead}${SENTENCE_LABEL[tier]}`;
+  return `${lead}${SENTENCE_LABEL[tier]}${choiceId === 'sentence_aggravate' ? '；加等用法，朝议或有异辞' : ''}`;
 }
 
 export function isSentenceChoice(choiceId: string): boolean {

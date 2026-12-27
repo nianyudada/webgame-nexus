@@ -278,7 +278,11 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
               <div className="space-y-4">
                 {activeCases.map((inv) => {
                   const resLabel =
-                    inv.resultType === 'corrupt' ? '查实贪墨劣迹'
+                    inv.targetKind === 'dao_border'
+                      ? (inv.resultType === 'public_only' ? '边备实况有亏'
+                        : inv.resultType === 'clean' ? '与实况相合'
+                        : '在途核查中')
+                      : inv.resultType === 'corrupt' ? '查实贪墨劣迹'
                       : inv.resultType === 'nepotism' ? '查实结党请托'
                       : inv.resultType === 'obstructed' ? '地方抗查/套话'
                       : inv.resultType === 'public_only' ? '当季乡评（未涉隐案）'
@@ -295,7 +299,9 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                       </div>
                       {inv.status === 'in_progress' ? (
                         <p className="text-sm text-[var(--color-ink-soft)]">
-                          {inv.targetKind === 'official'
+                          {inv.targetKind === 'dao_border'
+                            ? '御史尚在按验本道所奏军备与边情虚实，请于下季回紫宸殿查阅奏报并作最终裁决。'
+                            : inv.targetKind === 'official'
                             ? '御史尚在按验所评同僚之才守案牍，请于下季回紫宸殿查阅奏报并作最终裁决。'
                             : '差遣尚在途中核查家世、田产与乡评，请于下季回紫宸殿查阅奏报并作最终裁决。期间该县由属官暂署。'}
                         </p>
@@ -321,6 +327,14 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
                                 {(inv.resultType === 'corrupt' || inv.resultType === 'nepotism') && (
                                   <button type="button" onClick={() => onResolveInvestigation(inv.id, 'arrest_and_blame')} className="btn-base btn-primary btn-sm">拿问候补并追究举荐人责任</button>
                                 )}
+                              </>
+                            ) : inv.targetKind === 'dao_border' ? (
+                              <>
+                                {(inv.resultType === 'public_only') && (
+                                  <button type="button" onClick={() => onResolveInvestigation(inv.id, 'dismiss_incumbent')} className="btn-base btn-primary btn-sm">边备有亏，申饬整备、修固城防</button>
+                                )}
+                                <button type="button" onClick={() => onResolveInvestigation(inv.id, 'monitor_approve')} className="btn-base btn-secondary btn-sm">留案申饬、留意边备</button>
+                                <button type="button" onClick={() => onResolveInvestigation(inv.id, 'close_case')} className="btn-base btn-secondary btn-sm">与实况相合，销案了结</button>
                               </>
                             ) : (
                               <>

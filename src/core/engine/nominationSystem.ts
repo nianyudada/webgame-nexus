@@ -667,6 +667,8 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
 
   let mainNominator: Official | undefined;
   let nominees: OfficeNominee[] = [];
+  // 武职折异议另荐人补入名单后，附议抽样排除列表仍须以此正荐名单为准，保持主 RNG 消费口径不变。
+  let primaryNomineeIds: string[] = [];
   let clerkNote = '';
   let extraBody = '';
   let senderOfficeOverride = '';
@@ -698,6 +700,8 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
         nominatorFaction: mainNominator?.faction ?? 'qingliu',
         note: nomineeNote(c, route, vacancy.officeId, state),
       }));
+      // 正荐名单先固定，供附议排除列表复用：另荐人补入名单后，附议抽样须仍按原正荐口径消费 RNG，避免主 RNG 漂移。
+      primaryNomineeIds = nominees.map((n) => n.candidateId);
       clerkNote = clerkNoteFor(state, mainNominator?.id);
       if (deputy) {
         // 官职姓名只在此处出现一次；其后的"谨议"仅作整合陈述，不再重复附署落款。
@@ -705,14 +709,24 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
           ? `${deputyTitle}${deputy.name}谨议：二臣皆堪任，臣无间言。`
           : `${deputyTitle}${deputy.name}谨议：${rng.pick(['二臣军功多冒，边镇宿将未必心服。', '出身偏私，恐令军中派系相倾。', '多历内任，未谙边情，恐难制将。'])}`;
         if (nominees[0]) {
-          if (!deputyAgree && outsidePick) {
-            // 另荐取自名单外，评语只用一句短评，不复述另一候选的整段评价。
+          if (!deputyAgree && outsidePick && !nominees.some((n) => n.candidateId === outsidePick.id)) {
+            // 另荐取自名单外，正文此仅作指向；完整评语随独立候选列入荐举名单并生成朱批选项。
             nominees[0].deputyStance = 'disagree';
             nominees[0].deputyName = deputy.name;
             nominees[0].deputyReason = stanceLine;
             nominees[0].deputyCounterCandidateId = outsidePick.id;
             nominees[0].deputyCounterName = outsidePick.name;
-            nominees[0].deputyCounterReason = `臣谨另荐待缺候补${outsidePick.name}（${FACTION_META[outsidePick.faction].name}）：${outsidePick.military >= 70 ? '久历行伍，堪任军务' : '军籍文书精熟，资序详铨簿'}，伏乞并择。`;
+            nominees[0].deputyCounterReason = `臣谨另荐待缺候补${outsidePick.name}（${FACTION_META[outsidePick.faction].name}），另列荐末，伏乞并择。`;
+            nominees.push({
+              candidateId: outsidePick.id, candidateName: outsidePick.name, candidateFaction: outsidePick.faction,
+              nominatorName: deputy.name, nominatorOffice: `${deputyTitle} · 异议另荐`,
+              nominatorFaction: deputy.faction,
+              note: `${deputyTitle}${deputy.name}异议另荐：${outsidePick.name}（${FACTION_META[outsidePick.faction].name}），${outsidePick.military >= 70 ? '久历行伍，堪任军务' : '军籍文书精熟，资序详铨簿'}，伏乞并择。`,
+              endorsements: [{
+                name: deputy.name, office: deputyTitle, faction: deputy.faction,
+                note: `${deputyTitle}${deputy.name}异议另荐${outsidePick.name}。`,
+              }],
+            });
           } else {
             nominees[0].deputyStance = 'agree';
             nominees[0].deputyName = deputy.name;
@@ -825,7 +839,8 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
     }
   }
   // 三级官员低概率附议（四职高概率），叠入正文，不影响选项与忠诚
-  const peerOpinions = collectPeerOpinions(state, rng, nominees.map((n) => n.candidateId));
+  // 排除列表沿用正荐名单（武职折含另荐人时不含之），保持主 RNG 消费零漂移。
+  const peerOpinions = collectPeerOpinions(state, rng, primaryNomineeIds.length ? primaryNomineeIds : nominees.map((n) => n.candidateId));
   if (peerOpinions.length > 0) {
     for (const n of nominees) n.peerOpinions = peerOpinions;
   }
@@ -839,10 +854,11 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
 
   const choices: MemorialChoice[] = nominees.map((n, idx) => {
     const acting = nomineeNeedsActing(state.officials[n.candidateId], vacancy.officeId, state);
+    const isCounter = n.nominatorOffice.includes('异议另荐');
     return {
       id: `nominate_${n.candidateId}`,
       label: `依荐授${n.candidateName}${acting ? '（权署）' : ''}`,
-      hint: `${FACTION_META[n.candidateFaction].name} · ${n.nominatorName}所荐${n.deputyStance === 'disagree' ? '（同知异议，另荐一人）' : ''}${acting ? ' · 资序未足，暂加「权」字署理' : ''}`,
+      hint: `${FACTION_META[n.candidateFaction].name} · ${n.nominatorName}${isCounter ? '异议另荐' : '所荐'}${n.deputyStance === 'disagree' ? '（同知异议，另荐一人）' : ''}${acting ? ' · 资序未足，暂加「权」字署理' : ''}`,
       costEnergy: 1,
       style: idx === 0 ? 'primary' : 'secondary',
     };
@@ -969,6 +985,7 @@ export function generatePrefectureRecommendation(state: GameState, rng: SeededRn
   const outsidePool = eligiblePool(state, vacancy.officeId).pool
     .filter((x) => !cands.some((c) => c.id === x.id));
   let counterUsed = false;
+  let counterPick: { person: Official; signer: Official } | undefined;
 
   const nominees: OfficeNominee[] = cands.map((c, idx) => {
     const n: OfficeNominee = {
@@ -989,14 +1006,31 @@ export function generatePrefectureRecommendation(state: GameState, rng: SeededRn
           ? `${coSigner.name}（${coSigner.officeLabel ?? '同列'}）附议：此人堪任${title}。`
           : `${coSigner.name}（${coSigner.officeLabel ?? '同列'}）异议：才具未孚${outsidePick ? '，另有举荐' : '，未敢附署'}。`,
       }];
-      if (!agree && outsidePick) {
+      if (!agree && outsidePick && !cands.some((x) => x.id === outsidePick.id)) {
         n.deputyCounterCandidateId = outsidePick.id;
         n.deputyCounterName = outsidePick.name;
-        n.deputyCounterReason = `${coSigner.name}另荐候补${outsidePick.name}（${FACTION_META[outsidePick.faction].name}）：${nomineeNote(outsidePick, isMil ? 'dao_military' : 'dao_civil', vacancy.officeId, state)}`;
+        n.deputyCounterReason = `${coSigner.name}另荐候补${outsidePick.name}（${FACTION_META[outsidePick.faction].name}），另列荐末。`;
+        counterPick = { person: outsidePick, signer: coSigner };
       }
     }
     return n;
   });
+  // 甲案：异议另荐者正式补入荐举名单，作为独立候选并自动生成对应朱批选项，
+  // 点选他所走任命链与正荐完全相同；与正荐去重，零新增随机消费。
+  if (counterPick && !nominees.some((x) => x.candidateId === counterPick!.person.id)) {
+    const p = counterPick.person;
+    const s = counterPick.signer;
+    nominees.push({
+      candidateId: p.id, candidateName: p.name, candidateFaction: p.faction,
+      nominatorName: s.name, nominatorOffice: `${s.officeLabel ?? '同列'} · 异议另荐`,
+      nominatorFaction: s.faction,
+      note: `${s.name}（${s.officeLabel ?? '同列'}）异议另荐：${nomineeNote(p, isMil ? 'dao_military' : 'dao_civil', vacancy.officeId, state)}`,
+      endorsements: [{
+        name: s.name, office: s.officeLabel ?? '', faction: s.faction,
+        note: `${s.name}异议另荐候补${p.name}。`,
+      }],
+    });
+  }
 
   const bodyLines = [
     `臣${mainNominator?.name ?? '本道长官'}谨奏：${dao?.name ?? ''}属下${title}${reasonText[vacancy.reason]}，员缺未补。`,
@@ -1015,10 +1049,13 @@ export function generatePrefectureRecommendation(state: GameState, rng: SeededRn
   const choices: MemorialChoice[] = [
     ...nominees.map((n) => {
       const acting = nomineeNeedsActing(state.officials[n.candidateId], vacancy.officeId, state);
+      const isCounter = n.nominatorOffice.includes('异议另荐');
       return {
         id: `nominate_${n.candidateId}`,
         label: `依荐授${n.candidateName}${acting ? '（权署）' : ''}`,
-        hint: `荐自${n.nominatorName}${n.deputyCounterReason ? '（有同列异议另荐）' : ''}${acting ? ' · 资序未足，暂加「权」字署理' : ''}`,
+        hint: isCounter
+          ? `${n.nominatorName}异议另荐${n.deputyCounterReason ? '（同列异议）' : ''}${acting ? ' · 资序未足，暂加「权」字署理' : ''}`
+          : `荐自${n.nominatorName}${n.deputyCounterReason ? '（有同列异议另荐）' : ''}${acting ? ' · 资序未足，暂加「权」字署理' : ''}`,
         style: 'primary' as const,
       };
     }),

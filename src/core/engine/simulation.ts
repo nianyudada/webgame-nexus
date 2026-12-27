@@ -1727,7 +1727,8 @@ export function punishOfficial(
   switch (action) {
     case 'dock_salary':
       off.salaryDockSeasons = 2;
-      off.loyalty = clamp(off.loyalty - 6, 0, 100);
+      // 依律罚俸属正常执法，个人怨望从轻；加重路径保留原怨望。
+      off.loyalty = clamp(off.loyalty - (lawful ? 2 : 6), 0, 100);
       addChronicle(state, '人事', `以小过罚${off.name}俸禄两季，留任以观后效。`);
       state.toastMessage = `已罚${off.name}俸禄两季。`;
       break;
@@ -1760,10 +1761,10 @@ export function punishOfficial(
       off.status = 'demoted';
       off.dismissedCooldown = 4;
       off.demotedFromGrade = originGrade;
-      // 依法路径：查实贬官属正常执法，降低个人怨望与派系牵连。
-      off.loyalty = clamp(off.loyalty - (lawful ? 8 : 16), 0, 100);
-      off.prestige = clamp(off.prestige - (lawful ? 8 : 12), 0, 100);
-      fac.favor = clamp(fac.favor - (lawful ? 2 : 5), 0, 100);
+      // 依律档：查实贬官属正常执法，个人怨望、声望与派系牵连皆不叠加；仅加重/越法路径才生震荡。
+      off.loyalty = clamp(off.loyalty - (lawful ? 0 : 16), 0, 100);
+      off.prestige = clamp(off.prestige - (lawful ? 0 : 12), 0, 100);
+      fac.favor = clamp(fac.favor - (lawful ? 0 : 5), 0, 100);
       if (demoteTarget) {
         const dLabel = tuituiOfficeLabel(state, demoteTarget);
         off.officeId = demoteTarget;
@@ -1809,10 +1810,10 @@ export function punishOfficial(
       // 削职为民留标注，卷宗原官经历取出，起复只能从县级重新起。
       off.wasCommoner = true;
       off.careerHistory = [];
-      // 依法路径：削职仍是重刑，但不按「无罪罢黜」计政治震荡。
-      off.prestige = clamp(off.prestige - (lawful ? 12 : 20), 0, 100);
-      fac.favor = clamp(fac.favor - (lawful ? 4 : 8), 0, 100);
-      fac.eventModifier -= lawful ? 2 : 5;
+      // 依律档：查实削职属正常执法，不叠加声望、好感与派系震荡；仅加重/越法路径才计。
+      off.prestige = clamp(off.prestige - (lawful ? 0 : 20), 0, 100);
+      fac.favor = clamp(fac.favor - (lawful ? 0 : 8), 0, 100);
+      fac.eventModifier -= lawful ? 0 : 5;
       addChronicle(state, '人事', `夺${off.name}一切官身，削职为民、勒令回籍；昔日官阶尽去，起复须自县职始。`);
       state.toastMessage = `已将${off.name}削职为民。`;
       break;
@@ -1846,9 +1847,9 @@ export function punishOfficial(
       off.status = 'exiled';
       off.neverReuse = true;
       off.officeLabel = '流放远恶之地·永不复用';
-      // 依法路径：永不复用保留，派系震撼减半。
-      fac.favor = clamp(fac.favor - (lawful ? 6 : 12), 0, 100);
-      fac.eventModifier -= lawful ? 4 : 8;
+      // 依律档：永不复用保留，派系震撼不叠加；仅加重/越法路径才计。
+      fac.favor = clamp(fac.favor - (lawful ? 0 : 12), 0, 100);
+      fac.eventModifier -= lawful ? 0 : 8;
       addChronicle(state, '人事', `流放${off.name}至远恶之地，永不复用，国史不再叙用。`);
       state.toastMessage = `已将${off.name}流放。`;
       break;
@@ -1876,12 +1877,13 @@ export function punishOfficial(
     case 'execute': {
       const oldLabel = off.officeLabel;
       const wasSanshi = (state.sanshi ?? []).some((r) => r.officialId === off.id);
-      // 依法极刑：已由三法司按验定罪者按「伏诛」记，不再套用君主滥杀口径。
+      // 依律极刑：已由三法司按验定罪者按「伏诛」记，不叠加好感、震荡与同派忠诚普跌；
+      // 仅加等/越法路径才生政治代价。
       const deathLabel = lawful ? '依律伏诛' : '赐死';
-      const favorLoss = lawful ? 10 : 24;
-      const shock = lawful ? 8 : 18;
+      const favorLoss = lawful ? 0 : 24;
+      const shock = lawful ? 0 : 18;
       const qingliuLoss = lawful ? 0 : 10;
-      const loyalShock = lawful ? 4 : 15;
+      const loyalShock = lawful ? 0 : 15;
       clearSlot();
       off.status = 'dead';
       off.officeLabel = deathLabel;
@@ -1896,7 +1898,7 @@ export function punishOfficial(
       if (wasSanshi && state.sanshi?.length) {
         state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
       }
-      appendExecutionShiyi(state, off, oldLabel, deathLabel, rng, legitimacy === 'lawful');
+      appendExecutionShiyi(state, off, oldLabel, deathLabel, rng, legitimacy !== 'edict');
       fac.favor = clamp(fac.favor - favorLoss, 0, 100);
       fac.eventModifier -= shock;
       if (!lawful) {
@@ -1907,14 +1909,14 @@ export function punishOfficial(
           o.loyalty = clamp(o.loyalty - loyalShock, 0, 100);
         }
       });
-      if (!off.scandalFlag && off.ambition < 75) {
+      if (!lawful && !off.scandalFlag && off.ambition < 75) {
         state.emperor.unjustExecutions += 1;
         state.legacy.notableFaults.push(`${state.emperor.eraName}${formatYear(state.year)}赐死重臣${off.name}，清流上疏论列`);
       } else {
         state.legacy.corruptionCasesHandled += 1;
       }
       addChronicle(state, '人事', lawful
-        ? `${deathLabel}${off.name}；法司按验论罪，${fac.name}好感${getQualitativeFavorDelta(-favorLoss)}，史笔直书不讳。`
+        ? `${deathLabel}${off.name}；法司按验论罪，史笔直书不讳。`
         : `赐死${off.name}；${fac.name}好感${getQualitativeFavorDelta(-24)}、清流亦${getQualitativeFavorDelta(-10)}（诛臣结怨），同派系官员忠诚普跌，史笔直书不讳。`, true);
       state.toastMessage = lawful
         ? `${off.name}已依律伏诛，史笔直书。`
@@ -1924,11 +1926,12 @@ export function punishOfficial(
     case 'implicate': {
       const oldLabel = off.officeLabel;
       const wasSanshi = (state.sanshi ?? []).some((r) => r.officialId === off.id);
-      // 依法株连仍属大狱：主犯伏法，但亲族同党受牵，冤狱只减半、不明消。
+      // 依律株连：保留法定亲族同党连坐，但不叠加政治震荡、冤狱与失政恶名；
+      // 仅加等/越法路径才按大狱记代价。
       const deathLabel = lawful ? '依律株连伏诛' : '株连伏诛';
-      const favorLoss = lawful ? 20 : 35;
-      const shock = lawful ? 18 : 35;
-      const unjustCost = lawful ? 1 : 2;
+      const favorLoss = lawful ? 0 : 35;
+      const shock = lawful ? 0 : 35;
+      const unjustCost = lawful ? 0 : 2;
       clearSlot();
       off.status = 'dead';
       off.officeLabel = deathLabel;
@@ -1944,7 +1947,7 @@ export function punishOfficial(
         state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
       }
       // 恶谥折入《佞臣录》
-      appendExecutionShiyi(state, off, oldLabel, deathLabel, rng, legitimacy === 'lawful');
+      appendExecutionShiyi(state, off, oldLabel, deathLabel, rng, legitimacy !== 'edict');
 
       // ==== 按亲等连坐在朝亲属：子赐死 / 兄弟流放 / 父削爵致仕 ====
       // 只连坐 status=active 的非宦官亲属；与同党连坐去重；每档设人数上限，防一次屠戮过众。
@@ -2041,27 +2044,34 @@ export function punishOfficial(
       fac.favor = clamp(fac.favor - favorLoss, 0, 100);
       fac.eventModifier -= shock;
       state.emperor.unjustExecutions += unjustCost;
+      if (lawful) state.legacy.corruptionCasesHandled += 1;
       const kinDetail = kinCount
         ? `，夷族连坐亲族${kinCount}人（${kinDone.map((x) => x.relation + x.name + '·' + x.fate).join('、')}）`
         : '';
-      state.legacy.notableFaults.push(
-        `${state.emperor.eraName}${formatYear(state.year)}兴大狱株连${off.name}同党${factionVictims}人${kinDetail}`
-      );
+      if (!lawful) {
+        state.legacy.notableFaults.push(
+          `${state.emperor.eraName}${formatYear(state.year)}兴大狱株连${off.name}同党${factionVictims}人${kinDetail}`
+        );
+      }
       addChronicle(
         state, '人事',
-        `以大逆株连${off.name}门生故吏${factionVictims}人${kinDetail}；${fac.name}好感${getQualitativeFavorDelta(-favorLoss)}（株连大狱），一派元气大伤，朝堂人人自危。`,
+        lawful
+          ? `依律株连${off.name}门生故吏${factionVictims}人${kinDetail}；法司按验论罪，史笔直书不讳。`
+          : `以大逆株连${off.name}门生故吏${factionVictims}人${kinDetail}；${fac.name}好感${getQualitativeFavorDelta(-favorLoss)}（株连大狱），一派元气大伤，朝堂人人自危。`,
         true
       );
-      tagRecentChronicle(state, 'indiscretion', '以大逆株连');
-      state.toastMessage = `已行株连大狱，同党${factionVictims}人、亲族${kinCount}人受牵，${fac.name}好感${getQualitativeFavorDelta(-favorLoss)}、势力重挫。`;
+      if (!lawful) tagRecentChronicle(state, 'indiscretion', '以大逆株连');
+      state.toastMessage = lawful
+        ? `已依律株连，同党${factionVictims}人、亲族${kinCount}人依律受牵，史笔直书。`
+        : `已行株连大狱，同党${factionVictims}人、亲族${kinCount}人受牵，${fac.name}好感${getQualitativeFavorDelta(-favorLoss)}、势力重挫。`;
       break;
     }
   }
 
   // ==== 性格与贬官/罢官联动（用户确认版）====
   const punitive = ['demote', 'dismiss', 'imprison', 'exile', 'confiscate', 'execute'].includes(action);
-  // 白名单埋点：中央重臣贬谪坐罪，该派士风转持重；不碰好感与势力
-  if (punitive && punishedAsCentral) {
+  // 白名单埋点：中央重臣贬谪坐罪且属加重/越法路径，该派士风转持重；依律属正常执法不触发，不碰好感与势力
+  if (punitive && punishedAsCentral && !lawful) {
     noteHeavyMinisterStanceTrend(state, off.faction, 'loss');
   }
   if (punitive && off.personality) {
@@ -2093,19 +2103,17 @@ export function punishOfficial(
       state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 6, 0, 100);
       addChronicle(state, '人事', `刚直之臣${off.name}获罪罢黜，士林以其守正不阿而同情，皇室声望微损。`, true);
     }
-    // 恩荫出身遭贬：父祖所在派系更易集体鸣冤（仅荫补走父祖链）
-    if (off.entryPath === '荫补' && off.patronOfficialId && punitive) {
+    // 恩荫出身遭贬：仅加重/越法路径父祖所在派系鸣冤；依律属正常执法不生怨望
+    if (off.entryPath === '荫补' && off.patronOfficialId && punitive && !lawful) {
       const patron = state.officials[off.patronOfficialId];
       if (patron) {
-        state.factions[patron.faction].favor = clamp(state.factions[patron.faction].favor - (lawful ? 2 : 5), 0, 100);
-        state.factions[patron.faction].eventModifier += lawful ? 2 : 5;
-        addChronicle(state, '人事', lawful
-          ? `${off.name}以恩荫入仕，今以罪黜，其父祖${patron.name}所在${FACTION_META[patron.faction].name}一派未有异言。`
-          : `${off.name}以恩荫入仕，今遭贬黜，其父祖${patron.name}所在${FACTION_META[patron.faction].name}一派鸣冤。`);
+        state.factions[patron.faction].favor = clamp(state.factions[patron.faction].favor - 5, 0, 100);
+        state.factions[patron.faction].eventModifier += 5;
+        addChronicle(state, '人事', `${off.name}以恩荫入仕，今遭贬黜，其父祖${patron.name}所在${FACTION_META[patron.faction].name}一派鸣冤。`);
       }
     }
-    // 举荐出身遭贬：按罪责轻重扣举主信用，非一次性标记；定性留痕不外示数值
-    if (punitive) {
+    // 举荐出身遭贬：仅加重/越法路径扣举主信用；依律定罪不追坐举主
+    if (punitive && !lawful) {
       const recommender = findRecommender(state, off);
       if (recommender) {
         const severity = action === 'execute' || action === 'confiscate' ? 3
@@ -2114,8 +2122,8 @@ export function punishOfficial(
         addChronicle(state, '人事', `${off.name}由${recommender.name}所荐，今以罪黜，举主负失察之责（${recommendationCreditLabel(recommender)}）。`, false);
       }
     }
-    // 家族联动：贬黜牵动同族，同族官员所属派系好感微跌
-    if (punitive) {
+    // 家族联动：仅加重/越法路径牵动同族；依律不连累同族派系好感
+    if (punitive && !lawful) {
       const clanNote = applyClanReaction(state, off, false, off.faction);
       if (clanNote) {
         addChronicle(state, '人事', `${off.name}获罪，${clanNote}同声叹惋，相关派系好感微损。`, false);
@@ -2168,6 +2176,17 @@ function applySpecialEdictCost(state: GameState, targetName: string, targetId?: 
       ],
     });
   }
+}
+
+/**
+ * 加等发落的额外代价：加等已按重刑原代价结算，此处再记用法稍峻的朝议震荡。
+ * 不消费主随机数、不新增存档字段、不触发大理寺覆核折（后者专属于越法特旨）。
+ */
+function applyAggravatedCost(state: GameState, targetName: string): void {
+  state.imperialAuthority = clamp((state.imperialAuthority ?? 50) - 2, 0, 100);
+  state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 3, 0, 100);
+  addChronicle(state, '人事', `加等发落${targetName}，超出三法司本拟，用法稍峻，清流颇有异辞，史笔直书。`, true);
+  addRumor(state, '御史风闻', `陛下于${targetName}一案加等发落，非三法司本拟，言官惴惴。`, 'qingliu');
 }
 
 /** 卷宗主动纠劾 / 御史风闻自动弹劾：生成弹劾折入宣政殿 */
@@ -2294,6 +2313,7 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
   const target = state.officials[c.targetOfficialId];
   const manualUnfounded = c.source === 'manual' && c.result === 'false_charge';
   const isSpecial = choiceId === 'special_execute' || choiceId === 'special_implicate';
+  const isAggravated = choiceId === 'sentence_aggravate';
   const sentenceChoice = isSentenceChoice(choiceId);
   const sentenceTier = sentenceChoice ? sentenceTierForChoice(c, choiceId, target, state) : null;
   const punishMap: Record<string, PunishmentType> = {
@@ -2349,13 +2369,15 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
   }
 
   if ((action || sentenceTier === 'exempt') && target) {
-    // 查实依律：先打劣迹标记，使既有赐死逻辑不计冤狱；特旨不打，照计冤狱
-    if (!isSpecial && (action === 'execute' || action === 'implicate')) {
+    // 依律档（免罚/减等/依律）查实定罪：打劣迹标记，使既有赐死逻辑不计冤狱；
+    // 加等发落与越法特旨不打，照计冤狱，令加重处罚承担政治代价。
+    if (!isSpecial && !isAggravated && (action === 'execute' || action === 'implicate')) {
       target.scandalFlag = true;
     }
     // 弹劾折定罪（law_ / sentence_ 前缀）经三法司按验，本身即程序，跳过在案凭据门槛。
     const skipEvidenceCheck = choiceId.startsWith('law_') || sentenceChoice;
-    const legitimacy: PunishmentLegitimacy = isSpecial ? 'edict' : skipEvidenceCheck ? 'lawful' : 'other';
+    // 依律档=lawful（只留刑罚本身、不生政治连带）；加等发落=other（按重刑原代价结算）；越法特旨=edict。
+    const legitimacy: PunishmentLegitimacy = isSpecial ? 'edict' : isAggravated ? 'other' : 'lawful';
     let next = sentenceTier === 'exempt' ? state
       : punishOfficial(state, target.id, action!, skipEvidenceCheck, legitimacy);
     // 罪名分档——罚俸季数随 severity（轻1/中2/重3），默认中档与旧行为一致
@@ -2366,6 +2388,9 @@ export function resolveImpeachmentVerdict(prevState: GameState, caseId: string, 
     }
     if (isSpecial) {
       applySpecialEdictCost(next, target.name, target.id);
+      calculateAllFactionPowers(next);
+    } else if (isAggravated) {
+      applyAggravatedCost(next, target.name);
       calculateAllFactionPowers(next);
     }
     // punishOfficial 返回新 state，需把本函数后续操作作用于它
@@ -4821,20 +4846,33 @@ function resolveMemorialCore(
           status: 'in_progress',
         });
         mem.resolutionNote = `已遣巡按御史赴${c.name}覆核，下季回报。`;
-      } else if (daoId) {
-        // 道级：御史台按验，以卷宗密档留痕
+      } else if (daoId && state.daos[daoId]) {
+        // 道级（含边情）：立案御史台按验，下季据本道实况回报，使「按验」名副其实。
+        // 一并留痕卷宗，供决策界面查考；不消费主 RNG、不改旧档结构。
+        const dao = state.daos[daoId];
+        state.investigations.unshift({
+          id: `inv_audit_dao_${state.turn}_${daoId}`,
+          type: 'yushi',
+          targetKind: 'dao_border',
+          title: `澄闻殿问对覆核·${dao.name}`,
+          daoId,
+          startedTurn: state.turn,
+          dueTurn: state.turn + 1,
+          silverSpent: 0,
+          status: 'in_progress',
+        });
         if (state.intelligence) {
           state.intelligence.surveillanceLog = state.intelligence.surveillanceLog ?? [];
           state.intelligence.surveillanceLog.push({
             turn: state.turn,
             target: mem.senderName,
-            text: `御史台已奉旨按验${mem.title.replace(/^澄闻殿问对陈情·/, '')}：${mem.body}`,
+            text: `御史台已奉旨立案按验${mem.title.replace(/^澄闻殿问对陈情·/, '')}：${mem.body}`,
             category: 'capital_official',
             refKeys: [daoId ? `dao:${daoId}` : '', mem.senderName].filter(Boolean),
             intelLevel: 2,
           });
         }
-        mem.resolutionNote = `已命御史台按验${mem.title.replace(/^澄闻殿问对陈情·/, '')}，卷宗在案。`;
+        mem.resolutionNote = `已命御史台立案按验${dao.name}所奏，下季回报边备虚实，卷宗在案。`;
       } else {
         mem.resolutionNote = '已命有司覆核此事。';
       }
@@ -5732,10 +5770,28 @@ export function resolveInvestigation(
         addChronicle(state, '人事', `御史按验${target.name}，查无实据，销案了结，留任如故。`);
       }
     }
+  } else if (inv.targetKind === 'dao_border' && inv.daoId && state.daos[inv.daoId]) {
+    // 道级边情覆核结案——按按验结果小幅影响本道军心／城防，纯写字段、零主 RNG 漂移。
+    const dao = state.daos[inv.daoId];
+    if (action === 'dismiss_incumbent') {
+      // 查实边备有亏：申饬整备，城防与军心小幅提振
+      dao.fortification = clamp((dao.fortification ?? 60) + 3, 0, 100);
+      dao.armyMorale = clamp((dao.armyMorale ?? 60) + 2, 0, 100);
+      addChronicle(state, '政事', `御史按验${dao.name}所奏边备有亏，帝命申饬整备、修固城防，军心稍振。`);
+    } else if (action === 'monitor_approve') {
+      dao.armyMorale = clamp((dao.armyMorale ?? 60) + 1, 0, 100);
+      addChronicle(state, '政事', `御史按验${dao.name}，帝命留案申饬、留意边备。`);
+    } else {
+      addChronicle(state, '政事', `御史按验${dao.name}，所奏与实况相合，销案了结。`);
+    }
   }
 
   // 记录最终处置结果，供「已结核查卷宗」展示（旧档无此字段则不显示）
-  const resolutionLabel = inv.targetKind === 'official'
+  const resolutionLabel = inv.targetKind === 'dao_border'
+    ? (action === 'dismiss_incumbent' ? '边备有亏，申饬整备'
+      : action === 'monitor_approve' ? '留案申饬、留意边备'
+      : '与实况相合，销案了结')
+    : inv.targetKind === 'official'
     ? (action === 'dismiss_incumbent' ? '查实有亏，夺俸记名'
       : action === 'monitor_approve' ? '留任申饬、记名考察'
       : (inv.resultType === 'obstructed' ? '查无确据，暂予销案' : '查无实据，销案了结'))
@@ -9044,6 +9100,14 @@ export function advanceSeason(prevState: GameState): GameState {
             ? `【御史按验回报】${target.name}治事平平、庶政多滞，未得贪墨实据，宜加策励。`
             : `【御史按验回报】核${target.name}才守，与述职所评相合，查无实据，可销案了结。`;
         }
+      } else if (inv.targetKind === 'dao_border' && inv.daoId && state.daos[inv.daoId]) {
+        // 道级边情/庶政按验：据本道真实军心、城防与所奏定性回报，纯读不消费主 RNG。
+        const dao = state.daos[inv.daoId];
+        const weak = (dao.armyMorale ?? 60) < 45 || (dao.fortification ?? 60) < 45;
+        inv.resultType = weak ? 'public_only' : 'clean';
+        inv.reportText = weak
+          ? `【御史按验回报】奉旨按验${dao.name}所奏，本道军心或城防确有未固之处，所奏非尽虚妄，宜饬有司整备边备、申明军纪。`
+          : `【御史按验回报】奉旨按验${dao.name}所奏，营伍、城防与陈情相合，未见虚报邀功之实，可销案了结。`;
       }
       addRumor(state, '御史风闻', `${inv.title}已呈报紫宸殿，静候御览处置。`, 'qingliu');
     }
@@ -11344,7 +11408,7 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
         choices: [
           { id: 'investigate', label: '遣使覆核', hint: template === 'personnel'
               ? '按所评同僚立案核查，下季回报，卷宗在案'
-              : '县事由御史/中使密查；道级由御史台按验', style: 'primary' },
+              : '县事由御史／中使密查，道级由御史台立案按验军备虚实，均下季回报', style: 'primary' },
           { id: 'urge', label: '下旨催办', hint: '责令有司限期办结，稍增民心压力', style: 'secondary' },
           { id: 'archive', label: '留中备案', hint: '卷宗存查，暂不处置', style: 'secondary' },
         ],

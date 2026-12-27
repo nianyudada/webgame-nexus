@@ -188,8 +188,10 @@ export function corroborationSources(state: GameState, officialId: string): numb
   if (!official) return 0;
   let sources = 0;
 
+  // 皇城司／中使密查源：须有勾当皇城司公事署名（reporterName），与澄闻殿问对自产日志区分。
+  // 问对自产日志无署名，只在「问对疑点」源计一次，避免同一次问对的日志与其疑点重复计源凑出「另有旁证」。
   const hasValidIntel = (state.intelligence?.surveillanceLog ?? []).some((l) =>
-    isValidSupportEntry(state, l) && (l.refKeys ?? []).includes(`official:${officialId}`)
+    Boolean(l.reporterName) && isValidSupportEntry(state, l) && (l.refKeys ?? []).includes(`official:${officialId}`)
   );
   if (hasValidIntel) sources += 1;
 
