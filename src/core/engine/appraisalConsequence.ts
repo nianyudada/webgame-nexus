@@ -19,6 +19,7 @@ import { vacateCountySeat } from './countySeatSync';
 import { isGuardBloodExemptFromDismissal } from './royalPeerageSystem';
 import { isStationInWar } from './retirementRules';
 import { gradeOfOffice } from './promotionRules';
+import { isSameOfficeKindForTenure } from './careerRoutes';
 import { getOfficialGrade, gradeToPinLabel } from './officialRelations';
 import { diagnoseVacancyRejection, findAppraisalVacancy, grantAppraisalSalaryBonus } from './appraisalPlacement';
 import { markDemotedDaizhi, daizhiList, retireOldestDaizhi, DAIZHI_CAP } from './daizhiSystem';
@@ -184,7 +185,8 @@ export function applyAppraisalConsequence(
       const label = pick.acting ? actingLabel(baseLabel) : baseLabel;
       const fromGrade = getOfficialGrade(off, state);
       const toGrade = gradeOfOffice(target, state);
-      // 同秩迁重：品级照旧、任地由轻移重。存原任 officeId 供任地标签派生（清槽前）。
+      // 同秩迁重：品级照旧、任地由轻移重。存原任 officeId 供任地标签派生与届数判定（清槽前）。
+      const fromOfficeId = off.officeId;
       const fromPostLabel = getPostLocationLabel(state, off.officeId);
       const toPostLabel = getPostLocationLabel(state, target);
       if (pick.acting && (off.salaryBonusTimes ?? 0) > 0) {
@@ -193,7 +195,8 @@ export function applyAppraisalConsequence(
       clearCurrentSlot(state, off);
       off.officeId = target;
       off.status = 'active';
-      off.tenureAppraisalCount = 0;
+      // 本任考课届数按官职计：同官职换任地续算不清零，离任该官职才清零
+      if (!isSameOfficeKindForTenure(fromOfficeId, target, state)) off.tenureAppraisalCount = 0;
       // 已实授则不再待擢
       off.appraisalPending = undefined;
       // 优等擢补同时复一等（中下累计的降等逐次抵消）

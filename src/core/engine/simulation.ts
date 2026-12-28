@@ -239,6 +239,7 @@ import {
 } from './debateStanceResolver';
 import { parseNominationChoice, tuituiOfficeLabel } from './courtNominationSystem';
 import { gradeOfOffice, hasGradeCredential, isDeputyShumishiTransferForbidden, isNextCareerStepOffice, postWeight } from './promotionRules';
+import { isSameOfficeKindForTenure } from './careerRoutes';
 import { progressivePromotionCheck } from './vacancyEligibility';
 // ==== 三法司会审（御史弹劾 → 刑部主持 → 定罪） ====
 import {
@@ -1256,7 +1257,10 @@ export function appointToOffice(
   candidate.officeId = officeId;
   candidate.officeLabel = actingAppointment ? actingLabel(meta.label) : meta.label;
   candidate.tenureSeasons = 0;
-  candidate.tenureAppraisalCount = 0;
+  // 本任考课届数按官职计：同官职换任地（如按察御史甲府调乙府）续算不清零，离任该官职才清零
+  if (!isSameOfficeKindForTenure(previousOfficeId, officeId, state)) {
+    candidate.tenureAppraisalCount = 0;
+  }
   // 心腹近臣门槛：本朝经实授非权署实职次数（仅本朝授职链累加，开局造人不走此链）
   if (!actingAppointment) {
     candidate.courtAppointCount = (candidate.courtAppointCount ?? 0) + 1;

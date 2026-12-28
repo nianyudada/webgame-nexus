@@ -204,3 +204,20 @@ export function requiresTwoAppraisalsForPromotion(
   return resolveCareerNode(fromOfficeId, state) === 'pf_censor'
     && resolveCareerNode(targetOfficeId, state) === 'dao_censor_inland';
 }
+
+/**
+ * 是否属「同一官职的换任地」：按迁转路线节点判定，节点相同即官职不变。
+ * 供本任考课届数使用——按察御史换任地仍任按察御史时续算、不清零，
+ * 唯有离任该官职（升内地监察御史或改任他职）才清零。
+ */
+export function isSameOfficeKindForTenure(
+  fromOfficeId: string | null | undefined,
+  toOfficeId: string | null | undefined,
+  state: GameState,
+): boolean {
+  if (!fromOfficeId || !toOfficeId) return false;
+  if (fromOfficeId === toOfficeId) return true;
+  const from = resolveCareerNode(fromOfficeId, state);
+  const to = resolveCareerNode(toOfficeId, state);
+  return Boolean(from && to && from === to);
+}

@@ -399,7 +399,8 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
   const reserved = new Set<string>();
   for (const { off, military, score, grade } of rated) {
     off.lastAppraisal = grade;
-    // 本任考课届数：按察御史晋升内地监察御史须本任满二考，故逐届累加；换任时由任命链清零。
+    // 本任考课届数：按察御史晋升内地监察御史须本任满二考，故逐届累加、不限考等；
+    // 按官职计，换任地仍任按察御史则不清零，离任该官职时由任命链清零。
     off.tenureAppraisalCount = (off.tenureAppraisalCount ?? 0) + 1;
     // 下下为终身劣迹，勿被后续考等覆盖，供辅臣录判定。
     if (grade === '下下') off.everLowestAppraisal = true;
