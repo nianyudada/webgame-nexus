@@ -1004,9 +1004,8 @@ export function buildActionFeedback(
   // 排序：高幅度变动优先展示
   deltas.sort((a, b) => b.magnitude - a.magnitude);
 
-  // 换季一律走 toast：季末结算已有专属确认框，若再因赤字/皇嗣/灾异等弹朝报 modal
-  // 会同结算框、大朝会催请叠成多层弹窗。结算框内已列收支/奏折/灾异要点，信息不丢失。
-  const mode: FeedbackDisplayMode = context.kind === 'advance_season' ? 'toast' : forceModal ? 'modal' : 'toast';
+  // 换季走专版「换季朝报」过场与弹窗（不再投递底部 Toast，避免变动信息被截断）
+  const mode: FeedbackDisplayMode = context.kind === 'advance_season' ? 'modal' : forceModal ? 'modal' : 'toast';
   const severity: FeedbackSeverity = dangerFlag
     ? 'danger'
     : positiveMajorFlag
@@ -1017,9 +1016,7 @@ export function buildActionFeedback(
 
   const stamp =
     context.kind === 'advance_season'
-      ? mode === 'modal'
-        ? '季末朝报'
-        : '换季结算'
+      ? '季终朝报'
       : mode === 'modal'
       ? severity === 'danger'
         ? '朝堂震动'
@@ -1037,7 +1034,7 @@ export function buildActionFeedback(
     stamp,
     title,
     summary,
-    highlights: highlights.slice(0, 6),
+    highlights: highlights.slice(0, context.kind === 'advance_season' ? 12 : 6),
     deltas,
   };
 }

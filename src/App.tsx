@@ -90,6 +90,7 @@ import { BgmSceneId, setBgmScene } from './core/utils/bgm';
 import { EndgameModal } from './components/EndgameModal';
 import { AnnalsModal } from './components/AnnalsModal';
 import { EventOutcomeModal, ToastStack } from './components/FeedbackOverlay';
+import { SeasonTransitionModal } from './components/SeasonTransitionModal';
 import { recordAnnals } from './core/engine/annals';
 import { OfficialDrawer } from './components/OfficialDrawer';
 import { PersonageDrawer } from './components/PersonageDrawer';
@@ -234,6 +235,8 @@ export default function App() {
     toasts,
     activeModal,
     setActiveModal,
+    seasonTransition,
+    setSeasonTransition,
     pushToast,
     dismissToast,
     clearAllFeedback,
@@ -618,7 +621,15 @@ export default function App() {
     }
 
     if (feedback) {
-      if (feedback.mode === 'modal') {
+      if (context.kind === 'advance_season') {
+        const hasGrandCourt = Boolean(
+          cleanNext.season === '春' &&
+            cleanNext.grandCourt &&
+            !cleanNext.grandCourt.resolved &&
+            (cleanNext.tutorial?.stage ?? 'done') === 'done'
+        );
+        setSeasonTransition({ prev, next: cleanNext, feedback, hasGrandCourt });
+      } else if (feedback.mode === 'modal') {
         setActiveModal(feedback);
       } else {
         pushToast(feedback);
@@ -1779,9 +1790,17 @@ export default function App() {
       {/* 悬浮朱批轻提示（常规/小型数值变动） */}
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
-      {/* 重大政事与季末朝报弹窗（重大/高影响数值变动） */}
+      {/* 重大政事弹窗（重大/高影响数值变动） */}
       {activeModal && (
         <EventOutcomeModal feedback={activeModal} onClose={() => setActiveModal(null)} />
+      )}
+
+      {/* 换季专属结卷过场（2秒）与全项数值变动朝报弹窗 */}
+      {seasonTransition && (
+        <SeasonTransitionModal
+          payload={seasonTransition}
+          onClose={() => setSeasonTransition(null)}
+        />
       )}
 
       {showAnnals && <AnnalsModal onClose={() => setShowAnnals(false)} />}
