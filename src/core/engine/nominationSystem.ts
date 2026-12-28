@@ -16,6 +16,7 @@
 import {
   CareerRecord,
   CentralOfficeId,
+  DaoId,
   FactionId,
   GameState,
   Memorial,
@@ -40,8 +41,9 @@ import {
   isNextCareerStepOffice,
   nextCareerStepOrder,
 } from './promotionRules';
-import { magistrateModeFor, originAppointmentCheck } from './officialOrigin';
+import { isMeritOrigin, magistrateModeFor, originAppointmentCheck } from './officialOrigin';
 import { progressivePromotionCheck, vacancyEligibility } from './vacancyEligibility';
+import { requiresTwoAppraisalsForPromotion } from './careerRoutes';
 
 /** 高级官员职位集合：六部尚书、御史中丞、翰林学士、各道文武主官 */
 const SENIOR_OFFICE_IDS = new Set<string>([
@@ -276,9 +278,11 @@ export function eligibleCandidatesForOffice(
     if (!county) return [];
     const isMarshal = countyMatch[2] === 'marshal';
     if (isMarshal && county.type !== '县') return [];
-    // 县席可能是知县（文）或寨主/堡监押（武），出身口径不能只看 :marshal 后缀。
+    // 县席可能是知县（文）或县尉/寨主/堡监押（武），出身口径不能只看 :marshal 后缀。
+    // 边境道武官锁勋贵；内地县尉等武官不限派系，但仍须武略达标、不入文县。
     const isMartialSeat = isMarshal || county.type !== '县';
-    const needXungui = isMartialSeat || Boolean(county.isFrontierFort);
+    const countyDao = state.daos[county.daoId as DaoId];
+    const needXungui = isMartialSeat && Boolean(countyDao?.isFrontier);
     const currentHolder = isMarshal ? county.marshalOfficialId : county.magistrateOfficialId;
     const pool = Object.values(state.officials).filter((off) => {
       if (!isEligiblePoolStatus(off, includeActiveMerit, state)) return false;
@@ -287,10 +291,11 @@ export function eligibleCandidatesForOffice(
       // 皇权势力：旧档无 kinClass 的 imperial 亲信仍排除；远支/外戚按身份放行入县席门槛
       if (off.faction === 'eunuch' || (off.faction === 'imperial' && !off.kinClass)) return false;
       const candidateIsMilitary = (off.military ?? 0) >= 55;
-      // 远支宗室视同勋贵，边镇堡寨/县尉放行（仍须武略达标）
-      if (needXungui && !isClanKinOfficial(off) && (off.faction !== 'xungui' || !candidateIsMilitary)) return false;
-      if (needXungui && isClanKinOfficial(off) && !candidateIsMilitary) return false;
-      if (!needXungui && candidateIsMilitary) return false;
+      // 武略达标是武职席位前提；文县不取武人
+      if (!candidateIsMilitary && isMartialSeat) return false;
+      if (candidateIsMilitary && !isMartialSeat) return false;
+      // 边境道武官须勋贵；远支宗室与三军战功出身视同勋贵放行
+      if (needXungui && !isClanKinOfficial(off) && !isMeritOrigin(off) && off.faction !== 'xungui') return false;
       // 县席出身口径——文县只取翰林/散馆庶吉士/荫补正授，吏员权署
       // 待诏、教习未满、军功与内廷不补文县。县尉仍走武轨，由下方文武门槛另判。
       if (!isMartialSeat) {
@@ -341,8 +346,8 @@ export function eligibleCandidatesForOffice(
     // 统一真相源：边镇兵权岗位（含道级经略使 dao:*:expedition）一律须勋贵专任。
     // 此前仅 def?.isFrontierMilitary 判定，对非中央的经略使无效，清流武官得以混入候选、
     // 选后又被任命链打回；现与任命链共用 isFrontierCommandOffice，折中所列必定授得成。
-    // 远支宗室视同勋贵，边镇兵权岗位放行（经略使另由 isDynasticKinAllowed 禁宗室）
-    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
+    // 远支宗室与三军战功出身视同勋贵，边镇兵权岗位放行（经略使另由 isDynasticKinAllowed 禁宗室）
+    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui' && !isClanKinOfficial(off) && !isMeritOrigin(off)) return false;
     // 宦官只可任内廷官职（lockedFaction==='eunuch' 的职位）；外朝与外任官职一律不得推荐宦官。
     if (off.faction === 'eunuch' && def?.lockedFaction !== 'eunuch') return false;
     // 内廷职位也只能由宦官出任，避免清流/勋贵占据入内内侍省等内廷要职。
@@ -366,12 +371,12 @@ export function eligibleCandidatesForOffice(
 
 /**
  * 遴选界面候选分档（纯只读、零字段）。
- * - 'regular' 合例可授：出身/祖制/品级/高级经历全过，不加权字。
- * - 'acting' 可加权：硬门槛过，但品级资历或高级经历不足，须加「权」字。
+ * - 'regular' 合例可授：出身/祖制/品级全过，不加权字。
+ * - 'acting' 可加权：硬门槛过，但出身资序或品级凭证不足，须加「权」字。
  * - 'special' 破格拔擢：平时被出身天花板挡住，特旨（specialPromotion）可放行
  *   非倾向派系任命亦归此档（现有「破格任用」文案口径）。
  * - null 完全不满足：加了特旨仍不可授，或祖制红线（太子/后族/同知/禁军/内廷外任），不进候选。
- * requiresSenior/allowShijiaLegacy 由调用方按职位传入，与 UI 现行判定同源。
+ * 全官职统一按出身资序与考课确认是否加「权」，不再另设三省高级资历门槛。
  */
 export type CandidateTier = 'regular' | 'acting' | 'special';
 export function classifyCandidateTier(
@@ -379,8 +384,6 @@ export function classifyCandidateTier(
   officeId: string,
   state: GameState,
   opts: {
-    requiresSenior?: boolean;
-    shijiaExempt?: boolean;
     preferredFactions?: FactionId[];
     isCountySeat?: boolean;
   } = {},
@@ -393,12 +396,9 @@ export function classifyCandidateTier(
   if (!opts.isCountySeat && progressivePromotionCheck(state, off, officeId)) return null;
   // 非倾向派系任命：算破格拔擢（保留朝议反弹提示）
   const breakFaction = Boolean(opts.preferredFactions?.length && !opts.preferredFactions.includes(off.faction));
-  // 高级经历不足（门下侍中为衣冠旧族留例外的不算）
-  const seniorShort = Boolean(opts.requiresSenior && !opts.shijiaExempt && !hasSeniorExperience(off));
   // 文荫补升中央等：须特旨才放行 → 破格
   if (!base.allowed && special.allowed) return 'special';
   if (base.allowed && base.acting) return 'acting';
-  if (seniorShort) return 'acting';
   if (breakFaction) return 'special';
   return 'regular';
 }
@@ -432,8 +432,11 @@ export function nextLowerGradeCandidates(state: GameState, officeId: string, mer
   const pool = Object.values(state.officials).filter((off) => {
     if (off.status !== 'active' || !off.officeId || off.id === holderId) return false;
     if (off.hanlinWaiting || off.wukeWaiting || off.neverReuse) return false;
-    // 下一迁职：品级窗口为主，枢密使走武官升迁线（经略/防御），机械品级不再硬卡。
+    // 下一迁职：查显式迁转路线图，严格循次第、不跳阶。
     if (!isNextCareerStepOffice(off.officeId, officeId, state)) return false;
+    // 监察序列：按察御史晋升内地监察御史须本任满二考
+    if (requiresTwoAppraisalsForPromotion(off.officeId, officeId, state)
+        && (off.tenureAppraisalCount ?? 0) < 2) return false;
     // 祖制源头过滤：同知枢密院事禁转武职，不能以"品级恰好"混入枢密使/边镇候选。
     if (isDeputyShumishiTransferForbidden(off, officeId, state)) return false;
     // 出身天花板同样作用于下一迁链路，避免折上列出却任命被红线打回。
@@ -442,8 +445,8 @@ export function nextLowerGradeCandidates(state: GameState, officeId: string, mer
     const candMil = (off.military ?? 0) >= 55;
     if (targetMil !== candMil) return false;
     if (def?.lockedFaction && off.faction !== def.lockedFaction) return false;
-    // 统一真相源：边镇兵权须勋贵、后族不得典兵（含道级经略使）；远支视同勋贵放行
-    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui' && !isClanKinOfficial(off)) return false;
+    // 统一真相源：边镇兵权须勋贵、后族不得典兵（含道级经略使）；远支与军功出身视同勋贵放行
+    if (isFrontierCommandOffice(state, officeId) && off.faction !== 'xungui' && !isClanKinOfficial(off) && !isMeritOrigin(off)) return false;
     if (off.faction === 'eunuch' && def?.lockedFaction !== 'eunuch') return false;
     if (isForbiddenHeirAppointment(state, officeId, off)) return false;
     if (guardCommanderRestrictions(state, officeId, off)) return false;
@@ -575,15 +578,13 @@ function pickNominees(
 
 /**
  * 候选在该缺是否须加「权」字署理。与任命链 appointToOffice 的 actingAppointment
- * 同源（出身铨选资序、品级凭证、三省高级经历三处），纯判定、零字段。
+ * 同源（出身铨选资序、品级凭证），全官职统一口径，纯判定、零字段。
  * 供荐举折正文、候选「阅详」与选项提示一致标注权署，避免「折上不预告、任上时却加权」。
  */
 function nomineeNeedsActing(off: Official, officeId: string | undefined, state: GameState | undefined): boolean {
   if (!officeId || !state) return false;
   if (originAppointmentCheck(off, officeId, state).acting) return true;
   if (!hasGradeCredential(off, officeId, state)) return true;
-  const def = officeId in CENTRAL_OFFICES ? CENTRAL_OFFICES[officeId as CentralOfficeId] : undefined;
-  if (def?.requiresSeniorExperience && !hasSeniorExperience(off)) return true;
   return false;
 }
 
@@ -1093,11 +1094,12 @@ function clerkNoteFor(state: GameState, leadId?: string): string {
   return `吏部尚书${clerk.name}附议：铨选之法，当核其历任考课与资序；所荐诸人皆经吏部比对铨簿，惟陛下择焉。`;
 }
 
-/** 权署复奏：检查是否有合格人选可接替权署官员 */
+/** 权署复奏：全官职统一按考课检视是否有合格人选可接替权署官员 */
 export function generateActingReview(state: GameState, rng: SeededRng): Memorial | null {
-  // 中央高级权署优先（保持既有轨迹）；无中央权署时再查地方权署（考课破格加权的槽位）。
+  // 全官职统一：凡槽位标「权」且有人在任者，皆入复奏检视（中央、道、府州军一视同仁），
+  // 不再按三省高级资历等旧门槛分档。中央优先，其次地方。
   const centralActing = (Object.entries(state.centralOffices) as [CentralOfficeId, { holderId: string | null; acting?: boolean }][])
-    .filter(([oid, slot]) => slot.acting && slot.holderId && CENTRAL_OFFICES[oid]?.requiresSeniorExperience);
+    .filter(([oid, slot]) => slot.acting && slot.holderId);
   const localActing = (Object.entries(state.localOffices) as [string, { holderId: string | null; acting?: boolean }][])
     .filter(([oid, slot]) => slot.acting && slot.holderId && /^(dao|pf):/.test(oid));
   const isCentralReview = centralActing.length > 0;
@@ -1106,22 +1108,13 @@ export function generateActingReview(state: GameState, rng: SeededRng): Memorial
   const actingOff = state.officials[slot.holderId!];
   if (!actingOff) return null;
 
-  const reviewLine: 'civil' | 'military' = isMilitaryOfficeId(oid) ? 'military' : 'civil';
-  const seniorPost = Boolean(CENTRAL_OFFICES[oid as CentralOfficeId]?.requiresSeniorExperience);
-  // 合例口径：高级资深阙仍须资深履历；普通权署（考课破格）取考课上等的下一级在任官或候补。
-  const meritIds = new Set(seniorPost ? [] : nextLowerGradeCandidates(state, oid, true).map((o) => o.id));
-  const qualified = eligiblePool(state, oid).pool.filter((o) => {
-    if (seniorPost) {
-      // 侍中例外：世家派系可无高级经历
-      if (oid === 'shizhong' && o.faction === 'shijia') return true;
-      return hasSeniorExperience(o, reviewLine);
-    }
-    return appraisalRank(o) >= 3;
-  }).concat(seniorPost ? [] : Array.from(meritIds).map((id) => state.officials[id]).filter((o): o is Official => !!o));
-  // 权署者本人转正：高级阙须资深；普通权署须本人已考出上等。
-  const actingSelfQualified = seniorPost
-    ? (oid !== 'shizhong' || actingOff.faction !== 'shijia' ? hasSeniorExperience(actingOff, reviewLine) : true)
-    : appraisalRank(actingOff) >= 3;
+  // 合例口径（全官职统一）：取下一迁之职且考课上等者在任官，及候补名录中考等上等者；
+  // 二者皆已经择阙四道关把关，不触碰祖制红线与派系锁定。
+  const meritIds = new Set(nextLowerGradeCandidates(state, oid, true).map((o) => o.id));
+  const qualified = eligiblePool(state, oid).pool.filter((o) => appraisalRank(o) >= 3)
+    .concat(Array.from(meritIds).map((id) => state.officials[id]).filter((o): o is Official => !!o));
+  // 权署者本人转正：须本人考课取得上中、上上，方去「权」字正式转正。
+  const actingSelfQualified = appraisalRank(actingOff) >= 3;
   if (qualified.length === 0 && !actingSelfQualified) return null;
   const preferred = isCentralReview ? CENTRAL_OFFICES[oid as CentralOfficeId].preferredFactions : [];
   const cands = pickNominees(state, rng, oid, 2, preferred);
@@ -1143,9 +1136,7 @@ export function generateActingReview(state: GameState, rng: SeededRng): Memorial
     note: `${s.officeLabel ?? '同列'}${s.name}（${FACTION_META[s.faction].name}）同列附署：铨簿既明，此选合例。`,
   }));
   const nominees: OfficeNominee[] = pool.map((c) => {
-    const meritNote = !CENTRAL_OFFICES[oid as CentralOfficeId]?.requiresSeniorExperience
-      ? `考课${c.appraisalPending ?? c.lastAppraisal ?? '上等'}，合于铨选成例`
-      : `历任高级职务累计 ${getSeniorExperienceSeasons(c)} 季，合于铨选成例`;
+    const meritNote = `考课${c.appraisalPending ?? c.lastAppraisal ?? '上等'}，合于铨选成例`;
     return {
       candidateId: c.id, candidateName: c.name, candidateFaction: c.faction,
       nominatorName: '吏部', nominatorOffice: '吏部尚书', nominatorFaction: 'qingliu',

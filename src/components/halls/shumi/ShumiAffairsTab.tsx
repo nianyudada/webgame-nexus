@@ -77,27 +77,32 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
   }));
   // 入池固化档位优先，旧档按滚动榜派生
   const meritRanked = displayMeritTier(meritCandidates);
-  // 武英院候补名录——荫补武备候补 + 武英院吏员候补（二者不入功绩档位榜）
+  // 武英院候补名录——荫补武备候补 + 武英院吏员候补 + 荫叙武轨散馆者（不入功绩档位榜）
   const wuyingReserves = (state.talentPool ?? []).filter(
     (t) => state.officials[t.id]?.status === 'reserve'
-      && (t.militaryReserve === true || (t.source === '吏员迁转' && t.clerkTrack === '武'))
+      && (t.militaryReserve === true
+        || (t.source === '吏员迁转' && t.clerkTrack === '武')
+        || (t.source === '恩荫子弟' && t.inWukeWaiting === false && state.officials[t.id]?.yinTrack === '武'))
   ).map((t) => ({
     id: t.id,
     name: t.name,
-    kind: (t.source === '吏员迁转' && t.clerkTrack === '武') ? '武英院吏员候补' : '荫补武备候补',
+    kind: (t.source === '吏员迁转' && t.clerkTrack === '武') ? '武英院吏员候补'
+      : (t.source === '恩荫子弟' && !t.militaryReserve) ? '荫叙武轨散馆候补' : '荫补武备候补',
   }));
 
-  // 武科举：武英院待诏名录（二三甲教习散馆中），一甲与散馆者已在候选池、不在此列
+  // 武英院待诏名录：武科二三甲与荫叙武轨（恩荫/难荫）教习散馆中；一甲与散馆者已在候选池、不在此列
   const wukejuWaiters = (state.talentPool ?? []).filter(
-    (t) => t.source === '武科举人' && t.inWukeWaiting && state.officials[t.id]?.wukeWaiting
+    (t) => (t.source === '武科举人' || (t.source === '恩荫子弟' && t.inWukeWaiting))
+      && t.inWukeWaiting && state.officials[t.id]?.wukeWaiting
   ).map((t) => {
     const off = state.officials[t.id];
+    const isYin = t.source === '恩荫子弟';
     return {
       id: t.id, name: t.name, faction: t.faction,
-      tier: t.wukeTier ?? off?.wukeTier,
+      tier: isYin ? ('三甲' as const) : (t.wukeTier ?? off?.wukeTier),
       taught: off?.wukeTeachCount ?? 0,
-      need: wukejuTeachingRequired(off?.wukeTier),
-      done: off ? hasCompletedWukejuTeaching(off) : false,
+      need: isYin ? 2 : wukejuTeachingRequired(off?.wukeTier),
+      done: isYin ? ((off?.wukeTeachCount ?? 0) >= 2) : (off ? hasCompletedWukejuTeaching(off) : false),
     };
   });
   // 武科散馆候缺（含武一甲候选待缺）——武科举人中已散馆、尚未授实职者，与待诏名录互斥

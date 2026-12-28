@@ -27,6 +27,8 @@ function eligibleSinecureCandidates(state: GameState): TalentPoolEntry[] {
     .filter((entry) => {
       const off = state.officials[entry.id];
       if (!off || off.status !== 'reserve') return false;
+      // 停铨年龄线优先于候补满5年/一甲满8年外放：年满五十五未补缺者予停铨，不再外放县佐。
+      if (off.age >= 55) return false;
       if (entry.inHanlinWaiting) return false;
       if (isMilitaryReserveEntry(entry) || isDaizhi(off)) return false;
       const tier = off.kejuTier ?? entry.kejuTier;

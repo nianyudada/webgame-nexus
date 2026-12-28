@@ -13,7 +13,7 @@ import { SENTENCE_LABEL, recommendSentence, sentenceChoiceHint } from '../../../
 import { memorialIntelLine } from '../../../core/engine/imperialIntelligence';
 import { displayOfficialLabel } from '../../../core/engine/officeLabel';
 import { resolvePersonRef } from '../../../core/engine/personArchiveRef';
-import { liveDaliSignerForCase } from '../../../core/engine/impeachmentSystem';
+import { impeachmentSignerShort, impeachmentSignerTier, liveDaliSignerForCase } from '../../../core/engine/impeachmentSystem';
 import { PersonNameLink } from '../../PersonNameLink';
 import { PersonCard, PresidingOfficeCard } from '../../PersonCard';
 import { HallSection } from '../../HallSection';
@@ -104,9 +104,24 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
     const accuser = resolveCaseOfficial(state, c.accuserName, c.accuserId);
     const xingbuOff = resolveCaseOfficial(state, c.xingbuName, undefined, 'xingbu');
     const yushiOff = resolveCaseOfficial(state, c.yushiName, undefined, 'yushi_zhongcheng');
-    const censorOff = c.jurisdiction === 'local' && c.censorName
+    const tier = impeachmentSignerTier(c);
+    const censorOff = tier !== 'central' && c.censorName
       ? resolveCaseOfficial(state, c.censorName, c.censorId)
       : undefined;
+    const pfCensorOff = tier === 'prefecture' && c.pfCensorName
+      ? resolveCaseOfficial(state, c.pfCensorName, c.pfCensorId)
+      : undefined;
+    // 联名上奏的领衔者：州府军及辖区为按察御史，道级为本道监察御史，中央官为御史中丞
+    const leadSigner = tier === 'prefecture'
+      ? (pfCensorOff ?? censorOff ?? accuser)
+      : tier === 'dao'
+      ? (censorOff ?? accuser)
+      : accuser;
+    const leadSignerName = tier === 'prefecture'
+      ? (c.pfCensorName ?? c.censorName ?? c.accuserName)
+      : tier === 'dao'
+      ? (c.censorName ?? c.accuserName)
+      : c.accuserName;
     // 尚未回报的在审案卷按现任大理寺卿实时补署（立案时缺员者），已回报/已结案保留立案原署名
     const liveDali = liveDaliSignerForCase(state, c);
     const daliName = liveDali?.name ?? c.daliName;
@@ -166,29 +181,31 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
             compact
             tone="default"
             className="xl:col-span-5"
-            portraitSrc={accuser ? getOfficialDisplayPortrait(state, accuser) : getOfficePortrait('yushi_zhongcheng')}
-            portraitAlt={c.accuserName}
-            portraitGrayscale={accuser?.status === 'dead'}
-            name={accuser ? (
+            portraitSrc={leadSigner ? getOfficialDisplayPortrait(state, leadSigner) : getOfficePortrait('yushi_zhongcheng')}
+            portraitAlt={leadSignerName}
+            portraitGrayscale={leadSigner?.status === 'dead'}
+            name={leadSigner ? (
               <PersonNameLink
                 state={state}
-                name={c.accuserName}
-                preferredId={accuser.id}
+                name={impeachmentSignerShort(c)}
+                preferredId={leadSigner.id}
                 kind="official"
                 inspectors={inspectors}
                 showArchiveIcon
               />
             ) : (
-              c.accuserName
+              impeachmentSignerShort(c)
             )}
-            role={accuser?.officeLabel ? `弹劾人 · ${accuser.officeLabel}` : '弹劾人'}
+            role={tier === 'prefecture' ? '弹劾人 · 按察御史会同本道监察御史'
+              : tier === 'dao' ? '弹劾人 · 本道监察御史会同御史中丞'
+              : '弹劾人 · 御史中丞'}
             status={
               <span className="text-[var(--color-ink-muted)]">
                 {c.source === 'manual' ? '御旨纠劾' : c.source === 'intel_transfer' ? '密档移文' : '风闻纠劾'}
               </span>
             }
-            meta={buildOfficialMeta(state, accuser) ?? '台谏纠劾'}
-            actions={accuser ? undefined : (
+            meta={buildOfficialMeta(state, leadSigner) ?? '台谏纠劾'}
+            actions={leadSigner ? undefined : (
               <button
                 type="button"
                 onClick={() => onInspectOffice('yushi_zhongcheng')}
@@ -291,7 +308,11 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
               c.yushiName
             )}
             role={
-              c.jurisdiction === 'local' && c.censorName
+              tier === 'prefecture'
+                ? (c.pfCensorName || c.censorName
+                    ? `御史中丞 · 会签（${[c.pfCensorName && `${c.pfCensorName}（按察御史）`, c.censorName && `${c.censorName}（本道监察御史）`].filter(Boolean).join('、')}联署）`
+                    : '御史中丞 · 会签')
+                : tier === 'dao' && c.censorName
                 ? `御史中丞 · 会同本道监察 ${c.censorName}`
                 : '御史中丞 · 纠劾'
             }
@@ -307,6 +328,15 @@ export const ImpeachmentDocket: React.FC<ImpeachmentDocketProps> = ({
                     className="btn-base btn-secondary btn-sm"
                   >
                     御史台官职
+                  </button>
+                )}
+                {pfCensorOff && (
+                  <button
+                    type="button"
+                    onClick={() => onInspectOfficial(pfCensorOff.id)}
+                    className="btn-base btn-secondary btn-sm"
+                  >
+                    按察御史：{pfCensorOff.name}
                   </button>
                 )}
                 {censorOff && (

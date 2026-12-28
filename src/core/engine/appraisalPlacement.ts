@@ -4,10 +4,10 @@
  * 规则基线：
  * - 上上优先晋职擢官，无晋职阙则同秩迁重；上中只同秩迁重。
  * - 只认 pendingVacancies 里的真实空阙，不凭空造官位；县级/三师/皇城司/内廷走专门通路。
- * - 关口跨级加「权」字过渡，由调用方渲染 label。
+ * - 严格循显式迁转路线图逐级擢补（vacancyEligibility 统一把关），不越级、不以「权」字绕资序。
  * - 本模块只读 state（除 grantAppraisalSalaryBonus 明确改官员加俸次数），不掷骰。
  */
-import { AppraisalGrade, CentralOfficeId, GameState, Official } from '../types/game';
+import { AppraisalGrade, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
 import { classifyMove, crossesGate } from './promotionRules';
 import { vacancyEligibility } from './vacancyEligibility';
@@ -55,8 +55,6 @@ export function findAppraisalVacancy(
     const isCentral = v.officeId in CENTRAL_OFFICES;
     const isLocal = Boolean(state.localOffices?.[v.officeId]);
     if (!isCentral && !isLocal) continue;
-    // 高级职位（三省）须 6 季高级履历，本模块不越级，交由廷推权署处理
-    if (isCentral && CENTRAL_OFFICES[v.officeId as CentralOfficeId]?.requiresSeniorExperience) continue;
     const move = classifyMove(candidate, v.officeId, state);
     if (vacancyEligibility(state, candidate, v.officeId, { move })) continue;
     const acting = candidate.officeId ? crossesGate(candidate.officeId, v.officeId, state) : false;
@@ -94,8 +92,6 @@ export function diagnoseVacancyRejection(
       reason = '本届已授他人';
     } else if (!(oid in CENTRAL_OFFICES) && !state.localOffices?.[oid]) {
       reason = '非在册职阙';
-    } else if (oid in CENTRAL_OFFICES && CENTRAL_OFFICES[oid as CentralOfficeId]?.requiresSeniorExperience) {
-      reason = '须六季高级履历，由廷推权署处理';
     } else {
       // 与 findAppraisalVacancy 共用四道关，口径一致，避免诊断文案与实际择阙漂移
       const move = classifyMove(candidate, oid, state);

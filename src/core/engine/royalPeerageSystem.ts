@@ -29,7 +29,7 @@ export function collectUsedPeerageTitles(state: GameState): Set<string> {
   return used;
 }
 
-/** 取两个未用过的封号：留京亲王一个、出镇郡王一个，附寓意说明 */
+/** 取两个未用过的封号：留京亲王一个、出镇食邑亲王一个，附寓意说明 */
 export function generatePeerageTitles(
   state: GameState,
   rng: SeededRng,
@@ -63,7 +63,7 @@ export function pickFiefCounty(state: GameState, rng: SeededRng) {
   return rng.pick(rich.length > 0 ? rich : candidates);
 }
 
-/** 宗正寺封爵折：皇子成年时上奏，三选一 */
+/** 宗正寺封爵折：皇子成年必封亲王，二选一（留京参政／出镇食邑），不设暂缓不封 */
 export function buildPeerageMemorial(state: GameState, royal: RoyalMember, rng: SeededRng): Memorial | null {
   if (royal.peerage || !royal.alive || royal.isCrownPrince) return null;
   const titles = generatePeerageTitles(state, rng);
@@ -74,7 +74,7 @@ export function buildPeerageMemorial(state: GameState, royal: RoyalMember, rng: 
     id: `royal_peerage_${royal.id}_${state.turn}`,
     kind: 'royal_peerage',
     turn: state.turn,
-    title: `宗正奏请：皇子${royal.name}成年请定王爵`,
+    title: `宗正奏请：皇子${royal.name}成年请定亲王封号`,
     senderName: sender ?? '宗正寺卿',
     senderOffice: '宗正寺',
     senderFaction: 'imperial',
@@ -83,9 +83,9 @@ export function buildPeerageMemorial(state: GameState, royal: RoyalMember, rng: 
     countyId: fief?.id,
     countyName: fief?.name,
     body:
-      `宗正寺奏：皇子${royal.name}年已十六，例当封王。留京则参闻朝政、入东宫辅臣之选；` +
-      `出镇则食邑一县，田赋杂课二成五归王府，国用稍减而藩屏以固；` +
-      `亦可将爵命暂悬，以观其后。封号拟定，皆取古义，臣等不敢重袭旧封。伏候圣裁。`,
+      `宗正寺奏：皇子${royal.name}年已十六，祖制成年例必封亲王，爵命不可暂悬。` +
+      `留京则参闻朝政、入东宫辅臣之选；出镇则食邑一县，田赋杂课二成五归王府，国用稍减而藩屏以固，` +
+      `日后仍可降旨调回京城参政。封号拟定，皆取古义，臣等不敢重袭旧封。伏候圣裁。`,
     urgent: false,
     resolved: false,
     choices: [
@@ -97,16 +97,10 @@ export function buildPeerageMemorial(state: GameState, royal: RoyalMember, rng: 
       },
       {
         id: 'peerage_fief',
-        label: `出镇 · ${titles.fief.title}郡王`,
+        label: `出镇食邑 · ${titles.fief.title}亲王`,
         hint: fief
-          ? `食邑${fief.name}：该县田赋与杂课二成五归王府，朝廷岁入减少、王府自给。寓意：${titles.fief.meaning}`
-          : `食邑未能指定，仍授郡王爵。寓意：${titles.fief.meaning}`,
-        style: 'secondary',
-      },
-      {
-        id: 'peerage_defer',
-        label: '暂缓 · 不封',
-        hint: '不增岁禄，仍可册立为储君；宗室势力无增益。',
+          ? `食邑${fief.name}：该县田赋与杂课二成五归王府，朝廷岁入减少、王府自给；日后可降旨调回京城参政。寓意：${titles.fief.meaning}`
+          : `食邑未能指定，仍授亲王爵、留京参政，日后可安排出镇。寓意：${titles.fief.meaning}`,
         style: 'secondary',
       },
     ],
@@ -137,9 +131,15 @@ export function applyPeerageDecision(state: GameState, mem: Memorial, choiceId: 
   }
 
   if (choiceId === 'peerage_fief' && titles[1]) {
-    royal.title = `${titles[1]}郡王`;
     const county = mem.countyId ? state.counties[mem.countyId] : undefined;
-    royal.peerage = { rank: '郡王', title: titles[1], fiefCountyId: county?.id, grantedTurn: state.turn };
+    // 成年必封亲王：出镇食邑与留京参政同为亲王，仅居地与食邑之别。
+    royal.title = `${titles[1]}亲王`;
+    royal.peerage = {
+      rank: '亲王',
+      title: titles[1],
+      ...(county ? { fiefCountyId: county.id, residenceCountyId: county.id } : { residencePlan: 'stay' }),
+      grantedTurn: state.turn,
+    };
     // 封王成功、初开王邸为强冲击，直接破滞回
     notePrincelyHouse(state, royal.id, 'active', true);
     granted.push(titles[1]);
@@ -150,13 +150,14 @@ export function applyPeerageDecision(state: GameState, mem: Memorial, choiceId: 
     state.factions.imperial.favor = Math.min(100, state.factions.imperial.favor + 2);
     state.factions.shijia.favor = Math.min(100, state.factions.shijia.favor + 1);
     const note = county
-      ? `钦定${royal.name}为${titles[1]}郡王，出镇就藩，食邑${county.name}。`
-      : `钦定${royal.name}为${titles[1]}郡王，出镇就藩。`;
+      ? `钦定${royal.name}为${titles[1]}亲王，出镇食邑${county.name}。`
+      : `钦定${royal.name}为${titles[1]}亲王，留京参政。`;
     chronicle(state, note, true);
-    recordPersonageEvent(state, royal.id, `帝封${titles[1]}郡王，食邑${county?.name ?? '未定'}，田赋二成五归王府。`, '封爵');
+    recordPersonageEvent(state, royal.id, `帝封${titles[1]}亲王${county ? `，出镇食邑${county.name}，田赋二成五归王府` : '，留京参政'}。`, '封爵');
     return note;
   }
 
+  // 旧档在途封爵折或留中折的「暂缓」选项兼容：新制不再生成此选项，旧档点击仍按旧口径留京未封，不追溯改写既有履历。
   if (choiceId === 'peerage_defer') {
     royal.title = '皇子（未封）';
     const note = `皇子${royal.name}封爵暂缓，仍待异日论功定封。`;
@@ -167,7 +168,7 @@ export function applyPeerageDecision(state: GameState, mem: Memorial, choiceId: 
   return '所拟封爵与奏章不合，未予施行。';
 }
 
-/** 宗室势力：成年亲王、郡王、掌禁军者、东宫已择师者共同构成，圈禁者不计 */
+/** 宗室势力：成年亲王、出镇食邑者、掌禁军者、东宫已择师者共同构成，圈禁者不计（旧档郡王按出镇食邑计） */
 export function royalPowerScore(state: GameState): {
   total: number;
   princes: number;
@@ -186,7 +187,8 @@ export function royalPowerScore(state: GameState): {
     if (!r.alive || r.isExternal) continue;
     if (r.confined) { confined++; continue; }
     if (r.peerage?.rank === '亲王') princes++;
-    if (r.peerage?.rank === '郡王') fiefs++;
+    // 出镇食邑者（新制亲王出镇、旧档郡王）计为藩屏，与留京亲王分列
+    if (r.peerage?.rank === '郡王' || Boolean(r.peerage?.fiefCountyId) || r.peerage?.residencePlan === 'go') fiefs++;
     if (r.commandsGuards) guards++;
     if (r.tutorFaction) tutors++;
   }
@@ -226,7 +228,7 @@ export function applyDynasticKinStats(off: Official): void {
   off.military = Math.max(off.military, 55);
 }
 
-/** 储君禁任：殿前司、枢密使、兵部尚书、边镇/州府实兵权职 */
+/** 储君禁任：皇太子超品、不参与考课，不兼任任何武职（殿前司/枢密使/兵部及地方一切武官） */
 const HEIR_FORBIDDEN_CENTRAL = new Set(['dianqiansi', 'shumishi', 'bingbu']);
 
 export function isHeirForbiddenOffice(officeId: string): boolean {
@@ -234,6 +236,8 @@ export function isHeirForbiddenOffice(officeId: string): boolean {
   if (OFFICE_DEFS[officeId as keyof typeof OFFICE_DEFS]?.forbiddenHeir) return true;
   if (officeId.startsWith('dao:') && /(defense|expedition)/.test(officeId)) return true;
   if (/^pf:.+:mil$/.test(officeId)) return true;
+  // 县尉（:marshal）与寨主/堡监押（非县之 county 席）皆为武职，储君不任
+  if (/^county:[^:]+:marshal$/.test(officeId)) return true;
   return false;
 }
 
@@ -328,7 +332,7 @@ export function isPrinceInCapital(royal: RoyalMember): boolean {
   if (!peerage) return true; // 暂缓不封、尚未定爵，仍在京
   if (peerage.residencePlan === 'go') return false;
   if (peerage.residenceCountyId || peerage.residencePrefectureId) return false;
-  if (peerage.rank === '郡王' && peerage.fiefCountyId) return false; // 出镇食邑即就藩
+  if (peerage.fiefCountyId) return false; // 出镇食邑即就藩（新制亲王出镇与旧档郡王同口径）
   return true; // 留京亲王 / 暂缓居地 / 未定爵
 }
 

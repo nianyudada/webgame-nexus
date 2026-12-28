@@ -24,12 +24,12 @@ export function lockedFactionOfOffice(officeId: string, state: GameState): Facti
   // 提举皇城司：皇权爪牙，锁皇权。
   if (officeId === 'chenghuangsi') return 'imperial';
 
-  // 县席：县尉（marshal）锁勋贵；知县/寨主/堡监押仅边境堡寨锁勋贵。
+  // 县席：县尉、寨主/堡监押等武官仅边境道锁勋贵；内地县尉不限派系。
   const cm = /^county:([^:]+)(?::(marshal))?$/.exec(officeId);
   if (cm) {
-    if (cm[2] === 'marshal') return 'xungui';
     const county = state.counties[cm[1]];
-    return county?.isFrontierFort ? 'xungui' : undefined;
+    const dao = county ? state.daos[county.daoId as DaoId] : undefined;
+    return dao?.isFrontier ? 'xungui' : undefined;
   }
 
   // 中枢官职：读 staticData 的 lockedFaction。

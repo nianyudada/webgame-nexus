@@ -399,6 +399,8 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
   const reserved = new Set<string>();
   for (const { off, military, score, grade } of rated) {
     off.lastAppraisal = grade;
+    // 本任考课届数：按察御史晋升内地监察御史须本任满二考，故逐届累加；换任时由任命链清零。
+    off.tenureAppraisalCount = (off.tenureAppraisalCount ?? 0) + 1;
     // 下下为终身劣迹，勿被后续考等覆盖，供辅臣录判定。
     if (grade === '下下') off.everLowestAppraisal = true;
     // 方案B：本届考等为中/中下/下下时，旧「记名待擢」立即失效。
@@ -406,6 +408,10 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
     if (grade !== '上上' && grade !== '上中') off.appraisalPending = undefined;
     // 连续两考上上计数：仅「上上」累加，其余一律清零（上中不算）。
     off.consecutiveTopAppraisals = grade === '上上' ? (off.consecutiveTopAppraisals ?? 0) + 1 : 0;
+    // 连续两考上等计数：上上或上中累加，非上等清零；跨任不清零（任命链不动此字段），
+    // 供荫叙与吏员四类出身「正四品任上连续两考上等」特旨入中央通路使用。
+    off.consecutiveHighAppraisals = (grade === '上上' || grade === '上中')
+      ? (off.consecutiveHighAppraisals ?? 0) + 1 : 0;
     allGrades.push({ officialId: off.id, grade });
     // 中等：原地留任，只写考等，不出条目、不占折。
     if (grade === '中') continue;
@@ -568,7 +574,7 @@ export function courtierAppraisalBody(entries: AppraisalEntry[]): string {
     lines.push('', heading);
     for (const e of list) lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}。`);
   }
-  lines.push('', '近臣升黜由朕亲裁；削职腾阙者须另奉明旨。');
+  lines.push('', '近臣升黜由朕亲裁：内廷诸职及提举皇城司下下罢官出缺，由朕另择补授；殿前司、宗正寺卿下下不自动罢黜，由朕视血亲、宗室储备定夺去留。');
   return lines.join('\n');
 }
 

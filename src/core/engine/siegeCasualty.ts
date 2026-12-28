@@ -10,6 +10,7 @@ import { gradeOfOffice } from './promotionRules';
 import { isMartialOfficeHint } from '../data/portraits';
 import { vacateCountySeat } from './countySeatSync';
 import { registerVacancy } from './nominationSystem';
+import { registerNanyinForFallen } from './yinSystem';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -130,6 +131,7 @@ export function applySiegeCasualty(state: GameState, args: SiegeCasualtyArgs): s
     off.status = 'dead';
     off.officeLabel = '守城殉国';
     appendCasualtyShiyi(state, off, fallenLabel, `守${args.prefName}之役`);
+    registerNanyinForFallen(state, off, '殉国', fallenLabel);
     state.chronicle.unshift({
       turn: state.turn, year: state.year, season: state.season,
       category: '军务',

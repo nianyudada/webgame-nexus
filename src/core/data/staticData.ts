@@ -145,7 +145,6 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
   shangshuling: {
     id: 'shangshuling',
     nominationRoute: 'san_sheng',
-    requiresSeniorExperience: true,
     name: '尚书令',
     department: '尚书省',
     tier: 'central',
@@ -157,7 +156,6 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
   zhongshuling: {
     id: 'zhongshuling',
     nominationRoute: 'san_sheng',
-    requiresSeniorExperience: true,
     name: '中书令',
     department: '中书省',
     tier: 'central',
@@ -169,7 +167,6 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
   shizhong: {
     id: 'shizhong',
     nominationRoute: 'san_sheng',
-    requiresSeniorExperience: true,
     name: '侍中',
     department: '门下省',
     tier: 'central',

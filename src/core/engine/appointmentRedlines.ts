@@ -64,8 +64,9 @@ export function isFrontierCommandOffice(state: GameState, officeId: string): boo
   }
   if (parts[0] === 'county') {
     const county = state.counties[parts[1]];
-    if (parts[2] === 'marshal') return true;
-    return Boolean(county?.isFrontierFort);
+    const dao = county ? state.daos[county.daoId as keyof typeof state.daos] : undefined;
+    // 县尉与寨主/堡监押等武官仅边境道锁勋贵；内地县尉不限派系。
+    return Boolean(dao?.isFrontier);
   }
   return false;
 }

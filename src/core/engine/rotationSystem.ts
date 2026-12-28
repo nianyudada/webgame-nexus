@@ -42,27 +42,22 @@ export function staggerOffset(officeId: string): number {
 }
 
 /**
- * 京畿道四类长官席位：civil/defense/expedition/censor。
- * 定版：按惯例常驻、不主动平调；但外道同级官若考等达上等且更优
- * 可迁重入此席，原任随之调任外道（见 buildAdjacency 的迁重准入）。
+ * 京畿道官员不设常驻留任特权：京畿道与边境道同为同阶最重阙，
+ * 京畿官若考课不得上等（中、中下、下下），一律腾阙参与同阶轮转，
+ * 交由同阶上上、上中者取用（对齐官制总叙「同阶最重阙位判定」与「留任」规则）。
  */
-export function isJingjiResidentSeat(officeId: string): boolean {
-  return /^dao:jingji:(civil|defense|expedition|censor)$/.test(officeId);
-}
 
 /** 该官员是否属可轮转的地方实职 */
 export function isRotationEligible(state: GameState, off: Official): boolean {
   if (off.status !== 'active' || !off.officeId) return false;
   const oid = off.officeId;
   if (!/^(dao:|pf:|county:)/.test(oid)) return false;
-  // 京畿四类长官按惯例常驻，不主动参与外迁（但仍作为迁重目标入池，见 collectRotationDue）。
-  if (isJingjiResidentSeat(oid)) return false;
   return true;
 }
 
 /** 文/武/监察分轨 */
 export function rotationLine(officeId: string, state?: GameState): 'civil' | 'military' | 'censor' {
-  if (/^dao:[^:]+:censor$/.test(officeId)) return 'censor';
+  if (/^(dao|pf):[^:]+:censor$/.test(officeId)) return 'censor';
   const militaryPattern = new RegExp(':expedition$|^dao:[^:]+:defense$|:mil$|^county:[^:]+:marshal$');
   if (militaryPattern.test(officeId)) return 'military';
   // 县级主官 officeId 形如 county:ct_xxx：寨主/堡监押为武职、知县为文职
@@ -118,10 +113,11 @@ export function rotationOfficeLabel(state: GameState, officeId: string): string 
       return `${dao.name}${suffix}`;
     }
   }
-  const pm = /^pf:([^:]+):(gov|mil)$/.exec(officeId);
+  const pm = /^pf:([^:]+):(gov|mil|censor)$/.exec(officeId);
   if (pm) {
     const pf = state.prefectures[pm[1]];
     if (pf) {
+      if (pm[2] === 'censor') return `${pf.name}按察御史`;
       if (pm[2] === 'gov') return `${pf.name}${pf.type === '府' ? '知府' : pf.type === '军' ? '知军' : '知州'}`;
       return `${pf.name}${pf.type === '府' ? '兵马钤辖' : pf.type === '军' ? '知军' : '兵马都监'}`;
     }
@@ -160,7 +156,7 @@ export interface RotationDueEntry {
   tenureSeasons: number;
   postWeight: number;
   warExempt: boolean;
-  /** 京畿四类长官：常驻目标，仅可被外道更优考等者迁重顶替 */
+  /** 旧档兼容：京畿常驻字段不再写入，仅保留可选读取 */
   jingjiResident?: boolean;
   lastAppraisal?: AppraisalGrade;
 }
@@ -169,13 +165,7 @@ export function collectRotationDue(state: GameState): RotationDueEntry[] {
   const out: RotationDueEntry[] = [];
   for (const off of Object.values(state.officials)) {
     if (!off.officeId) continue;
-    // 京畿四类长官虽按惯例常驻，仍须入池作为外道优等官的迁重目标：
-    // 是否实际被顶替由配对阶段的迁重准入决定（见 buildAdjacency）。
-    const jingjiSeat = isJingjiResidentSeat(off.officeId);
-    const tenureDue = isTenureDue(state, off)
-      || (jingjiSeat && off.status === 'active'
-        && (off.tenureSeasons ?? 0) >= ROTATION_BASE_SEASONS + staggerOffset(off.officeId));
-    if (!tenureDue) continue;
+    if (!isTenureDue(state, off)) continue;
     out.push({
       officialId: off.id,
       name: off.name,
@@ -185,7 +175,6 @@ export function collectRotationDue(state: GameState): RotationDueEntry[] {
       tenureSeasons: off.tenureSeasons ?? 0,
       postWeight: postWeight(off.officeId, state),
       warExempt: isRotationWarExempt(state, off),
-      ...(jingjiSeat ? { jingjiResident: true } : {}),
       ...(off.lastAppraisal ? { lastAppraisal: off.lastAppraisal } : {}),
     });
   }
@@ -268,63 +257,33 @@ function buildAdjacency(
   vacancyIds: string[],
   state: GameState,
 ): Map<string, RotationTarget[]> {
-  const byId = new Map(nodes.map((n) => [n.entry.officialId, n]));
   const adj = new Map<string, RotationTarget[]>();
-  // 京畿四类长官常驻：默认不主动向外挑目标；仅当外道同级官考等达上等且更优时
-  // 才作为"迁重目标"被对调顶替，其去向即对方的原任（下方 swap 互认自动成立）。
-  const canDisplaceJingji = (challenger: RotationNode, resident: RotationNode): boolean => {
-    if (!resident.entry.jingjiResident) return false;
-    if (challenger.daoId === 'jingji') return false;       // 须外道
-    if (challenger.grade !== resident.grade || challenger.entry.line !== resident.entry.line) return false;
-    if (challenger.rank < 3) return false;                  // 考等须达上等（上中/上上）
-    return challenger.rank > resident.rank;                // 且严格优于京畿原任
-  };
+  // 京畿四类长官与其余同级席位一视同仁：按考等排序、两两对调优先、短链兜底。
+  // 上等者（rank>=3）优先挑更重阙（京畿权重最高），不得上等者腾出京畿阙参与轮转。
   for (const node of nodes) {
     const targets: RotationTarget[] = [];
-    // 京畿常驻官不主动挑目标，留空邻接；只在被更优者顶替时被动参与对调。
-    if (!node.entry.jingjiResident) {
-      for (const other of nodes) {
-        if (other.entry.officialId === node.entry.officialId) continue;
-        if (other.grade !== node.grade || other.entry.line !== node.entry.line) continue;
-        if (!daoAllowed(node, other.daoId)) continue;
-        // 京畿席位作为目标：只有达成迁重条件的外道优等官才能选中。
-        if (other.entry.jingjiResident && !canDisplaceJingji(node, other)) continue;
-        targets.push({
-          node: other,
-          officeId: other.entry.officeId,
-          label: other.entry.officeLabel,
-          daoId: other.daoId,
-          weight: other.weight,
-        });
-      }
-    }
-    // 京畿官被动互认：任何达标的挑战者可顶替它时，给它一个指向该挑战者原任的目标
-    // 使 swap 的 mutual 检查成立（挑战者去京畿，京畿官去挑战者原任）。
-    for (const challenger of nodes) {
-      if (challenger.entry.officialId === node.entry.officialId) continue;
-      if (!canDisplaceJingji(challenger, node)) continue;
+    for (const other of nodes) {
+      if (other.entry.officialId === node.entry.officialId) continue;
+      if (other.grade !== node.grade || other.entry.line !== node.entry.line) continue;
+      if (!daoAllowed(node, other.daoId)) continue;
       targets.push({
-        node: challenger,
-        officeId: challenger.entry.officeId,
-        label: challenger.entry.officeLabel,
-        daoId: challenger.daoId,
-        weight: challenger.weight,
+        node: other,
+        officeId: other.entry.officeId,
+        label: other.entry.officeLabel,
+        daoId: other.daoId,
+        weight: other.weight,
       });
     }
-    // 京畿常驻官不主动赴空阙；只有被外道优等官迁重顶替时才动。
-    if (!node.entry.jingjiResident) {
-      for (const oid of vacancyIds) {
-        if (gradeOfOffice(oid, state) !== node.grade) continue;
-        if (rotationLine(oid, state) !== node.entry.line) continue;
-        const daoId = rotationDaoIdOfOffice(oid, state);
-        if (!daoAllowed(node, daoId)) continue;
-        targets.push({ officeId: oid, label: rotationOfficeLabel(state, oid), daoId, weight: postWeight(oid, state) });
-      }
+    for (const oid of vacancyIds) {
+      if (gradeOfOffice(oid, state) !== node.grade) continue;
+      if (rotationLine(oid, state) !== node.entry.line) continue;
+      const daoId = rotationDaoIdOfOffice(oid, state);
+      if (!daoAllowed(node, daoId)) continue;
+      targets.push({ officeId: oid, label: rotationOfficeLabel(state, oid), daoId, weight: postWeight(oid, state) });
     }
     targets.sort((a, b) => targetScore(node, b) - targetScore(node, a) || a.officeId.localeCompare(b.officeId));
     adj.set(node.entry.officialId, targets);
   }
-  void byId;
   return adj;
 }
 
@@ -539,14 +498,13 @@ export function rotationReportBody(entries: RotationDueEntry[], plans: RotationP
   const heavier = plans.flatMap((g) => g.moves).filter((m) => m.moveKind === 'heavier').length;
   const cross = plans.flatMap((g) => g.moves).filter((m) => m.scope === 'cross_dao').length;
   const exempt = entries.filter((e) => e.warExempt).length;
-  const jingji = entries.filter((e) => e.jingjiResident || isJingjiResidentSeat(e.officeId)).length;
-  const retained = entries.length - movedIds.size - exempt - jingji;
+  const retained = entries.length - movedIds.size - exempt;
   const lines: string[] = [];
   lines.push('吏部奏：诸道府州县在任官员，历任三载者久居一地，易与豪强相结。今秩满之员尽数入池，不以名额为限，按考等与任地轻重编排对调，以杜其渐。');
   lines.push('');
-  lines.push(`本届秩满 ${entries.length} 员：列入轮转 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），京畿常驻 ${jingji} 员，战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${Math.max(0, retained)} 员。`);
+  lines.push(`本届秩满 ${entries.length} 员：列入轮转 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${Math.max(0, retained)} 员。`);
   lines.push('同秩迁重者品级照旧，只把任地由轻移重（内地→边境→京畿、州军→府），任地愈重、俸禄愈优；平调则品级、轻重皆仍旧。');
-  lines.push('京畿四类长官按例常驻；外道同级官考等达上等且更优者，得迁重顶替其任，原任调赴外道。');
+  lines.push('京畿道与边境道并为同阶最重阙，京畿诸官不设常驻：考课不得上等（上上、上中）者一律腾阙，与同阶轮转，交由上等者取用。');
   lines.push('');
   lines.push('裁决例：依议全准（整折诸对皆行）／只准含迁重的对调与短链／本届缓行。对调与短链皆按组准驳，不在折上逐人拆改。');
   if (plans.length > 0) {
@@ -567,8 +525,7 @@ export function buildRotationMemorial(
   const entries = collectRotationDue(state);
   if (!entries.length) return null;
   const planResult = buildRotationPlans(state, entries, probe);
-  const jingjiCount = entries.filter((e) => e.jingjiResident || isJingjiResidentSeat(e.officeId)).length;
-  const movable = entries.length - planResult.exemptIds.length - jingjiCount;
+  const movable = entries.length - planResult.exemptIds.length;
   return {
     id: `mem_rotation_${state.turn}`,
     turn: state.turn,
@@ -580,7 +537,7 @@ export function buildRotationMemorial(
     rotationEntries: entries.map((e) => ({
       officialId: e.officialId, name: e.name, officeId: e.officeId, officeLabel: e.officeLabel,
       line: e.line, tenureSeasons: e.tenureSeasons, postWeight: e.postWeight,
-      warExempt: e.warExempt, ...(e.jingjiResident ? { jingjiResident: true } : {}),
+      warExempt: e.warExempt,
       ...(e.lastAppraisal ? { lastAppraisal: e.lastAppraisal } : {}),
     })),
     rotationPlans: planResult.groups,
@@ -769,8 +726,6 @@ export function resolveRotation(
       if (off.rotationStayedRounds) off.rotationStayedRounds = 0;
       continue;
     }
-    // 京畿四类长官未被顶替属常驻惯例，不算久任、不计暂留待阙。
-    if (e.jingjiResident || isJingjiResidentSeat(e.officeId)) continue;
     if (off.officeId !== e.officeId) continue;
     // 入池却留任原地：累加久任届数，满 2 者下届最高优先调任。
     off.rotationStayedRounds = (off.rotationStayedRounds ?? 0) + 1;

@@ -34,7 +34,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'honorary_promotion',           // v2.7 散官荣养：从二品/正三品/正四品官优礼虚衔、夺实权
   'sanshi_restore',               // 危难起复
   'acting_review',                // 权署暂代复奏
-  'yin_special_promotion',        // v2.6 荫补两考上上/立战功的特旨越限折
+  'yin_special_promotion',        // 恩荫/难荫/府佐/戎佐四类正四品任上连续两考上等、由吏部/兵部奏报的特旨拔擢折
   'routine_ministry',             // 六部奏报与灾异请赈
   'lazy_governance',              // 怠政弹劾
   'purser_grant',                 // 户部请拨内帑济国用：国用大事，朝臣在侧面议
@@ -123,6 +123,8 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   campaign_settlement: 2,
   war_report: 2.1, // 战后军报：紧随凯旋裁定之后
   royal_peerage: 2.2,
+  royal_recall: 2.25, // 回京补阙：紧随封爵折，留京亲王尽殁且储位或禁军有缺时调藩王还京
+  guard_replacement: 2.26, // 禁军血亲替换：紧随回京补阙，考课下下且有合格血亲可换时才出折
   territory_naming_request: 2.5,
   new_territory_officials: 2.7,
   new_territory_grace: 2.8, // 新附善后：紧随铨官折，定休养年限
@@ -141,7 +143,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   guanfeng_recommendation: 7.8,
   shumi_emergency: 7,
   acting_review: 8,
-  yin_special_promotion: 8.2, // 荫补特旨：紧随权署复奏
+  yin_special_promotion: 8.2, // 出身特旨：紧随权署复奏
   sanshi_promotion: 9,
   honorary_promotion: 9,   // 散官荣养：紧随三公荣养
   sanshi_restore: 9,
@@ -152,6 +154,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   eunuch_supplement: 11.9, // 内廷选补：紧随恩荫补武折
   wukeju_record: 12.15, // 武科登科录：知会折，随人事折之后
   yin_petition: 12,
+  nanyin_petition: 12.05, // 难荫奏请：紧随常例恩荫折
   sinecure_recall: 12.1, // 鼎甲特旨起复：人事折，先于县级荐举
   dali_review: 12.2, // 大理寺覆核追雪：紧随起复折之后
   county_recommendation: 13,
@@ -197,6 +200,8 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   campaign_settlement: '边战凯旋',
   war_report: '战后军报',
   royal_peerage: '宗室封爵',
+  royal_recall: '藩王回京补阙',
+  guard_replacement: '禁军血亲改掌',
   territory_naming_request: '新附赐名',
   new_territory_officials: '新附铨官',
   new_territory_grace: '新附善后',
@@ -222,10 +227,11 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   imperial_disobedience: '恕不奉诏',
   yin_petition: '恩荫奏请',
   yin_investigation: '恩荫家风核查',
+  nanyin_petition: '难荫奏请',
   yin_military_fallback: '恩荫补武奏请',
   eunuch_supplement: '内廷选补奏请',
   wukeju_record: '武科登科录',
-  yin_special_promotion: '荫补特旨拔擢',
+  yin_special_promotion: '出身特旨拔擢',
   sinecure_recall: '鼎甲起复奏请',
   dali_review: '大理寺覆核',
   marriage_shortlist: '宗正赐婚名册',

@@ -644,24 +644,32 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   );
                 })()}
 
-                {/* 恩荫子弟名册：玩家不能自选，只能准/驳或遣使查家风 */}
-                {(selectedMemorial.kind === 'yin_petition' || selectedMemorial.kind === 'yin_investigation') && selectedMemorial.yinCandidate && (
+                {/* 荫叙子弟名册：恩荫只可准/驳或遣使查家风；难荫为恤典特旨、不受名额所限 */}
+                {(selectedMemorial.kind === 'yin_petition'
+                  || selectedMemorial.kind === 'yin_investigation'
+                  || selectedMemorial.kind === 'nanyin_petition') && selectedMemorial.yinCandidate && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
                     <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
-                      恩荫子弟 · 门第请托（任免权在天子，只可准驳）
+                      {selectedMemorial.kind === 'nanyin_petition'
+                        ? '难荫子弟 · 死事恤典（特旨荫子，不受恩荫名额所限）'
+                        : '恩荫子弟 · 门第请托（任免权在天子，只可准驳）'}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
                       <div>被荫子弟：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} name={selectedMemorial.yinCandidate.name} preferredId={selectedMemorial.yinCandidate.id} inspectors={inspectors} /></strong></div>
                       <div>门第说明：{selectedMemorial.yinFamilyNote}</div>
                       <div>派系继承：{selectedMemorial.yinStanceFaction ? FACTION_META[selectedMemorial.yinStanceFaction].name : '未详'}</div>
-                      <div>入仕之途：荫补 · 起家府州属官/县尉</div>
+                      <div>入仕之途：荫补 · 量才送入{selectedMemorial.nanyinAcademy ?? (selectedMemorial.yinCandidate.military > selectedMemorial.yinCandidate.admin ? '武英院' : '翰林院')}，视同科举三甲教习</div>
                       <div>乡评：{selectedMemorial.yinCandidate.reputationNote}</div>
-                      <div>名额：{selectedMemorial.yinQuotaNote}</div>
-                      <div className="sm:col-span-2">
-                        家风底细：{selectedMemorial.yinInvestigated
-                          ? '已遣使核查，详见奏章正文。'
-                          : '未详（须遣御史/中使查其家风与子弟行止，再定准驳）'}
-                      </div>
+                      {selectedMemorial.kind === 'nanyin_petition'
+                        ? <div>恤典：难荫非常之典，不占恩荫名额</div>
+                        : <div>名额：{selectedMemorial.yinQuotaNote}</div>}
+                      {selectedMemorial.kind !== 'nanyin_petition' && (
+                        <div className="sm:col-span-2">
+                          家风底细：{selectedMemorial.yinInvestigated
+                            ? '已遣使核查，详见奏章正文。'
+                            : '未详（须遣御史/中使查其家风与子弟行止，再定准驳）'}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

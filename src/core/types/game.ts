@@ -103,6 +103,7 @@ export type OfficialStatus =
   | 'exiled'      // 流放
   | 'dismissed'   // 削职为民
   | 'sinecure'    // v2.5 候补冗员外放县佐：不支俸、不参与铨选考课、不占官缺，仍计入生命周期
+  | 'halted'      // 停铨：文武待铨官年满五十五仍未补实缺，退出铨选序列、停发候缺廪给，仍计入生命周期
   | 'dead';       // 身故
 
 export type IntelLevel = 0 | 1 | 2; // 0=未知底细, 1=御史粗查/日常略知, 2=中使详查/深知底细
@@ -287,8 +288,6 @@ export interface OfficeDefinition {
   isFrontierMilitary?: boolean;
   /** 荐举路由：高层空缺由谁主荐 */
   nominationRoute?: 'civil_local' | 'six_minister' | 'military' | 'san_sheng' | 'other_civil' | 'none';
-  /** 是否适用三省长官6季高级任职资历门槛 */
-  requiresSeniorExperience?: boolean;
   /** 是否禁止从本官升任枢密使（枢密副使专用） */
   cannotPromoteToShumishi?: boolean;
   /** 祖制红线：在册皇太子不得担任本实兵权职 */
@@ -357,6 +356,8 @@ export interface Official {
   officeId: string | null;       // CentralOfficeId or local office key e.g. `dao:shuofang:anfushi`
   officeLabel: string;
   tenureSeasons: number;         // 本任已历季数
+  /** 本任已历考课届数（按察御史晋升内地监察御史须满二考）；旧档缺省 0 */
+  tenureAppraisalCount?: number;
   /** 历任官职履历（含本任），三省长官6季资历门槛据此判定 */
   careerHistory?: CareerRecord[];
   lastAppraisal?: AppraisalGrade;
@@ -405,6 +406,12 @@ export interface Official {
   rotationStayedRounds?: number;
   /** 连续考得上上的届数；满 2 且无阙时触发优等腾阙折，非上上清零 */
   consecutiveTopAppraisals?: number;
+  /** 连续考列上等（上上或上中）的届数；满 2 为荫叙及吏员出身特旨入中央的前提，跨任不清零，非上等清零；旧档缺省 0 */
+  consecutiveHighAppraisals?: number;
+  /** 荫叙出身类别（恩荫/难荫）；与 entryPath='荫补' 并用，旧档缺省按「荫补出身」显示 */
+  yinKind?: '恩荫' | '难荫';
+  /** 荫叙子弟按治才/武略高低固化的分轨（文=翰林院、武=武英院）；旧档缺省按旧口径推断 */
+  yinTrack?: '文' | '武';
   /** 中下降等留任累计降等数（0~2，旧档缺省 0）；上上/上中实授或擢补时复一等 */
   demeritGradePenalty?: number;
   /** 下下贬入县级候补或削职为民的起复就绪回合；到期前不入候选池 */
@@ -740,6 +747,8 @@ export interface PrefectureData {
   annualTribute?: number;
   governorOfficeId: string | null; // 知府/知州 (军为null)
   militaryOfficeId: string;        // 兵马钤辖/兵马都监/知军
+  /** 按察御史（州府军级监察官，正五品）；新档建置，旧档缺省不补建 */
+  censorOfficeId?: string;
   /** 新附之地：由域外据点改名建置，非旧版图；用于图例、奏报与新政抚恤 */
   isNewTerritory?: boolean;
   annexedTurn?: number;
@@ -1057,8 +1066,10 @@ export type MemorialKind =
   | 'mourning_notice'       // 官员丁忧请辞（可夺情）
   | 'campaign_settlement'   // 跨季战事凯旋裁定（击溃/羁縻/改边道/改土归流）
   | 'war_report'            // 2026-12-07：战后军报知会（出兵/耗银/耗粮/战死/战果，single ack 归档）
-  | 'royal_peerage'         // 宗室封爵：皇子成年，留京亲王/出镇郡王/暂缓不封三选一
+  | 'royal_peerage'         // 宗室封爵：皇子成年必封亲王，留京参政/出镇食邑二选一（旧档暂缓兼容）
   | 'royal_residence'       // 第6项② 出镇就藩居地：按道钦点具体县（旧档三档兼容）
+  | 'royal_recall'          // 回京补阙：留京亲王尽殁且储位或都指挥使有缺时，调出镇食邑亲王回京参政
+  | 'guard_replacement'     // 禁军血亲考课下下且有合格血亲可替换时，请圣裁换掌禁军（被替换者保留亲王爵位）
   | 'residence_plan'        // 2026-12-05：皇子二十岁定就藩/留京/暂缓，留京后仍可从宗正寺补办
   | 'heir_succession'       // 2026-12-05：太子薨逝后宗正寺重奏立储，列候选嫡子/庶子钦点
   | 'territory_naming_request' // 新附之地请赐名：凯旋裁定犁庭扫穴后，主帅续奏三名三选一
@@ -1100,6 +1111,7 @@ export type MemorialKind =
   | 'imperial_disobedience'      // 封还诏书疏：有封驳权岗位+忠诚偏低的高官抗旨（军议「恕不奉诏」走枢密中旨叙事）
   | 'yin_petition'               // 恩荫奏请：臣下上表请荫子弟，玩家只能准/驳或遣使查家风
   | 'yin_investigation'          // 恩荫家风核查回报（御史/中使查明后再定准驳）
+  | 'nanyin_petition'            // 难荫奏请：为国事殉国者特旨荫一名成年未仕子弟入翰林院或武英院
   | 'yin_military_fallback'      // v2.5 武备缺员恩荫兜底：长期和平且武将候补不足时请荫一人补武职
   | 'eunuch_supplement'          // v2.9 内廷选补：内廷候补不足时岁首出折，朱批后补足候补
   | 'wukeju_record'              // v2.9 武科登科录折（三年一届武举放榜结果）
@@ -1309,7 +1321,7 @@ export interface Memorial {
     postWeight: number;
     /** 本轮是否战事暂缓（最多豁免 3 季） */
     warExempt: boolean;
-    /** 京畿四类长官：常驻目标，仅可被外道更优考等者迁重顶替 */
+    /** 旧档兼容：京畿常驻字段已废止，不再写入；京畿与边境并为最重阙，不得上等者一体腾阙轮转 */
     jingjiResident?: boolean;
     /** 上届考等，供审批显示与迁重排序 */
     lastAppraisal?: AppraisalGrade;
@@ -1481,13 +1493,16 @@ export interface Memorial {
   defiantOfficialId?: string;
   defiedOrder?: string;
   defianceTier?: 'low' | 'mid' | 'high';
-  /** 恩荫奏请：请荫之臣（父祖）ID、被荫子弟候选、家风核查结论 */
+  /** 恩荫/难荫奏请：请荫之臣（父祖）ID、被荫子弟候选、家风核查结论 */
   yinPatronId?: string;
   yinCandidate?: RecommendedCandidate;
   yinFamilyNote?: string;
   yinQuotaNote?: string;      // 名额与剩余说明
   yinStanceFaction?: FactionId; // 被荫子弟继承派系
   yinInvestigated?: boolean;
+  /** 难荫折专属：殉国者姓名与出身分流去向（按子弟治才/武略判定入翰林院或武英院） */
+  nanyinFallenName?: string;
+  nanyinAcademy?: '翰林院' | '武英院';
   /** 内廷选补候选：折中预置的三名内廷候补，准奏后入候补名录 */
   eunuchCandidates?: EunuchSupplementCandidate[];
   /** 特旨起复候选：鼎甲外放县佐者，选项 id 为 recall:<officialId> */
@@ -1588,11 +1603,16 @@ export interface ImpeachmentCase {
   daliName?: string;
   daliStance?: 'severe' | 'lenient' | 'neutral';
   daliNote?: string;
-  /** 地方官弹劾：该道监察御史署名（与中丞并列）；中央官案留空 */
+  /** 地方官弹劾：该道监察御史署名（与中丞或按察御史联名）；中央官案留空 */
   censorName?: string;
   censorId?: string;
-  /** 目标所属层级：local=地方官（中丞+监察御史双署名）/ central=中央官（仅中丞） */
+  /** 州府军及辖区官弹劾：对应按察御史署名（与所属本道监察御史联名）；其余档位留空 */
+  pfCensorName?: string;
+  pfCensorId?: string;
+  /** 目标所属层级：local=地方官 / central=中央官（保留旧语义） */
   jurisdiction?: 'central' | 'local';
+  /** 弹劾署名档位：central=中央官（中丞单署）/ dao=道级文武主官（监察御史+中丞）/ prefecture=州府军及辖区（按察御史+本道监察御史）；旧档缺省按 jurisdiction 推导 */
+  signerTier?: 'central' | 'dao' | 'prefecture';
   /** 会审结论：查实 / 诬告 / 证据不足 */
   result?: 'substantiated' | 'false_charge' | 'insufficient';
   reportText?: string;
@@ -2868,6 +2888,8 @@ export interface GameState {
   yinLedger?: YinQuotaRecord[];
   /** 上次恩荫结算年份（按年推进，非写死四季） */
   lastYinSettlementYear?: number;
+  /** 难荫待办：为国事殉国或任上正三品以上病故者，待其有成年未仕子弟时生成难荫折 */
+  pendingNanyin?: PendingNanyinRecord[];
   /** 强硬官员被强压次数累计（达阈值提升主动求致仕概率），按官员ID计 */
   coercionPressure?: Record<string, number>;
   /** 本季是否已生成抗旨折（节流，避免骚扰） */
@@ -3089,6 +3111,17 @@ export interface TalentPoolEntry {
   wukeTier?: '一甲' | '二甲' | '三甲';
   /** 武科待诏：二三甲入武英院待教习，散馆后方入候选 */
   inWukeWaiting?: boolean;
+}
+
+/** 难荫待办条目：殉国/任上病故者，待成年未仕子弟生成难荫折 */
+export interface PendingNanyinRecord {
+  fallenId: string;
+  fallenName: string;
+  faction: FactionId;
+  /** 殉国（战事，不限派系品级）或任上病故（正三品及以上） */
+  cause: '殉国' | '病故';
+  officeLabel: string;
+  turn: number;
 }
 
 /** 恩荫名额台账条目：按在任高官逐人记录 */

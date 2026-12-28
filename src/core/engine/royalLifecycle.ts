@@ -2,7 +2,7 @@
  * 皇子生命周期：二十岁择居、太子薨逝继储
  *
  * 设定：
- * - 十六岁封爵（爵位三选一：留京亲王 / 出镇郡王 / 暂缓），此时**不**派生就藩折
+ * - 十六岁必封亲王（居地二选一：留京参政 / 出镇食邑，皆亲王），此时**不**派生就藩折
  * - 二十岁统一上「就藩 / 留京 / 暂缓」折。选就藩派生县级钦点折；留京/暂缓后
  *   仍可由玩家在宗正寺随时下旨安排就藩（常设入口，不随折子消失）。
  * - 太子薨逝：清除其储君标记，宗正寺当季上继储折，优先嫡子（年长、资质）
@@ -18,6 +18,8 @@ import { addChronicle } from './simulation';
 import { recordPersonageEvent } from './personageArchive';
 import { SeededRng } from './rng';
 import { buildResidenceMemorial } from './royalResidence';
+import { GUARD_COMMANDER_OFFICE_ID, isPrinceInCapital, isRoyalBloodOfficial } from './royalPeerageSystem';
+import { eligibleGuardPrinces, installGuardCommander } from './guardCommanderRules';
 
 const PLAN_PREFIX = 'residence_plan_';
 const SUCCEED_PREFIX = 'succeed_';
@@ -219,6 +221,177 @@ export function recallPrinceFromFief(state: GameState, prince: RoyalMember): str
     : `钦召回京：${prince.name}罢就藩，入东宫。`;
   addChronicle(state, '宗室', note, true);
   recordPersonageEvent(state, prince.id, '奉诏召回京师，原食邑归还朝廷，正位东宫。', '立储');
+  return note;
+}
+
+const RECALL_PREFIX = 'royal_recall_to_';
+
+/** 在世留京亲王（已封亲王、留京参政，非储君） */
+function capitalPrinces(state: GameState): RoyalMember[] {
+  return (state.royals ?? []).filter(
+    (r) => r.alive && r.relation === '皇子' && !r.isCrownPrince
+      && r.peerage?.rank === '亲王' && isPrinceInCapital(r),
+  );
+}
+
+/** 在世出镇食邑亲王（已封亲王、出镇就藩，非储君） */
+function fiefPrinces(state: GameState): RoyalMember[] {
+  return (state.royals ?? []).filter(
+    (r) => r.alive && r.relation === '皇子' && !r.isCrownPrince
+      && r.peerage?.rank === '亲王' && !isPrinceInCapital(r),
+  );
+}
+
+/**
+ * 回京补阙折：在世留京亲王为 0、无在册皇太子或无在任殿前司都指挥使，且存在出镇食邑亲王时生成。
+ * 回京仅参政（食邑归还朝廷、保留亲王爵位），改立皇太子或仍掌禁军另行安排，不自动兼任。
+ * 不掷 rng、零主 RNG 漂移；已在途同折不重复生成。
+ */
+export function buildRoyalRecallMemorial(state: GameState): Memorial | null {
+  if (capitalPrinces(state).length > 0) return null;
+  const hasHeir = (state.royals ?? []).some((r) => r.alive && r.isCrownPrince);
+  const holderId = state.centralOffices.dianqiansi?.holderId;
+  const holder = holderId ? state.officials[holderId] : undefined;
+  const hasGuard = Boolean(holder && holder.status !== 'dead' && holder.officeId === 'dianqiansi');
+  if (hasHeir && hasGuard) return null;
+  const fiefs = fiefPrinces(state);
+  if (fiefs.length === 0) return null;
+  if (state.memorials.some((m) => !m.resolved && m.kind === 'royal_recall')) return null;
+  const sender = senderOf(state);
+  const choices: Memorial['choices'] = fiefs.map((r) => {
+    const county = r.peerage?.residenceCountyId ? state.counties[r.peerage.residenceCountyId] : undefined;
+    return {
+      id: `${RECALL_PREFIX}${r.id}`,
+      label: `调${r.name}还京参政`,
+      hint: county ? `罢${county.name}食邑、归还朝廷，保留${r.peerage?.title ?? ''}亲王爵位，回京参闻朝政` : '罢就藩、归还食邑，保留亲王爵位，回京参闻朝政',
+      style: 'primary' as const,
+    };
+  });
+  choices.push({ id: 'royal_recall_defer', label: '暂不调回', hint: '宗室仍镇食邑，储位与禁军另行安排', style: 'secondary' });
+  const lines = fiefs.map((r) => {
+    const county = r.peerage?.residenceCountyId ? state.counties[r.peerage.residenceCountyId] : undefined;
+    return `${r.name}（${r.peerage?.title ?? ''}亲王${county ? `，食邑${county.name}` : ''}）`;
+  }).join('；');
+  const gap = [!hasHeir ? '东宫储位空悬' : '', !hasGuard ? '殿前司禁军无在任都指挥使' : ''].filter(Boolean).join('、');
+  return {
+    id: `royal_recall_${state.turn}`,
+    kind: 'royal_recall',
+    turn: state.turn,
+    title: '宗正奏请：留京亲王尽殁，请调藩王还京补阙',
+    senderName: sender.name,
+    senderOffice: '宗正寺',
+    senderFaction: sender.faction,
+    senderId: sender.id,
+    body: `宗正寺奏：今在世留京亲王已无人，${gap}。宗室出镇食邑者尚有：${lines}。` +
+      `伏请陛下择一员调回京城参闻朝政，原食邑归还朝廷、亲王爵位如故；改立储君或承掌禁军，另行降旨。伏候圣裁。`,
+    urgent: false,
+    resolved: false,
+    choices,
+  };
+}
+
+/** 季末生成回京补阙折（不掷 rng）。 */
+export function maybeGenerateRoyalRecallMemorial(state: GameState): void {
+  const mem = buildRoyalRecallMemorial(state);
+  if (mem) state.memorials.unshift(mem);
+}
+
+/** 裁决回京补阙折：仅调回京城参政、归还食邑，不改爵位、不自动任殿前司或立储。 */
+export function applyRoyalRecallDecision(state: GameState, mem: Memorial, choiceId: string): string {
+  if (choiceId === 'royal_recall_defer') {
+    const note = '宗正寺所奏调藩王还京，帝命暂缓，诸王仍镇食邑。';
+    addChronicle(state, '宗室', note);
+    return note;
+  }
+  if (!choiceId.startsWith(RECALL_PREFIX)) return '所奏与题意不合，未予施行。';
+  const royalId = choiceId.slice(RECALL_PREFIX.length);
+  const royal = (state.royals ?? []).find((r) => r.id === royalId && r.alive && r.peerage?.rank === '亲王' && !isPrinceInCapital(r));
+  if (!royal || !royal.peerage) return '玉牒无其人或其已不在藩镇，调回未施行。';
+  const peerage = royal.peerage;
+  const countyId = peerage.residenceCountyId ?? peerage.fiefCountyId;
+  const county = countyId ? state.counties[countyId] : undefined;
+  if (county && county.fiefOwnerRoyalId === royal.id) {
+    delete county.fiefOwnerRoyalId;
+    delete county.fiefLeakRate;
+  }
+  delete peerage.residenceCountyId;
+  delete peerage.residencePrefectureId;
+  delete peerage.residenceKind;
+  delete peerage.fiefCountyId;
+  peerage.residencePlan = 'stay';
+  const note = county
+    ? `钦调${royal.name}还京参政，${county.name}食邑归还朝廷，亲王爵位如故。`
+    : `钦调${royal.name}还京参政，食邑归还朝廷，亲王爵位如故。`;
+  addChronicle(state, '宗室', note, true);
+  recordPersonageEvent(state, royal.id, '奉诏还京参闻朝政，原食邑归还朝廷，亲王爵位如故。', '封爵');
+  return note;
+}
+
+const GUARD_REPLACE_PREFIX = 'guard_replace_to_';
+
+/**
+ * 禁军血亲替换折：掌殿前司的血亲考课下下，且另有合格血亲可替换时才出折。
+ * 玩家选「不替换」维持留任（沿用现行免削议）；选替换则新血亲接掌，被替换者保留亲王爵位、只解禁军职。
+ * 仅随三年考课生成一次，不掷 rng、零主 RNG 漂移。
+ */
+export function maybeGenerateGuardReplacementMemorial(state: GameState): void {
+  const holderId = state.centralOffices[GUARD_COMMANDER_OFFICE_ID]?.holderId;
+  const holder = holderId ? state.officials[holderId] : undefined;
+  if (!holder || holder.status !== 'active' || holder.officeId !== GUARD_COMMANDER_OFFICE_ID) return;
+  if (!isRoyalBloodOfficial(holder) || holder.lastAppraisal !== '下下') return;
+  if (state.memorials.some((m) => !m.resolved && m.kind === 'guard_replacement')) return;
+  const currentRoyal = (state.royals ?? []).find((r) => r.id === holder.royalMemberId || r.commandsGuards);
+  const replacements = eligibleGuardPrinces(state).filter((r) => r.id !== currentRoyal?.id);
+  if (replacements.length === 0) return;
+  const sender = senderOf(state);
+  const choices: Memorial['choices'] = replacements.map((r) => ({
+    id: `${GUARD_REPLACE_PREFIX}${r.id}`,
+    label: `以${r.name}接掌殿前司`,
+    hint: `${r.title || '亲王'}，年${r.age}岁，留京在世、未圈禁；${holder.name}解禁军职、亲王爵位如故`,
+    style: 'primary' as const,
+  }));
+  choices.push({ id: 'guard_replace_keep', label: '不替换，维持留任', hint: '沿用祖制免削议，留任申饬以观后效', style: 'secondary' });
+  state.memorials.unshift({
+    id: `guard_replacement_${state.turn}`,
+    kind: 'guard_replacement',
+    turn: state.turn,
+    title: '宗正奏请：掌禁军血亲考课下下，请定去留',
+    senderName: sender.name,
+    senderOffice: '宗正寺',
+    senderFaction: sender.faction,
+    senderId: sender.id,
+    body: `宗正寺奏：殿前司都指挥使${holder.name}本届考课列下下。按祖制宗室世掌禁军，不自动罢黜，` +
+      `然另有合格血亲可承虎符：${replacements.map((r) => `${r.name}（${r.title || '亲王'}）`).join('、')}。` +
+      `若改命接掌，${holder.name}仍保留亲王爵位、只解禁军职；若不开缺，则维持留任、申饬以观后效。伏候圣裁。`,
+    urgent: false,
+    resolved: false,
+    choices,
+  });
+}
+
+/** 裁决禁军血亲替换折：替换走派生 RNG、零主 RNG 漂移；被替换者保留亲王爵位、只解禁军职。 */
+export function applyGuardReplacementDecision(state: GameState, choiceId: string): string {
+  if (choiceId === 'guard_replace_keep') {
+    const holderId = state.centralOffices[GUARD_COMMANDER_OFFICE_ID]?.holderId;
+    const holder = holderId ? state.officials[holderId] : undefined;
+    const note = `帝命${holder?.name ?? '掌禁军血亲'}维持留任，申饬以观后效，亲王爵位如故。`;
+    addChronicle(state, '宗室', note, true);
+    return note;
+  }
+  if (!choiceId.startsWith(GUARD_REPLACE_PREFIX)) return '所奏与题意不合，未予施行。';
+  const royalId = choiceId.slice(GUARD_REPLACE_PREFIX.length);
+  const replacement = (state.royals ?? []).find((r) => r.id === royalId && eligibleGuardPrinces(state).some((p) => p.id === r.id));
+  if (!replacement) return '所拟血亲已不合承掌禁军之制，未予施行。';
+  const previousId = state.centralOffices[GUARD_COMMANDER_OFFICE_ID]?.holderId;
+  const previous = previousId ? state.officials[previousId] : undefined;
+  const derivedRng = new SeededRng((state.rngSeed ^ 0x47555244 ^ state.turn) | 0);
+  const inst = installGuardCommander(state, derivedRng, replacement.id);
+  const note = `钦命${replacement.name}接掌殿前司禁军；${previous?.name ?? '原都指挥使'}解禁军职，仍保留亲王爵位。${inst.note}`;
+  addChronicle(state, '宗室', note, true);
+  if (previous?.royalMemberId) {
+    recordPersonageEvent(state, previous.royalMemberId, '考课下下，奉旨解殿前司禁军职，亲王爵位如故。', '封爵');
+  }
+  recordPersonageEvent(state, replacement.id, '奉旨接掌殿前司禁军。', '封爵');
   return note;
 }
 

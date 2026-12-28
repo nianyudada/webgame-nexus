@@ -1,60 +1,50 @@
 /**
- * 升迁规则（用户定）
+ * 升迁规则（用户《官制总叙》定）
  *
- * 两条路线：
- * - 晋职擢官：品级本身往上走（知县→知州…），仅考课「上上」可；无上级阙则先同秩迁重。
- * - 同秩迁重：品级不变、任地更重（内地→边境→京畿；军/州→府），考课「上」等（上中）即可。
- * 已知同秩迁重路线：州都监/军知军 → 府钤辖（钤辖是府的武官，五级最重）
- *   内地知县 → 边境知县 → 京畿知县；边境防御使 → 边境经略使（副手转正）。
+ * 四条显式迁转路线以 careerRoutes.ts 为单一真相源，严格循次第、不得跳过任意一阶：
+ *   文官 / 监察 / 武将·内地 / 武将·边地。晋职擢官须落在显式路线图的下一迁之职。
+ * 同秩迁重：品级不变、任地更重，依 postWeight 比较。
+ *   任地权重：京畿道＝边境道 > 内地道；府 > 州 = 军；京畿县 = 边境县 > 内地县。
  *
- * 三处关口必须先"同秩迁重到位"才能"晋职擢官"（否则加「权」字过渡）：
- *   1) 府州武官 → 道级武官（防御/经略），须先任府钤辖（最重府级武职）
- *   2) 内地防御使 → 经略使 / 京畿防御使（边境防御使升经略使为副手转正，不越关口）
- *   3) 内地观察使 → 安抚使 / 京畿观察使
- * 不在关口上的跨级擢官照常（有阙即擢），仅关口跨级才加「权」。
- *
- * 武官入枢链（用户 定加层）：
- *   边境经略使 / 京畿防御使(4) → 佥书枢密院事(3) → 枢密使(2)。
- * 加佥书一层是为了避免武官四品直升二品、比文官少一道三品筛选。
- * 内地道防御使须先迁重为边境道经略使或京畿道防御使，边境道防御使须先升经略使
- * 方可入佥书候选；再历佥书一考方入枢密使。同知系文臣佐枢，禁升枢密使、不得转武职。
- * 京畿道不设经略使，故京畿一路只有防御使。
+ * 武官入枢链：边境经略使 / 京畿防御使(4) → 佥书枢密院事(3) → 枢密使(2)。
+ * 同知系文臣佐枢，禁升枢密使、不得转武职。京畿道不设经略使，故京畿一路只有防御使。
+ * 正一品三师为虚职，不依考课自动升迁，仍走原有玩家特旨拔擢。
  *
  * 本模块只做纯判定，不修改状态。
  */
 import { CentralOfficeId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
 import { getOfficialGrade } from './officialRelations';
+import { isRouteNextCareerStep } from './careerRoutes';
 
-/** 任地权重：内地 < 边境 < 京畿；军/州 < 府。用于同秩迁重比较。 */
+/** 任地权重：京畿道＝边境道 > 内地道；府 > 州 = 军；京畿县 = 边境县 > 内地县。用于同秩迁重比较。 */
 export function postWeight(officeId: string, state: GameState): number {
   let w = 0;
-  // 道级：京畿道 > 边境道 > 内地道
+  // 道级：京畿道＝边境道 > 内地道
   const dm = officeId.match(/^dao:([^:]+):/);
   if (dm) {
-    const dao = state.daos[dm[1] as keyof typeof state.daos];
-    if (dao) w += dao.id === 'jingji' ? 20 : dao.isFrontier ? 12 : 6;
+    const dao = state.daos?.[dm[1] as keyof typeof state.daos];
+    if (dao) w += (dao.id === 'jingji' || dao.isFrontier) ? 20 : 6;
     // 转运使/监察御史为差遣，权重略低于本道正官
     if (/:transport$/.test(officeId) || /:censor$/.test(officeId)) w -= 4;
     return w;
   }
-  // 府州军：府 > 州 > 军
+  // 府州军：府 > 州 = 军，文武同秩（知州与兵马都监、知府与兵马钤辖、知军同权重）；
+  // 按察御史为州府军级监察官，权重随本府州。
   const pm = officeId.match(/^pf:([^:]+):/);
   if (pm) {
-    const pf = state.prefectures[pm[1]];
-    if (pf) w += pf.type === '府' ? 8 : pf.type === '州' ? 5 : 2;
-    // 同府内文/武同级，武职略低半档以体现"以地为迁"时文职优先
-    if (/:mil$/.test(officeId)) w -= 1;
+    const pf = state.prefectures?.[pm[1]];
+    if (pf) w += pf.type === '府' ? 8 : 5;
     return w;
   }
-  // 县级：普通县 > 寨/堡；并叠加所属道任地轻重，知县同秩迁重空间为「内地 < 边境 < 京畿」。
-  // 基础 2/1 + 京畿 4 / 边境 2 / 内地 0，故京畿县 6 > 边境县 4 > 内地县 2。
+  // 县级：普通县 > 寨/堡；叠加所属道任地轻重，京畿县＝边境县 > 内地县。
+  // 基础 2/1 + 京畿 4 / 边境 4 / 内地 0，故京畿县 6 = 边境县 6 > 内地县 2。
   if (officeId.startsWith('county:')) {
     const cm = /^county:([^:]+)/.exec(officeId);
-    const c = cm ? state.counties[cm[1]] : undefined;
+    const c = cm ? state.counties?.[cm[1]] : undefined;
     if (!c) return 0;
-    const dao = state.daos[c.daoId as keyof typeof state.daos];
-    const region = dao?.id === 'jingji' ? 4 : dao?.isFrontier ? 2 : 0;
+    const dao = state.daos?.[c.daoId as keyof typeof state.daos];
+    const region = (dao?.id === 'jingji' || dao?.isFrontier) ? 4 : 0;
     return (c.type === '县' ? 2 : 1) + region;
   }
   // 中央官用权重表（归一化到 0~20）
@@ -92,6 +82,7 @@ export function gradeOfOffice(officeId: string, state: GameState): number {
   if (/^dao:[^:]+:censor$/.test(officeId)) return 4;
   if (/^dao:[^:]+:transport$/.test(officeId)) return 4.5;
   if (/^dao:[^:]+:(civil|defense|expedition)$/.test(officeId)) return 4;
+  // 府州军级：知府/知州/知军、兵马钤辖/都监、按察御史皆正五品
   if (/^pf:/.test(officeId)) return 5;
   if (/^county:/.test(officeId)) return 6;
   // 开局履历阶梯伪 ID 归位。四级及以下补齐前资后会写入这两类占位 ID
@@ -103,10 +94,14 @@ export function gradeOfOffice(officeId: string, state: GameState): number {
       || officeId === 'ladder:defense' || officeId === 'ladder:defense_inland'
       || officeId === 'ladder:defense_jingji' || officeId === 'ladder:expedition') return 4;
   if (officeId === 'ladder:qianshu' || officeId === 'ladder:minister') return 3;
-  if (officeId === 'shumi_fushi') return 2.5;
+  if (officeId === 'shumi_fushi' || officeId === 'dianqiansi') return 2.5;
   if (officeId === 'shumishi' || ['shangshuling', 'zhongshuling', 'shizhong'].includes(officeId)) return 2;
   // 佥书枢密院事：三品，与六部尚书同品，低于同知（2.5 品）
   if (officeId === 'shumi_qianshu') return 3;
+  // 提举皇城司：秩同正三品，不上外朝
+  if (officeId === 'chenghuangsi') return 3;
+  // 内廷宦官四职：秩同正五品，不上外朝
+  if (['bingbi_taijian', 'jianjun_dugong', 'suwei_taijian', 'xuncha_zhongshi'].includes(officeId)) return 5;
   if (officeId in CENTRAL_OFFICES) return 3;
   // 兜底：尝试按在任实体反查（三师等荣誉衔由 getOfficialGrade 处理，这里保守取 3）
   return 3;
@@ -149,39 +144,16 @@ export function isDeputyShumishiTransferForbidden(
 }
 
 /**
- * 是否构成「下一迁职」：默认按品级窗口（target+0.5 ~ target+1.5）。
- * 武官入枢链另设三处特例（四级→三级→二级，均按用户 定）：
- *  1) 枢密使(2)：只收佥书枢密院事(3)。经略使/防御使不得再直升二品，须先历佥书一考。
- *     同知按祖制禁升（文臣佐枢，不得转武职）。
- *  2) 佥书(3)：收边境道经略使（正途）与京畿道防御使（次途）。
- *     内地道/边境道防御使不得直升——须先升经略使或迁重为京畿防御使。
- *  3) 经略使：边境道防御使为本道经略使副手，构成副手转正的下一迁
- *     （二者同为四级，机械品级窗口不成立，故显式放行）。
+ * 是否构成「下一迁职」：统一查显式迁转路线图（careerRoutes.ts），严格循次第、不跳阶。
+ * 替代旧「品级窗口＋三处关口」运行时推导，四条路线（文官/监察/武将·内地/武将·边地）
+ * 的有向边为唯一真相源。
  */
 export function isNextCareerStepOffice(
   fromOfficeId: string | null | undefined,
   targetOfficeId: string,
   state: GameState,
 ): boolean {
-  if (!fromOfficeId) return false;
-  const fromDaoId = fromOfficeId.split(':')[1];
-  const fromDao = state.daos[fromDaoId as keyof typeof state.daos];
-
-  // 枢密使(2)：唯一正途来源是佥书(3)，杜绝四品直升二品
-  if (targetOfficeId === 'shumishi') return fromOfficeId === 'shumi_qianshu';
-  // 佥书(3)：边境经略使 / 京畿防御使（原枢密使来源整体下移一级）
-  if (targetOfficeId === 'shumi_qianshu') {
-    if (/^dao:[^:]+:expedition$/.test(fromOfficeId)) return Boolean(fromDao?.isFrontier);
-    if (/^dao:[^:]+:defense$/.test(fromOfficeId)) return fromDaoId === 'jingji';
-    return false;
-  }
-  // 边境道防御使 → 本道经略使：副手转正（同为四级的升迁线特例）
-  if (/^dao:[^:]+:expedition$/.test(targetOfficeId) && /^dao:[^:]+:defense$/.test(fromOfficeId)) {
-    return Boolean(fromDao?.isFrontier) && targetOfficeId === `dao:${fromDaoId}:expedition`;
-  }
-  const fromGrade = gradeOfOffice(fromOfficeId, state);
-  const toGrade = gradeOfOffice(targetOfficeId, state);
-  return fromGrade >= toGrade + 0.5 && fromGrade <= toGrade + 1;
+  return isRouteNextCareerStep(fromOfficeId, targetOfficeId, state);
 }
 
 /**
@@ -202,49 +174,12 @@ export function nextCareerStepOrder(fromOfficeId: string | null | undefined, tar
 }
 
 /**
- * 关口判定：目标与现任是否构成"必须先同秩迁重到位才能擢官"的关口跨级。
- * 返回 true 表示越过关口，需加「权」字（除非候选已在本级最重任地）。
+ * 关口判定：按《官制总叙》改为全官职统一依考课确认是否加「权」，
+ * 取消旧「三处关口跨级过渡」的加权口径。严格逐级已由 careerRoutes.ts 保证，
+ * 凡越级拟补一律不予擢升，不以「权」字绕过资序。此函数保留供调用点兼容，恒返回 false。
  */
-export function crossesGate(fromOfficeId: string | null, toOfficeId: string, state: GameState): boolean {
-  if (!fromOfficeId) return false;
-  // 关口 1：府州武官（府钤辖/州都监/军知军，五级）→ 道级武职（防御/经略，四级）
-  // 须先任最重的府钤辖，方不越关口；都监/知军直升道级加「权」。
-  if (/^pf:.*:mil$/.test(fromOfficeId) && /^dao:.*:(defense|expedition)$/.test(toOfficeId)) {
-    return !isHeaviestPrefecturePost(fromOfficeId, state);
-  }
-  // 关口 2：防御使 → 经略使 / 京畿防御使（同为四级）
-  if (/^dao:.*:defense$/.test(fromOfficeId)) {
-    const fromDao = state.daos[fromOfficeId.split(':')[1] as keyof typeof state.daos];
-    if (/^dao:.*:expedition$/.test(toOfficeId)) {
-      // 边境防御使是本道经略使副手，升经略使为副手转正，不越关口
-      // 内地防御使须先迁重到边境任防御使，直接升经略才越关口。
-      return !fromDao?.isFrontier;
-    }
-    if (/^dao:jingji:defense$/.test(toOfficeId)) {
-      // 京畿防御使是枢密使另一来源；内地/边境防御使直接调京畿须先迁重到位。
-      return fromOfficeId !== 'dao:jingji:defense';
-    }
-  }
-  // 关口 3：内地观察使 → 安抚使 / 京畿观察使（同为四级）
-  if (/^dao:([^:]+):civil$/.test(fromOfficeId)) {
-    const fromDaoId = fromOfficeId.split(':')[1];
-    const fromDao = state.daos[fromDaoId as keyof typeof state.daos];
-    if (/^dao:.*:civil$/.test(toOfficeId) && /^dao:([^:]+):civil$/.test(toOfficeId)) {
-      const toDaoId = toOfficeId.split(':')[1];
-      const toDao = state.daos[toDaoId as keyof typeof state.daos];
-      // 内地观察 → 边境安抚 或 京畿观察，须先"同秩迁重"；直接从内地跳视为越关口
-      if ((toDao?.isFrontier || toDaoId === 'jingji') && !fromDao?.isFrontier && fromDaoId !== 'jingji') return true;
-    }
-  }
+export function crossesGate(_fromOfficeId: string | null, _toOfficeId: string, _state: GameState): boolean {
   return false;
-}
-
-/** 是否已在府级要冲（同为五级中任地最重者）——用于关口1"先迁重到位"判定 */
-function isHeaviestPrefecturePost(officeId: string, state: GameState): boolean {
-  const pm = /^pf:([^:]+):/.exec(officeId);
-  if (!pm) return false;
-  const pf = state.prefectures[pm[1]];
-  return pf?.type === '府';
 }
 
 /**
@@ -260,15 +195,19 @@ export function careerLadderFor(
 ): Array<{ officeId: string; officeLabel: string }> {
   const chain: Array<{ officeId: string; officeLabel: string }> = [];
   const grade = gradeOfOffice(officeId, state);
-  // 监察线：知县→知州→知府→监察御史→御史中丞/大理寺卿
-  // 大理寺卿为监察线升迁的另一顶缺，与御史中丞同品级、监察御史可升此职。
+  // 监察线：知县→按察御史→内地监察御史→京畿道/边境道监察御史→御史中丞/大理寺卿
+  // 大理寺卿为监察线升迁的另一顶缺，与御史中丞同品级。
   if (officeId === 'yushi_zhongcheng' || officeId === 'dali_qing' || /:censor$/.test(officeId)) {
-    chain.push(
-      { officeId: 'ladder:county', officeLabel: '知县' },
-      { officeId: 'pf:ladder:gov', officeLabel: '知州' },
-      { officeId: 'pf:ladder:gov', officeLabel: '知府' },
-    );
-    if (officeId === 'yushi_zhongcheng' || officeId === 'dali_qing') chain.push({ officeId: 'ladder:censor', officeLabel: '监察御史' });
+    chain.push({ officeId: 'ladder:county', officeLabel: '知县' });
+    if (/^pf:/.test(officeId) || /^dao:/.test(officeId) || officeId === 'yushi_zhongcheng' || officeId === 'dali_qing') {
+      chain.push({ officeId: 'ladder:censor_pf', officeLabel: '按察御史' });
+    }
+    if (/^dao:/.test(officeId) || officeId === 'yushi_zhongcheng' || officeId === 'dali_qing') {
+      chain.push({ officeId: 'ladder:censor', officeLabel: '内地监察御史' });
+    }
+    if (officeId === 'yushi_zhongcheng' || officeId === 'dali_qing') {
+      chain.push({ officeId: 'ladder:censor_jingji', officeLabel: '京畿道监察御史' });
+    }
     return chain;
   }
   // 武官线：内地 县尉→都监→钤辖→防御→经略→佥书→枢密

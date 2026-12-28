@@ -17,9 +17,10 @@ import { CENTRAL_OFFICES, FACTION_META } from '../data/staticData';
 import { guardCommanderRestrictions, isClanKinOfficial, isForbiddenHeirAppointment } from './royalPeerageSystem';
 import { isConsortClanMember } from './clanSystem';
 import { isConsortBarredFromOffice, isFrontierCommandOffice } from './appointmentRedlines';
-import { originAppointmentCheck } from './officialOrigin';
+import { isMeritOrigin, originAppointmentCheck } from './officialOrigin';
 import { isPastMandatoryRetirementAge } from './retirementRules';
 import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
+import { requiresTwoAppraisalsForPromotion } from './careerRoutes';
 import {
   classifyMove,
   gradeOfOffice,
@@ -72,6 +73,11 @@ export function progressivePromotionCheck(
     const move: PromotionKind = opts?.move ?? classifyMove({ ...candidate, officeId: fromId } as Official, officeId, state);
     if (move === 'promotion' && !isNextCareerStepOffice(fromId, officeId, state)) {
       return '非下一迁之职，须逐级擢升';
+    }
+    // 监察序列未设从四品阶：按察御史晋升内地监察御史，硬性要求本任至少历经两次考课
+    if (requiresTwoAppraisalsForPromotion(fromId, officeId, state)
+        && (candidate.tenureAppraisalCount ?? 0) < 2) {
+      return '按察御史须历两考，方可升任内地监察御史';
     }
     return null;
   }
@@ -135,10 +141,10 @@ export function vacancyEligibility(
   if (isConsortBarredFromOffice(state, officeId, isConsortClanMember(state, candidate))) return '后族不得典兵';
   const def = officeId in CENTRAL_OFFICES ? CENTRAL_OFFICES[officeId as CentralOfficeId] : undefined;
   if (isFrontierCommandOffice(state, officeId) && candidate.faction !== 'xungui'
-      && !isClanKinOfficial(candidate)) return '边镇兵权按制须勋贵出任';
+      && !isClanKinOfficial(candidate) && !isMeritOrigin(candidate)) return '边镇兵权按制须勋贵出任';
   // 四、派系锁与内廷限制
   if (def?.lockedFaction && candidate.faction !== def.lockedFaction
-      && !(isClanKinOfficial(candidate) && def.lockedFaction === 'xungui')) {
+      && !((isClanKinOfficial(candidate) || isMeritOrigin(candidate)) && def.lockedFaction === 'xungui')) {
     return `按制仅限${FACTION_META[def.lockedFaction].name}出任`;
   }
   if (candidate.faction === 'eunuch' && def?.lockedFaction !== 'eunuch') return '内廷不预外朝铨选';

@@ -192,5 +192,6 @@ export function directAppointKinPool(state: GameState, officeId: 'zongzheng_qing
   const consort = (state.externalRelatives ?? []).filter(
     (r) => r.relation === '外戚' && r.gender === '男' && r.alive && r.age >= 16 && !hasOfficialForKin(state, r.id),
   );
-  return [...clan, ...consort];
+  // 提举皇城司：外戚优先出任，外戚无人可选时方许宗室递补（纯查询排序，零 RNG 消费）。
+  return [...consort, ...clan];
 }

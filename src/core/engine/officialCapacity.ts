@@ -8,15 +8,28 @@
  * 设计约束：
  * - 纯函数，不写 state、不掷骰（固定种子下 RNG 零漂移）
  * - 不改 Official.admin / military 本体，避免与考课评分重复计能力
- * - 旧档缺省 retainedPastRetirement 时折算为 0，无需升 schemaVersion
+ * - 旧档缺省 retainedPastRetirement 时折算为无衰减，无需升 schemaVersion
  */
 import { Official } from '../types/game';
 
-/** 挽留超龄的隐性降效：每多留一年折 3 点办事能力，封顶 12 点。 */
-export function retentionPenalty(off: Official | null | undefined): number {
+/**
+ * 挽留超龄的才干衰减系数（用户定《官制总叙》）：
+ * - 未挽留：原样（1）
+ * - 挽留未满一年：属性降至原本九成（0.9）
+ * - 挽留满一年以上：属性降至原本八成（0.8）
+ * 挽留最多延缓两年，故 retainedPastRetirement 封顶 2，系数最低 0.8。
+ */
+export function retentionRatio(off: Official | null | undefined): number {
   const years = off?.retainedPastRetirement ?? 0;
-  if (years <= 0) return 0;
-  return Math.min(12, years * 3);
+  if (years <= 0) return 1;
+  return years === 1 ? 0.9 : 0.8;
+}
+
+/** 兼容旧引用：按九成/八成折算对应的办事能力点数折损（非固定点数）。 */
+export function retentionPenalty(off: Official | null | undefined): number {
+  const ratio = retentionRatio(off);
+  if (ratio === 1) return 0;
+  return Math.round((off?.admin ?? 50) * (1 - ratio));
 }
 
 export interface EffectiveStats {
@@ -26,14 +39,14 @@ export interface EffectiveStats {
   corruption: number;
 }
 
-/** 取官员用于「办事」的实效属性：挽留只压能力，不增操守。 */
+/** 取官员用于「办事」的实效属性：挽留按比例压才干，不增操守。 */
 export function effectiveStats(off: Official): EffectiveStats {
-  const p = retentionPenalty(off);
+  const r = retentionRatio(off);
   const clamp = (v: number) => Math.max(0, Math.min(100, v));
   return {
-    admin: clamp((off.admin ?? 50) - p),
-    military: clamp((off.military ?? 50) - p),
-    prestige: clamp((off.prestige ?? 50) - Math.round(p / 2)),
+    admin: clamp(Math.round((off.admin ?? 50) * r)),
+    military: clamp(Math.round((off.military ?? 50) * r)),
+    prestige: clamp(Math.round((off.prestige ?? 50) * r)),
     corruption: off.corruption ?? 0,
   };
 }

@@ -131,8 +131,14 @@ export function buildRetirementMemorial(
       : `臣年已${off.age}，精力渐衰，恐误公事，依制恳请致仕归乡，伏乞陛下恩准。`;
   const choices: import('../types/game').MemorialChoice[] = [
     { id: 'allow_retire', label: '准请致仕，赐半俸终老', costEnergy: 1, hint: '体面离任并腾出岗位，派系好感上升', style: 'primary' },
-    { id: 'retain', label: '下诏挽留继续任事', costEnergy: 1, hint: '留住熟手，然年老体衰且阻塞后进（隐性降效）', style: 'secondary' },
   ];
+  // 挽留封顶（《官制总叙》）：最多延缓两年，且最终年龄不得超出该品级强制致仕年岁。
+  // 已到必致年龄或已延缓满两年者，不再提供挽留选项；纯读字段，零 RNG 消费。
+  if (!verdict.mandatory && (off.retainedPastRetirement ?? 0) < 2) {
+    choices.push(
+      { id: 'retain', label: '下诏挽留继续任事', costEnergy: 1, hint: '留住熟手，然年高体衰、才干渐减且阻塞后进', style: 'secondary' },
+    );
+  }
   // 二级官员（rank 2）：挽留之外，另可擢为三公以备顾问，延缓其致仕；具体官名由玩家自选。
   if (isRank2 && availableSanshiTitles.length > 0) {
     availableSanshiTitles.forEach((title) => {

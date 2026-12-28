@@ -12,6 +12,7 @@ import { GameState, Memorial, Official } from '../types/game';
 import { formatYear } from '../utils/chrono';
 import { AppraisalEntry, appraisalRank } from './governanceAppraisal';
 import { isMilitaryOffice, isNextCareerStepOffice } from './promotionRules';
+import { requiresTwoAppraisalsForPromotion } from './careerRoutes';
 import { isStationInWar } from './retirementRules';
 import { isGuardBloodExemptFromDismissal } from './royalPeerageSystem';
 import { displayOfficialLabel } from './officeLabel';
@@ -41,6 +42,8 @@ export function findDisplacementTarget(
   const targets = Object.values(state.officials).filter((off) => {
     if (off.status !== 'active' || !off.officeId || off.id === merit.id) return false;
     if (!isNextCareerStepOffice(merit.officeId, off.officeId, state)) return false;
+    if (requiresTwoAppraisalsForPromotion(merit.officeId, off.officeId, state)
+        && (merit.tenureAppraisalCount ?? 0) < 2) return false;
     if (isMilitaryOffice(off.officeId, state, off) !== meritMilitary) return false;
     if (appraisalRank(off) > 2) return false; // 中（2）/中下（1）/下下（0）才可腾
     if (isStationInWar(state, off)) return false;

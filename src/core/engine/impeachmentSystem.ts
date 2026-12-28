@@ -110,25 +110,33 @@ function findYushi(state: GameState): { name: string; id?: string } {
 }
 
 /**
- * 判定弹劾目标的所属道与辖区口径。
- * - 中央官（level=central，含中丞本人、监察御史之外的京官）：jurisdiction=central，仅中丞署名
- * - 地方官（道/府州/县）：jurisdiction=local，中丞+该道监察御史双署名
- * 目标所属道：优先取 officeId 的 dao:<id>: 前缀；府州/县官按 prefecture/county 反查其 daoId。
+ * 判定弹劾目标的所属道、所属府州军与署名档位。
+ * - 中央官（level=central）：signerTier=central，仅御史中丞单署
+ * - 道级文武主官（level=dao）：signerTier=dao，本道监察御史＋御史中丞联名
+ * - 州府军及下属县寨堡官（level=prefecture/county）：signerTier=prefecture，对应按察御史＋所属本道监察御史联名
+ * 目标所属道与府州军：优先取 resolveLevel 给出的 daoId/prefId，旧档按 officeId 前缀与 prefecture/county 反查兜底。
  */
 function targetJurisdiction(state: GameState, target: Official): {
-  jurisdiction: 'central' | 'local'; daoId?: string; censor?: { name: string; id?: string };
+  jurisdiction: 'central' | 'local';
+  tier: 'central' | 'dao' | 'prefecture';
+  daoId?: string;
+  censor?: { name: string; id?: string };
+  pfCensor?: { name: string; id?: string };
 } {
-  const { level } = resolveLevel(target, state);
+  const { level, daoId: levelDaoId, prefId: levelPrefId } = resolveLevel(target, state);
   if (level !== 'dao' && level !== 'prefecture' && level !== 'county') {
-    return { jurisdiction: 'central' };
+    return { jurisdiction: 'central', tier: 'central' };
   }
-  let daoId: string | undefined;
+  const tier = level === 'dao' ? 'dao' : 'prefecture';
   const oid = String(target.officeId ?? '');
-  const m = oid.match(/^dao:([^:]+):/);
-  if (m) daoId = m[1];
+  let daoId = levelDaoId;
+  if (!daoId) {
+    const m = oid.match(/^dao:([^:]+):/);
+    if (m) daoId = m[1];
+  }
   if (!daoId) {
     const pref = Object.values(state.prefectures).find((p) =>
-      p.governorOfficeId === oid || p.militaryOfficeId === oid);
+      p.governorOfficeId === oid || p.militaryOfficeId === oid || p.censorOfficeId === oid);
     daoId = pref?.daoId;
   }
   if (!daoId) {
@@ -140,11 +148,75 @@ function targetJurisdiction(state: GameState, target: Official): {
   const dao = daoId ? state.daos[daoId as keyof typeof state.daos] : undefined;
   const censorId = dao?.censorOfficeId ? state.localOffices[dao.censorOfficeId]?.holderId : undefined;
   const censorOff = censorId ? state.officials[censorId] : undefined;
+  let pfCensor: { name: string; id?: string } | undefined;
+  if (tier === 'prefecture') {
+    let prefId = levelPrefId;
+    if (!prefId) {
+      const pm = oid.match(/^pf:([^:]+):/);
+      if (pm) prefId = pm[1];
+    }
+    if (!prefId) {
+      const pref = Object.values(state.prefectures).find((p) =>
+        p.governorOfficeId === oid || p.militaryOfficeId === oid);
+      prefId = pref?.id;
+    }
+    if (!prefId) {
+      const county = Object.values(state.counties).find((c) =>
+        c.magistrateOfficialId === target.id || c.magistrateId === target.id ||
+        c.marshalOfficialId === target.id || c.marshalId === target.id);
+      prefId = county?.prefectureId;
+    }
+    const pfCensorOid = prefId
+      ? (state.prefectures[prefId]?.censorOfficeId ?? `pf:${prefId}:censor`)
+      : undefined;
+    const pfCensorId = pfCensorOid ? state.localOffices[pfCensorOid]?.holderId : undefined;
+    const pfCensorOff = pfCensorId ? state.officials[pfCensorId] : undefined;
+    if (pfCensorOff) pfCensor = { name: pfCensorOff.name, id: pfCensorOff.id };
+  }
   return {
     jurisdiction: 'local',
+    tier,
     daoId,
     censor: censorOff ? { name: censorOff.name, id: censorOff.id } : undefined,
+    pfCensor,
   };
+}
+
+/** 弹劾署名档位（旧档缺省按 jurisdiction 推导，保持历史案卷署名口径不变） */
+export function impeachmentSignerTier(
+  c: Pick<ImpeachmentCase, 'signerTier' | 'jurisdiction'>,
+): 'central' | 'dao' | 'prefecture' {
+  if (c.signerTier) return c.signerTier;
+  return c.jurisdiction === 'local' ? 'dao' : 'central';
+}
+
+/**
+ * 弹劾折与回报折的御史台联名文案（全中文，不含内部标识）：
+ * - prefecture：对应按察御史＋所属本道监察御史
+ * - dao：本道监察御史＋御史中丞
+ * - central：御史中丞单署
+ */
+export function impeachmentSignerNames(
+  c: ImpeachmentCase,
+  yushiName = c.accuserName,
+): string {
+  const tier = impeachmentSignerTier(c);
+  const censor = c.censorName ? `${c.censorName}（本道监察御史）` : '本道监察御史';
+  const pfCensor = c.pfCensorName ? `${c.pfCensorName}（按察御史）` : '按察御史';
+  if (tier === 'prefecture') return `${pfCensor}、${censor}`;
+  if (tier === 'dao') return `御史中丞${yushiName}、${censor}`;
+  return `御史中丞${yushiName}`;
+}
+
+/** 编年与裁决说明所用的简短联名（不带职衔括注） */
+export function impeachmentSignerShort(
+  c: ImpeachmentCase,
+  yushiName = c.accuserName,
+): string {
+  const tier = impeachmentSignerTier(c);
+  if (tier === 'prefecture') return `${c.pfCensorName ?? '按察御史'}、${c.censorName ?? '本道监察御史'}`;
+  if (tier === 'dao') return `御史中丞${yushiName}、${c.censorName ?? '本道监察御史'}`;
+  return `御史中丞${yushiName}`;
 }
 
 /**
@@ -323,8 +395,8 @@ export function createImpeachmentCase(
   const target = state.officials[targetId];
   if (!target || target.status !== 'active') return null;
   const accuser = findYushi(state);
-  // 地方官由中丞 + 该道监察御史双署名；中央官仅中丞（中丞自身案也归中央口径）。
-  const { jurisdiction, censor } = targetJurisdiction(state, target);
+  // 弹劾署名按三档：中央官仅中丞；道级文武主官由本道监察御史＋中丞；州府军及辖区由对应按察御史＋所属本道监察御史。
+  const { jurisdiction, tier, censor, pfCensor } = targetJurisdiction(state, target);
   const xingbu = stanceOf(Object.values(state.officials).find((o) => o.officeId === 'xingbu' && o.status === 'active'), '刑部尚书');
   const yushi = stanceOf(
     accuser.id ? state.officials[accuser.id] : undefined,
@@ -361,8 +433,11 @@ export function createImpeachmentCase(
     daliStance: dali.stance,
     daliNote: dali.note,
     jurisdiction,
+    signerTier: tier,
     censorName: censor?.name,
     censorId: censor?.id,
+    pfCensorName: pfCensor?.name,
+    pfCensorId: pfCensor?.id,
     mentorLinks,
   };
   applyMentorLinkFavor(state, mentorLinks);
@@ -371,19 +446,22 @@ export function createImpeachmentCase(
   return c;
 }
 
-/** 弹劾折：三选项（付三法司 / 先停职待勘 / 留中）；地方官案由中丞+本道监察御史双署名 */
+/** 弹劾折：三选项（付三法司 / 先停职待勘 / 留中）；按署名档位联署 */
 export function buildImpeachmentMemorial(state: GameState, c: ImpeachmentCase): Memorial {
-  const isLocal = c.jurisdiction === 'local';
-  const signers = isLocal && c.censorName
-    ? `御史中丞${c.accuserName}、${c.censorName}（本道监察御史）`
-    : `御史中丞${c.accuserName}`;
+  const tier = impeachmentSignerTier(c);
+  const signers = impeachmentSignerNames(c);
+  const senderOffice = tier === 'prefecture' ? '御史台·按察监察'
+    : tier === 'dao' ? '御史台·本道监察' : '御史台';
+  const cosign = tier === 'prefecture'
+    ? (c.pfCensorName || c.censorName ? `并${[c.pfCensorName && `${c.pfCensorName}（按察御史）`, c.censorName && `${c.censorName}（本道监察御史）`].filter(Boolean).join('、')}` : '')
+    : tier === 'dao' && c.censorName ? `并本道监察御史${c.censorName}` : '';
   return {
     id: `mem_impeach_${c.id}`,
     turn: state.turn,
     kind: 'official_impeachment',
     title: `御史纠劾${c.targetName}折`,
     senderName: signers,
-    senderOffice: isLocal ? '御史台·本道监察' : '御史台',
+    senderOffice,
     senderFaction: 'qingliu',
     targetOfficialId: c.targetOfficialId,
     impeachmentCaseId: c.id,
@@ -392,7 +470,7 @@ export function buildImpeachmentMemorial(state: GameState, c: ImpeachmentCase): 
     body:
       `${signers}谨按：${c.targetLabel}${c.targetName}，近有${c.crime}之嫌。\n` +
       `风闻所据：${c.evidence}。臣等愚以为，事涉朝纲，不可不明其是非。\n` +
-      `伏请陛下下付三法司，令刑部主持、御史台${isLocal && c.censorName ? `并本道监察御史${c.censorName}` : ''}会签，按验虚实，然后论罪；` +
+      `伏请陛下下付三法司，令刑部主持、御史台${cosign}会签，按验虚实，然后论罪；` +
       `若遽加诛罚而事或无据，恐伤朝廷公信。抑或先行停职待勘，以安众议。` +
       `${mentorLinkSentence(c.mentorLinks) ? `\n${mentorLinkSentence(c.mentorLinks)}` : ''}`,
     resolved: false,
@@ -430,7 +508,7 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
   const integrity = evidenceScoreModifier(state, c);
   // 监察线查实准确度：中丞/本道监察御史吏治高则实据更易采信、贪腐高则徇私压案。
   // 纯确定性加分，不改弹劾触发条件、不消费 rng（rng.int 仍在原位原序），只改判决分。
-  const localDaoId = c.jurisdiction === 'local' ? targetJurisdiction(state, target).daoId : undefined;
+  const localDaoId = impeachmentSignerTier(c) !== 'central' ? targetJurisdiction(state, target).daoId : undefined;
   const verify = censorVerificationBonus(state, localDaoId);
   // 贪墨事实分 0.55→0.60（用户拍板退档），证据/密档两项权重不动，防止放大证据操纵。
   // rng.int(-14,14) 仍在原位原序调用，零漂移。
@@ -483,10 +561,8 @@ export function buildImpeachmentReportMemorial(
 ): Memorial {
   const result = c.result ?? 'insufficient';
   const report = c.reportText ?? '';
-  // 地方官案的御史台一票由中丞+本道监察御史联署；中央官案仅中丞。
-  const yushiSigner = c.jurisdiction === 'local' && c.censorName
-    ? `御史中丞${c.yushiName}、${c.censorName}（本道监察御史）`
-    : `御史中丞${c.yushiName}`;
+  // 御史台一票按署名档位联署：州府军及辖区由按察御史＋本道监察御史；道级由监察御史＋中丞；中央官仅中丞。
+  const yushiSigner = impeachmentSignerNames(c, c.yushiName);
   // 回报折按现任大理寺卿实时补署（与在审案卷展示同口径），不改案卷立案快照
   const daliSigner = liveDali
     ? `大理寺卿${liveDali.name}：${liveDali.note}`

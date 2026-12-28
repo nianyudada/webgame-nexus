@@ -12,14 +12,11 @@ import { getOfficeMeta, isCountySeatOfficeId, PunishmentType } from '../core/eng
 import { isClanKinOfficial, isForbiddenHeirAppointment } from '../core/engine/royalPeerageSystem';
 import {
   eligibleCandidatesForOffice,
-  hasSeniorExperience,
-  getSeniorExperienceSeasons,
   nextLowerGradeCandidates,
   classifyCandidateTier,
   type CandidateTier,
 } from '../core/engine/nominationSystem';
 import { appraisalRank } from '../core/engine/governanceAppraisal';
-import { yinNeedsActing } from '../core/engine/yinSystem';
 import { isSanshiEligible, vacantSanshiTitle, SANSHI_TITLES } from '../core/engine/sanshiSystem';
 import { eligibleHonoraryRank } from '../core/engine/honoraryRankSystem';
 import { getOfficialDisplayPortrait, getOfficialDossierPortrait } from '../core/data/portraits';
@@ -227,15 +224,10 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
       return true;
     });
     // 遴选三档——合例可授 > 可加权 > 破格拔擢；完全不满足者剔除。
-    // 同档内沿用「考等优先→立场偏好→声望」原次序。
-    const needsSenior = Boolean(officeMeta.requiresSeniorExperience);
+    // 同档内沿用「考等优先→立场偏好→声望」原次序；全官职统一按考课确认是否加「权」。
     const tierOf = (o: Official): CandidateTier | null => classifyCandidateTier(
       o, officeId!, state,
-      {
-        requiresSenior: needsSenior,
-        shijiaExempt: officeId === 'shizhong' && o.faction === 'shijia',
-        preferredFactions: officeMeta.preferredFactions,
-      },
+      { preferredFactions: officeMeta.preferredFactions },
     );
     const kept = tiered.filter((o) => tierOf(o) !== null);
     const order: Record<CandidateTier, number> = { regular: 0, acting: 1, special: 2 };
@@ -853,8 +845,6 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     const tierFor = (o: Official): CandidateTier | null => countySeat ? 'regular' : classifyCandidateTier(
                       o, officeId!, state,
                       {
-                        requiresSenior: Boolean(officeMeta.requiresSeniorExperience),
-                        shijiaExempt: officeId === 'shizhong' && o.faction === 'shijia',
                         preferredFactions: officeMeta.preferredFactions,
                         isCountySeat: Boolean(countySeat),
                       },
@@ -875,16 +865,10 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                     const heirForbidden = officeId ? isForbiddenHeirAppointment(state, officeId, cand) : false;
                     const consortForbidden = Boolean(officeId &&
                       FORBIDDEN_EUNUCH_OFFICES.includes(officeId) && isConsortClanMember(state, cand));
-                    const needsSenior = Boolean(officeMeta.requiresSeniorExperience);
-                    const shijiaException = officeId === 'shizhong' && cand.faction === 'shijia';
-                    const isSanSheng = ['shangshuling', 'zhongshuling', 'shizhong'].includes(officeId ?? '');
-                    const yinCeiling = cand.entryPath === '荫补' && isSanSheng &&
-                      yinNeedsActing(cand.entryPath, true, false, getSeniorExperienceSeasons(cand));
                     const originCheck = officeId
                       ? originAppointmentCheck(cand, officeId, state, { isCountySeat: Boolean(countySeat) })
                       : undefined;
-                    const actingNeeded = originCheck?.acting
-                      || (needsSenior && !shijiaException && (!hasSeniorExperience(cand) || yinCeiling));
+                    const actingNeeded = Boolean(originCheck?.acting);
                     const originBlocked = Boolean(originCheck && !originCheck.allowed);
                     // 破格档候选须以 specialPromotion 放行；祖制红线仍禁授。
                     const needsSpecial = curTier === 'special';
@@ -907,17 +891,9 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                           <div className="text-xs text-[var(--color-ink-soft)] mt-1 font-mono tabular-nums">
                             治才 {getQualitativeStat(cand.admin, cand.intelLevel)} · 兵略 {getQualitativeStat(cand.military, cand.intelLevel)} · 声望 {getQualitativeStat(cand.prestige, cand.intelLevel)}
                           </div>
-                          {yinCeiling ? (
+                          {actingNeeded ? (
                             <div className="text-xs text-[var(--color-ochre)] mt-1">
-                              恩荫天花板：文职恩荫出身极难至三省，须累计12季高级经历（现{getSeniorExperienceSeasons(cand)}季），否则加“权”字暂代。
-                            </div>
-                          ) : actingNeeded ? (
-                            <div className="text-xs text-[var(--color-ochre)] mt-1">
-                              {originCheck?.reason ?? '资历未足：须累计6季高级官员经历，此为破格权署，职务前加“权”字，俟合例者再奏。'}
-                            </div>
-                          ) : shijiaException ? (
-                            <div className="text-xs text-[var(--color-jade)] mt-1">
-                              门下侍中，例简衣冠旧族，不必尽拘资序——此祖宗优礼世胄之意。
+                              {originCheck?.reason ?? '铨簿暂无合例之人，此员资序未足，暂加「权」字署理，俟考课上中、上上转正或有合例者改授。'}
                             </div>
                           ) : null}
                           {originBlocked ? (

@@ -12,7 +12,10 @@ import { CENTRAL_OFFICES } from '../data/staticData';
 /** 开局履历逆推使用的阶梯伪 ID → 中文官名映射 */
 const LADDER_LABELS: Readonly<Record<string, string>> = {
   'ladder:county': '知县',
+  'ladder:censor_pf': '按察御史',
   'ladder:censor': '监察御史',
+  'ladder:censor_inland': '内地监察御史',
+  'ladder:censor_jingji': '京畿道监察御史',
   'ladder:defense': '防御使',
   'ladder:defense_inland': '内地道防御使',
   'ladder:defense_jingji': '京畿道防御使',
@@ -58,6 +61,7 @@ export function tuituiOfficeLabel(state: GameState, officeId: string): string {
     const pf = state.prefectures[pfId];
     const name = pf?.name ?? '该州府';
     if (parts[2] === 'gov') return `${name}${pf?.type === '府' ? '知府' : pf?.type === '军' ? '知军' : '知州'}`;
+    if (parts[2] === 'censor') return `${name}按察御史`;
     return `${name}${pf?.type === '军' ? '知军' : pf?.type === '府' ? '兵马钤辖' : '兵马都监'}`;
   }
   if (parts[0] === 'county') {

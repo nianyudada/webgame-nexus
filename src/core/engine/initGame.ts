@@ -18,6 +18,7 @@ import { buildInitialYinLedger } from './yinSystem';
 import { kejuTierForRank } from './kejuRanking';
 import { getDifficultyConfig } from './difficulty';
 import { lockedFactionOfOffice } from './factionOfficeLock';
+import { isMeritOrigin } from './officialOrigin';
 import { CONSCRIPTION_RATE } from './frontierPopulationSystem';
 import { ECONOMY_SCALE } from './economyScale';
 import { installPredecessorElder } from './predecessorElder';
@@ -134,7 +135,7 @@ function openingAgeRange(officeId?: string | null): [number, number] {
   if (officeId === 'shangshuling' || officeId === 'zhongshuling' || officeId === 'shizhong' ||
       officeId === 'shumishi' || officeId === 'shumi_fushi' || officeId === 'dianqiansi') return [50, 62];
   if (officeId in CENTRAL_OFFICES || /^dao:[^:]+:(civil|defense|expedition)$/.test(officeId)) return [45, 58];
-  if (/^pf:[^:]+:(gov|mil)$/.test(officeId)) return [38, 52];
+  if (/^pf:[^:]+:(gov|mil|censor)$/.test(officeId)) return [38, 52];
   return [28, 45];
 }
 
@@ -145,9 +146,9 @@ function openingAgeRange(officeId?: string | null): [number, number] {
  */
 const LADDER_GRADE_BY_LABEL: Record<string, number> = {
   知县: 6, 县尉: 6, 寨主: 6, 堡监押: 6,
-  知州: 5, 知府: 5, 兵马都监: 5, 兵马钤辖: 5, 知军: 5,
+  知州: 5, 知府: 5, 兵马都监: 5, 兵马钤辖: 5, 知军: 5, 按察御史: 5,
   转运使: 4.5,
-  观察使: 4, 防御使: 4, 经略使: 4, 监察御史: 4,
+  观察使: 4, 防御使: 4, 经略使: 4, 监察御史: 4, 内地监察御史: 4, 京畿道监察御史: 4,
   六部尚书: 3, 佥书枢密院事: 3,
 };
 
@@ -560,9 +561,10 @@ export function calculateAllFactionPowers(state: GameState): void {
     if (slot.holderId) {
       const off = state.officials[slot.holderId];
       if (off && off.status === 'active') {
-        // 皇权势力（血亲/远支/外戚）与皇帝心腹近臣不计入任何派系势力值，避免顶高警戒线
+        // 皇权势力（血亲/远支/外戚）、皇帝心腹近臣、三军战功出身者不计入任何派系势力值
+        // 军功出身任官视同勋贵放行，但不增勋贵（或任何一派）势力，避免顶高警戒线
         // 心腹转出原派系时原派系少一份职位权重、皇权不涨，五派配平守恒
-        if (off.kinClass || off.confidant) return;
+        if (off.kinClass || off.confidant || isMeritOrigin(off)) return;
         if (lockedFactionOfOffice(oid, state)) return;
         const def = CENTRAL_OFFICES[oid];
         totals[off.faction] += def.weight;
@@ -576,7 +578,7 @@ export function calculateAllFactionPowers(state: GameState): void {
     if (!slot.holderId) return;
     const off = state.officials[slot.holderId];
     if (!off || off.status !== 'active') return;
-    if (off.kinClass || off.confidant) return; // 皇权势力与心腹近臣不计任何派系势力
+    if (off.kinClass || off.confidant || isMeritOrigin(off)) return; // 皇权势力、心腹近臣与军功出身不计任何派系势力
     if (lockedFactionOfOffice(oid, state)) return;
     const isDao = oid.startsWith('dao:');
     const weight = isDao ? 4.5 : 1.8;
@@ -589,7 +591,8 @@ export function calculateAllFactionPowers(state: GameState): void {
   Object.values(state.counties).forEach((c) => {
     if (c.magistrateFaction && c.magistrateName) {
       // 皇权势力与心腹近臣任知县亦不计任何派系势力
-      if (c.magistrateOfficialId && (state.officials[c.magistrateOfficialId]?.kinClass || state.officials[c.magistrateOfficialId]?.confidant)) return;
+      const mag = c.magistrateOfficialId ? state.officials[c.magistrateOfficialId] : undefined;
+      if (mag && (mag.kinClass || mag.confidant || isMeritOrigin(mag))) return;
       if (lockedFactionOfOffice(`county:${c.id}`, state)) return;
       totals[c.magistrateFaction] += c.isFrontierFort ? 0.95 : 0.75;
     }
@@ -718,6 +721,34 @@ function installDaliSuccessors(
       markDaizhi(off, spec.fromOffice, 1);
     }
     state.officials[off.id] = off;
+  });
+}
+
+/**
+ * 开局建置各府州军按察御史（正五品，监察御史下级，监察本府州军文武主官与下属县寨堡官）。
+ * 每府州军一员；用独立派生 RNG 造人（不碰主 rng，零主 RNG 漂移）、共享 usedNames 避免撞名；
+ * 新档建置，旧档不补建。
+ */
+function installPrefectureCensors(
+  state: GameState,
+  seed: number,
+  usedNames: Set<string>,
+  royalSurname: string,
+): void {
+  const derived = new SeededRng((seed ^ 0x43454e53) | 0); // 'CENS' 派生盐，独立序列
+  Object.values(state.prefectures).forEach((pf) => {
+    const censorOfficeId = `pf:${pf.id}:censor`;
+    if (state.localOffices[censorOfficeId] || state.prefectures[pf.id]?.censorOfficeId) return;
+    const faction: FactionId = derived.chance(0.7) ? 'qingliu' : 'shijia';
+    const off = createOfficial(derived, `off_${censorOfficeId}`, faction, usedNames, royalSurname, {
+      officeId: censorOfficeId,
+      officeLabel: `${pf.name}按察御史`,
+      hometownDaoId: pf.daoId as DaoId,
+      minAdmin: 62,
+    });
+    state.officials[off.id] = off;
+    state.localOffices[censorOfficeId] = { officeId: censorOfficeId, holderId: off.id, vacantSeasons: 0 };
+    state.prefectures[pf.id].censorOfficeId = censorOfficeId;
   });
 }
 
@@ -993,8 +1024,13 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
           : rng.pick<FactionId>(['qingliu', 'shijia', 'haoqiang']);
 
         const magName = generateOfficialName(rng, magFaction, usedNames, config.surname);
-        // 县尉：仅"县"设此武官（寨主/堡监押本身即武职，不另置）；多以勋贵或世家任之。
-        const marshalFaction: FactionId | undefined = isFort ? undefined : rng.chance(0.55) ? 'xungui' : rng.pick<FactionId>(['shijia', 'qingliu']);
+        // 县尉：仅"县"设此武官（寨主/堡监押本身即武职，不另置）；边境道锁勋贵，内地不限派系。
+        // 保留与旧版等量的主 RNG 消费（chance 一次、false 分支 pick 一次），再按所属道覆盖派系，守零主 RNG 漂移。
+        const marshalRoll = isFort ? false : rng.chance(0.55);
+        const marshalFallback = isFort ? undefined : marshalRoll ? 'xungui' : rng.pick<FactionId>(['shijia', 'qingliu']);
+        const marshalFaction: FactionId | undefined = isFort
+          ? undefined
+          : rawDao.isFrontier ? 'xungui' : marshalFallback;
         const marshalName = marshalFaction ? generateOfficialName(rng, marshalFaction, usedNames, config.surname) : undefined;
         counties[countyId] = {
           id: countyId,
@@ -1667,6 +1703,8 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
     openingPending.push({ officeId: 'dali_qing', reason: 'retirement', turn: state.turn });
   }
   installDaliSuccessors(state, seed, usedNames, config.surname);
+  // 州府军按察御史建置：派生 RNG 独立序列，零主 RNG 漂移
+  installPrefectureCensors(state, seed, usedNames, config.surname);
   // 内廷选补：开局把宦官候补补足到下限，派生 RNG 不碰主序列，开局便有充足替换人选
   ensureEunuchReserve(state, usedNames, config.surname);
   // 当季即生成一份高层荐举折，让新君开局便见三级以上出缺机制；其余缺额换季后逐季补折

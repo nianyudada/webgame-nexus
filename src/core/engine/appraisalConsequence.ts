@@ -24,6 +24,7 @@ import { diagnoseVacancyRejection, findAppraisalVacancy, grantAppraisalSalaryBon
 import { markDemotedDaizhi, daizhiList, retireOldestDaizhi, DAIZHI_CAP } from './daizhiSystem';
 import { findDemotionVacancy } from './demotionPlacement';
 import { adjustRecommendationCredit, findRecommender } from './recommendationCredit';
+import { COURTIER_OFFICE_IDS } from './directAppointmentOffices';
 
 function clearCurrentSlot(state: GameState, off: Official): void {
   if (!off.officeId) return;
@@ -39,6 +40,35 @@ function clearCurrentSlot(state: GameState, off: Official): void {
   vacateCountySeat(state, off, 'dismissal');
   closeCareer(off, state.turn);
   off.officeId = null;
+}
+
+/**
+ * 直授官考课「下下」分档处置（《官制总叙》）：
+ * - 内廷四职（入内内侍省都知、宿卫太监、监军太监、巡察中使）：罢官出缺，君主另择宦官补授。
+ * - 提举皇城司：罢官腾阙，君主于外戚、宗室内另择人选。
+ * - 殿前司都指挥使、宗正寺卿：不自动罢黜，君主视在世合格血亲／宗室储备定夺去留。
+ * 均纯写字段、零 RNG 消费；仅对在任直授官生效，其余交既有贬谪链。
+ */
+function applyDirectAppointmentCensure(state: GameState, off: Official): AppraisalOutcome | null {
+  const oid = off.officeId;
+  if (!oid || !COURTIER_OFFICE_IDS.has(oid)) return null;
+  if (oid === 'dianqiansi' || oid === 'zongzheng_qing') {
+    return {
+      kind: 'reprimanded',
+      note: `考课下下：${off.name}以祖制专任，不自动罢黜，留任申饬，由陛下视在世合格${oid === 'dianqiansi' ? '血亲' : '宗室'}储备定夺去留。`,
+    };
+  }
+  const vacated = oid;
+  clearCurrentSlot(state, off);
+  if (oid === 'chenghuangsi' && state.intelligence) state.intelligence.chiefId = undefined;
+  off.status = 'dismissed';
+  off.officeLabel = '考课下下·罢官出缺';
+  off.appraisalSettledTurn = state.turn;
+  off.appraisalPending = undefined;
+  const note = oid === 'chenghuangsi'
+    ? `考课下下：${off.name}罢提举皇城司之职腾阙，由陛下于外戚、宗室内另择人选补授。`
+    : `考课下下：${off.name}罢内廷之职出缺，由陛下另择宦官补授。`;
+  return { kind: 'dismissed', officeId: vacated, note };
 }
 
 /** 降等留任：原职不动，个人品级与俸禄按低一等计，最多累降二等。 */
@@ -163,6 +193,7 @@ export function applyAppraisalConsequence(
       clearCurrentSlot(state, off);
       off.officeId = target;
       off.status = 'active';
+      off.tenureAppraisalCount = 0;
       // 已实授则不再待擢
       off.appraisalPending = undefined;
       // 优等擢补同时复一等（中下累计的降等逐次抵消）
@@ -170,9 +201,14 @@ export function applyAppraisalConsequence(
       off.officeLabel = label;
       off.prestige = Math.min(100, off.prestige + 8);
       off.loyalty = Math.min(100, off.loyalty + 5);
-      // 加俸次数带入新任（不因迁转而清零）
-      if (isCentral) state.centralOffices[target as CentralOfficeId].holderId = off.id;
-      else if (state.localOffices[target]) state.localOffices[target].holderId = off.id;
+      // 加俸次数带入新任（不因迁转而清零）；槽位权署标记与履历、官名一致写入
+      if (isCentral) {
+        state.centralOffices[target as CentralOfficeId].holderId = off.id;
+        state.centralOffices[target as CentralOfficeId].acting = pick.acting || undefined;
+      } else if (state.localOffices[target]) {
+        state.localOffices[target].holderId = off.id;
+        state.localOffices[target].acting = pick.acting || undefined;
+      }
       openCareer(off, target, label, state.turn, pick.acting);
       // 所荐官员考课优等获擢，举主信用 +1（只写后台信用，定性文案不露数值）。
       adjustRecommendationCredit(state, findRecommender(state, off)?.id, 1, '所荐考课优等获擢');
@@ -187,7 +223,7 @@ export function applyAppraisalConsequence(
       return {
         kind: 'promoted',
         officeId: target,
-        note: `吏部考课${grade}：${off.name}${what}补${label}空阙${pick.acting ? '（关口资历未足，暂加「权」字署理）' : ''}，履历续入新任。`,
+        note: `吏部考课${grade}：${off.name}${what}补${label}空阙${pick.acting ? '（资序未足，暂加「权」字署理，俟考课上中、上上转正）' : ''}，履历续入新任。`,
       };
     }
     // 无空阙：保留原职。上上可加俸20%（至多两次）并记名待擢；上中不加俸，仅记考等。
@@ -213,6 +249,10 @@ export function applyAppraisalConsequence(
   }
 
   if (grade === '下下') {
+    // 直授官按《官制总叙》分档处置（内廷/皇城司罢官出缺、殿前司/宗正寺卿不自动罢黜），
+    // 优先于常规「降补/入候选池」路径。
+    const directOutcome = applyDirectAppointmentCensure(state, off);
+    if (directOutcome) return directOutcome;
     // 照章降一二级实职留用，无下位阙则入候选池待复；口径与弹劾贬官一致，削职仍候圣裁。
     return degradeToCountyReserve(state, off);
   }
@@ -288,6 +328,9 @@ export function dismissAppraisalOfficial(state: GameState, officialId: string): 
   if (!off || off.status === 'dead' || off.status === 'dismissed') {
     return { kind: 'unchanged', note: `考课削职对象${off?.name ?? '（已除册）'}已削职或不在册，不再重复削职。` };
   }
+  // 直授官按《官制总叙》分档处置，不落「削职为民、自县职起复」常规链
+  const directOutcome = applyDirectAppointmentCensure(state, off);
+  if (directOutcome) return directOutcome;
   // 方案 A：宗室血亲掌殿前司，祖制硬性免削议（与战地免议同口径）
   if (isGuardBloodExemptFromDismissal(state, off)) {
     return {
