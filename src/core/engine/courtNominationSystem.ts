@@ -61,11 +61,11 @@ const EUNUCH_OFFICE_IDS = new Set([
   'bingbi_taijian', 'jianjun_dugong', 'suwei_taijian', 'xuncha_zhongshi', 'chenghuangsi',
 ]);
 
-/** 是否属于州府及以上官职（县级与皇城司密档系统不进廷推池） */
+/** 是否属于州府及以上官职（县级与皇城司密档系统不进廷推池；按察御史、监察御史纳入） */
 export function isTuituiOffice(officeId: string): boolean {
   return officeId in CENTRAL_OFFICES
-    || /^dao:[^:]+:(civil|defense|expedition)$/.test(officeId)
-    || /^pf:[^:]+:(gov|mil)$/.test(officeId);
+    || /^dao:[^:]+:(civil|defense|expedition|censor)$/.test(officeId)
+    || /^pf:[^:]+:(gov|mil|censor)$/.test(officeId);
 }
 
 /** 槽位实占双保险：旧档或漏销账时 pendingVacancies 可能残留已复职条目 */
@@ -97,6 +97,8 @@ function officeRules(state: GameState, officeId: string): OfficeRules {
     if (parts[2] === 'expedition') return { preferredFactions: ['xungui'], lockedFaction: 'xungui', isFrontierMilitary: true, isCentral: false };
     // 转运使：户部差遣驻道，理财之臣，不属军系
     if (parts[2] === 'transport') return { preferredFactions: ['qingliu', 'shijia'], isFrontierMilitary: false, isCentral: false };
+    // 监察御史：监察序列文官，不因边境道锁勋贵
+    if (parts[2] === 'censor') return { preferredFactions: ['qingliu', 'shijia'], isFrontierMilitary: false, isCentral: false };
     if (parts[2] === 'defense') return { preferredFactions: dao?.isFrontier ? ['xungui'] : ['imperial', 'xungui'], lockedFaction: dao?.isFrontier ? 'xungui' : undefined, isFrontierMilitary: Boolean(dao?.isFrontier), isCentral: false };
     return { preferredFactions: ['qingliu', 'shijia'], isFrontierMilitary: false, isCentral: false };
   }
@@ -105,6 +107,8 @@ function officeRules(state: GameState, officeId: string): OfficeRules {
     const dao = pf ? state.daos[pf.daoId as keyof typeof state.daos] : undefined;
     const frontier = Boolean(dao?.isFrontier);
     if (parts[2] === 'gov') return { preferredFactions: ['qingliu', 'shijia'], isFrontierMilitary: false, isCentral: false };
+    // 按察御史：监察序列文官，不因边境道锁勋贵
+    if (parts[2] === 'censor') return { preferredFactions: ['qingliu', 'shijia'], isFrontierMilitary: false, isCentral: false };
     return { preferredFactions: frontier ? ['xungui'] : ['imperial', 'xungui'], lockedFaction: frontier ? 'xungui' : undefined, isFrontierMilitary: frontier, isCentral: false };
   }
   return { preferredFactions: [], isFrontierMilitary: false, isCentral: false };

@@ -503,7 +503,7 @@ export function rotationReportBody(entries: RotationDueEntry[], plans: RotationP
   lines.push('吏部奏：诸道府州县在任官员，历任三载者久居一地，易与豪强相结。今秩满之员尽数入池，不以名额为限，按考等与任地轻重编排对调，以杜其渐。');
   lines.push('');
   lines.push(`本届秩满 ${entries.length} 员：列入轮转 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${Math.max(0, retained)} 员。`);
-  lines.push('同秩迁重者品级照旧，只把任地由轻移重（内地→边境→京畿、州军→府），任地愈重、俸禄愈优；平调则品级、轻重皆仍旧。');
+  lines.push('同秩迁重者品级照旧，只把任地由轻移重（内地→京畿或边境、州军→府，京畿与边境并为最重阙），任地愈重、俸禄愈优；平调则品级、轻重皆仍旧。');
   lines.push('京畿道与边境道并为同阶最重阙，京畿诸官不设常驻：考课不得上等（上上、上中）者一律腾阙，与同阶轮转，交由上等者取用。');
   lines.push('');
   lines.push('裁决例：依议全准（整折诸对皆行）／只准含迁重的对调与短链／本届缓行。对调与短链皆按组准驳，不在折上逐人拆改。');

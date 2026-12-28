@@ -149,7 +149,11 @@ export function getNominationRoute(officeId: string): string | undefined {
   if (/^dao:[^:]+:civil$/.test(officeId)) return 'dao_civil';
   // 转运使为户部差遣，出缺由户部尚书主荐（官序低于观察/安抚使）
   if (/^dao:[^:]+:transport$/.test(officeId)) return 'dao_transport';
+  // 监察御史属御史台监察序列，出缺由御史中丞主荐
+  if (/^dao:[^:]+:censor$/.test(officeId)) return 'dao_censor';
   if (/^dao:[^:]+:(defense|expedition)$/.test(officeId)) return 'dao_military';
+  // 按察御史：府州军级监察官，归府州荐举折专属处理（高层折不消费 pf: 席位）
+  if (/^pf:[^:]+:censor$/.test(officeId)) return 'pf_censor';
   return undefined;
 }
 
@@ -214,13 +218,26 @@ function officeName(officeId: string, state: GameState): string {
     (o.careerHistory ?? []).some((r) => r.officeId === officeId)
   )?.careerHistory?.find((r) => r.officeId === officeId)?.officeLabel;
   if (label) return label;
-  const pfMatch = officeId.match(/^pf:([^:]+):(gov|mil)$/);
+  const pfMatch = officeId.match(/^pf:([^:]+):(gov|mil|censor)$/);
   if (pfMatch) {
     const pf = state.prefectures?.[pfMatch[1]];
     const title = pfMatch[2] === 'gov'
       ? (pf?.type === '府' ? '知府' : '知州')
+      : pfMatch[2] === 'censor'
+      ? '按察御史'
       : (pf?.type === '军' ? '知军' : pf?.type === '府' ? '兵马钤辖' : '兵马都监');
     return `${pf?.name ?? '该州府'}${title}`;
+  }
+  const daoMatch = officeId.match(/^dao:([^:]+):(.+)$/);
+  if (daoMatch) {
+    const dao = state.daos[daoMatch[1] as keyof typeof state.daos];
+    const name = dao?.name ?? '该道';
+    const role = daoMatch[2];
+    if (role === 'censor') return `${name}监察御史`;
+    if (role === 'transport') return `${name}转运使`;
+    if (role === 'defense') return `${name}防御使`;
+    if (role === 'expedition') return `${name}经略使`;
+    return `${name}${dao?.isFrontier ? '安抚使' : '观察使'}`;
   }
   return officeId.split(':').pop() === 'civil' ? '道主官' : '道武官';
 }
@@ -677,7 +694,7 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
   let coSignatures: { name: string; office: string; faction: FactionId; note: string }[] = [];
   let selfNominationByShijia = false;
 
-  if (route === 'dao_civil' || route === 'dao_transport' || route === 'six_minister' || route === 'other_civil' || route === 'dao_military' || route === 'military' || route === 'san_sheng_peers') {
+  if (route === 'dao_civil' || route === 'dao_transport' || route === 'dao_censor' || route === 'six_minister' || route === 'other_civil' || route === 'dao_military' || route === 'military' || route === 'san_sheng_peers') {
     // — 武官线：枢密使主荐、同知附议（枢密院本官 + 道级经略/防御）——
     if (route === 'military' || route === 'dao_military') {
       const shumishiHolder = getOfficeHolder(state, 'shumishi');
@@ -745,6 +762,8 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
         superiorId = 'shangshuling'; // 道级文官上级尚书令
       } else if (route === 'dao_transport') {
         superiorId = 'hubu'; // 转运使隶属户部，由户部尚书主荐
+      } else if (route === 'dao_censor') {
+        superiorId = 'yushi_zhongcheng'; // 监察御史属御史台，由御史中丞主荐
       } else if (route === 'six_minister') {
         superiorId = RANK3_SUPERIOR[vacancy.officeId] ?? 'shangshuling';
       } else {
@@ -941,9 +960,10 @@ export function generateHighOfficeRecommendations(state: GameState, rng: SeededR
 
 /**
  * 四级府州官荐举折：
- * - 触发 pf:*:gov（知府/知州）、pf:*:mil（钤辖/都监/知军）出缺，隔1季反馈。
+ * - 触发 pf:*:gov（知府/知州）、pf:*:mil（钤辖/都监/知军）、pf:*:censor（按察御史）出缺，隔1季反馈。
  * - 文官：本道观察使/安抚使主荐，本道经略使/防御使署名（同级署名）
  *   武官：本道经略使/防御使主荐，本道观察使/安抚使署名。
+ * - 按察御史属监察序列文官，归文官线，由本道观察使/安抚使主荐、经略使/防御使署名。
  * - 署名者有不同意见可另荐他人（deputyCounterCandidateId），与高层折同构。
  * - 违议计数与惩罚沿用高层折（acceptedCandidateIds / defiedFaction）。
  */
@@ -951,11 +971,11 @@ export function generatePrefectureRecommendation(state: GameState, rng: SeededRn
   const queue = state.pendingVacancies ?? [];
   const nominated = new Set(state.nominatedVacancies ?? []);
   const vacancy = queue.find((v) =>
-    !nominated.has(v.officeId) && /^pf:[^:]+:(gov|mil)$/.test(v.officeId) && v.turn < state.turn
+    !nominated.has(v.officeId) && /^pf:[^:]+:(gov|mil|censor)$/.test(v.officeId) && v.turn < state.turn
   );
   if (!vacancy) return null;
 
-  const pfMatch = vacancy.officeId.match(/^pf:([^:]+):(gov|mil)$/)!;
+  const pfMatch = vacancy.officeId.match(/^pf:([^:]+):(gov|mil|censor)$/)!;
   const pf = state.prefectures?.[pfMatch[1]];
   const dao = pf ? state.daos[pf.daoId as keyof typeof state.daos] : undefined;
   const isMil = pfMatch[2] === 'mil';

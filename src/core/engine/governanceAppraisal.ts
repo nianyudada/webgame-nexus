@@ -535,7 +535,7 @@ export function meritAppraisalBody(state: GameState, result: AnnualAppraisal, si
     for (const e of ups) lines.push(`· ${e.officeLabel}${e.name}${entryEvidenceText(e)}${e.vacancyOfficeId ? `，拟补${vacancyName(e.vacancyOfficeId)}之阙` : ''}。`);
   }
   if (mids.length) {
-    lines.push('', '【上中·同秩迁重】同秩者品级照旧，惟任地由轻移重（内地→边境→京畿、州军→府），任地愈重、俸禄愈优。');
+    lines.push('', '【上中·同秩迁重】同秩者品级照旧，惟任地由轻移重（内地→京畿或边境、州军→府），任地愈重、俸禄愈优。');
     for (const e of mids) {
       const fromLoc = getPostLocationLabel(state, state.officials[e.officialId]?.officeId);
       const toLoc = getPostLocationLabel(state, e.vacancyOfficeId);

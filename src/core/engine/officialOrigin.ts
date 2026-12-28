@@ -152,21 +152,28 @@ export function teachingRequiredFor(off: Pick<Official, 'entryPath' | 'kejuTier'
   return 2;
 }
 
-/** 是否已满足散馆教习（一甲与荫补等出身恒满足） */
+/** 是否已满足散馆教习（一甲免教习，二甲一次，三甲与荫叙补阙两次） */
 export function hasCompletedTeaching(off: Pick<Official, 'entryPath' | 'kejuTier' | 'hanlinTeachCount'>): boolean {
   return (off.hanlinTeachCount ?? 0) >= teachingRequiredFor(off);
 }
 
 export type MagistrateMode = 'forbidden' | 'waiting' | 'teaching' | 'direct' | 'acting';
 
-/** 知县席位的出身口径：翰林/散馆庶吉士/荫补正授；吏员权署；军功与内廷不补文县。 */
+/** 知县席位的出身口径：翰林/散馆庶吉士/散馆荫补正授；吏员权署；军功与内廷不补文县。 */
 export function magistrateModeFor(
-  off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'hanlinWaiting' | 'hanlinTeachCount' | 'clerkTrack' | 'convertedFromClerk' | 'kinClass'>,
+  off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'hanlinWaiting' | 'hanlinTeachCount' | 'clerkTrack' | 'convertedFromClerk' | 'kinClass' | 'yinKind'>,
 ): MagistrateMode {
   const origin = officialOrigin(off);
   // 皇权势力：血亲与旧档 imperial 亲信不任文县；远支/外戚按正常出身口径参选
   if (off.faction === 'eunuch' || (off.faction === 'imperial' && (!off.kinClass || off.kinClass === 'blood'))) return 'forbidden';
-  if (origin === '翰林' || origin === '荫补') return 'direct';
+  if (origin === '翰林') return 'direct';
+  if (origin === '荫补') {
+    // 新制荫叙（恩荫/难荫，带 yinKind）视同科举三甲，须教习两次、散馆后方得正授知县；
+    // 旧档荫补无 yinKind 者沿用旧口径，不追溯教习。
+    if (!off.yinKind) return 'direct';
+    if (off.hanlinWaiting) return 'waiting';
+    return hasCompletedTeaching(off) ? 'direct' : 'teaching';
+  }
   if (origin === '庶吉士') {
     if (off.hanlinWaiting) return 'waiting';
     return hasCompletedTeaching(off) ? 'direct' : 'teaching';
@@ -184,7 +191,7 @@ export function magistrateModeFor(
  * 吏员虽不能正授，仍以「权署」入县席候选，故单独由 magistrateModeFor 处理。
  */
 export function canBeMagistrateByOrigin(
-  off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'hanlinWaiting' | 'hanlinTeachCount' | 'clerkTrack' | 'convertedFromClerk' | 'kinClass'>,
+  off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'hanlinWaiting' | 'hanlinTeachCount' | 'clerkTrack' | 'convertedFromClerk' | 'kinClass' | 'yinKind'>,
 ): boolean {
   return magistrateModeFor(off) === 'direct';
 }
@@ -267,28 +274,35 @@ export function originAppointmentCheck(
     const track = clerkTrackOf(off);
     const converted = off.convertedFromClerk === true;
     if (track === '文') {
-      // 文吏：仅可权署知县；转正后按常格文官铨选，仍守道级文主官上限。
-      if (!countyMagistrate) return { allowed: false, acting: false, reason: '县署吏员只可权署知县。' };
-      if (!converted) return ACTING('县署吏员迁转出身，因县缺无人而权署，考课合格后转正。');
+      // 府佐（文吏）：未转正仅可权署知县，一律带「权」，考课合格后转正。
+      if (!converted) {
+        if (!countyMagistrate) return { allowed: false, acting: false, reason: '县署吏员只可权署知县。' };
+        return ACTING('县署吏员迁转出身，因县缺无人而权署，考课合格后转正。');
+      }
+      // 转正后按常格文官铨选，逐级升迁地方文职（知县→知州→知府→转运使→观察使），
+      // 仍守道级文主官（正四品）上限，升中央须四类统一特旨通路。
       if (isMil) return { allowed: false, acting: false, reason: '文职吏员不得改授武职。' };
       if (grade < 4 && !opts?.specialPromotion) {
-        return { allowed: false, acting: false, reason: '文职吏员上限道级文主官。' };
+        return { allowed: false, acting: false, reason: '文职吏员上限道级文主官，须正四品任上连续两考列上等、由吏部奏报特旨方入中央。' };
       }
       return hasGradeCredential(off, officeId, state) ? ALLOWED : ACTING('吏员出身资序未足，权署以俟考课。');
     }
-    // 武吏（武英院）：只可权署初级武职，一律带「权」，转正后守府州军上限。
+    // 戎佐（武吏·武英院）：未转正只可权署县级武官，一律带「权」，考课合格后转正。
     if (!isMil) return { allowed: false, acting: false, reason: '武英院吏员只可授武职，不得改授文职。' };
-    if (officeId in CENTRAL_OFFICES || /^dao:[^:]+:(defense|expedition)$/.test(officeId)) {
-      return { allowed: false, acting: false, reason: '武英院吏员不得授中央武职、禁军或道级经略防御。' };
-    }
     if (officeId === 'chenghuangsi' || (officeId in CENTRAL_OFFICES && CENTRAL_OFFICES[officeId as CentralOfficeId]?.lockedFaction === 'eunuch')) {
       return { allowed: false, acting: false, reason: '武英院吏员不预内廷差遣。' };
     }
-    if (!isJuniorMilitarySeat(officeId, countySeatIsMartial)) {
-      return { allowed: false, acting: false, reason: '武英院吏员只可权署县尉、寨主、堡监押等县级武官，须逐级升迁。' };
+    if (!converted) {
+      if (officeId in CENTRAL_OFFICES || /^dao:[^:]+:(defense|expedition)$/.test(officeId)) {
+        return { allowed: false, acting: false, reason: '武英院吏员未转正前不得授中央武职、禁军或道级经略防御。' };
+      }
+      if (!isJuniorMilitarySeat(officeId, countySeatIsMartial)) {
+        return { allowed: false, acting: false, reason: '武英院吏员只可权署县尉、寨主、堡监押等县级武官，须逐级升迁。' };
+      }
+      return ACTING('武英院吏员出身，因县级武职缺人而权署，考课合格后转正。');
     }
-    if (!converted) return ACTING('武英院吏员出身，因县级武职缺人而权署，考课合格后转正。');
-    // 转正后按考课逐级升迁；升中央武职须立战功并两考上等特旨（四类统一通路）。
+    // 转正后按考课逐级升迁地方武职（县尉/寨堡→兵马都监→兵马钤辖→防御使/经略使，正四品为限）；
+    // 升中央武职须立战功并两考上等特旨（四类统一通路），逐级阶梯由总闸把关。
     if (grade <= 3 && !(off.warMerit && opts?.specialPromotion)) {
       return { allowed: false, acting: false, reason: '武英院吏员入中央武职须立战功，且由兵部奏报特旨。' };
     }
@@ -321,6 +335,11 @@ export function originAppointmentCheck(
       return hasGradeCredential(off, officeId, state) ? ALLOWED : ACTING('荫补武官越级暂署，俟有合例者改授。');
     }
     if (isMil) return { allowed: false, acting: false, reason: '文职荫补不得改授武职。' };
+    // 新制荫叙（带 yinKind）视同科举三甲，须教习两次、散馆后方得正授知县；旧档荫补不追溯。
+    if (countyMagistrate && off.yinKind) {
+      if (off.hanlinWaiting) return { allowed: false, acting: false, reason: '荫叙子弟尚在翰林院待诏，未散馆。' };
+      if (!hasCompletedTeaching(off)) return { allowed: false, acting: false, reason: '荫叙子弟教习未满，须散馆后方得正授知县。' };
+    }
     if (isCentralCivilOffice(officeId) && !opts?.specialPromotion) {
       return { allowed: false, acting: false, reason: '文职荫补不得升中央官；须正四品任上连续两考上等，由吏部奏报特旨。' };
     }

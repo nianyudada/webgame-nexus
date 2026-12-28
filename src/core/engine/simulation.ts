@@ -9341,11 +9341,19 @@ export function advanceSeason(prevState: GameState): GameState {
     );
     if (isNewYear && !hasOpenRetirement) {
       const verdict = evaluateRetirement(state, off);
-      const retentionAllows = verdict.mandatory || !off.retainedPastRetirement;
-      if (verdict.shouldRequest && retentionAllows && rng.chance(verdict.chance)) {
-        state.memorials.unshift(buildRetirementMemorial(
-          state, off, verdict, state.turn, vacantSanshiTitles(state)
-        ));
+      const retained = off.retainedPastRetirement ?? 0;
+      // 挽留封顶：最多延缓两年（九成/八成两档衰减）；满两年后致仕折照常出，
+      // 由 buildRetirementMemorial 不再给挽留选项，只能准其致仕。
+      if (verdict.shouldRequest) {
+        // 已挽留者改用派生 RNG 判定再次致仕折，主 RNG 消费次数与此前一致（零主 RNG 漂移）。
+        const fileRng = retained > 0 && !verdict.mandatory
+          ? new SeededRng((state.rngSeed ^ 0x5245544E ^ state.turn ^ off.id.length) | 0)
+          : rng;
+        if (fileRng.chance(verdict.chance)) {
+          state.memorials.unshift(buildRetirementMemorial(
+            state, off, verdict, state.turn, vacantSanshiTitles(state)
+          ));
+        }
       }
     }
 
@@ -9976,7 +9984,11 @@ export function advanceSeason(prevState: GameState): GameState {
         resolved: false,
         choices: [
           followChoice(`近臣${result.courtier.length}员照章升黜：内廷诸职及提举皇城司考课下下则罢官出缺、由陛下另择补授，殿前司与宗正寺卿不自动罢黜、由陛下视储备定夺去留`),
-          ...(bad > 0 ? [dismissChoice(bad)] : []),
+          ...(bad > 0 ? [{
+            id: 'dismiss_bad', label: '下下加等议处腾阙，优等遇阙擢补', costEnergy: 1,
+            hint: `加等处置：内廷诸职及提举皇城司下下${bad}员罢官出缺、由陛下另择补授，殿前司与宗正寺卿按祖制留任申饬；先腾其阙，优等可遇阙擢补`,
+            style: 'danger' as const,
+          }] : []),
           overrideChoice,
         ],
       });
@@ -10656,7 +10668,7 @@ export function advanceSeason(prevState: GameState): GameState {
   // 高层折只取中央/道级、府州折只取 pf:，二者不竞争，取消旧的"高层折当季压制府州折"。
   // 积压超过 6 缺时每季放 3 份加速消化，平时仍每季 1 份，避免无谓充斥奏折箱。
   const pfBacklog = (state.pendingVacancies ?? []).filter(
-    (v) => /^pf:[^:]+:(gov|mil)$/.test(v.officeId) && !state.localOffices[v.officeId]?.holderId
+    (v) => /^pf:[^:]+:(gov|mil|censor)$/.test(v.officeId) && !state.localOffices[v.officeId]?.holderId
   ).length;
   const pfQuota = pfBacklog > 6 ? 3 : 1;
   let pfGenerated = 0;
