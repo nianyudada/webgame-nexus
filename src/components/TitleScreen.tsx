@@ -10,6 +10,7 @@ import { GameState, GameDifficulty } from '../core/types/game';
 import { isHardModeUnlocked } from '../core/engine/difficulty';
 import { SettingsTab } from './SettingsModal';
 import { playSound } from '../core/utils/sound';
+import mainLogoUrl from '../assets/images/yuheng_main_logo_1798297744017.jpg';
 
 interface TitleScreenProps {
   /** withScenario：是否先走「东宫习政」新手剧本演练档 */
@@ -231,7 +232,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               {/* 居中大主徽标：朱门青铜铺首衔环 */}
               <div className="title-logo-frame title-enter mb-6 sm:mb-7">
                 <img
-                  src="/src/assets/images/yuheng_main_logo_1798297744017.jpg"
+                  src={mainLogoUrl}
                   alt="御衡主徽标"
                   referrerPolicy="no-referrer"
                   className="block w-36 h-36 sm:w-44 sm:h-44 md:w-48 md:h-48 object-cover select-none"

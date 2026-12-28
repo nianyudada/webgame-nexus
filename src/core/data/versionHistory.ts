@@ -6,16 +6,26 @@ export interface VersionEntry {
   changes: string[];
 }
 
-export const CURRENT_VERSION = 'v0.37';
+export const CURRENT_VERSION = 'v0.38';
 
 /**
  * 《御衡》版本演进记录（严格按版本号与日期倒序排列，最新版本号始终位于第 0 项）
- * 版本号规则：采用 v0.XX 两位次版本号（当前 v0.36，后续跨日迭代按 +0.01 递增：v0.37、v0.38……）。
+ * 版本号规则：采用 v0.XX 两位次版本号（当前 v0.38，后续跨日迭代按 +0.01 递增：v0.39、v0.40……）。
  * 同一自然日内的所有改动合并为一条版本记录、只升一次版本号；跨日的新改动才追加新条目并更新 CURRENT_VERSION。
  * 写作规范：每条改动必须以「新增了 / 修改了 / 删除了 / 修复了 / 优化了 / 调整了」开头，简明写清玩家可见变化，不写代码实现细节。
  * 技术脉络与历史变更详表见 docs/architecture-changelog.md。
  */
 export const VERSION_HISTORY: VersionEntry[] = [
+  {
+    version: 'v0.38',
+    date: '2026-12-28',
+    title: '开局徽标与单文件音乐修复',
+    summary: '修复了开局首页主徽标缺失及单文件版背景音乐无法播放的问题。',
+    changes: [
+      '修复了开局首页主徽标在单文件版中未能显示的问题。',
+      '补全了单文件版内置的背景音乐，离线打开亦可随场景播放。',
+    ],
+  },
   {
     version: 'v0.37',
     date: '2026-12-27',
