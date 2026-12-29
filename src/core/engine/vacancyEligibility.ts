@@ -135,7 +135,7 @@ export function vacancyEligibility(
   const origin = originAppointmentCheck(candidate, officeId, state);
   if (!origin.allowed) return '出身或文武资序不合此职铨选之制';
   // 三、祖制红线
-  if (isForbiddenHeirAppointment(state, officeId, candidate)) return '祖制所格，储君不任兵柄之职';
+  if (isForbiddenHeirAppointment(state, officeId, candidate)) return '祖制所格，储君不任任何官职';
   if (guardCommanderRestrictions(state, officeId, candidate)) return '禁军血亲祖制限制';
   if (isDeputyShumishiTransferForbidden(candidate, officeId, state)) return '同知系文臣佐枢，不得转武职';
   if (isConsortBarredFromOffice(state, officeId, isConsortClanMember(state, candidate))) return '后族不得典兵';

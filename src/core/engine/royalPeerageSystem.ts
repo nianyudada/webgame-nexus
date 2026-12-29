@@ -228,20 +228,12 @@ export function applyDynasticKinStats(off: Official): void {
   off.military = Math.max(off.military, 55);
 }
 
-/** 储君禁任：皇太子超品、不参与考课，不兼任任何武职（殿前司/枢密使/兵部及地方一切武官） */
-const HEIR_FORBIDDEN_CENTRAL = new Set(['dianqiansi', 'shumishi', 'bingbu']);
-
-export function isHeirForbiddenOffice(officeId: string): boolean {
-  if (HEIR_FORBIDDEN_CENTRAL.has(officeId)) return true;
-  if (OFFICE_DEFS[officeId as keyof typeof OFFICE_DEFS]?.forbiddenHeir) return true;
-  if (officeId.startsWith('dao:') && /(defense|expedition)/.test(officeId)) return true;
-  if (/^pf:.+:mil$/.test(officeId)) return true;
-  // 县尉（:marshal）与寨主/堡监押（非县之 county 席）皆为武职，储君不任
-  if (/^county:[^:]+:marshal$/.test(officeId)) return true;
-  return false;
+/** 储君禁任：皇太子超品、不参与考课，不担任任何实职（含一切文武官职，含佥书枢密院事与边地寨堡） */
+export function isHeirForbiddenOffice(_officeId: string): boolean {
+  return true;
 }
 
-/** 候选官员是否为在册皇太子，且目标是否为实兵权职 */
+/** 候选官员是否为在册皇太子，若是则禁任任何官职 */
 export function isForbiddenHeirAppointment(state: GameState, officeId: string, candidate: Official | undefined): boolean {
   if (!candidate || !isHeirForbiddenOffice(officeId)) return false;
   const royalId = candidate.royalMemberId ?? (candidate.id === 'off_royal_brother' ? 'royal_brother' : undefined);

@@ -113,10 +113,10 @@ export function runDynasticKinExam(state: GameState, usedNames: Set<string>, sub
       off.examCohort = state.turn;
       if (tier === '一甲') {
         off.wukeWaiting = false;
-        off.officeLabel = '武英院武进士·候选待缺';
+        off.officeLabel = '武英院翊威郎·候选待缺';
       } else {
         off.wukeWaiting = true;
-        off.officeLabel = '武英院武进士·待诏';
+        off.officeLabel = '武英院承节郎·待诏';
       }
       const entry: TalentPoolEntry = {
         id, name: off.name, faction, source: '武科举人', inHanlinWaiting: false,
@@ -181,7 +181,7 @@ export function ensureZongzhengReserve(state: GameState): void {
 }
 
 /**
- * 直任候选：宗正寺卿限未任官成年远支；提举皇城司限未任官成年远支/外戚。
+ * 直任候选：宗正寺卿限未任官成年远支；提举皇城司外戚优先，有合格外戚时硬性拦宗室，无合格外戚方许成年远支递补。
  * 已任官者（含宗正寺卿/皇城司现任）不重复列出；纯查询。
  */
 export function directAppointKinPool(state: GameState, officeId: 'zongzheng_qing' | 'chenghuangsi'): RoyalMember[] {
@@ -192,6 +192,6 @@ export function directAppointKinPool(state: GameState, officeId: 'zongzheng_qing
   const consort = (state.externalRelatives ?? []).filter(
     (r) => r.relation === '外戚' && r.gender === '男' && r.alive && r.age >= 16 && !hasOfficialForKin(state, r.id),
   );
-  // 提举皇城司：外戚优先出任，外戚无人可选时方许宗室递补（纯查询排序，零 RNG 消费）。
-  return [...consort, ...clan];
+  // 提举皇城司：外戚优先出任；有合格外戚时硬性拦宗室、不列名宗室，唯无合格外戚时方开放宗室递补（纯查询，零 RNG 消费）。
+  return consort.length > 0 ? consort : clan;
 }

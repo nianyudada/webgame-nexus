@@ -685,7 +685,7 @@ function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
 }
 
 /**
- * 大理寺卿两名「崇文殿待制」接任者（演示合例实授与加权署理两途）。
+ * 大理寺卿两名「翰林院待制」接任者（原任皆文职，演示合例实授与加权署理两途）。
  * - 清流：原御史中丞（正三品），无过被腾阙入录 → 秩同正三品，补大理寺卿（三品）合例实授、不加权。
  * - 世家：原翰林学士（正三品），考课下下、无合例下位阙，降一等入录 → 秩同正四品
  *   补大理寺卿时资序未足，须加「权」字署理（hasGradeCredential 按降后品判，不新增字段）。
@@ -714,10 +714,10 @@ function installDaliSuccessors(
       entryPath: '科举',
     });
     if (spec.demoted) {
-      off.bio = `前朝${spec.fromLabel}，考课下下而无合例下位阙，降一等入崇文殿待制候缺；秩同正四品，补三品阙须权署。`;
+      off.bio = `前朝${spec.fromLabel}，考课下下而无合例下位阙，降一等入翰林院待制候缺；秩同正四品，补三品阙须权署。`;
       markDemotedDaizhi(off, spec.fromOffice, gradeOfOffice(spec.fromOffice, state), 1);
     } else {
-      off.bio = `前朝${spec.fromLabel}，无过被腾阙，入崇文殿待制候缺；秩同原职，遇同级阙优先起补。`;
+      off.bio = `前朝${spec.fromLabel}，无过被腾阙，入翰林院待制候缺；秩同原职，遇同级阙优先起补。`;
       markDaizhi(off, spec.fromOffice, 1);
     }
     state.officials[off.id] = off;
@@ -1696,7 +1696,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
   installPredecessorElder(state, rng);
   // 开局预置各级缺额（年龄梯度已在 createOfficial 中按职级落地）
   applyOpeningVacancies(state, rng);
-  // 给开局留缺的大理寺卿登记待补队列（否则高层荐举折不带此缺），并造两名崇文殿待制候补。
+  // 给开局留缺的大理寺卿登记待补队列（否则高层荐举折不带此缺），并造两名翰林院待制候补。
   // pendingVacancies 为旧档兼容 optional，新局这里首次写入前显式兜底。
   const openingPending = state.pendingVacancies ?? (state.pendingVacancies = []);
   if (!openingPending.some((v) => v.officeId === 'dali_qing')) {

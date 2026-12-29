@@ -63,10 +63,10 @@ export function yinTrackOf(off: Pick<Official, 'faction' | 'military' | 'yinTrac
 export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'clerkTrack' | 'wukeTier' | 'yinKind'> & { id?: string; royalMemberId?: string; kinClass?: Official['kinClass'] }): string {
   // 皇室宗亲非臣僚，不写荫补/科举等出身，只标身份（不改 officialOrigin 内部归类，避免牵动铨选）。
   if (off.kinClass === 'blood') return '皇室宗亲';
-  if (off.kinClass === 'consort') return '外戚';
-  // 「宗室远支」是身份（kinClass）而非入仕途径；入仕途径按实——直授官记「宗室授爵」，自行应举者按科举出身记
-  if (off.entryPath === '宗室授爵') return '宗室授爵';
-  if (off.kinClass !== 'clan' && (off.royalMemberId || off.id === 'off_royal_brother')) return '皇室宗亲';
+  // 「宗室远支」「外戚」是身份（kinClass）而非入仕途径：仅直授官记身份，
+  // 自行应举者按文/武进士出身记，身份另登玉牒/外戚另册。
+  if (off.entryPath === '宗室授爵') return off.kinClass === 'consort' ? '外戚' : '宗室授爵';
+  if (off.kinClass !== 'clan' && off.kinClass !== 'consort' && (off.royalMemberId || off.id === 'off_royal_brother')) return '皇室宗亲';
   const origin = officialOrigin(off);
   switch (origin) {
     case '翰林': return '翰林院翰林出身';
@@ -86,7 +86,7 @@ export function originLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuT
 /** 军功候选在展示层的卷宗出身称谓：按功绩档位直记「军功首功／军功次功／军功积功」，旧档无档位兜底「军功出身」。 */
 export function originDetailLabel(off: Pick<Official, 'faction' | 'entryPath' | 'kejuTier' | 'military' | 'meritTier' | 'clerkTrack' | 'wukeTier'> & { id?: string; royalMemberId?: string; kinClass?: Official['kinClass'] }): string {
   if (off.kinClass === 'blood') return '皇室宗亲';
-  if (off.kinClass === 'consort') return '外戚';
+  // 外戚与宗室远支同口径：仅直授官记身份，科举入仕按文/武进士出身记，由 originLabel 统一派生。
   // 三军战功出身按滚动榜/固化档位直记「军功首功/次功/积功」，与入仕途径口径一致。
   if (off.entryPath === '军功') return off.meritTier ? `军功${off.meritTier}` : '军功出身';
   const base = originLabel(off);
@@ -328,6 +328,12 @@ export function originAppointmentCheck(
     const yinMilitary = !isImperialKin && yinTrackOf(off) === '武';
     if (yinMilitary) {
       if (!isMil) return { allowed: false, acting: false, reason: '武职荫补不得改授文职。' };
+      // 新制荫叙武轨（含武备缺员兜底）视同科举三甲，须武英院待诏、教习两次、散馆后方得补武职；
+      // 旧档荫补武官无 yinKind 不追溯教习。
+      if (off.wukeWaiting) return { allowed: false, acting: false, reason: '荫叙武轨尚在武英院待诏，未散馆。' };
+      if (off.yinKind && (off.wukeTeachCount ?? 0) < 2) {
+        return { allowed: false, acting: false, reason: '荫叙武轨教习未满，须散馆后方得补武职。' };
+      }
       // 荫叙武轨取消府州军上限，可按考课逐级升道级；升中央武职须立战功并兵部奏报特旨（四类统一通路）。
       if (grade <= 3 && !(off.warMerit && opts?.specialPromotion)) {
         return { allowed: false, acting: false, reason: '荫叙武官入中央武职须立战功，且由兵部奏报特旨。' };

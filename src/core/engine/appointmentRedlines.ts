@@ -14,28 +14,25 @@
  */
 import type { GameState } from '../types/game';
 
-/** 中央核心军职：后族不得掌（原 FORBIDDEN_EUNUCH_OFFICES 口径） */
+/** 中央核心军职：后族不得掌（后族只可任文官，凡武职皆不得染指；同知枢密院事虽系武职，用户定后族可任，故不入此集） */
 const CORE_MILITARY_OFFICES: ReadonlySet<string> = new Set([
-  'shumishi', 'bingbu', 'dianqiansi',
+  'shumishi', 'shumi_qianshu', 'bingbu', 'dianqiansi',
 ]);
 
 /**
- * 是否军职/兵权岗位——后族典兵红线的作用范围。
- * 覆盖：中央三军职 + 道级经略使/防御使(边) + 府州兵马职(边) + 县尉 + 边寨主/堡监押。
+ * 是否军职/兵权岗位——后族典兵红线的作用范围（用户定「后族只可任文官」）。
+ * 覆盖：中央军职（枢密使/佥书/兵部/殿前司）+ 道级经略使/防御使(含内地) + 府州兵马职(含内地)
+ *       + 县尉 + 边寨主/堡监押；文职（同知枢密院事、转运使、按察/监察御史、知府/知州/知县）非兵权。
  */
 export function isMilitaryCommandOffice(state: GameState, officeId: string): boolean {
   if (CORE_MILITARY_OFFICES.has(officeId)) return true;
   const parts = officeId.split(':');
   if (parts[0] === 'dao') {
-    const dao = state.daos[parts[1] as keyof typeof state.daos];
-    if (parts[2] === 'expedition') return true; // 经略使：一律边镇兵权
-    if (parts[2] === 'defense') return Boolean(dao?.isFrontier);
-    return false; // civil / transport 非兵权
+    if (parts[2] === 'expedition' || parts[2] === 'defense') return true; // 经略使、防御使（内地亦武职）
+    return false; // civil / transport / censor 非兵权
   }
   if (parts[0] === 'pf') {
-    const pf = state.prefectures[parts[1]];
-    const dao = pf ? state.daos[pf.daoId as keyof typeof state.daos] : undefined;
-    return Boolean(dao?.isFrontier) && parts[2] !== 'gov'; // 边镇府州兵马职
+    return parts[2] === 'mil'; // 府州兵马职（钤辖/都监/知军，内地亦武职）；gov / censor 非兵权
   }
   if (parts[0] === 'county') {
     const county = state.counties[parts[1]];
@@ -60,13 +57,13 @@ export function isFrontierCommandOffice(state: GameState, officeId: string): boo
   if (parts[0] === 'pf') {
     const pf = state.prefectures[parts[1]];
     const dao = pf ? state.daos[pf.daoId as keyof typeof state.daos] : undefined;
-    return Boolean(dao?.isFrontier) && parts[2] !== 'gov';
+    return Boolean(dao?.isFrontier) && parts[2] === 'mil';
   }
   if (parts[0] === 'county') {
     const county = state.counties[parts[1]];
     const dao = county ? state.daos[county.daoId as keyof typeof state.daos] : undefined;
-    // 县尉与寨主/堡监押等武官仅边境道锁勋贵；内地县尉不限派系。
-    return Boolean(dao?.isFrontier);
+    // 仅县尉与寨主/堡监押（边寨）在边境道锁勋贵；内地县尉与边境道常规知县不限派系。
+    return Boolean(dao?.isFrontier) && (parts[2] === 'marshal' || Boolean(county?.isFrontierFort));
   }
   return false;
 }

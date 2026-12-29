@@ -9,6 +9,7 @@
  */
 import { GameState } from '../types/game';
 import { getOfficialGrade } from './officialRelations';
+import { isDaizhi, daizhiEffectiveGrade } from './daizhiSystem';
 
 /** 抵支价：3 石粮 = 1 两银（与 simulation.ts 的 GRAIN_PER_SILVER 同口径） */
 export const SILVER_PER_GRAIN_UNIT = 3;
@@ -40,7 +41,7 @@ export const SALARY_GRAIN_RATIO: Readonly<Record<number, number>> = {
   6: 0.50,
 };
 
-/** 任地权重：京畿 1.25 / 边境 1.10 / 内地 1.00；无任地（中枢）按 1.00 */
+/** 任地权重：京畿＝边境 1.25 / 内地 1.00；无任地（中枢）按 1.00（与迁重权重「京畿＝边境＞内地」同口径） */
 export function salaryPostFactor(state: GameState, officeId: string | null): number {
   if (!officeId) return 1;
   const dm = /^dao:([^:]+):/.exec(officeId);
@@ -52,7 +53,7 @@ export function salaryPostFactor(state: GameState, officeId: string | null): num
   else if (cm) daoId = state.counties[cm[1]]?.daoId ?? null;
   if (!daoId) return 1;
   const dao = state.daos[daoId as keyof typeof state.daos];
-  return dao?.id === 'jingji' ? 1.25 : dao?.isFrontier ? 1.10 : 1;
+  return dao?.id === 'jingji' || dao?.isFrontier ? 1.25 : 1;
 }
 
 export interface SalaryLine {
@@ -84,7 +85,12 @@ export function calculateOfficialSalaries(state: GameState): SalaryBatch {
   for (const [officialId, off] of Object.entries(state.officials)) {
     if (off.status !== 'active' || !off.officeId) continue;
     const grade = getOfficialGrade(off as any, state);
-    const nominal = Math.round((OFFICIAL_SALARY_BY_GRADE[grade] ?? 150) * salaryPostFactor(state, off.officeId));
+    // 本届考课俸禄增减档并入名义季俸后再拆银米，使加俸、减俸在折色银与本色禄米两处同口径体现；
+    // 新制 appraisalSalaryDelta 为 -1/0/+1（±两成、每届重算），旧档无此字段时按存量 salaryBonusTimes 只读兼容。
+    const baseNominal = (OFFICIAL_SALARY_BY_GRADE[grade] ?? 150) * salaryPostFactor(state, off.officeId);
+    const docked = (off.salaryDockSeasons ?? 0) > 0;
+    const delta = docked ? 0 : (off.appraisalSalaryDelta ?? off.salaryBonusTimes ?? 0);
+    const nominal = Math.round(baseNominal * (1 + 0.2 * delta));
     nominalTotal += nominal;
     if ((off.salaryDockSeasons ?? 0) > 0) {
       lines.push({ officialId, name: off.name, grade, nominal, silver: 0, grain: 0, docked: true });
@@ -114,21 +120,28 @@ export function quarterlySalaryOf(state: GameState, officialId: string): SalaryL
 }
 
 /**
- * 候缺廪给：候补（status='reserve'）无实缺者按县级六品名义季俸的三成发廪给。
+ * 普通候缺廪给基准：候补（status='reserve'）无实缺者按县级六品名义季俸的三成发廪给。
  * - 锁死县级档：150 × 0.3 = 45 两/季，不吃任地权重、不按个人品级（无实缺者品级为占位值）
- * - 文候补、武候补、在册待制一体同给；外放县佐（sinecure）已停发、致仕者走半俸，均不在此列
+ * - 文候补、武候补按此基准，翰林院／武英院待制另按原任品级五成给（见 reserveStipendFor）；
+ *   外放县佐（sinecure）已停发、致仕者走半俸、停铨（halted）已停廪给，均不在此列
  * - 纯计算；旧档直接按状态派生，无新增字段。
  */
 export const RESERVE_STIPEND_PER_QUARTER = Math.round((OFFICIAL_SALARY_BY_GRADE[6] ?? 150) * 0.3); // 45 两
 
 /**
- * 候补廪给按出身分档（起点俸，任实缺即按品级发俸、不再适用本表）：
- * 一甲翰林（翰林院翰林）150 两/季 = 县官全俸
- * 二三甲庶吉士 75 两/季 = 县官五成
- * 荫补 / 军功 / 吏员 / 内廷候补 45 两/季 = 县官三成。
- * 纯派生自出身，不新增字段；旧档无甲第者按庶吉士档（75）从严，与候选池映射口径一致。
+ * 候补廪给按身份分档（起点俸，任实缺即按品级发俸、不再适用本表）：
+ * 翰林院／武英院待制：按原任（贬后按有效）品级名义季俸五成给廪给，与低阶候补区分；
+ * 普通待铨按出身——一甲翰林 150 两/季 = 县官全俸、二三甲庶吉士 75 两/季 = 县官五成、
+ *   荫补／军功／吏员／内廷候补 45 两/季 = 县官三成。
+ * 均不吃任地权重；纯派生自出身与原任品级，不新增字段；旧档无甲第者按庶吉士档（75）从严。
  */
-export function reserveStipendFor(off: import('../types/game').Official): number {
+export function reserveStipendFor(off: import('../types/game').Official, state?: GameState): number {
+  if (state && isDaizhi(off)) {
+    const grade = daizhiEffectiveGrade(off, state);
+    if (grade !== undefined) {
+      return Math.round((OFFICIAL_SALARY_BY_GRADE[grade] ?? 150) * 0.5);
+    }
+  }
   const base = OFFICIAL_SALARY_BY_GRADE[6] ?? 150;
   if (off.entryPath === '科举') {
     return off.kejuTier === '一甲' ? base : Math.round(base * 0.5);
@@ -142,7 +155,7 @@ export function calculateReserveStipends(state: GameState): { silverTotal: numbe
   for (const off of Object.values(state.officials ?? {})) {
     if (off.status !== 'reserve') continue;
     count += 1;
-    silverTotal += reserveStipendFor(off);
+    silverTotal += reserveStipendFor(off, state);
   }
   return { silverTotal, count };
 }

@@ -51,7 +51,8 @@ const TODO_CATEGORY_BY_ID: Record<string, TodoCategory> = {
   grandCourt: '时序任务',
   ministryAgenda: '时序任务',
   sinongOutline: '时序任务',
-  daizhiReady: '时序任务',
+  hanlinDaizhiReady: '时序任务',
+  wuyingDaizhiReady: '时序任务',
   royalMarriage: '时序任务',
   sacrificeReady: '时序任务',
   longDeficit: '长期隐患',
@@ -197,13 +198,21 @@ export function getPendingTodos(state: GameState): PendingTodo[] {
     todos.push({ id: 'campaigns', label: '边战在行', detail: `${campaigns} 路战事进行中`, hall: 'shumi', badge: `${campaigns}`, order: 10 });
   }
 
-  // 崇文殿：待制录有可起补的空缺（无过被顶替者候缺）——此前该殿永无角标，玩家易漏看。
-  const readyDaizhi = daizhiList(state).filter((off) => daizhiVacantOffices(state, off).length > 0).length;
-  if (readyDaizhi > 0) {
+  // 翰林院／武英院：两院待制有可起补的空缺，分别在文华殿、枢密殿提示。
+  const readyHanlin = daizhiList(state, 'civil').filter((off) => daizhiVacantOffices(state, off).length > 0).length;
+  if (readyHanlin > 0) {
     todos.push({
-      id: 'daizhiReady', label: '待制可起补',
-      detail: `崇文殿待制录 ${readyDaizhi} 员有合例空缺可起补视事`,
-      hall: 'wenhua', badge: `${readyDaizhi}`, order: 11,
+      id: 'hanlinDaizhiReady', label: '翰林院待制可起补',
+      detail: `翰林院待制 ${readyHanlin} 员有合例空缺可起补视事`,
+      hall: 'wenhua', badge: `${readyHanlin}`, order: 11,
+    });
+  }
+  const readyWuying = daizhiList(state, 'military').filter((off) => daizhiVacantOffices(state, off).length > 0).length;
+  if (readyWuying > 0) {
+    todos.push({
+      id: 'wuyingDaizhiReady', label: '武英院待制可起补',
+      detail: `武英院待制 ${readyWuying} 员有合例空缺可起补视事`,
+      hall: 'shumi', badge: `${readyWuying}`, order: 11,
     });
   }
 

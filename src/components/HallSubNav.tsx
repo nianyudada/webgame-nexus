@@ -67,10 +67,13 @@ export const HallSubNav: React.FC<HallSubNavProps> = ({
       if (pendingTurns.size > 0) out.chronicle = { text: String(pendingTurns.size), urgent: true };
       const starCount = (state.starchives ?? []).length;
       const shameCount = (state.shameArchives ?? []).length;
-      const dzCount = daizhiList(state).length;
+      const hanlinDzCount = daizhiList(state, 'civil').length;
       if (starCount > 0) out.starchives = { text: String(starCount) };
       if (shameCount > 0) out.shame = { text: String(shameCount) };
-      if (dzCount > 0) out.daizhi = { text: `${dzCount}/${DAIZHI_CAP}` };
+      if (hanlinDzCount > 0) out.hanlin = { text: `${hanlinDzCount}/${DAIZHI_CAP}` };
+    } else if (activeHall === 'shumi') {
+      const wuyingDzCount = daizhiList(state, 'military').length;
+      if (wuyingDzCount > 0) out.affairs = { text: `${wuyingDzCount}/${DAIZHI_CAP}` };
     } else if (activeHall === 'zongzheng') {
       const branchCount = state.royals.filter((r) => r.relation === '远支宗室' && r.alive).length;
       const deceasedCount = state.royals.filter(

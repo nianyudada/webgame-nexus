@@ -25,6 +25,7 @@ import {
 import { SeededRng } from './rng';
 import { deriveMeritScore, tierForNewEntrant } from './meritRanking';
 import { takeAdultOffspringOf } from './kejuOffspringSystem';
+import { extractSurname, patronSurname } from './clanSystem';
 import { gradeOfOffice } from './promotionRules';
 
 /** 官位层级 → 恩荫名额（年度 / 世家勋贵终身）。正一品三公虚职不入恩荫，殿前司祖制限亲王亦不入。 */
@@ -177,7 +178,8 @@ export function yinAcademyForStats(admin: number, military: number): '翰林院'
 /**
  * 荫叙子弟入仕安置：按治才/武略分流翰林院或武英院，写入 yinKind/yinTrack 与待诏标志，
  * 补阙视同科举三甲（教习两次），任官上限视同府佐/戎佐。纯写入、零 rng。
- * - 武备缺员兜底（militaryReserve）仍直接入武备候补，不分流待诏，保留既有兜底机制。
+ * - 武备缺员兜底（militaryReserve）同样纳入教习：入武英院待诏、教习两次、散馆后方补武职候补，
+ *   仅在人才库条目标记 militaryReserve 以标识武备来源，不再豁免待诏教习。
  */
 export function settleYinEntrant(
   state: GameState,
@@ -190,9 +192,8 @@ export function settleYinEntrant(
   const track = academy === '武英院' ? '武' : '文';
   yinOff.yinKind = kind;
   yinOff.yinTrack = track;
-  if (opts?.militaryReserve) {
-    yinOff.officeLabel = '恩荫入伍·候补武官';
-  } else if (track === '武') {
+  const wukeWait = opts?.militaryReserve || track === '武';
+  if (wukeWait) {
     yinOff.wukeWaiting = true;
     yinOff.officeLabel = '荫叙入仕·武英院待诏';
   } else {
@@ -206,8 +207,8 @@ export function settleYinEntrant(
     name: yinOff.name,
     faction: yinOff.faction,
     source: '恩荫子弟',
-    inHanlinWaiting: track === '文' && !opts?.militaryReserve,
-    ...(track === '武' && !opts?.militaryReserve ? { inWukeWaiting: true } : {}),
+    inHanlinWaiting: !wukeWait,
+    inWukeWaiting: wukeWait,
     ...(opts?.patronOfficialId ? { patronOfficialId: opts.patronOfficialId } : {}),
     ...(opts?.familyNote ? { familyNote: opts.familyNote } : {}),
     personality: yinOff.personality,
@@ -220,41 +221,41 @@ export function settleYinEntrant(
 export function generateYinPetition(state: GameState, rng: SeededRng): Memorial | null {
   if (!state.yinLedger || state.yinLedger.length === 0) return null;
   refreshYinLedger(state);
-  // 请荫者优先品级高者，清流以科举为唯一入仕途径，不开恩荫
+  // 请荫者优先品级高者，清流以科举为唯一入仕途径，不开恩荫；
+  // 恩荫须为本家族子弟，无适龄成年未仕子者不触发荫叙折。
   const eligible = state.yinLedger.filter((r) =>
     r.usedThisYear < r.annualQuota
     && r.lifetimeUsed < r.lifetimeCap
     && state.officials[r.officialId]?.faction !== 'qingliu'
+    && Boolean(takeAdultOffspringOf(state, r.officialId))
   );
   if (eligible.length === 0) return null;
   const record = eligible[0];
   const patron = state.officials[record.officialId];
   if (!patron) return null;
+  const realOffspring = takeAdultOffspringOf(state, patron.id);
+  if (!realOffspring) return null;
 
   const inherit = yinCandidateFaction(patron.faction);
-  const surnames = ['李', '萧', '崔', '卢', '王', '郑', '裴', '柳', '杨', '杜'];
-  const given = ['彦', '德', '承', '绍', '允', '景', '怀', '思', '宗', '嗣', '延', '世'];
-  const rolledName = `${rng.pick(surnames)}${rng.pick(given)}${rng.chance(0.5) ? rng.pick(given) : ''}`;
-  const rolledRelation = rng.pick(['子', '侄', '孙', '从子']);
-  const rolledFamilyNote = `${patron.name}之${rolledRelation}，出自${patron.officeLabel}门第`;
-  const rolledAge = rng.int(20, 32);
+  // 保留原造名掷骰次数，维持主随机序列零漂移；候选一律结转真实子嗣姓名/年龄/门第，不再从通用姓氏池抽姓。
+  rng.next();
+  rng.next();
+  if (rng.chance(0.5)) rng.next();
+  rng.next();
+  rng.next();
   const rolledAdmin = rng.int(38, 68);
   const rolledMilitary = patron.faction === 'xungui' ? rng.int(52, 78) : rng.int(24, 52);
   const rolledCorruption = rng.int(24, 68);
   const rolledHiddenCrime = rng.chance(0.3);
   const rolledReputation = rng.pick(['门第子弟，未历吏事', '少不规则，好驰马射猎', '雅好文墨，然尚无实政']);
-  // 若名册有适龄成年未仕子，以真实子嗣结转姓名/年龄/门第并挂 yinOffspringId
-  const realOffspring = takeAdultOffspringOf(state, patron.id);
-  const name = realOffspring ? realOffspring.name : rolledName;
-  const familyNote = realOffspring
-    ? `${patron.name}之子，出自${patron.officeLabel}门第`
-    : rolledFamilyNote;
+  const name = realOffspring.name;
+  const familyNote = `${patron.name}之子，出自${patron.officeLabel}门第`;
   const candidate: RecommendedCandidate = {
     id: `yin_${state.turn}_${patron.id}`,
     name,
     faction: inherit.faction,
     entryPath: '荫补',
-    age: realOffspring ? realOffspring.age : rolledAge,
+    age: realOffspring.age,
     admin: rolledAdmin,
     military: rolledMilitary,
     corruption: rolledCorruption,
@@ -262,7 +263,7 @@ export function generateYinPetition(state: GameState, rng: SeededRng): Memorial 
     hasHiddenCrime: rolledHiddenCrime,
     hometownNote: familyNote,
     reputationNote: rolledReputation,
-    ...(realOffspring ? { yinOffspringId: realOffspring.id } : {}),
+    yinOffspringId: realOffspring.id,
   };
 
   const quotaNote = `本品每年可荫 ${record.annualQuota} 人，已用 ${record.usedThisYear}；终身上限 ${record.lifetimeCap}，已荫 ${record.lifetimeUsed}。`;
@@ -289,6 +290,56 @@ export function generateYinPetition(state: GameState, rng: SeededRng): Memorial 
     yinQuotaNote: quotaNote,
     yinStanceFaction: inherit.faction,
   };
+}
+
+/**
+ * 旧未决恩荫折校正（纯写入、零 rng，幂等）：
+ * - 折内候选若有真实适龄成年未仕子，改以真实子嗣姓名/年龄/门第/子嗣ID结转；
+ * - 若无真实适龄子嗣，则将异姓候选姓名改为父祖本姓（支持复姓），并同步门第说明、正文与标题，
+ *   使其与请荫者家族链自洽，准奏后不再造成异姓入谱。
+ * 覆盖恩荫奏请、武备缺员兜底、恩荫家风核查三类未决折。
+ */
+export function rectifyLegacyYinMemorials(state: GameState): void {
+  const kinds = new Set(['yin_petition', 'yin_military_fallback', 'yin_investigation']);
+  const replace = (text: string, from: string, to: string): string =>
+    text.split(from).join(to);
+  for (const mem of state.memorials ?? []) {
+    if (mem.resolved || !kinds.has(mem.kind)) continue;
+    const cand = mem.yinCandidate;
+    const patron = mem.yinPatronId ? state.officials[mem.yinPatronId] : undefined;
+    if (!cand || !patron) continue;
+    const oldName = cand.name;
+    const oldFamilyNote = mem.yinFamilyNote ?? cand.hometownNote;
+    const realOffspring = takeAdultOffspringOf(state, patron.id);
+    let newName: string;
+    let newFamilyNote: string;
+    if (realOffspring) {
+      newName = realOffspring.name;
+      newFamilyNote = `${patron.name}之子，出自${patron.officeLabel}门第`;
+      cand.age = realOffspring.age;
+      cand.yinOffspringId = realOffspring.id;
+    } else {
+      const surname = patronSurname(state, patron);
+      const curSurname = extractSurname(oldName);
+      newName = surname + oldName.slice(curSurname.length);
+      newFamilyNote = oldFamilyNote;
+    }
+    cand.name = newName;
+    cand.hometownNote = newFamilyNote;
+    mem.yinFamilyNote = newFamilyNote;
+    if (oldFamilyNote && oldFamilyNote !== newFamilyNote) {
+      mem.body = replace(mem.body, oldFamilyNote, newFamilyNote);
+    }
+    if (newName !== oldName) {
+      mem.title = replace(mem.title, oldName, newName);
+      mem.body = replace(mem.body, oldName, newName);
+      if (mem.resolutionNote) mem.resolutionNote = replace(mem.resolutionNote, oldName, newName);
+      mem.choices?.forEach((ch) => {
+        ch.label = replace(ch.label, oldName, newName);
+        if (ch.hint) ch.hint = replace(ch.hint, oldName, newName);
+      });
+    }
+  }
 }
 
 /**

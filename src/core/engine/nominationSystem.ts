@@ -41,7 +41,7 @@ import {
   isNextCareerStepOffice,
   nextCareerStepOrder,
 } from './promotionRules';
-import { isMeritOrigin, magistrateModeFor, originAppointmentCheck } from './officialOrigin';
+import { isMeritOrigin, magistrateModeFor, officialOrigin, originAppointmentCheck } from './officialOrigin';
 import { progressivePromotionCheck, vacancyEligibility } from './vacancyEligibility';
 import { requiresTwoAppraisalsForPromotion } from './careerRoutes';
 
@@ -543,7 +543,7 @@ function pickNominees(
     if (out.length >= count) break;
     if (!out.includes(o)) out.push(o);
   }
-  // 崇文殿待制遇同级阙优先：高加权者列名单在前，其余仍随机以免每季雷同
+  // 无过腾阙待制遇同级阙优先（贬后降品待制优先级低、不给高加权）：高加权者列名单在前，其余仍随机以免每季雷同
   const priorityIds = new Set(out.filter((o) => daizhiPriorityBonus(o, officeId) >= 16).map((o) => o.id));
   const rankedOut = out.sort((a, b) => {
     const pa = priorityIds.has(a.id) ? 1 : 0;
@@ -1142,6 +1142,28 @@ export function generateActingReview(state: GameState, rng: SeededRng): Memorial
   const pool = eligibleCands.length ? eligibleCands : qualified.slice(0, 2);
   if (pool.length === 0 && !actingSelfQualified) return null;
 
+  // #1591：本人考出上等（上上/上中）自动去权转正，免出复奏折；主 RNG（上方 pickNominees）消费不变、零漂移。
+  // 未考上等而有合例者，仍出折由君主钦定改授或维持权署，保留裁量权。
+  if (actingSelfQualified) {
+    const slotKey = oid;
+    const targetSlot = state.centralOffices[slotKey as CentralOfficeId] ?? state.localOffices[slotKey];
+    if (targetSlot) targetSlot.acting = false;
+    actingOff.officeLabel = dropActingLabel(actingOff.officeLabel);
+    if (officialOrigin(actingOff) === '吏员') actingOff.convertedFromClerk = true;
+    actingOff.appraisalPending = undefined;
+    if (actingOff.careerHistory) {
+      const open = [...actingOff.careerHistory].reverse().find((r) => r.endTurn === undefined);
+      if (open) open.acting = false;
+    }
+    const title = officeName(oid, state);
+    state.chronicle.unshift({
+      turn: state.turn, year: state.year, season: state.season, category: '人事',
+      summary: `${actingOff.name}权署${title}，考列上等，吏部奏准去权转正，自本届起按常格铨选。`,
+    });
+    if (state.chronicle.length > 180) state.chronicle.length = 180;
+    return null;
+  }
+
   // 补 #324：权署复奏此前既无正文附署，也无结构化字段，朱批恒显示"无同列附署"。
   // 取其他在任六部尚书（不含主奏的吏部尚书）为同列，确定性选取，不消费 rng。
   const clerks = getOfficeHolder(state, 'libu_personnel');
@@ -1176,9 +1198,9 @@ export function generateActingReview(state: GameState, rng: SeededRng): Memorial
     style: 'primary',
   }));
   choices.push({
-    id: 'keep_acting',
-    label: '留任权署，不复改授',
-    hint: `去其“权”字，正式授${title}；不因此减损派系忠诚。`,
+    id: 'keep_provisional',
+    label: '维持权署，暂不改授',
+    hint: `本考未列上等，权字仍旧，俟后考再议。`,
     costEnergy: 0,
     style: 'secondary',
   });
@@ -1191,7 +1213,7 @@ export function generateActingReview(state: GameState, rng: SeededRng): Memorial
     ...namedOfficeSender(state, 'libu_personnel', {
       senderName: '吏部尚书', senderOffice: '吏部', senderFaction: 'qingliu',
     }),
-    body: `臣谨奏：今${title}由${actingOff.name}权署，前以一时无合例之人故也。今铨簿之中已有资深可任者，谨列名如左：\n${nominees.map((n, i) => `${i + 1}. ${n.note}`).join('\n')}${coText}\n伏乞陛下裁断：或改授新人，或留任${actingOff.name}而去其权字。`,
+    body: `臣谨奏：今${title}由${actingOff.name}权署，本考未列上等、未得去权。今铨簿之中已有资深可任者，谨列名如左：\n${nominees.map((n, i) => `${i + 1}. ${n.note}`).join('\n')}${coText}\n伏乞陛下裁断：或改授新人以代权署，或维持${actingOff.name}权署以俟后考。`,
     resolved: false,
     targetOfficeId: oid,
     actingHolderId: actingOff.id,

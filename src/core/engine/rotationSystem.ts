@@ -27,7 +27,7 @@ import { classifyForRetirement } from './officialRelations';
 import { isStationInWar } from './retirementRules';
 import { gradeOfOffice, postWeight } from './promotionRules';
 import { getPostLocationLabel, isSlotIdLabel, tuituiOfficeLabel } from './officeLabel';
-import { appraisalRank } from './governanceAppraisal';
+import { appraisalRank, isAppraisalTenureEligible } from './governanceAppraisal';
 
 export const ROTATION_BASE_SEASONS = 12;
 export const ROTATION_EXEMPT_SEASONS = 3;
@@ -42,9 +42,9 @@ export function staggerOffset(officeId: string): number {
 }
 
 /**
- * 京畿道官员不设常驻留任特权：京畿道与边境道同为同阶最重阙，
- * 京畿官若考课不得上等（中、中下、下下），一律腾阙参与同阶轮转，
- * 交由同阶上上、上中者取用（对齐官制总叙「同阶最重阙位判定」与「留任」规则）。
+ * 京畿道官员不设常驻留任：京畿道与边境道同为同阶最重阙，
+ * 京畿诸官与诸道一体照常参与轮转；唯考列上上、上中而无合例升迁者，方得留任
+ * （对齐官制总叙「同阶最重阙位判定」与「留任」规则）。
  */
 
 /** 该官员是否属可轮转的地方实职 */
@@ -159,13 +159,23 @@ export interface RotationDueEntry {
   /** 旧档兼容：京畿常驻字段不再写入，仅保留可选读取 */
   jingjiResident?: boolean;
   lastAppraisal?: AppraisalGrade;
+  /** 本届参与评定的实际考等；本任不满一年者视同「中」参与轮转，不写回其真实考等 */
+  effectiveGrade?: AppraisalGrade;
+  /** 本任不满一年（视同「中」，只随同阶同轨平调、不得升官迁重） */
+  treatedAsMid?: boolean;
 }
 
+/**
+ * 全员入池：凡本届在任地方官（含本任不满一年、视同「中」者）一律纳入轮转，
+ * 取消旧「秩满十二季＋错峰偏移」门槛。战事锁定者照常考课、赏罚核算，但豁免本轮调动轮转。
+ * 等第优先级：上上 > 上中 > 中 > 中下 > 下下；未满一年者按「中」对待，只在同阶同轨平调。
+ */
 export function collectRotationDue(state: GameState): RotationDueEntry[] {
   const out: RotationDueEntry[] = [];
   for (const off of Object.values(state.officials)) {
-    if (!off.officeId) continue;
-    if (!isTenureDue(state, off)) continue;
+    if (!isRotationEligible(state, off) || !off.officeId) continue;
+    const treatedAsMid = !isAppraisalTenureEligible(off);
+    const effectiveGrade: AppraisalGrade = treatedAsMid ? '中' : (off.lastAppraisal ?? '中');
     out.push({
       officialId: off.id,
       name: off.name,
@@ -176,6 +186,8 @@ export function collectRotationDue(state: GameState): RotationDueEntry[] {
       postWeight: postWeight(off.officeId, state),
       warExempt: isRotationWarExempt(state, off),
       ...(off.lastAppraisal ? { lastAppraisal: off.lastAppraisal } : {}),
+      effectiveGrade,
+      ...(treatedAsMid ? { treatedAsMid: true } : {}),
     });
   }
   const order = { civil: 0, censor: 1, military: 2 } as const;
@@ -258,8 +270,8 @@ function buildAdjacency(
   state: GameState,
 ): Map<string, RotationTarget[]> {
   const adj = new Map<string, RotationTarget[]>();
-  // 京畿四类长官与其余同级席位一视同仁：按考等排序、两两对调优先、短链兜底。
-  // 上等者（rank>=3）优先挑更重阙（京畿权重最高），不得上等者腾出京畿阙参与轮转。
+  // 京畿四类长官与其余同级席位一视同仁，照常轮转、不设常驻：按考等排序、两两对调优先、短链兜底。
+  // 上等者（rank>=3）优先挑更重阙（京畿权重最高），其余一律照常轮转；唯上上/上中而无合例升迁者留任。
   for (const node of nodes) {
     const targets: RotationTarget[] = [];
     for (const other of nodes) {
@@ -326,7 +338,7 @@ function groupNote(type: RotationPlanGroup['type'], moves: RotationMoveEntry[], 
     ? `（如${heavierMove.name}：${hFrom}→${hTo}，品级照旧）`
     : '';
   if (type === 'swap') return heavier > 0 ? `上考者同秩迁重${heavierExample}，另一员平调；${scopeNote}。` : `同级平调、互易任地；${scopeNote}。`;
-  if (type === 'chain') return `${moves.length}员短链互易，上考者优先得重任地；${scopeNote}。`;
+  if (type === 'chain') return `${moves.length}员链式轮转（首尾相衔），上考者优先得同阶重阙；${scopeNote}。`;
   return moves[0].scope === 'vacancy' ? '赴同级空阙，原任登记为轮转出缺。' : scopeNote;
 }
 
@@ -403,7 +415,7 @@ export function buildRotationPlans(
       grade: gradeOfOffice(entry.officeId, state),
       weight: postWeight(entry.officeId, state),
       daoId: rotationDaoIdOfOffice(entry.officeId, state),
-      rank: appraisalRank(off),
+      rank: appraisalRank({ lastAppraisal: entry.effectiveGrade ?? off.lastAppraisal }),
       mustCrossDao: (off.rotationDaoLateralStreak ?? 0) >= 1,
       stayedRounds: off.rotationStayedRounds ?? 0,
     });
@@ -420,7 +432,30 @@ export function buildRotationPlans(
   const committedTargets = new Set<string>();
   const groups: RotationPlanGroup[] = [];
 
-  // 第一优先：两两对调。高考等者先挑选，天然拿到更重的任地。
+  // 第一优先：本道优先的链式轮转（A→B→C→D→E→A，3~5 员短链）。
+  // 新制不以两两对调为主，凡能成链者一律整链一次裁决，上考者按等第优先得同阶重阙。
+  for (const node of nodes) {
+    if (used.has(node.entry.officialId)) continue;
+    const cycle = findCycle(node, adj, used);
+    if (!cycle) continue;
+    const cycleTargets = cycle.map((curr, i) => cycle[(i + 1) % cycle.length].entry.officeId);
+    if (cycleTargets.some((oid) => committedTargets.has(oid))) continue;
+    const moves: RotationMoveEntry[] = cycle.map((curr, i) => {
+      const next = cycle[(i + 1) % cycle.length];
+      return makeMove(curr, {
+        officeId: next.entry.officeId,
+        label: next.entry.officeLabel,
+        daoId: next.daoId,
+        weight: next.weight,
+      });
+    });
+    if (!validateMoves(moves, probe)) continue;
+    groups.push(makeGroup(`chain_${cycle.map((n) => n.entry.officialId).join('_')}`, 'chain', moves, state));
+    cycle.forEach((n) => used.add(n.entry.officialId));
+    cycleTargets.forEach((oid) => committedTargets.add(oid));
+  }
+
+  // 第二优先：两两对调兜底（仅剩两员、无法成三员以上链时）。
   for (const node of nodes) {
     if (used.has(node.entry.officialId)) continue;
     let paired = false;
@@ -448,28 +483,6 @@ export function buildRotationPlans(
       break;
     }
     void paired;
-  }
-
-  // 第二优先：三至五员短链。链尾改授链首原任，整链一次裁决。
-  for (const node of nodes) {
-    if (used.has(node.entry.officialId)) continue;
-    const cycle = findCycle(node, adj, used);
-    if (!cycle) continue;
-    const cycleTargets = cycle.map((curr, i) => cycle[(i + 1) % cycle.length].entry.officeId);
-    if (cycleTargets.some((oid) => committedTargets.has(oid))) continue;
-    const moves: RotationMoveEntry[] = cycle.map((curr, i) => {
-      const next = cycle[(i + 1) % cycle.length];
-      return makeMove(curr, {
-        officeId: next.entry.officeId,
-        label: next.entry.officeLabel,
-        daoId: next.daoId,
-        weight: next.weight,
-      });
-    });
-    if (!validateMoves(moves, probe)) continue;
-    groups.push(makeGroup(`chain_${cycle.map((n) => n.entry.officialId).join('_')}`, 'chain', moves, state));
-    cycle.forEach((n) => used.add(n.entry.officialId));
-    cycleTargets.forEach((oid) => committedTargets.add(oid));
   }
 
   // 最后兜底：真实空阙单补。空阙不足时才会出现「暂留待阙」。
@@ -500,16 +513,17 @@ export function rotationReportBody(entries: RotationDueEntry[], plans: RotationP
   const exempt = entries.filter((e) => e.warExempt).length;
   const retained = entries.length - movedIds.size - exempt;
   const lines: string[] = [];
-  lines.push('吏部奏：诸道府州县在任官员，历任三载者久居一地，易与豪强相结。今秩满之员尽数入池，不以名额为限，按考等与任地轻重编排对调，以杜其渐。');
+  lines.push('吏部奏：诸道府州县在任官员，久居一地易与豪强相结。今凡本届在任地方官尽数入池，不以名额与秩满为限，按考等与任地轻重编排链式轮转，以杜其渐。');
   lines.push('');
-  lines.push(`本届秩满 ${entries.length} 员：列入轮转 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${Math.max(0, retained)} 员。`);
+  lines.push(`本届入池 ${entries.length} 员：列入轮转 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${Math.max(0, retained)} 员。`);
   lines.push('同秩迁重者品级照旧，只把任地由轻移重（内地→京畿或边境、州军→府，京畿与边境并为最重阙），任地愈重、俸禄愈优；平调则品级、轻重皆仍旧。');
-  lines.push('京畿道与边境道并为同阶最重阙，京畿诸官不设常驻：考课不得上等（上上、上中）者一律腾阙，与同阶轮转，交由上等者取用。');
+  lines.push('京畿道与边境道并为同阶最重阙，京畿诸官不设常驻、照常轮转：唯考列上上、上中而合例无缺可升者，方得留任原任，其余一律腾阙与同阶轮转。');
+  lines.push('本任未满一年者不预本届考课，视同「中」，只随同阶同轨平调，不得升迁、不得迁重；居同阶最重阙者腾阙入轮转。');
   lines.push('');
-  lines.push('裁决例：依议全准（整折诸对皆行）／只准含迁重的对调与短链／本届缓行。对调与短链皆按组准驳，不在折上逐人拆改。');
+  lines.push('裁决例：依议全准（整折诸组皆行）／只准含迁重的链式与对调／本届缓行（强制拔擢一并暂停）。诸组按组准驳，不在折上逐人拆改。');
   if (plans.length > 0) {
     lines.push('');
-    lines.push('⟦FOLD:轮转对调方案⟧');
+    lines.push('⟦FOLD:链式轮转方案⟧');
     plans.forEach((g, i) => lines.push(`${i + 1}. ${g.label}｜${g.note}`));
     lines.push('⟦/FOLD⟧');
   }
@@ -530,7 +544,7 @@ export function buildRotationMemorial(
     id: `mem_rotation_${state.turn}`,
     turn: state.turn,
     kind: 'rotation_report',
-    title: `${state.emperor.eraName}秩满全员轮转奏报`,
+    title: `${state.emperor.eraName}全员轮转奏报`,
     senderName,
     senderOffice: '尚书省吏部',
     senderFaction: 'qingliu',

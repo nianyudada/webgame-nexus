@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Shield } from 'lucide-react';
-import { FACTION_META, getQualitativeArmyMorale, getShortFortificationLabel } from '../../../core/data/staticData';
+import { AlertTriangle, Shield, UserRound } from 'lucide-react';
+import { FACTION_META, getQualitativeArmyMorale, getQualitativeLoyalty, getQualitativeStat, getShortFortificationLabel } from '../../../core/data/staticData';
 import { GUARD_INITIAL_TROOPS, guardMoraleLabel } from '../../../core/engine/imperialGuardSystem';
 import { barrackMoodLabel } from '../../../core/engine/barrackMood';
 import { getRebellionHotspot, getRebellionTier, hasPendingRebellionCrisis, REBELLION_TIER_LABEL } from '../../../core/engine/rebellionResponse';
@@ -13,13 +13,14 @@ import { turnActionUsed } from '../../../core/engine/turnScope';
 import { supervisorProfile } from '../../../core/engine/supervisorEffect';
 import { ArchiveInspectors } from '../../../core/engine/personArchiveRef';
 import { wukejuTeachingRequired, hasCompletedWukejuTeaching, wukejuTeacherName, isWukejuDue } from '../../../core/engine/wukejuSystem';
-import { WukejuActionId } from '../../../core/engine/simulation';
+import { WukejuActionId, getOfficeMeta } from '../../../core/engine/simulation';
 import { MapJumpFocus } from '../../StrategicMap';
 import { PersonNameLink } from '../../PersonNameLink';
 import { PersonCard } from '../../PersonCard';
-import { getUnassignedPortrait } from '../../../core/data/portraits';
+import { getDaizhiPortrait, getUnassignedPortrait } from '../../../core/data/portraits';
 import { HallSection, MetricCard } from '../../HallSection';
 import { DaoId, GameState } from '../../../core/types/game';
+import { WUYING_DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices, isDemotedDaizhi } from '../../../core/engine/daizhiSystem';
 
 interface ShumiAffairsTabProps {
   state: GameState;
@@ -36,6 +37,8 @@ interface ShumiAffairsTabProps {
   onOpenMap?: (focus?: MapJumpFocus) => void;
   /** 武科举操作：武恩科、武科待诏教习与散馆 */
   onWukeAction?: (action: WukejuActionId, officialId?: string) => void;
+  /** 武英院待制：指定待制与空缺起补 */
+  onAppointDaizhi?: (officialId: string, officeId: string) => void;
 }
 
 export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
@@ -51,7 +54,9 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
   onGoHall,
   onOpenMap,
   onWukeAction,
+  onAppointDaizhi,
 }) => {
+  const [selectedDaizhiOffice, setSelectedDaizhiOffice] = useState<Record<string, string>>({});
   const [recruitDaoKey, setRecruitDaoKey] = useState<string>('');
   const [recruitSource, setRecruitSource] = useState<'stream' | 'cross_stream' | 'civilian'>('stream');
   const [recruitCount, setRecruitCount] = useState(3000);
@@ -77,9 +82,11 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
   }));
   // 入池固化档位优先，旧档按滚动榜派生
   const meritRanked = displayMeritTier(meritCandidates);
-  // 武英院候补名录——荫补武备候补 + 武英院吏员候补 + 荫叙武轨散馆者（不入功绩档位榜）
+  // 武英院候补名录——荫补武备候补（散馆后）+ 武英院吏员候补 + 荫叙武轨散馆者（不入功绩档位榜）
+  // 武备兜底已纳入教习，待诏散馆前归入下方「武英院待诏名录」，不在此列。
   const wuyingReserves = (state.talentPool ?? []).filter(
     (t) => state.officials[t.id]?.status === 'reserve'
+      && !t.inWukeWaiting
       && (t.militaryReserve === true
         || (t.source === '吏员迁转' && t.clerkTrack === '武')
         || (t.source === '恩荫子弟' && t.inWukeWaiting === false && state.officials[t.id]?.yinTrack === '武'))
@@ -689,7 +696,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
             )}
             {wukeSanguan.length > 0 && (
               <div>
-                <div className="text-[11px] text-[var(--color-ink-muted)] mb-1">武科散馆候缺（武进士）</div>
+                <div className="text-[11px] text-[var(--color-ink-muted)] mb-1">武科散馆候缺（翊威郎·承节郎）</div>
                 <div className="divide-y divide-[rgba(31,28,24,0.08)]">
                   {wukeSanguan.map((w) => (
                     <PersonCard
@@ -712,6 +719,85 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
         )}
       </HallSection>
 
+      {/* ===== 武英院待制（武）：无过腾阙与贬后降品，各录上限 5 ===== */}
+      {(() => {
+        const militaryDaizhi = daizhiList(state, 'military');
+        return (
+          <HallSection
+            zone="action"
+            title="武英院待制"
+            icon={<UserRound className="w-4 h-4 text-[var(--color-cinnabar)]" />}
+            subtitle={`原任武职的无过腾阙者，或考课下下/议罪贬官而无合例下位阙者，降一等入「${WUYING_DAIZHI_TITLE}」候缺，不占实职。无过腾阙者遇同级阙优先起补，贬后降品者次之；品级随原任官（贬后者按降后品），俸禄按品级五成。`}
+            right={
+              <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
+                在录 {militaryDaizhi.length} / {DAIZHI_CAP} 人 · 候缺满 {DAIZHI_WAIT_SEASONS} 季改授
+              </span>
+            }
+          >
+            {militaryDaizhi.length === 0 ? (
+              <div className="text-xs text-[var(--color-ink-muted)] border border-dashed border-[rgba(31,28,24,0.18)] p-6 text-center">
+                院中暂无待制。原任武职无过腾阙、或贬官而无合例下位阙时，依制入录。
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {militaryDaizhi.map((off) => {
+                  const vacancies = daizhiVacantOffices(state, off);
+                  const chosen = selectedDaizhiOffice[off.id] ?? vacancies.find((v) => v.sameTier)?.officeId ?? vacancies[0]?.officeId ?? '';
+                  const waited = state.turn - (off.displacedTurn ?? state.turn);
+                  const formerLabel = off.displacedFromOfficeId ? getOfficeMeta(off.displacedFromOfficeId, state).label : '—';
+                  const demoted = isDemotedDaizhi(off);
+                  return (
+                    <PersonCard
+                      key={off.id}
+                      layout="row"
+                      tone="paper"
+                      portraitSrc={getDaizhiPortrait(off.displacedFromOfficeId, formerLabel)}
+                      portraitAlt={off.name}
+                      name={
+                        <PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} showArchiveIcon />
+                      }
+                      role={<span className="text-[var(--color-cinnabar)]">{WUYING_DAIZHI_TITLE}{demoted ? '（贬后）' : ''}</span>}
+                      status={
+                        <span className={waited >= DAIZHI_WAIT_SEASONS - 2 ? 'text-[var(--color-cinnabar)] font-medium' : 'text-[var(--color-ink-muted)]'}>
+                          候缺 {waited} 季{waited >= DAIZHI_WAIT_SEASONS - 2 ? ' · 将满改授之期' : ''}
+                        </span>
+                      }
+                      meta={`${FACTION_META[off.faction]?.name ?? '该派'} · ${demoted ? '贬自' : '原任'} ${formerLabel} · ${getCandidatePinLabel(off, state)} · 第${off.displacedTurn}季入录`}
+                      details={`治才 ${getQualitativeStat(off.admin, off.intelLevel)} · 兵略 ${getQualitativeStat(off.military, off.intelLevel)} · 声望 ${getQualitativeStat(off.prestige, off.intelLevel)} · 忠诚 ${getQualitativeLoyalty(off.loyalty, off.intelLevel)}`}
+                      actionsClassName="sm:max-w-[380px]"
+                      actions={
+                        <>
+                          <select
+                            value={chosen}
+                            onChange={(e) => setSelectedDaizhiOffice((prev) => ({ ...prev, [off.id]: e.target.value }))}
+                            className="text-xs bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.2)] px-2.5 py-1.5 max-w-[14rem]"
+                          >
+                            {vacancies.length === 0 && <option value="">暂无相当空缺</option>}
+                            {vacancies.map((v) => (
+                              <option key={v.officeId} value={v.officeId}>
+                                {v.label}{v.sameTier ? '（同级）' : ''}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={!chosen || !onAppointDaizhi}
+                            onClick={() => chosen && onAppointDaizhi?.(off.id, chosen)}
+                            className="btn-base btn-primary btn-sm"
+                          >
+                            起补视事
+                          </button>
+                        </>
+                      }
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </HallSection>
+        );
+      })()}
+
       {/* 武科举：武英院待诏名录（教习散馆）与武恩科 */}
       <HallSection
         zone="display"
@@ -721,7 +807,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
       >
         {wukejuWaiters.length === 0 ? (
           <p className="text-xs text-[var(--color-ink-muted)] leading-relaxed">
-            武英院现无待诏武进士。武科三年一科放榜，二三甲入此教习散馆。
+            武英院现无待诏承节郎。武科三年一科放榜，二三甲入此教习散馆。
           </p>
         ) : (
           <div className="divide-y divide-[rgba(31,28,24,0.08)]">

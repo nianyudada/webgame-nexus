@@ -6,6 +6,7 @@ import { ActionContext, buildActionFeedback } from './core/engine/feedbackDiff';
 import { calculateAllFactionPowers, createInitialGameState, NewDynastyConfig } from './core/engine/initGame';
 import { promoteConfidant } from './core/engine/confidantSystem';
 import { AUTO_SLOT_ID, loadFromLocalSlot, saveToLocalSlot } from './core/engine/saveSystem';
+import { rectifyLegacyYinMemorials } from './core/engine/yinSystem';
 import {
   addChronicle,
   advanceSeason,
@@ -176,7 +177,11 @@ function readStoredUiModePref(): UiVisualMode {
 
 export default function App() {
   /** 启动时自动续上上次进度：页面被后台回收重载后不再退回标题页 */
-  const [state, setState] = useState<GameState | null>(() => loadFromLocalSlot(AUTO_SLOT_ID)?.state ?? null);
+  const [state, setState] = useState<GameState | null>(() => {
+    const loaded = loadFromLocalSlot(AUTO_SLOT_ID)?.state;
+    if (loaded) rectifyLegacyYinMemorials(loaded);
+    return loaded ?? null;
+  });
   /** 标题页与跨局共享的静音偏好 */
   const [globalMuted, setGlobalMuted] = useState<boolean>(() => readStoredMutedPref());
   /** 全站 2D / 3D 界面显示偏好（纯 UI 偏好，默认 2D） */
@@ -570,6 +575,7 @@ export default function App() {
   };
 
   const handleLoadState = (loaded: GameState) => {
+    rectifyLegacyYinMemorials(loaded);
     clearAllFeedback();
     closeAllOverlays();
     resetScenario();
@@ -1322,6 +1328,14 @@ export default function App() {
                 'chime'
               )
             }
+            onAppointDaizhi={(offId, oid) =>
+              applyTransition(
+                state,
+                appointDaizhi(state, offId, oid),
+                { kind: 'culture', actionKey: 'daizhi' },
+                'chime'
+              )
+            }
             onOpenMemo={openMemo}
             onOpenWarCouncil={(zoneId, sourceDaoId, armySource, purpose) =>
               applyTransition(
@@ -1555,7 +1569,7 @@ export default function App() {
               ? appointCountyOfficialAction(state, countySeat.countyId, candId, countySeat.seat, forceViolation)
               // 县级以上亲授属破格拔擢——非上等考课者由核心层加「权」字，日后复奏去权
               // 第7参传特旨破格，放行遴选界面「破格拔擢」档（出身天花板候选）。
-              : appointToOffice(state, oid, candId, forceViolation, false, true, specialPromotion);
+              : appointToOffice(state, oid, candId, forceViolation, false, true, specialPromotion, 'player_unrated');
             applyTransition(state, next, { kind: 'appoint', forceViolation }, 'seal');
           }}
           onAppointKin={(oid, royalMemberId) => {

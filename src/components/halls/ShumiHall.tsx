@@ -60,6 +60,8 @@ interface ShumiHallProps {
   onSubViewChange?: (view: string) => void;
   /** 武科举操作：武恩科、武科待诏教习与散馆 */
   onWukeAction?: (action: WukejuActionId, officialId?: string) => void;
+  /** 武英院待制：指定待制与空缺起补 */
+  onAppointDaizhi?: (officialId: string, officeId: string) => void;
 }
 
 type ShumiTab = 'war' | 'affairs' | 'diplomacy';
@@ -89,6 +91,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
   onOpenMap,
   onSubViewChange,
   onWukeAction,
+  onAppointDaizhi,
 }) => {
   const inspectors = { onInspectOfficial };
   const [selectedDaoId, setSelectedDaoId] = useState<DaoId>('shuofang');
@@ -350,6 +353,7 @@ export const ShumiHall: React.FC<ShumiHallProps> = ({
         onGoHall={onGoHall}
         onOpenMap={onOpenMap}
         onWukeAction={onWukeAction}
+        onAppointDaizhi={onAppointDaizhi}
       />
 
       {/* 作战页：三面板取代内嵌战守舆图；全局舆图仍由底部 Dock 唤起，可「于舆图查看」 */}

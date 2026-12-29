@@ -38,7 +38,7 @@ import { isHeavyPunishment, checkHeavyPunishmentEvidence } from '../core/engine/
 import { MemoTarget } from '../core/engine/memoNotes';
 import { MemoBadge } from './MemoBadge';
 import { useEscapeClose } from '../hooks/useEscapeClose';
-import { isRotationEligible, ROTATION_BASE_SEASONS, staggerOffset } from '../core/engine/rotationSystem';
+import { isRotationEligible } from '../core/engine/rotationSystem';
 import { isDeputyShumishiTransferForbidden } from '../core/engine/promotionRules';
 import {
   originDetailLabel, originAppointmentCheck, magistrateModeFor, teachingRequiredFor, getCandidatePinLabel,
@@ -143,7 +143,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
     : officialId ?? null;
 
   const targetOfficial: Official | null = currentHolderId ? state.officials[currentHolderId] ?? null : null;
-  /** 三公荣养：须无实任且虚衔属太尉/司徒/司空，排除已任实职与崇文殿待制残留虚衔 */
+  /** 三公荣养：须无实任且虚衔属太尉/司徒/司空，排除已任实职与两院待制残留虚衔 */
   const isSanshiHonor = targetOfficial !== null
     && !targetOfficial.officeId
     && Boolean(targetOfficial.honoraryTitle)
@@ -442,17 +442,17 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 {isRotationEligible(state, targetOfficial) && (
                   <div className="mb-3">
                     <div className="flex items-center justify-between text-[11px] text-[var(--color-ink-muted)] mb-1">
-                      <span>地方任期（三年一迁）</span>
+                      <span>地方任期（本届考课一体轮转）</span>
                       <span className="font-mono tabular-nums">
                         {(targetOfficial.rotationExemptUntil ?? 0) > state.turn
                           ? `战事暂缓至第${targetOfficial.rotationExemptUntil}季`
-                          : `${Math.min(targetOfficial.tenureSeasons, ROTATION_BASE_SEASONS + staggerOffset(targetOfficial.officeId ?? ''))}/${ROTATION_BASE_SEASONS + staggerOffset(targetOfficial.officeId ?? '')} 季${targetOfficial.rotationRetainedOnce ? ' · 已留任再考' : ''}`}
+                          : `本任 ${targetOfficial.tenureSeasons} 季${targetOfficial.rotationRetainedOnce ? ' · 已留任再考' : ''}`}
                       </span>
                     </div>
                     <div className="h-1.5 w-full bg-[rgba(31,28,24,0.08)] rounded-sm overflow-hidden">
                       <div
                         className="h-full bg-[var(--color-cinnabar)]"
-                        style={{ width: `${Math.min(100, (targetOfficial.tenureSeasons / (ROTATION_BASE_SEASONS + staggerOffset(targetOfficial.officeId ?? ''))) * 100)}%` }}
+                        style={{ width: `${Math.min(100, (targetOfficial.tenureSeasons / 12) * 100)}%` }}
                       />
                     </div>
                   </div>
@@ -832,7 +832,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 <div className="p-6 text-center text-sm text-[var(--color-ink-muted)] border border-[rgba(31,28,24,0.12)]">
                   {officeId === 'zongzheng_qing'
                     ? '宗正寺卿祖制宗室专任，不预文官铨选之序，请于下方「玉牒宗支直任」于玉牒成年远支中钦点。'
-                    : '此刻无合此职的候补（文职可赴崇文殿查看翰林院官员名录，或待下轮科举/荫补/起复；武职见枢密院武英院官员名录）。'}
+                    : '此刻无合此职的候补（文职可赴文华殿查看翰林院官员名录与翰林院待制，或待下轮科举/荫补/起复；武职见枢密院武英院官员名录与武英院待制）。'}
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -945,12 +945,12 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 return (
                   <div className="p-3.5 bg-[rgba(154,99,36,0.06)] border border-[rgba(154,99,36,0.3)] space-y-2">
                     <div className="text-xs font-serif font-bold text-[var(--color-ochre)]">
-                      玉牒宗支直任 · 免品级出身，钦点未任官{officeId === 'zongzheng_qing' ? '成年远支' : '成年远支／外戚'}
+                      玉牒宗支直任 · 免品级出身，钦点未任官{officeId === 'zongzheng_qing' ? '成年远支' : '合格外戚（无外戚方许宗室递补）'}
                     </div>
                     <div className="text-[11px] text-[var(--color-ink-muted)]">
                       {officeId === 'zongzheng_qing'
                         ? '宗正寺卿祖制宗室专任，于玉牒成年远支中径行钦点，不预文官升迁之序。'
-                        : '提举皇城司为皇帝直授，于玉牒成年远支或外戚中径行钦点。'}
+                        : '提举皇城司为皇帝直授，有合格外戚时只于外戚中钦点、不任宗室；无合格外戚方许宗室递补。'}
                     </div>
                     <div className="space-y-1.5">
                       {kinPool.map((r) => (

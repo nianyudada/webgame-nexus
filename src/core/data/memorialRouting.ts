@@ -34,6 +34,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'honorary_promotion',           // v2.7 散官荣养：从二品/正三品/正四品官优礼虚衔、夺实权
   'sanshi_restore',               // 危难起复
   'acting_review',                // 权署暂代复奏
+  'top_rank_direct_appoint',      // 鼎甲/军功首功有阙直授折：放榜有对应县阙，奏请钦定
   'yin_special_promotion',        // 恩荫/难荫/府佐/戎佐四类正四品任上连续两考上等、由吏部/兵部奏报的特旨拔擢折
   'routine_ministry',             // 六部奏报与灾异请赈
   'lazy_governance',              // 怠政弹劾
@@ -125,6 +126,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   royal_peerage: 2.2,
   royal_recall: 2.25, // 回京补阙：紧随封爵折，留京亲王尽殁且储位或禁军有缺时调藩王还京
   guard_replacement: 2.26, // 禁军血亲替换：紧随回京补阙，考课下下且有合格血亲可换时才出折
+  zongzheng_replacement: 2.265, // 宗正寺卿替换：紧随禁军血亲替换，考课下下且有合格远支宗室可换时才出折
   territory_naming_request: 2.5,
   new_territory_officials: 2.7,
   new_territory_grace: 2.8, // 新附善后：紧随铨官折，定休养年限
@@ -143,6 +145,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   guanfeng_recommendation: 7.8,
   shumi_emergency: 7,
   acting_review: 8,
+  top_rank_direct_appoint: 7.9, // 鼎甲/首功有阙直授：紧随文武并缺急递、先于常规荐举折
   yin_special_promotion: 8.2, // 出身特旨：紧随权署复奏
   sanshi_promotion: 9,
   honorary_promotion: 9,   // 散官荣养：紧随三公荣养
@@ -164,11 +167,11 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   routine_ministry: 15,
   tuntian_report: 15,
   tuntian_deploy: 15.2, // 镇军移屯实边折：紧随屯田比例折之后
-  appraisal_report: 16,
-  appraisal_censure: 16.1,   // 劾处折紧随优叙折
-  courtier_appraisal: 16.2,  // 近臣考课小折
-  rotation_report: 16.3,     // 秩满当迁折（补齐优先级）
-  merit_displacement: 16.4,  // 优等腾阙折：随考课三折之后
+  appraisal_report: 16,      // 文／武考课折（新制四道主体折；旧档优叙折同类）
+  appraisal_censure: 16.1,   // 旧档劾处折兼容
+  courtier_appraisal: 16.2,  // 近臣考课折（入内内侍省都知署名）
+  rotation_report: 16.3,     // 文／武轮转折（新制四道主体折；旧档秩满折同类）
+  merit_displacement: 16.4,  // 旧档优等腾阙折兼容
   retirement_request: 17,
   mourning_notice: 17,
   royal_naming: 18,
@@ -183,6 +186,11 @@ export function compareMemorialPriority(a: Memorial, b: Memorial): number {
   const pb = MEMORIAL_PRIORITY[b.kind] ?? 14;
   if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
   if (pa !== pb) return pa - pb;
+  // 同季四道主体折：文官在前、武官在后，保证批阅顺序稳定可预期
+  if (a.appraisalTrack !== b.appraisalTrack) {
+    const rank = (t?: 'civil' | 'military') => (t === 'civil' ? 0 : t === 'military' ? 1 : 2);
+    return rank(a.appraisalTrack) - rank(b.appraisalTrack);
+  }
   return b.turn - a.turn;
 }
 
@@ -202,16 +210,17 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   royal_peerage: '宗室封爵',
   royal_recall: '藩王回京补阙',
   guard_replacement: '禁军血亲改掌',
+  zongzheng_replacement: '宗正寺卿改任',
   territory_naming_request: '新附赐名',
   new_territory_officials: '新附铨官',
   new_territory_grace: '新附善后',
   paired_vacancy_emergency: '文武并缺急递',
   mourning_notice: '丁忧请辞',
   retirement_request: '乞骸致仕',
-  appraisal_report: '吏部优叙',
+  appraisal_report: '考课折',
   appraisal_censure: '吏部劾处',
   courtier_appraisal: '近臣考课',
-  rotation_report: '秩满当迁',
+  rotation_report: '轮转折',
   merit_displacement: '优等腾阙',
   court_event: '朝政议事',
   royal_naming: '宗室赐名',
@@ -224,6 +233,7 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   shumi_emergency: '枢密院军国急递',
   shumi_resign: '枢密使乞休',
   acting_review: '权署复奏',
+  top_rank_direct_appoint: '鼎甲有阙直授',
   imperial_disobedience: '恕不奉诏',
   yin_petition: '恩荫奏请',
   yin_investigation: '恩荫家风核查',

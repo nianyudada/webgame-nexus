@@ -25,6 +25,11 @@ export function findDemotionVacancy(
   state: GameState,
   off: Official,
   originGrade: number,
+  /**
+   * 降幅上限（品级数字差）：默认 2（弹劾贬官降 1~2 级，沿用旧制）；
+   * 考课下下「固定贬一级」传 1，仅找原职低一级的实阙。
+   */
+  maxStep = 2,
 ): string | null {
   for (const v of state.pendingVacancies ?? []) {
     if (DEMOTION_EXCLUDED_PREFIXES.some((p) => v.officeId.startsWith(p))) continue;
@@ -34,7 +39,7 @@ export function findDemotionVacancy(
     if (DIRECT_APPOINT_OFFICE_IDS.has(v.officeId)) continue;
     if ((state.appointedOfficesThisTurn ?? []).includes(v.officeId)) continue;
     const g = gradeOfOffice(v.officeId, state);
-    if (g <= originGrade || g > originGrade + 2) continue;
+    if (g <= originGrade || g > originGrade + maxStep) continue;
     const isCentral = v.officeId in CENTRAL_OFFICES;
     const isLocal = Boolean(state.localOffices?.[v.officeId]);
     if (!isCentral && !isLocal) continue;

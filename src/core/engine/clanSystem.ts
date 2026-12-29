@@ -54,11 +54,22 @@ const ALL_SURNAMES: string[] = (() => {
 })();
 
 /** 从姓名提取姓氏（优先匹配复姓） */
-function extractSurname(name: string): string {
+export function extractSurname(name: string): string {
   for (const s of ALL_SURNAMES) {
     if (name.startsWith(s)) return s;
   }
   return name.slice(0, 1);
+}
+
+/**
+ * 取某官父祖本姓（供恩荫折候选承袭与旧折校正，杜绝通用姓氏池随机抽姓）。
+ * 优先取家族登记姓氏，其次从姓名提取（复姓优先）；纯写入、零 rng。
+ */
+export function patronSurname(state: GameState, patron: Official | undefined): string {
+  if (!patron) return '';
+  const clan = patron.clanId ? state.clans?.[patron.clanId] : undefined;
+  if (clan?.surname) return clan.surname;
+  return extractSurname(patron.name);
 }
 
 /** 家族显示名 */

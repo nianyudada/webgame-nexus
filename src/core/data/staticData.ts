@@ -328,9 +328,9 @@ export const CENTRAL_OFFICES: Record<CentralOfficeId, OfficeDefinition> = {
     weight: 18,
     isMilitary: true,
     cannotPromoteToShumishi: true,
-    summary: '枢密院副贰，文臣佐贰，参议军务、典理军籍文书，武臣荐举须附署参核。',
-    riskNote: '祖制：同知以文臣充，武臣荐举须其附署；枢密使在，不得专断府议。',
-    nominationRoute: 'military',
+    summary: '枢密院副贰，系武职而例以文臣充任，参议军务、典理军籍文书，武臣荐举须其附署参核，升迁循文官链路。',
+    riskNote: '祖制：同知虽列武职，唯文臣可任，升迁按文官资序，后族亦得充任；枢密使在，不得专断府议。',
+    nominationRoute: 'other_civil',
   },
   // 佥书枢密院事——武官入枢正途的必经台阶（三品，与六部尚书同品、低于同知 2.5 品）。
   // 升迁链：边境经略使/京畿防御使(4) → 佥书(3) → 枢密使(2)；同知系文臣佐枢，禁升枢密使、不得转武职。

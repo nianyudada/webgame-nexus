@@ -344,6 +344,10 @@ export interface AppraisalEntry {
   stream?: AppraisalStream;
   /** 本届预判可补之阙（仅提报与诊断用，裁决时仍按实况择阙） */
   vacancyOfficeId?: string;
+  /** 连续两考中下：依例视同下等贬官，考等仍如实记「中下」，折上点名 */
+  consecutiveLowMiddle?: boolean;
+  /** 本届考课俸禄增减档：-1 减两成、0 不变、+1 加两成（仅本届有效） */
+  appraisalSalaryDelta?: -1 | 0 | 1;
 }
 
 export interface AnnualAppraisal {
@@ -388,9 +392,11 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
 
   // 同届即时递补：本届下下官（战地/宗室禁军免议者除外）照章贬官必腾出原职
   // 预判阶段把这些原职当作「预期可用阙」喂给优等择阙，使「上级下下、下级上上」同届即可配对成折。
+  // 连续两考中下依例视同下等贬官，与下下同纳入预期腾阙。
   // 不写 state；真正授任仍由裁决时先落实贬官腾阙完成。
   const anticipatedVacancies = rated
-    .filter(({ off, grade }) => grade === '下下' && Boolean(off.officeId)
+    .filter(({ off, grade }) => (grade === '下下' || (grade === '中下' && (off.consecutiveLowMiddleAppraisals ?? 0) >= 1))
+      && Boolean(off.officeId)
       && !isStationInWar(state, off) && !isGuardBloodExemptFromDismissal(state, off))
     .map(({ off }) => off.officeId as string);
 
@@ -413,6 +419,10 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
     // 供荫叙与吏员四类出身「正四品任上连续两考上等」特旨入中央通路使用。
     off.consecutiveHighAppraisals = (grade === '上上' || grade === '上中')
       ? (off.consecutiveHighAppraisals ?? 0) + 1 : 0;
+    // 连续两考中下计数：考列中下累加，非中下清零；跨任不清零（任命链不动此字段）。
+    // 满 2 视为最近一次考课为下、依例等同下下贬官，但考等仍如实记「中下」，折上点名。
+    const lowMiddleStreak = grade === '中下' ? (off.consecutiveLowMiddleAppraisals ?? 0) + 1 : 0;
+    off.consecutiveLowMiddleAppraisals = lowMiddleStreak;
     allGrades.push({ officialId: off.id, grade });
     // 中等：原地留任，只写考等，不出条目、不占折。
     if (grade === '中') continue;
@@ -439,12 +449,18 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
       line: military ? 'military' : 'civil',
       stream,
       ...(vacancyOfficeId ? { vacancyOfficeId } : {}),
-      ...(grade === '下下'
+      ...(grade === '下下' || (grade === '中下' && lowMiddleStreak >= 2)
         ? {
             warExempt: isStationInWar(state, off),
             guardExempt: isGuardBloodExemptFromDismissal(state, off),
           }
         : {}),
+      ...(grade === '中下' && lowMiddleStreak >= 2 ? { consecutiveLowMiddle: true } : {}),
+      // 本届拟定俸禄增减档：-1 减两成、+1 加两成、0 不变；效力仅至本次考课周期结束，下届重算。
+      // 正式写回 Official.appraisalSalaryDelta 由四道主体折裁决快照落位时执行（方案甲）。
+      appraisalSalaryDelta: grade === '上上' || grade === '上中' ? 1
+        : grade === '中下' && lowMiddleStreak < 2 ? -1
+        : grade === '下下' && isStationInWar(state, off) ? -1 : 0,
     };
     entries.push(entry);
     // 优等腾阙：连续两届上上、本届仍无合例空阙的地方官，另出折请圣裁腾位。
@@ -468,8 +484,9 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
     allGrades,
     merit,
     silent,
-    admonished: entries.filter((e) => e.stream === 'local' && e.grade === '中下'),
-    censured: entries.filter((e) => e.stream === 'local' && e.grade === '下下'),
+    // 连续两考中下依例视同下等贬官，不列诫勉台账；仅普通中下减俸两成、以观后效
+    admonished: entries.filter((e) => e.stream === 'local' && e.grade === '中下' && !e.consecutiveLowMiddle),
+    censured: entries.filter((e) => e.stream === 'local' && (e.grade === '下下' || e.consecutiveLowMiddle)),
     courtier,
     guanfengNotes,
     displacement,
@@ -581,5 +598,5 @@ export function courtierAppraisalBody(entries: AppraisalEntry[]): string {
 
 /** 诫勉清单文案：台账与编年各用一份，不生成批折 */
 export function admonitionLines(entries: AppraisalEntry[]): string[] {
-  return entries.map((e) => `${e.officeLabel}${e.name}${entryEvidenceText(e)}：中下，降等留任（原职不动、品级俸禄降一等）、以观后效。`);
+  return entries.map((e) => `${e.officeLabel}${e.name}${entryEvidenceText(e)}：中下，申斥、俸禄减两成（本届有效、下届重评）、以观后效。`);
 }

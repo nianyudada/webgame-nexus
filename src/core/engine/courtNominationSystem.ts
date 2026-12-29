@@ -61,10 +61,10 @@ const EUNUCH_OFFICE_IDS = new Set([
   'bingbi_taijian', 'jianjun_dugong', 'suwei_taijian', 'xuncha_zhongshi', 'chenghuangsi',
 ]);
 
-/** 是否属于州府及以上官职（县级与皇城司密档系统不进廷推池；按察御史、监察御史纳入） */
+/** 是否属于州府及以上官职（县级与皇城司密档系统不进廷推池；按察御史、监察御史、转运使纳入） */
 export function isTuituiOffice(officeId: string): boolean {
   return officeId in CENTRAL_OFFICES
-    || /^dao:[^:]+:(civil|defense|expedition|censor)$/.test(officeId)
+    || /^dao:[^:]+:(civil|defense|expedition|transport|censor)$/.test(officeId)
     || /^pf:[^:]+:(gov|mil|censor)$/.test(officeId);
 }
 

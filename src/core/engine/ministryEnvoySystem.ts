@@ -8,7 +8,7 @@
  * - 品级不低于六部尚书（三级），可同级或更高（二级 / 二级半 / 三级）
  * - 三公（太尉 / 司徒 / 司空，一级荣誉虚衔）不得担任
  * - 宦官、皇城司、观风参议虽有标级亦不入外朝差遣
- * - 崇文殿待制可择，但按「原职」品级核验，原职不及三级者不入。
+ * - 翰林院／武英院待制可择，但按「原职」品级核验，原职不及三级者不入。
  *
  * 设计约束：
  * - 纯函数，不写 state、不掷骰
@@ -33,7 +33,7 @@ import { displayOfficialLabel, tuituiOfficeLabel } from './officeLabel';
 import { effectiveStats } from './officialCapacity';
 import { gradeToPinLabel, getOfficialGrade, resolveLevel } from './officialRelations';
 import { gradeOfOffice } from './promotionRules';
-import { DAIZHI_TITLE, isDaizhi } from './daizhiSystem';
+import { daizhiTitleForOffice, isDaizhi } from './daizhiSystem';
 import { SANSHI_TITLES } from './sanshiSystem';
 
 /** 在任重臣兼领 / 待制复出的一次性差遣公费 */
@@ -68,7 +68,7 @@ function isSanshiHolder(state: GameState, off: Official): boolean {
   return (state.sanshi ?? []).some((r) => r.officialId === off.id && !r.restoredTurn);
 }
 
-/** 候选资格核验：在任三级以上中央官，或原职三级以上的崇文殿待制。 */
+/** 候选资格核验：在任三级以上中央官，或原职三级以上的两院待制。 */
 function eligibilityFor(state: GameState, off: Official): { source: MinistryEnvoySource; grade: number; rankLabel: string } | null {
   if (isSanshiHolder(state, off)) return null;
   if (off.faction === 'eunuch') return null;
@@ -145,7 +145,7 @@ export function buildEnvoyCandidates(state: GameState, project: MinistryAgendaPr
         source: elig.source,
         rankLabel: elig.rankLabel,
         officeLabel: isDaizhi(off)
-          ? `${DAIZHI_TITLE}·原任${off.displacedFromOfficeId ? tuituiOfficeLabel(state, off.displacedFromOfficeId) : '旧职'}`
+          ? `${daizhiTitleForOffice(off.displacedFromOfficeId)}·原任${off.displacedFromOfficeId ? tuituiOfficeLabel(state, off.displacedFromOfficeId) : '旧职'}`
           : displayOfficialLabel(state, off),
         factionLabel: FACTION_META[off.faction].name,
         suitability: ev.suitability,

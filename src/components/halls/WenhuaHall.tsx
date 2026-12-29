@@ -7,7 +7,7 @@ import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { GameState, MinisterShiyiEntry, Official } from '../../core/types/game';
 import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
 import { turnActionUsed } from '../../core/engine/turnScope';
-import { DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices, isDemotedDaizhi } from '../../core/engine/daizhiSystem';
+import { HANLIN_DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices, isDemotedDaizhi } from '../../core/engine/daizhiSystem';
 import { honoraryRosterActive, honoraryRestoreVacancies } from '../../core/engine/honoraryRankSystem';
 import { sinecureAvailability } from '../../core/engine/sinecureSystem';
 import { ECONOMY_SCALE } from '../../core/engine/economyScale';
@@ -30,7 +30,7 @@ interface WenhuaHallProps {
   onInspectOffice: (officeId: string) => void;
   /** 三公荣养虚衔走 officialId 打开卷宗（其 officeId 已清空） */
   onInspectOfficial?: (officialId: string) => void;
-  /** 崇文殿待制：指定待制与空缺起补 */
+  /** 翰林院待制：指定待制与空缺起补 */
   onAppointDaizhi?: (officialId: string, officeId: string) => void;
   /** 散官荣养：有阙时玩家主动起复 */
   onRestoreHonorary?: (officialId: string, officeId: string) => void;
@@ -42,7 +42,7 @@ interface WenhuaHallProps {
   onSubViewChange?: (view: string) => void;
 }
 
-type WenhuaSubView = 'rites' | 'chronicle' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'honorary' | 'daizhi' | 'hanlin';
+type WenhuaSubView = 'rites' | 'chronicle' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'honorary' | 'hanlin';
 
 /** 卒年取自死亡当季；旧档缺 deathTurn 时退回入录季，避免把入录年误作卒年。 */
 const archiveDeathTurn = (entry: MinisterShiyiEntry): number => (
@@ -156,14 +156,13 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
   const viewMeta: Record<WenhuaSubView, { heading: string; subtitle: string }> = {
     rites: { heading: '科举取士', subtitle: '科场概要 · 取士国策 · 特开恩科 · 翰林待诏 · 登科恩荫' },
     chronicle: { heading: '起居注', subtitle: '先帝追尊 · 要事笔削 · 本朝国史大事记' },
-    hanlin: { heading: '翰林院官员名录', subtitle: '在册文职候补总名册' },
+    hanlin: { heading: '翰林院官员名录', subtitle: '在册文职候补总名册 · 翰林院待制' },
     wenjiao: { heading: '刊书修史兴学', subtitle: '文教工程 · 历年实绩' },
     ritual: { heading: '礼乐典仪', subtitle: '祭祀规格 · 朝会仪轨 · 服色车舆' },
     starchives: { heading: '辅臣录', subtitle: '名臣善谥 · 忠烈入录' },
     shame: { heading: '佞臣录', subtitle: '恶谥别存 · 昭兹炯戒' },
     sanshi: { heading: '三公优礼', subtitle: '太尉 · 司徒 · 司空' },
     honorary: { heading: '散官荣养录', subtitle: '虚衔优禄 · 有阙起复' },
-    daizhi: { heading: '待制录', subtitle: '候缺待制 · 起补视事' },
   };
   const currentMeta = viewMeta[subView];
 
@@ -1280,26 +1279,28 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         );
       })()}
 
-      {/* ===== 待制录 ===== */}
-      {subView === 'daizhi' && (
+      {/* ===== 翰林院待制（文）：无过腾阙与贬后降品，各录上限 5 ===== */}
+      {subView === 'hanlin' && (() => {
+        const civilDaizhi = daizhiList(state, 'civil');
+        return (
         <HallSection
           zone="action"
-          title="崇文殿待制录"
+          title="翰林院待制"
           icon={<UserRound className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-          subtitle={`无过被顶替者，或考课下下/议罪贬官而无合例下位阙者，降品入「${DAIZHI_TITLE}」录候缺，不占实职。遇同级官职出缺可优先起补；品级随原任官（贬后者按降后品）。`}
+          subtitle={`原任文职的无过腾阙者，或考课下下/议罪贬官而无合例下位阙者，降一等入「${HANLIN_DAIZHI_TITLE}」候缺，不占实职。无过腾阙者遇同级阙优先起补，贬后降品者次之；品级随原任官（贬后者按降后品），俸禄按品级五成。`}
           right={
             <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
-              在录 {daizhiList(state).length} / {DAIZHI_CAP} 人 · 候缺满 {DAIZHI_WAIT_SEASONS} 季改授
+              在录 {civilDaizhi.length} / {DAIZHI_CAP} 人 · 候缺满 {DAIZHI_WAIT_SEASONS} 季改授
             </span>
           }
         >
-          {daizhiList(state).length === 0 ? (
+          {civilDaizhi.length === 0 ? (
             <div className="text-xs text-[var(--color-ink-muted)] border border-dashed border-[rgba(31,28,24,0.18)] p-6 text-center">
-              录中暂无待制。以他人顶替现任官职、或贬官而无合例下位阙时，原任依制入录。
+              院中暂无待制。原任文职无过腾阙、或贬官而无合例下位阙时，依制入录。
             </div>
           ) : (
             <div className="space-y-3">
-              {daizhiList(state).map((off) => {
+              {civilDaizhi.map((off) => {
                 const vacancies = daizhiVacantOffices(state, off);
                 const chosen = selectedDaizhiOffice[off.id] ?? vacancies.find((v) => v.sameTier)?.officeId ?? vacancies[0]?.officeId ?? '';
                 const waited = state.turn - (off.displacedTurn ?? state.turn);
@@ -1315,7 +1316,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                     name={
                       <PersonNameLink state={state} name={off.name} preferredId={off.id} kind="official" inspectors={inspectors} showArchiveIcon />
                     }
-                    role={<span className="text-[var(--color-cinnabar)]">{DAIZHI_TITLE}{demoted ? '（贬后）' : ''}</span>}
+                    role={<span className="text-[var(--color-cinnabar)]">{HANLIN_DAIZHI_TITLE}{demoted ? '（贬后）' : ''}</span>}
                     status={
                       <span className={waited >= DAIZHI_WAIT_SEASONS - 2 ? 'text-[var(--color-cinnabar)] font-medium' : 'text-[var(--color-ink-muted)]'}>
                         候缺 {waited} 季{waited >= DAIZHI_WAIT_SEASONS - 2 ? ' · 将满改授之期' : ''}
@@ -1354,7 +1355,8 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
             </div>
           )}
         </HallSection>
-      )}
+        );
+      })()}
       </section>
     </div>
   );

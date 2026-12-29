@@ -21,13 +21,13 @@ import { isStationInWar } from './retirementRules';
 import { gradeOfOffice } from './promotionRules';
 import { isSameOfficeKindForTenure } from './careerRoutes';
 import { getOfficialGrade, gradeToPinLabel } from './officialRelations';
-import { diagnoseVacancyRejection, findAppraisalVacancy, grantAppraisalSalaryBonus } from './appraisalPlacement';
-import { markDemotedDaizhi, daizhiList, retireOldestDaizhi, DAIZHI_CAP } from './daizhiSystem';
+import { diagnoseVacancyRejection, findAppraisalVacancy, grantAppraisalSalaryBonus, setAppraisalSalaryDelta } from './appraisalPlacement';
+import { markDemotedDaizhi, daizhiLineOf, daizhiGradeEligible, enforceDaizhiCap, daizhiTitleForOffice } from './daizhiSystem';
 import { findDemotionVacancy } from './demotionPlacement';
 import { adjustRecommendationCredit, findRecommender } from './recommendationCredit';
 import { COURTIER_OFFICE_IDS } from './directAppointmentOffices';
 
-function clearCurrentSlot(state: GameState, off: Official): void {
+export function clearCurrentSlot(state: GameState, off: Official): void {
   if (!off.officeId) return;
   const oid = off.officeId;
   if (oid in state.centralOffices) {
@@ -46,7 +46,7 @@ function clearCurrentSlot(state: GameState, off: Official): void {
 /**
  * 直授官考课「下下」分档处置（《官制总叙》）：
  * - 内廷四职（入内内侍省都知、宿卫太监、监军太监、巡察中使）：罢官出缺，君主另择宦官补授。
- * - 提举皇城司：罢官腾阙，君主于外戚、宗室内另择人选。
+ * - 提举皇城司：罢官腾阙，君主于外戚内另择人选，无合格外戚时方许宗室递补。
  * - 殿前司都指挥使、宗正寺卿：不自动罢黜，君主视在世合格血亲／宗室储备定夺去留。
  * 均纯写字段、零 RNG 消费；仅对在任直授官生效，其余交既有贬谪链。
  */
@@ -67,17 +67,19 @@ function applyDirectAppointmentCensure(state: GameState, off: Official): Apprais
   off.appraisalSettledTurn = state.turn;
   off.appraisalPending = undefined;
   const note = oid === 'chenghuangsi'
-    ? `考课下下：${off.name}罢提举皇城司之职腾阙，由陛下于外戚、宗室内另择人选补授。`
+    ? `考课下下：${off.name}罢提举皇城司之职腾阙，由陛下于外戚内另择人选补授，无合格外戚时方许宗室递补。`
     : `考课下下：${off.name}罢内廷之职出缺，由陛下另择宦官补授。`;
   return { kind: 'dismissed', officeId: vacated, note };
 }
 
-/** 降等留任：原职不动，个人品级与俸禄按低一等计，最多累降二等。 */
+/**
+ * 中下申斥：只减俸两成（本届有效、下届重算），不再降个人品级；
+ * 废除旧「降等留任累计至多二等」口径，旧档存量 demeritGradePenalty 只读兼容。
+ */
 function applyDemeritGrade(off: Official): string {
-  const before = off.demeritGradePenalty ?? 0;
-  off.demeritGradePenalty = Math.min(2, before + 1);
+  setAppraisalSalaryDelta(off, -1);
   off.appraisalPending = undefined; // 方案B：本届中下，旧待擢资格失效
-  return off.demeritGradePenalty > before ? '品级与俸禄降一等' : '已降至最低二等，本考不再降等';
+  return '申斥、俸禄减两成';
 }
 
 /**
@@ -107,7 +109,8 @@ function degradeToCountyReserve(state: GameState, off: Official): AppraisalOutco
     };
   }
   const originGrade = off.officeId ? gradeOfOffice(off.officeId, state) : 6;
-  const demoteTarget = off.officeId ? findDemotionVacancy(state, off, originGrade) : null;
+  // 考课下下固定贬官一级（弹劾贬官仍降 1~2 级，两条链各守其制）
+  const demoteTarget = off.officeId ? findDemotionVacancy(state, off, originGrade, 1) : null;
   const vacated = off.officeId ?? undefined;
   clearCurrentSlot(state, off);
   off.demotedFromGrade = originGrade;
@@ -131,15 +134,16 @@ function degradeToCountyReserve(state: GameState, off: Official): AppraisalOutco
       note: `考课下下：${off.name}自${gradeToPinLabel(originGrade)}降补${dLabel}（${demoteGradeLabel}），留官身以观后效；削职为民仍候圣裁。`,
     };
   }
-  // 三品以上或无合例下位阙者，降一等入崇文殿待制录（名实相符：降品而非留在原品候补）。
+  // 原任至少从四品、无合例下位阙者，降一等入对应院待制录（名实相符：降品而非留在原品候补）。
   // 复用 demotedFromGrade（原品）与 demeritGradePenalty（降等），零新字段。
-  if (originGrade <= 3 && off.faction !== 'eunuch' && vacated) {
+  if (daizhiGradeEligible(originGrade) && off.faction !== 'eunuch' && vacated) {
     markDemotedDaizhi(off, vacated, originGrade, state.turn);
-    if (daizhiList(state).length > DAIZHI_CAP) retireOldestDaizhi(state);
+    enforceDaizhiCap(state, daizhiLineOf(off));
+    const title = daizhiTitleForOffice(vacated);
     return {
       kind: 'demoted',
       officeId: vacated,
-      note: `考课下下：${off.name}自${gradeToPinLabel(originGrade)}降一等，无合例下位阙，入崇文殿待制录候缺（品级随降后计，非削职）；削职为民仍候圣裁。`,
+      note: `考课下下：${off.name}自${gradeToPinLabel(originGrade)}降一等，无合例下位阙，入${title}录候缺（品级随降后计，非削职）；削职为民仍候圣裁。`,
     };
   }
   off.status = 'demoted';

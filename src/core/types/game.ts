@@ -170,7 +170,7 @@ export interface MinistryAgendaProposal {
 
 /** 差遣使成色：按才守与派系合态确定性判定，不向玩家暴露系数 */
 export type MinistryEnvoyQuality = '得力' | '称职' | '勉强' | '偾事';
-/** 差遣使来源：在任重臣兼领 / 崇文殿待制复出 */
+/** 差遣使来源：在任重臣兼领 / 两院待制复出 */
 export type MinistryEnvoySource = '在任' | '待制';
 
 /** 候选差遣使：只在春季择使时列出，不落盘 */
@@ -376,9 +376,9 @@ export interface Official {
   honoraryRank?: HonoraryRank;
   /** 长期监视标记：弹劾/贪腐案留任密监的起始回合；密监期间贪迹可由皇城司加速查实。旧档缺省无。 */
   underLongTermWatchSince?: number;
-  /** 崇文殿待制：无过被顶替、暂未转任者记原职，遇同级阙优先起补 */
+  /** 翰林院／武英院待制：无过被顶替、暂未转任者记原职，遇同级阙优先起补 */
   displacedFromOfficeId?: string;
-  /** 入崇文殿待制录的回合（满 12 季自动改授低一级职） */
+  /** 入两院待制录的回合（满 12 季自动改授低一级职） */
   displacedTurn?: number;
   /** 三师危难起复后所任实职的 officeId；用于致仕线按三师 +2 年计 */
   restoredFromSanshiTurn?: number;
@@ -388,8 +388,10 @@ export interface Official {
   salaryDockSeasons?: number;    // 夺俸剩余季数
   /** 致仕半俸：致仕时按原职名义季俸冻结的每季额（两），status='retired' 期间按季发放，转 dead 即停；旧档缺省 0 */
   retiredHalfSalary?: number;
-  /** 考课绩优而无阙：加俸 20%/次，至多 2 次；有阙时优先擢官 */
+  /** 考课绩优而无阙：加俸 20%/次，至多 2 次；有阙时优先擢官（旧档存量只读兼容，新档由本届俸禄增减档取代） */
   salaryBonusTimes?: number;     // 0~2
+  /** 本届考课俸禄增减档：-1 减两成、0 不变、+1 加两成；每届重算、废除累计封顶，效力仅至本次考课周期结束；旧档缺省按存量只读兼容 */
+  appraisalSalaryDelta?: -1 | 0 | 1;
   /** 曾削职为民：即便起复也只能从县级重新起；卷宗原官经历已取出，此标记保留 */
   wasCommoner?: boolean;
   /** 犯罪削职待入佞臣录标记（削职前官职+罪名），死后立恶谥折用；旧档缺省无 */
@@ -408,6 +410,8 @@ export interface Official {
   consecutiveTopAppraisals?: number;
   /** 连续考列上等（上上或上中）的届数；满 2 为荫叙及吏员出身特旨入中央的前提，跨任不清零，非上等清零；旧档缺省 0 */
   consecutiveHighAppraisals?: number;
+  /** 连续考列中下的届数；满 2 视为最近一次考课为下、依例贬官，跨任不清零，非中下清零；旧档缺省 0 */
+  consecutiveLowMiddleAppraisals?: number;
   /** 荫叙出身类别（恩荫/难荫）；与 entryPath='荫补' 并用，旧档缺省按「荫补出身」显示 */
   yinKind?: '恩荫' | '难荫';
   /** 荫叙子弟按治才/武略高低固化的分轨（文=翰林院、武=武英院）；旧档缺省按旧口径推断 */
@@ -1070,6 +1074,7 @@ export type MemorialKind =
   | 'royal_residence'       // 第6项② 出镇就藩居地：按道钦点具体县（旧档三档兼容）
   | 'royal_recall'          // 回京补阙：留京亲王尽殁且储位或都指挥使有缺时，调出镇食邑亲王回京参政
   | 'guard_replacement'     // 禁军血亲考课下下且有合格血亲可替换时，请圣裁换掌禁军（被替换者保留亲王爵位）
+  | 'zongzheng_replacement' // 宗正寺卿考课下下且有合格未仕远支宗室可替换时，请圣裁改任（被替换者回宗室候选）
   | 'residence_plan'        // 2026-12-05：皇子二十岁定就藩/留京/暂缓，留京后仍可从宗正寺补办
   | 'heir_succession'       // 2026-12-05：太子薨逝后宗正寺重奏立储，列候选嫡子/庶子钦点
   | 'territory_naming_request' // 新附之地请赐名：凯旋裁定犁庭扫穴后，主帅续奏三名三选一
@@ -1115,6 +1120,7 @@ export type MemorialKind =
   | 'yin_military_fallback'      // v2.5 武备缺员恩荫兜底：长期和平且武将候补不足时请荫一人补武职
   | 'eunuch_supplement'          // v2.9 内廷选补：内廷候补不足时岁首出折，朱批后补足候补
   | 'wukeju_record'              // v2.9 武科登科录折（三年一届武举放榜结果）
+  | 'top_rank_direct_appoint'    // 鼎甲/军功首功有阙直授折：放榜时有对应县级实阙，奏请玩家钦定直授
   | 'yin_special_promotion'      // v2.6 第13批：荫补出身两考上上/立有战功，吏部奏请特旨越出身天花板
   | 'sinecure_recall'            // v2.5 特旨起复：鼎甲久沉县佐，请准起复还朝
   | 'dali_review'                // v2.6 大理寺覆核：特旨极刑后，清廉大理寺卿请追雪冤狱或维持原判
@@ -1254,6 +1260,10 @@ export interface RotationMoveEntry {
   moveKind: 'heavier' | 'lateral';
   scope: 'same_dao' | 'cross_dao' | 'vacancy';
   appraisal?: AppraisalGrade;
+  /** 「中」特例迁入重阙所加「权」字（受祖制红线与派系锁约束） */
+  provisional?: boolean;
+  /** 连续两考上上强制拔擢引发的腾位/补入（本届缓行时一并暂停） */
+  forced?: boolean;
 }
 
 /** 全员轮转：一组整体裁决的配对方案 */
@@ -1265,6 +1275,58 @@ export interface RotationPlanGroup {
   moves: RotationMoveEntry[];
   /** 组内至少一人同秩迁重；「只准迁重对」按整组准驳 */
   hasHeavier: boolean;
+}
+
+/**
+ * 考课折个人奖惩结论（方案甲：分段快照、各自独立落地）。
+ * 生成阶段一次算好整盘后，把每员本届考等与奖惩结论冻结于折上；
+ * 裁决时按快照落位，不依赖另一道折是否已批、不重读对方改动。
+ */
+export interface AppraisalDecision {
+  officialId: string;
+  name: string;
+  officeLabel: string;
+  grade: AppraisalGrade;
+  score: number;
+  /** 本届俸禄增减档：-1 减两成、0 不变、+1 加两成 */
+  salaryDelta: -1 | 0 | 1;
+  /** 处置类别 */
+  action: 'promote' | 'lateral_heavier' | 'provisional_heavier'
+    | 'stay_bonus' | 'stay' | 'rotate_bonus' | 'admonish' | 'demote' | 'dismiss' | 'exempt';
+  /** 拟补/拟迁之阙（升官、迁重或中特例加权迁重时填；仅展示/诊断用，裁决时以快照落位） */
+  targetOfficeId?: string;
+  targetOfficeLabel?: string;
+  /** 特例迁重加「权」字（中迁入重阙） */
+  provisional?: boolean;
+  /** 连续两考中下视同下等贬官：折上点名「连续两考中下」，处置仍按贬官 */
+  consecutiveLowMiddle?: boolean;
+  /** 战事豁免贬官 / 宗室血亲免议 */
+  warExempt?: boolean;
+  guardExempt?: boolean;
+  /** 中文处置说明，不含内部代号 */
+  note: string;
+}
+
+/** 连续两考上上强制拔擢条目（于轮转折内体现，不单独出折） */
+export interface ForcedPromotion {
+  officialId: string;
+  name: string;
+  fromOfficeId: string;
+  fromOfficeLabel: string;
+  toOfficeId: string;
+  toOfficeLabel: string;
+  /** 阙位不足时替换该下一迁之职本届最劣者（先降一级实授，无阙入待制录） */
+  replacedOfficialId?: string;
+  replacedName?: string;
+  replacedOfficeLabel?: string;
+}
+
+/** 同分争阙钦定选项：多名同等第者争同一重阙且分数相同，出折由君主钦定 */
+export interface ContestedSlot {
+  officeId: string;
+  officeLabel: string;
+  grade: AppraisalGrade;
+  candidates: Array<{ officialId: string; name: string; score: number }>;
 }
 
 export interface Memorial {
@@ -1321,13 +1383,23 @@ export interface Memorial {
     postWeight: number;
     /** 本轮是否战事暂缓（最多豁免 3 季） */
     warExempt: boolean;
-    /** 旧档兼容：京畿常驻字段已废止，不再写入；京畿与边境并为最重阙，不得上等者一体腾阙轮转 */
+    /** 旧档兼容：京畿常驻字段已废止，不再写入；京畿与边境并为最重阙、不设常驻照常轮转，唯上上/上中无缺可升者留任 */
     jingjiResident?: boolean;
     /** 上届考等，供审批显示与迁重排序 */
     lastAppraisal?: AppraisalGrade;
   }>;
   /** 全员轮转：一组两两对调 / 短链 / 单员补阙方案。整组裁决，不在折上逐人拆批。 */
   rotationPlans?: RotationPlanGroup[];
+  /** 四道主体折文武分轨标记：文官考课折/文官轮转折为 civil，武官考课折/武官轮转折为 military；旧档缺省为合折 */
+  appraisalTrack?: 'civil' | 'military';
+  /** 联名上奏人中文姓名（如「吏部尚书李某、尚书令王某」）；旧档缺省按 senderName 单署 */
+  coSigners?: string[];
+  /** 考课折个人奖惩结论快照（方案甲：本折独立落位，不依赖轮转折） */
+  appraisalDecisions?: AppraisalDecision[];
+  /** 轮转折内体现的连续两考上上强制拔擢清单（玩家选「本届缓行」时一并暂停） */
+  forcedPromotions?: ForcedPromotion[];
+  /** 轮转折内同分争阙钦定选项（按分数降序分配后同分者出折钦定） */
+  contestedSlots?: ContestedSlot[];
   /** 优等腾阙折：连续两考上上者及其升迁路线上拟腾位的在任官 */
   displacementEntries?: Array<{
     /** 连续两考上上的优等官 */
@@ -1458,6 +1530,8 @@ export interface Memorial {
   /** 文武并缺急折：成对空阙逐职钦点，choiceId → 目标官职与候选人 */
   pairedVacancyOfficeIds?: string[];
   pairedVacancyChoices?: Record<string, { officeId: string; candidateId: string }>;
+  /** 鼎甲/军功首功有阙直授折：choiceId → 目标县席与候选人（一人可对应多阙，玩家指定担任哪个官职） */
+  topRankDirectChoices?: Record<string, { officeId: string; candidateId: string }>;
   /** 枢密使请辞折：乞休者ID与其实际职衔（枢密使/同知权署） */
   resigningChiefId?: string;
   resigningChiefLabel?: string;

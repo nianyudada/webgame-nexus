@@ -514,6 +514,14 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
 
             <FoldableBody text={selectedMemorial.body} />
 
+                {/* 四道主体折联名上奏：文／武考课与轮转折联名署（吏部尚书＋尚书令、兵部尚书＋枢密使） */}
+                {selectedMemorial.coSigners && selectedMemorial.coSigners.length > 0 && (
+                  <div className="p-3 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] text-xs text-[var(--color-ink-soft)] leading-relaxed">
+                    <span className="font-serif font-semibold text-[var(--color-ink)]">联名具奏：</span>
+                    {selectedMemorial.coSigners.join('、')}
+                  </div>
+                )}
+
                 {/* 联名附署：枢密兵部联名请筑北疆长城等联名折，展示共同署名官署与姓名 */}
                 {selectedMemorial.kind !== 'high_office_recommendation' &&
                   selectedMemorial.coSignatures && selectedMemorial.coSignatures.length > 0 && (
@@ -753,6 +761,87 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   </div>
                 )}
 
+                {/* 新制四道主体折·考课折：逐人列五等、本届俸禄增减与处置结论，点名连续两考中下 */}
+                {(selectedMemorial.kind === 'appraisal_report' || selectedMemorial.kind === 'courtier_appraisal')
+                  && selectedMemorial.appraisalDecisions && selectedMemorial.appraisalDecisions.length > 0 && (
+                  <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
+                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
+                      {selectedMemorial.appraisalTrack === 'military' ? '武官考课名录'
+                        : selectedMemorial.kind === 'courtier_appraisal' ? '近臣考课名录'
+                          : '文官考课名录'} · {selectedMemorial.appraisalDecisions.length}员
+                    </div>
+                    <div className="text-[11px] text-[var(--color-ink-muted)]">
+                      本届俸禄增减止于本次考课周期，下届重评；地方正六品县级下下及连续两考中下已依例不经朱批自动削职为民。
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {selectedMemorial.appraisalDecisions.map((d) => {
+                        const off = state.officials[d.officialId];
+                        const salaryTag = d.salaryDelta === 1 ? '俸禄加两成'
+                          : d.salaryDelta === -1 ? '俸禄减两成' : '俸禄不变';
+                        return (
+                          <PersonCard
+                            key={d.officialId}
+                            layout="row"
+                            compact
+                            tone="default"
+                            portraitSrc={getUnassignedPortrait(off, d.targetOfficeId, d.officeLabel)}
+                            portraitAlt={d.name}
+                            name={<PersonNameLink state={state} name={d.name} preferredId={d.officialId} kind="official" inspectors={inspectors} />}
+                            role={d.officeLabel}
+                            status={
+                              <span className={`font-medium ${d.grade === '下下' || d.consecutiveLowMiddle ? 'text-[var(--color-cinnabar)]' : 'text-[var(--color-jade)]'}`}>
+                                {d.grade} · {d.score}分
+                              </span>
+                            }
+                            meta={[
+                              d.consecutiveLowMiddle ? '连续两考中下·视同下等' : '',
+                              salaryTag,
+                              d.targetOfficeLabel ? `拟补 ${d.targetOfficeLabel}` : '',
+                              d.provisional ? '加「权」字署理' : '',
+                              d.warExempt ? '战地暂缓升调' : '',
+                              d.guardExempt ? '宗室世掌禁军免议' : '',
+                            ].filter(Boolean).join(' · ') || undefined}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 新制轮转折：连续两考上上强制拔擢与同分争阙钦定 */}
+                {selectedMemorial.kind === 'rotation_report'
+                  && ((selectedMemorial.forcedPromotions && selectedMemorial.forcedPromotions.length > 0)
+                    || (selectedMemorial.contestedSlots && selectedMemorial.contestedSlots.length > 0)) && (
+                  <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
+                    {selectedMemorial.forcedPromotions && selectedMemorial.forcedPromotions.length > 0 && (
+                      <>
+                        <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
+                          连续两考上上强制拔擢 · {selectedMemorial.forcedPromotions.length}员
+                        </div>
+                        {selectedMemorial.forcedPromotions.map((f) => (
+                          <div key={f.officialId} className="text-[var(--color-ink-soft)]">
+                            <PersonNameLink state={state} name={f.name} preferredId={f.officialId} kind="official" inspectors={inspectors} />
+                            ：{f.fromOfficeLabel} → {f.toOfficeLabel}
+                            {f.replacedName ? `（让位于${f.replacedName}，先降一级实授，无阙入待制录）` : ''}
+                          </div>
+                        ))}
+                      </>
+                    )}
+                    {selectedMemorial.contestedSlots && selectedMemorial.contestedSlots.length > 0 && (
+                      <>
+                        <div className="font-serif text-sm font-semibold text-[var(--color-ink)] pt-1">
+                          同分争阙 · 待圣裁钦定
+                        </div>
+                        {selectedMemorial.contestedSlots.map((c) => (
+                          <div key={c.officeId} className="text-[var(--color-ink-soft)]">
+                            {c.officeLabel}：{c.candidates.map((x) => x.name).join('、')}（考等相同，请于朱批中钦定一人）
+                          </div>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                )}
+
                 {/* 全员轮转：整组方案为主、逐组展开详情 */}
                 {selectedMemorial.kind === 'rotation_report' && selectedMemorial.rotationPlans && selectedMemorial.rotationPlans.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
@@ -818,7 +907,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                                   </div>
                                   <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-ink-muted)]">
                                     <span>{g.moves.length}员</span>
-                                    {g.hasHeavier && <span className="text-[var(--color-jade)]" title="品级照旧，任地由轻移重（内地→边境→京畿、州军→府）">含同秩迁重</span>}
+                                    {g.hasHeavier && <span className="text-[var(--color-jade)]" title="品级照旧，任地由轻移重（内地→京畿或边境，京畿与边境并为最重阙；州军→府）">含同秩迁重</span>}
                                   </div>
                                   {open && (
                                     <div className="mt-1 pt-1 border-t border-[rgba(31,28,24,0.08)] space-y-1">
@@ -834,7 +923,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                                             （{ROTATION_MOVE_SCOPE_LABELS[mv.scope]} · {mv.moveKind === 'heavier'
                                               ? `迁重${getPostLocationLabel(state, mv.fromOfficeId) && getPostLocationLabel(state, mv.toOfficeId) && getPostLocationLabel(state, mv.fromOfficeId) !== getPostLocationLabel(state, mv.toOfficeId) ? `（${getPostLocationLabel(state, mv.fromOfficeId)}→${getPostLocationLabel(state, mv.toOfficeId)}，品级照旧）` : ''}`
                                               : '平调'}
-                                            {mv.appraisal ? ` · 上考${mv.appraisal}` : ''}）
+                                            {mv.appraisal ? ` · 考等${mv.appraisal}` : ''}）
                                           </span>
                                         </div>
                                       ))}
@@ -850,7 +939,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                     {selectedMemorial.rotationEntries && selectedMemorial.rotationEntries.length > 0 && (
                       <details className="mt-2 border-t border-[rgba(31,28,24,0.08)] pt-2">
                         <summary className="cursor-pointer text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] list-none">
-                          阅本届秩满全名单（{selectedMemorial.rotationEntries.length}）▾
+                          阅本届在任入池全名单（{selectedMemorial.rotationEntries.length}）▾
                         </summary>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 text-[var(--color-ink-soft)]">
                           {selectedMemorial.rotationEntries.map((e) => (
@@ -866,7 +955,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                               <div className="text-[11px] text-[var(--color-ink-muted)]">
                                 {e.officeLabel}
                                 {e.warExempt ? ' · 战事暂缓' : ''}
-                                {e.lastAppraisal ? ` · 上考${e.lastAppraisal}` : ''}
+                                {e.lastAppraisal ? ` · 考等${e.lastAppraisal}` : ''}
                               </div>
                             </div>
                           ))}
@@ -876,12 +965,12 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   </div>
                 )}
 
-                {/* 旧档/旧折：没有结构化方案时仍能看到原秩满名单 */}
+                {/* 旧档/旧折：没有结构化方案时仍能看到原入池名单 */}
                 {selectedMemorial.kind === 'rotation_report'
                   && (!selectedMemorial.rotationPlans || selectedMemorial.rotationPlans.length === 0)
                   && selectedMemorial.rotationEntries && selectedMemorial.rotationEntries.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
-                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">秩满当迁名单 · 三年一迁</div>
+                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">本届在任轮转入池名单</div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
                       {selectedMemorial.rotationEntries.map((e) => (
                         <div key={e.officialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)]">
@@ -896,7 +985,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                           <div className="text-[11px] text-[var(--color-ink-muted)]">
                             {e.officeLabel}
                             {e.warExempt ? ' · 战事暂缓' : ''}
-                            {e.lastAppraisal ? ` · 上考${e.lastAppraisal}` : ''}
+                            {e.lastAppraisal ? ` · 考等${e.lastAppraisal}` : ''}
                           </div>
                         </div>
                       ))}

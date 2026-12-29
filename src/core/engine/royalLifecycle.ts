@@ -18,8 +18,10 @@ import { addChronicle } from './simulation';
 import { recordPersonageEvent } from './personageArchive';
 import { SeededRng } from './rng';
 import { buildResidenceMemorial } from './royalResidence';
-import { GUARD_COMMANDER_OFFICE_ID, isPrinceInCapital, isRoyalBloodOfficial } from './royalPeerageSystem';
+import { GUARD_COMMANDER_OFFICE_ID, applyDynasticKinStats, isPrinceInCapital, isRoyalBloodOfficial } from './royalPeerageSystem';
 import { eligibleGuardPrinces, installGuardCommander } from './guardCommanderRules';
+import { createOfficial } from './initGame';
+import { directAppointKinPool } from './dynasticKinExamSystem';
 
 const PLAN_PREFIX = 'residence_plan_';
 const SUCCEED_PREFIX = 'succeed_';
@@ -392,6 +394,116 @@ export function applyGuardReplacementDecision(state: GameState, choiceId: string
     recordPersonageEvent(state, previous.royalMemberId, '考课下下，奉旨解殿前司禁军职，亲王爵位如故。', '封爵');
   }
   recordPersonageEvent(state, replacement.id, '奉旨接掌殿前司禁军。', '封爵');
+  return note;
+}
+
+const ZONGZHENG_REPLACE_PREFIX = 'zongzheng_replace_to_';
+
+/** 宗正寺卿替换折上奏者：优先御史中丞，无则宗正寺卿代署 */
+function zongzhengMemorialSender(state: GameState): { name: string; faction: Memorial['senderFaction']; id?: string; office: string } {
+  const zcId = state.centralOffices.yushi_zhongcheng?.holderId;
+  const zc = zcId ? state.officials[zcId] : undefined;
+  if (zc && zc.status === 'active') return { name: zc.name, faction: zc.faction, id: zc.id, office: '御史台' };
+  return { ...senderOf(state), office: '宗正寺' };
+}
+
+/**
+ * 宗正寺卿替换折：宗正寺卿考课下下，且玉牒另有合格未任官成年远支宗室可替换时才出折。
+ * 玩家选「不替换」维持留任（沿用免削议）；选替换则新远支接掌宗正寺卿，被替换者解任回宗室候选。
+ * 仅随三年考课生成一次，不掷 rng、零主 RNG 漂移。
+ */
+export function maybeGenerateZongzhengReplacementMemorial(state: GameState): void {
+  const holderId = state.centralOffices.zongzheng_qing?.holderId;
+  const holder = holderId ? state.officials[holderId] : undefined;
+  if (!holder || holder.status !== 'active' || holder.officeId !== 'zongzheng_qing') return;
+  if (holder.lastAppraisal !== '下下') return;
+  if (state.memorials.some((m) => !m.resolved && m.kind === 'zongzheng_replacement')) return;
+  const replacements = directAppointKinPool(state, 'zongzheng_qing')
+    .filter((r) => r.id !== holder.royalMemberId);
+  if (replacements.length === 0) return;
+  const sender = zongzhengMemorialSender(state);
+  const choices: Memorial['choices'] = replacements.map((r) => ({
+    id: `${ZONGZHENG_REPLACE_PREFIX}${r.id}`,
+    label: `以${r.name}接任宗正寺卿`,
+    hint: `玉牒远支宗室，年${r.age}岁，未任官成年；${holder.name}解任回宗室候选，仍听钦点`,
+    style: 'primary' as const,
+  }));
+  choices.push({ id: 'zongzheng_replace_keep', label: '不替换，维持留任', hint: '沿用祖制免削议，留任申饬以观后效', style: 'secondary' });
+  state.memorials.unshift({
+    id: `zongzheng_replacement_${state.turn}`,
+    kind: 'zongzheng_replacement',
+    turn: state.turn,
+    title: '有司奏请：宗正寺卿考课下下，请定去留',
+    senderName: sender.name,
+    senderOffice: sender.office,
+    senderFaction: sender.faction,
+    senderId: sender.id,
+    body: `${sender.office}奏：宗正寺卿${holder.name}本届考课列下下。按祖制宗正寺卿限宗室远支专任，不自动罢黜，` +
+      `然玉牒另有合格未仕成年远支宗室可代：${replacements.map((r) => `${r.name}（年${r.age}岁）`).join('、')}。` +
+      `若改命接任，${holder.name}解任回宗室候选，仍听钦点；若不开缺，则维持留任、申饬以观后效。伏候圣裁。`,
+    urgent: false,
+    resolved: false,
+    choices,
+  });
+}
+
+/**
+ * 裁决宗正寺卿替换折：替换走派生 RNG、零主 RNG 漂移；被替换者解任回宗室候选（解除玉牒绑定，重入候选池）。
+ */
+export function applyZongzhengReplacementDecision(state: GameState, choiceId: string): string {
+  if (choiceId === 'zongzheng_replace_keep') {
+    const holderId = state.centralOffices.zongzheng_qing?.holderId;
+    const holder = holderId ? state.officials[holderId] : undefined;
+    const note = `帝命${holder?.name ?? '宗正寺卿'}维持留任，申饬以观后效。`;
+    addChronicle(state, '宗室', note, true);
+    return note;
+  }
+  if (!choiceId.startsWith(ZONGZHENG_REPLACE_PREFIX)) return '所奏与题意不合，未予施行。';
+  const royalId = choiceId.slice(ZONGZHENG_REPLACE_PREFIX.length);
+  const replacement = directAppointKinPool(state, 'zongzheng_qing').find((r) => r.id === royalId);
+  if (!replacement) return '所拟宗室已不合接任宗正寺之制，未予施行。';
+  const previousId = state.centralOffices.zongzheng_qing?.holderId;
+  const previous = previousId ? state.officials[previousId] : undefined;
+  const prevRoyalId = previous?.royalMemberId;
+  if (previous) {
+    const last = [...(previous.careerHistory ?? [])].reverse().find((r) => r.endTurn === undefined);
+    if (last) {
+      last.endTurn = state.turn;
+      last.seasons = Math.max(1, state.turn - last.startTurn + 1);
+    }
+    previous.officeId = null;
+    previous.officeLabel = '前宗正寺卿·回宗室候选';
+    previous.status = 'dismissed';
+    previous.lastAppraisal = undefined;
+    previous.appraisalPending = undefined;
+    // 解除玉牒成员绑定，使其重回宗室候选池、可再受钦点直任
+    previous.royalMemberId = undefined;
+  }
+  const derivedRng = new SeededRng((state.rngSeed ^ 0x5A4F4E47 ^ state.turn) | 0);
+  const used = new Set<string>();
+  Object.values(state.officials).forEach((o) => used.add(o.name));
+  state.royals.forEach((r) => used.add(r.name));
+  const id = `off_kin_zongzheng_qing_${replacement.id}`;
+  const off = createOfficial(derivedRng, id, 'imperial', used, state.emperor.surname, {
+    entryPath: '宗室授爵',
+    age: replacement.age,
+    overrideName: replacement.name,
+    royalMemberId: replacement.id,
+  });
+  off.kinClass = 'clan';
+  applyDynasticKinStats(off);
+  off.status = 'active';
+  off.officeId = 'zongzheng_qing';
+  off.officeLabel = '宗正寺卿';
+  off.tenureSeasons = 0;
+  state.officials[id] = off;
+  state.centralOffices.zongzheng_qing = { officeId: 'zongzheng_qing', holderId: id, vacantSeasons: 0 };
+  if (!state.appointedOfficesThisTurn) state.appointedOfficesThisTurn = [];
+  if (!state.appointedOfficesThisTurn.includes('zongzheng_qing')) state.appointedOfficesThisTurn.push('zongzheng_qing');
+  const note = `钦命${replacement.name}接任宗正寺卿；${previous?.name ?? '原宗正寺卿'}解任回宗室候选，仍听钦点。`;
+  addChronicle(state, '宗室', note, true);
+  if (prevRoyalId) recordPersonageEvent(state, prevRoyalId, '考课下下，奉旨解宗正寺卿之任，回宗室候选。', '封爵');
+  recordPersonageEvent(state, replacement.id, '奉旨接任宗正寺卿。', '封爵');
   return note;
 }
 

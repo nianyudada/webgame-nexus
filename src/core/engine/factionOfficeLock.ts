@@ -17,19 +17,21 @@ import { CentralOfficeId, DaoId, FactionId, GameState } from '../types/game';
 
 /**
  * 返回该官职锁定的派系；未被派系锁定则返回 undefined。
- * 判定覆盖 getOfficeMeta 的全部锁派分支：皇城司、县席（县尉/边境知县）、
+ * 判定覆盖 getOfficeMeta 的全部锁派分支：皇城司、县席（县尉/边寨主堡监押）、
  * 中枢 lockedFaction、道级（经略/边境防御）、府州武职（边境钤辖/都监/知军）。
+ * 按察御史（含边境道）、监察御史、边境道常规知县为监察/文职，不锁勋贵。
  */
 export function lockedFactionOfOffice(officeId: string, state: GameState): FactionId | undefined {
   // 提举皇城司：皇权爪牙，锁皇权。
   if (officeId === 'chenghuangsi') return 'imperial';
 
-  // 县席：县尉、寨主/堡监押等武官仅边境道锁勋贵；内地县尉不限派系。
+  // 县席：仅县尉与寨主/堡监押（边寨）在边境道锁勋贵；内地县尉与边境道常规知县不限派系。
   const cm = /^county:([^:]+)(?::(marshal))?$/.exec(officeId);
   if (cm) {
     const county = state.counties[cm[1]];
     const dao = county ? state.daos[county.daoId as DaoId] : undefined;
-    return dao?.isFrontier ? 'xungui' : undefined;
+    if (!dao?.isFrontier) return undefined;
+    return cm[2] === 'marshal' || county?.isFrontierFort ? 'xungui' : undefined;
   }
 
   // 中枢官职：读 staticData 的 lockedFaction。
@@ -45,11 +47,11 @@ export function lockedFactionOfOffice(officeId: string, state: GameState): Facti
     if (parts[2] === 'defense') return dao?.isFrontier ? 'xungui' : undefined;
     return undefined;
   }
-  // 府州：武职（钤辖/都监/知军）在边境道锁勋贵；知府/知州不锁。
+  // 府州：仅武职（钤辖/都监/知军）在边境道锁勋贵；知府/知州与按察御史不锁。
   if (parts[0] === 'pf') {
     const pf = state.prefectures[parts[1]];
     const dao = pf ? state.daos[pf.daoId as DaoId] : undefined;
-    if (parts[2] === 'gov') return undefined;
+    if (parts[2] === 'gov' || parts[2] === 'censor') return undefined;
     return dao?.isFrontier ? 'xungui' : undefined;
   }
   return undefined;

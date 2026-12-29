@@ -110,10 +110,22 @@ export function diagnoseVacancyRejection(
   return reasons;
 }
 
-/** 绩优无阙时的加俸：20%/次，至多两次；返回本次是否加上。 */
+/**
+ * 绩优无阙时的加俸：20%/次，至多两次；返回本次是否加上。
+ * 旧档存量只读兼容；新档起由本届俸禄增减档（appraisalSalaryDelta）取代，不再累计封顶。
+ */
 export function grantAppraisalSalaryBonus(off: Official): boolean {
   const times = off.salaryBonusTimes ?? 0;
   if (times >= 2) return false;
   off.salaryBonusTimes = times + 1;
   return true;
+}
+
+/**
+ * 本届考课俸禄增减档：-1 减两成、0 不变、+1 加两成。
+ * 效力仅维持至本次考课周期结束，下一考课重新评定；废除累计封顶。
+ * 每届考课写回一次，季末按此计本届增减俸，旧档缺省按存量 salaryBonusTimes 只读兼容。
+ */
+export function setAppraisalSalaryDelta(off: Official, delta: -1 | 0 | 1): void {
+  off.appraisalSalaryDelta = delta;
 }
