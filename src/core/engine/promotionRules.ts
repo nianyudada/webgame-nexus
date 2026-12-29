@@ -8,7 +8,7 @@
  *
  * 武官入枢链：边境经略使 / 京畿防御使(4) → 佥书枢密院事(3) → 枢密使(2)。
  * 同知系文臣佐枢，禁升枢密使、不得转武职。京畿道不设经略使，故京畿一路只有防御使。
- * 正一品三师为虚职，不依考课自动升迁，仍走原有玩家特旨拔擢。
+ * 正一品三公为虚职，不依考课自动升迁，仍走原有玩家特旨拔擢。
  *
  * 本模块只做纯判定，不修改状态。
  */
@@ -103,7 +103,7 @@ export function gradeOfOffice(officeId: string, state: GameState): number {
   // 内廷宦官四职：秩同正五品，不上外朝
   if (['bingbi_taijian', 'jianjun_dugong', 'suwei_taijian', 'xuncha_zhongshi'].includes(officeId)) return 5;
   if (officeId in CENTRAL_OFFICES) return 3;
-  // 兜底：尝试按在任实体反查（三师等荣誉衔由 getOfficialGrade 处理，这里保守取 3）
+  // 兜底：尝试按在任实体反查（三公等荣誉衔由 getOfficialGrade 处理，这里保守取 3）
   return 3;
 }
 

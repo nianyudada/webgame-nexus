@@ -5,7 +5,7 @@
  * 与 200 条随机廷议（debateEventsData.ts）完全独立：
  * - 随机池由引擎按权重抽取；本池只由玩家在宣政殿「发起廷议」页签主动点选。
  * - 每篇含完整版简述、UI 精简标题、11 席位发言、3 选项与六理念标签。
- * - 席位 id 复用 DebateSeat（三师→sanshi，界面已统一称「三公」）。
+ * - 席位 id 复用 DebateSeat（三公→sangong，界面已统一称「三公」）。
  * - 解锁分三档：早期 year>=1、中期 year>=16、晚期 year>=36。
  * - 第 3 篇「议增减赋税」接真实 levyTax；第 4 篇「诏蠲免赋税」接真实 grantTaxRemission。
  * - 3/4 篇税目、由头、期限、监税、蠲免之道与季数由玩家在廷议页定制（courtDebate.taxPlan）
@@ -82,7 +82,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '官阙未荐，诏廷推公举，三名人选候圣择。',
     proposerSeat: 'libu_personnel',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '选官贵在得人，勿徇私党，宜从容博采众论。', '选官贵在得人，勿徇私党。'],
+      ['sangong', '三公', 'neutral', '选官贵在得人，勿徇私党，宜从容博采众论。', '选官贵在得人，勿徇私党。'],
       ['shangshuling', '尚书令', 'neutral', '铨选自有规制，廷推取众望，朝堂安稳。', '廷推取众望，朝堂安稳。'],
       ['libu_personnel', '吏部尚书', 'support', '空阙久悬有碍政务，臣请诸臣各举所知，择优而用。', '空阙久悬，请各举所知。'],
       ['hubu', '户部尚书', 'neutral', '州县官缺，恐迟滞钱粮刑名，宜速定人选。', '官缺迟滞钱粮，宜速定。'],
@@ -107,7 +107,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '所荐不惬，诏百官别举，三人候择或另点。',
     proposerSeat: 'libu_personnel',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '用人当察素行，不可仅凭一纸荐书定论。', '用人当察素行，不凭荐书。'],
+      ['sangong', '三公', 'neutral', '用人当察素行，不可仅凭一纸荐书定论。', '用人当察素行，不凭荐书。'],
       ['shangshuling', '尚书令', 'support', '举荐已成成例，当庭驳议，可杜请托之风。', '当庭驳议，可杜请托。'],
       ['libu_personnel', '吏部尚书', 'oppose', '此人乃臣僚联名举荐，若无实据，不宜轻易罢斥。', '联名举荐，无实据不宜罢。'],
       ['hubu', '户部尚书', 'neutral', '若其人贪鄙，入仕必扰地方财赋。', '贪鄙者入仕扰财赋。'],
@@ -132,7 +132,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '诏廷议，议定税则增减。',
     proposerSeat: 'hubu',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '赋税取之有度，苛则民困，过宽则国用不足。', '赋税有度，苛则民困。'],
+      ['sangong', '三公', 'neutral', '赋税取之有度，苛则民困，过宽则国用不足。', '赋税有度，苛则民困。'],
       ['shangshuling', '尚书令', 'neutral', '税改事关天下，当权衡国库与民生。', '税改当权衡国用民生。'],
       ['hubu', '户部尚书', 'support', '国用支用繁多，增税可补仓廪之缺。', '国用繁，增税补缺。'],
       ['libu_personnel', '吏部尚书', 'neutral', '税重则百姓流亡，州县官吏治理愈难。', '税重民流，治理愈难。'],
@@ -157,7 +157,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '择州县，廷议蠲免赋税。',
     proposerSeat: 'libu_rites',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '恩诏不宜轻发，发则使民感念君恩。', '恩诏不轻发，发则民感君恩。'],
+      ['sangong', '三公', 'neutral', '恩诏不宜轻发，发则使民感念君恩。', '恩诏不轻发，发则民感君恩。'],
       ['shangshuling', '尚书令', 'support', '主动蠲税，为仁政，然需考量国库承受之力。', '蠲税为仁政，当量国库。'],
       ['hubu', '户部尚书', 'oppose', '无故免赋，会亏减岁入，恐国用不继。', '无故免赋，恐国用不继。'],
       ['libu_personnel', '吏部尚书', 'neutral', '免赋之后，地方流民可安心归乡。', '免赋则流民归乡。'],
@@ -182,7 +182,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议旌表乡贤、文庙从祀事宜。',
     proposerSeat: 'libu_rites',
     speeches: s([
-      ['sanshi', '三公', 'support', '崇儒旌贤，乃治国之本，风化之源。', '崇儒旌贤为风化之本。'],
+      ['sangong', '三公', 'support', '崇儒旌贤，乃治国之本，风化之源。', '崇儒旌贤为风化之本。'],
       ['shangshuling', '尚书令', 'support', '褒扬贤士，可砥砺天下士风。', '褒贤可砥砺士风。'],
       ['libu_rites', '礼部尚书', 'support', '此事归臣部主理，礼制、位次不可错乱。', '礼制位次不可错乱。'],
       ['libu_personnel', '吏部尚书', 'neutral', '士人见忠义得赏，争相修身向学。', '忠义得赏，士争向学。'],
@@ -209,7 +209,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '诏廷议，议定吏治大审章程。',
     proposerSeat: 'yushi_zhongcheng',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '肃贪不可过酷，亦不可纵容奸吏。', '肃贪不酷，亦不纵奸。'],
+      ['sangong', '三公', 'neutral', '肃贪不可过酷，亦不可纵容奸吏。', '肃贪不酷，亦不纵奸。'],
       ['shangshuling', '尚书令', 'neutral', '大审震动州县，需定章程，免官吏人人自危。', '大审需定章程，免自危。'],
       ['libu_personnel', '吏部尚书', 'support', '借此考课百官，分清浊，明黜陟。', '借此考课，明黜陟。'],
       ['hubu', '户部尚书', 'support', '清查钱粮账册，可杜绝府库亏空。', '清查账册可杜亏空。'],
@@ -234,7 +234,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议漕运、官榷新法。',
     proposerSeat: 'hubu',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '漕榷为立国财脉，改之不可仓促。', '漕榷财脉，改不可促。'],
+      ['sangong', '三公', 'neutral', '漕榷为立国财脉，改之不可仓促。', '漕榷财脉，改不可促。'],
       ['shangshuling', '尚书令', 'neutral', '旧法行之已久，变革必有得失。', '旧法久行，变革有得失。'],
       ['hubu', '户部尚书', 'support', '官榷收紧，则国库收益丰厚。', '官榷收紧，国库丰。'],
       ['libu_personnel', '吏部尚书', 'neutral', '漕吏众多，新法一变，人事随之更动。', '新法一变，漕吏更动。'],
@@ -259,7 +259,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议限田、开荒屯田之令。',
     proposerSeat: 'hubu',
     speeches: s([
-      ['sanshi', '三公', 'support', '土地乃民生根本，抑兼并，扶小农，是长久之道。', '抑兼并扶小农为长久道。'],
+      ['sangong', '三公', 'support', '土地乃民生根本，抑兼并，扶小农，是长久之道。', '抑兼并扶小农为长久道。'],
       ['shangshuling', '尚书令', 'oppose', '限田触动大族，推行阻力甚大。', '限田触动大族，阻力大。'],
       ['hubu', '户部尚书', 'support', '开荒可增田赋，扩充税源。', '开荒增田赋，扩税源。'],
       ['libu_personnel', '吏部尚书', 'neutral', '地方豪强势力盘根错节，推行新法难度高。', '豪强势大，新法难行。'],
@@ -284,7 +284,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议流民安置之策。',
     proposerSeat: 'hubu',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '流民无定所，最易生乱，宜妥善安辑。', '流民无定所易生乱。'],
+      ['sangong', '三公', 'neutral', '流民无定所，最易生乱，宜妥善安辑。', '流民无定所易生乱。'],
       ['shangshuling', '尚书令', 'support', '安置流民，耗费钱粮，却可消弭隐患。', '安置虽费，可消隐患。'],
       ['hubu', '户部尚书', 'support', '就地附籍，日后可成为纳税之民。', '就地附籍，后可为税民。'],
       ['libu_personnel', '吏部尚书', 'oppose', '流民聚集一处，地方官吏管控压力大增。', '流民聚集，管控压力大。'],
@@ -309,7 +309,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议宗藩规制。',
     proposerSeat: 'zongshi',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '宗室为国之枝叶，过宽则尾大不掉，过严则伤亲亲之恩。', '宗藩过宽尾大，过严伤恩。'],
+      ['sangong', '三公', 'neutral', '宗室为国之枝叶，过宽则尾大不掉，过严则伤亲亲之恩。', '宗藩过宽尾大，过严伤恩。'],
       ['shangshuling', '尚书令', 'support', '宗藩优待耗费岁赐，约束则可减内府开支。', '约束宗藩可减岁赐。'],
       ['libu_rites', '礼部尚书', 'neutral', '宗室礼制，尊卑次序不可紊乱。', '宗室礼制尊卑不可紊。'],
       ['hubu', '户部尚书', 'support', '优待宗藩，每年禄米、赏赐支出不菲。', '宗藩禄赐支出不菲。'],
@@ -334,7 +334,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '诏廷议，议定官员升降黜免。',
     proposerSeat: 'libu_personnel',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '黜陟公道，则百官信服，赏罚分明。', '黜陟公道，百官信服。'],
+      ['sangong', '三公', 'neutral', '黜陟公道，则百官信服，赏罚分明。', '黜陟公道，百官信服。'],
       ['shangshuling', '尚书令', 'support', '黜陟当庭公议，可杜绝私下请托。', '当庭公议可杜请托。'],
       ['libu_personnel', '吏部尚书', 'support', '官员考绩自有制度，当众论其功过，合乎铨选之道。', '当众论功过，合铨选道。'],
       ['hubu', '户部尚书', 'neutral', '能理钱粮者，当升；耗损库藏者，当黜。', '理财者升，耗库者黜。'],
@@ -359,7 +359,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议裁冗省费之策。',
     proposerSeat: 'hubu',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '省冗官，节浮费，是固本理财之道，不可操之过急。', '省冗节费为理财本，勿操切。'],
+      ['sangong', '三公', 'neutral', '省冗官，节浮费，是固本理财之道，不可操之过急。', '省冗节费为理财本，勿操切。'],
       ['shangshuling', '尚书令', 'oppose', '裁官必牵动人情，容易引来怨言。', '裁官牵动人情，易生怨。'],
       ['hubu', '户部尚书', 'support', '冗官俸禄年年耗财，裁汰可省国库支出。', '裁冗可省国库支出。'],
       ['libu_personnel', '吏部尚书', 'oppose', '冗官裁撤，空缺减少，士人入仕之路变窄。', '裁冗则入仕路窄。'],
@@ -386,7 +386,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷推东宫官属，择太子教习。',
     proposerSeat: 'libu_rites',
     speeches: s([
-      ['sanshi', '三公', 'support', '东宫官属，须德高望重、学识醇厚之人，为天下根本。', '东宫属官须德高学醇。'],
+      ['sangong', '三公', 'support', '东宫官属，须德高望重、学识醇厚之人，为天下根本。', '东宫属官须德高学醇。'],
       ['shangshuling', '尚书令', 'neutral', '东宫属臣，将来多为新朝重臣，不可草率。', '东宫属臣关系新朝，不可草率。'],
       ['libu_rites', '礼部尚书', 'support', '以儒道教化储君，礼教为先。', '以儒教化储君，礼教为先。'],
       ['libu_personnel', '吏部尚书', 'neutral', '东宫僚属，德行重于才干。', '东宫僚属德行重于才。'],
@@ -411,7 +411,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议后宫礼制、外戚恩荫新规。',
     proposerSeat: 'libu_rites',
     speeches: s([
-      ['sanshi', '三公', 'oppose', '外戚恩荫最易滋生祸患，宜有节制。', '外戚恩荫易生祸，宜有节。'],
+      ['sangong', '三公', 'oppose', '外戚恩荫最易滋生祸患，宜有节制。', '外戚恩荫易生祸，宜有节。'],
       ['shangshuling', '尚书令', 'neutral', '外戚恩泽，是旧朝常例，骤然裁抑，有伤宫闱体面。', '骤抑外戚伤宫闱体面。'],
       ['libu_rites', '礼部尚书', 'neutral', '后宫尊卑仪制，需合乎礼法。', '后宫仪制须合礼法。'],
       ['libu_personnel', '吏部尚书', 'oppose', '恩荫过滥，挤占寒门入仕之途。', '恩荫滥则寒门路窄。'],
@@ -436,7 +436,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议科举改制之法。',
     proposerSeat: 'libu_rites',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '科举取士，为国选材，改制当慎，不可轻易更张。', '科举改制当慎。'],
+      ['sangong', '三公', 'neutral', '科举取士，为国选材，改制当慎，不可轻易更张。', '科举改制当慎。'],
       ['shangshuling', '尚书令', 'oppose', '科举牵动天下士子，新法一变，士林议论纷起。', '科举新法一变，士林议论。'],
       ['libu_rites', '礼部尚书', 'support', '科举归臣部主持，经义、策论之制，关乎文风。', '经义策论关乎文风。'],
       ['libu_personnel', '吏部尚书', 'neutral', '取士多则官吏储备充足，取士少则仕途拥挤。', '取士多则官储足。'],
@@ -461,7 +461,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议巡察制度改革。',
     proposerSeat: 'guanfeng',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '巡察是朝廷耳目，权太重则扰地方，权太轻则奸弊难察。', '巡察权重扰民、轻则难察。'],
+      ['sangong', '三公', 'neutral', '巡察是朝廷耳目，权太重则扰地方，权太轻则奸弊难察。', '巡察权重扰民、轻则难察。'],
       ['shangshuling', '尚书令', 'support', '巡察使臣往来州县，督察官吏，是制衡之道。', '巡察州县为制衡道。'],
       ['libu_personnel', '吏部尚书', 'support', '巡察可核查地方官吏考绩。', '巡察可核地方考绩。'],
       ['hubu', '户部尚书', 'support', '巡察可清查钱粮隐匿、瞒报。', '巡察可查钱粮隐匿。'],
@@ -486,7 +486,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议枢密封驳权限规制。',
     proposerSeat: 'shangshuling',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '封驳，本是防君王独断之过，不可尽废，亦不可过重。', '封驳防独断，不可废亦不可重。'],
+      ['sangong', '三公', 'neutral', '封驳，本是防君王独断之过，不可尽废，亦不可过重。', '封驳防独断，不可废亦不可重。'],
       ['shangshuling', '尚书令', 'oppose', '封驳为中枢制衡之制，骤然削夺，动摇旧例。', '骤夺封驳动摇旧例。'],
       ['libu_personnel', '吏部尚书', 'neutral', '若无封驳，诏令一出，难有纠偏。', '无封驳则难纠偏。'],
       ['hubu', '户部尚书', 'neutral', '财赋诏令属行政，当由门下审署，不在枢密封驳之列。', '财赋行政归门下审署。'],
@@ -511,7 +511,7 @@ export const ACTIVE_DEBATE_EVENTS: ActiveDebateDef[] = [
     briefShort: '廷议重臣功过，定升黜。',
     proposerSeat: 'shangshuling',
     speeches: s([
-      ['sanshi', '三公', 'neutral', '重臣系国之支柱，处置宜审慎，不可凭一时喜怒。', '重臣处置宜审，勿凭喜怒。'],
+      ['sangong', '三公', 'neutral', '重臣系国之支柱，处置宜审慎，不可凭一时喜怒。', '重臣处置宜审，勿凭喜怒。'],
       ['shangshuling', '尚书令', 'support', '重臣进退，牵动朝堂格局，众议宜公允。', '重臣进退，众议宜公允。'],
       ['libu_personnel', '吏部尚书', 'neutral', '宰辅考绩，关乎朝堂风气。', '宰辅考绩关朝风。'],
       ['hubu', '户部尚书', 'neutral', '重臣掌财赋国策，功过看国库民生得失。', '功过看国库民生。'],

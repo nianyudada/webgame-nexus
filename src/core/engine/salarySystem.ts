@@ -15,10 +15,10 @@ import { isDaizhi, daizhiEffectiveGrade } from './daizhiSystem';
 export const SILVER_PER_GRAIN_UNIT = 3;
 
 /**
- * 标准档名义季俸（两），一级三师走荣养、不在此表。
+ * 标准档名义季俸（两），一级三公走荣养、不在此表。
  * 口径说明：本表为刻意保留的「名义小尺度」，不随 ECONOMY_SCALE 放大
  * 钱粮收入与军费/工程按经济尺度计，若俸禄同倍放大，后期冗官会压垮财政。
- * 三师荣养俸与部分行政杂费属例外，已单独乘经济尺度；候缺廪给按县级六品三成另计。
+ * 三公荣养俸与部分行政杂费属例外，已单独乘经济尺度；候缺廪给按县级六品三成另计。
  */
 export const OFFICIAL_SALARY_BY_GRADE: Readonly<Record<number, number>> = {
   2: 2200,

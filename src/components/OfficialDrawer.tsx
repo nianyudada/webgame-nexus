@@ -17,7 +17,7 @@ import {
   type CandidateTier,
 } from '../core/engine/nominationSystem';
 import { appraisalRank } from '../core/engine/governanceAppraisal';
-import { isSanshiEligible, vacantSanshiTitle, SANSHI_TITLES } from '../core/engine/sanshiSystem';
+import { isSangongEligible, vacantSangongTitle, SANGONG_TITLES } from '../core/engine/sangongSystem';
 import { eligibleHonoraryRank } from '../core/engine/honoraryRankSystem';
 import { getOfficialDisplayPortrait, getOfficialDossierPortrait } from '../core/data/portraits';
 import { Portrait } from './Portrait';
@@ -29,7 +29,7 @@ import { centralDutyEvidence, centralDutyEvidenceText } from '../core/engine/dut
 import { GameState, Official } from '../core/types/game';
 import {
   officeDutyNote, officeSummaryNote, officeRiskNote, prefectureCivilEffect, prefectureMilitaryEffect, shumiFushiAuditFactor,
-  sanshiCounselEffect, isSanshiIncumbent,
+  sangongCounselEffect, isSangongIncumbent,
 } from '../core/engine/officeDutySystem';
 import { getOfficialDossierScrutiny, getOfficialQuestionDoubts } from '../core/engine/dossierView';
 import { getOfficialPinLabel } from '../core/engine/officialRelations';
@@ -67,7 +67,7 @@ interface OfficialDrawerProps {
   /** 付御史台纠劾：开三法司会审案 */
   onImpeach?: (officialId: string) => void;
   onSummon: (officialId: string) => void;
-  onProposeSanshi?: (officialId: string) => void;
+  onProposeSangong?: (officialId: string) => void;
   /** 散官荣养：拟授虚衔（生成吏部奏章） */
   onProposeHonorary?: (officialId: string) => void;
   /** 家族卷宗：点击父/子/兄弟跳转到其卷宗（压栈，保留返回路径） */
@@ -101,7 +101,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
   onPunish,
   onImpeach,
   onSummon,
-  onProposeSanshi,
+  onProposeSangong,
   onProposeHonorary,
   onInspectOfficial,
   onJumpOfficial,
@@ -144,10 +144,10 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
 
   const targetOfficial: Official | null = currentHolderId ? state.officials[currentHolderId] ?? null : null;
   /** 三公荣养：须无实任且虚衔属太尉/司徒/司空，排除已任实职与两院待制残留虚衔 */
-  const isSanshiHonor = targetOfficial !== null
+  const isSangongHonor = targetOfficial !== null
     && !targetOfficial.officeId
     && Boolean(targetOfficial.honoraryTitle)
-    && (SANSHI_TITLES as readonly string[]).includes(targetOfficial.honoraryTitle ?? '');
+    && (SANGONG_TITLES as readonly string[]).includes(targetOfficial.honoraryTitle ?? '');
 
   useEffect(() => {
     setTab(targetOfficial ? 'info' : 'appoint');
@@ -331,7 +331,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                         ? ' · 已故'
                         : isDaizhi(targetOfficial)
                         ? ' · 候缺待制'
-                        : isSanshiHonor
+                        : isSangongHonor
                         ? ' · 荣养优礼'
                         : ` · 任 ${targetOfficial.tenureSeasons} 季`}
                     </>
@@ -391,8 +391,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
               {effectiveTab === 'info' && targetOfficial && (
                 <div className="space-y-5">
                   {/* 三公荣养卷宗：升任辞、原职、俸禄、起复条件（待制虽带虚衔，不属三公荣养） */}
-              {isSanshiHonor && (() => {
-                const rec = (state.sanshi ?? []).find((r) => r.officialId === targetOfficial.id);
+              {isSangongHonor && (() => {
+                const rec = (state.sangong ?? []).find((r) => r.officialId === targetOfficial.id);
                 return (
                   <div className="p-4 bg-[var(--color-paper)] border border-[var(--color-ochre)] space-y-1.5">
                     <div className="font-serif text-sm font-bold text-[var(--color-ochre)]">三公荣养卷宗</div>
@@ -546,8 +546,8 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                       : prefectureMilitaryEffect(state, pfMatch[1]).note;
                   } else if (oid === 'shumi_fushi') {
                     fx = shumiFushiAuditFactor(state).note;
-                  } else if (isSanshiIncumbent(state, targetOfficial.id)) {
-                    fx = sanshiCounselEffect(state).note;
+                  } else if (isSangongIncumbent(state, targetOfficial.id)) {
+                    fx = sangongCounselEffect(state).note;
                   }
                   return fx ? (
                     <div className="mt-1 text-[11px] text-[var(--color-ochre)] leading-relaxed">
@@ -765,15 +765,15 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                         </button>
                       );
                     })()}
-                    {onProposeSanshi && isSanshiEligible(targetOfficial) && vacantSanshiTitle(state) && (
+                    {onProposeSangong && isSangongEligible(targetOfficial) && vacantSangongTitle(state) && (
                       <button
                         type="button"
-                        onClick={() => onProposeSanshi(targetOfficial.id)}
+                        onClick={() => onProposeSangong(targetOfficial.id)}
                         className="px-3.5 py-2 text-xs bg-[var(--color-paper-bright)] hover:bg-[var(--color-cinnabar)] hover:text-[var(--color-paper-bright)] text-[var(--color-cinnabar)] border border-[var(--color-cinnabar)] flex items-center gap-1.5"
                         title="升为太尉/司徒/司空荣养虚衔：优禄无实权，提升忠诚与派系好感"
                       >
                         <Crown className="w-3.5 h-3.5" />
-                        荣养三师（{vacantSanshiTitle(state)}）
+                        荣养三公（{vacantSangongTitle(state)}）
                       </button>
                     )}
                     {onProposeHonorary && eligibleHonoraryRank(state, targetOfficial) && (() => {

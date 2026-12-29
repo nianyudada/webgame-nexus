@@ -9,7 +9,7 @@ export interface SignatureEntry {
 /** 内侍省录要：只记人数、不作可否判断的中性朱批 */
 export interface SignatureSummary {
   agree: string[];      // 附议条目（含同知枢密院事附议）
-  neutral: string[];    // 中立条目：同列附署、六部/三师元老署名（无立场字段）
+  neutral: string[];    // 中立条目：同列附署、六部/三公元老署名（无立场字段）
   disagree: string[];   // 驳议条目（含同知枢密院事异议与另荐）
   /** 与上面三组逐条对应的姓名引用，供名录点击卷宗。 */
   entries: {
@@ -44,7 +44,7 @@ export function numberToChinese(n: number): string {
  * 统计口径（与展开明细严格一致）：
  * 附议：peerOpinions 中 stance=agree + 同知枢密院事 deputyStance=agree
  * 驳议：peerOpinions 中 stance=disagree + 同知枢密院事 deputyStance=disagree（副使只计一人，另荐附其后）
- * 中立：endorsements（同列附署）+ coSignatures（六部尚书/三师元老署名），二者皆无立场字段
+ * 中立：endorsements（同列附署）+ coSignatures（六部尚书/三公元老署名），二者皆无立场字段
  */
 export function buildSignatureSummary(
   nominee: Partial<OfficeNominee>,

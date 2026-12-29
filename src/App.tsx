@@ -45,7 +45,7 @@ import {
   performFinanceAction,
   performRoyalAction,
   performSacrificeAction,
-  proposeSanshiPromotionAction,
+  proposeSangongPromotionAction,
   proposeHonoraryPromotionAction,
   restoreHonoraryRankAction,
   publishAuditExchangeAction,
@@ -1586,10 +1586,10 @@ export default function App() {
           }
           onImpeach={handleImpeachOfficial}
           onSummon={(offId) => handleSummonOfficial(offId)}
-          onProposeSanshi={(offId) =>
+          onProposeSangong={(offId) =>
             applyTransition(
               state,
-              proposeSanshiPromotionAction(state, offId),
+              proposeSangongPromotionAction(state, offId),
               { kind: 'memorial' },
               'seal'
             )

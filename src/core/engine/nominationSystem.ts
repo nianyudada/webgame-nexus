@@ -7,7 +7,7 @@
  * （枢密使空缺时由同知暂代主事，不再自附议；两职并缺则不出常规荐举折，改由三省联名军国急递）
  * 六部尚书由三省长官联名推二人（其中一人获两人认可），六部堂官宣政殿共议
  * 三省长官空缺由同级互推折荐举（在任三省长官+枢密二使互推、六部尚书附署），皇帝钦定
- *   三公（太尉/司徒/司空）为荣养虚衔，走三师荣养/起复专门通路，不出常规荐举折。
+ *   三公（太尉/司徒/司空）为荣养虚衔，走三公荣养/起复专门通路，不出常规荐举折。
  * - 凡主荐人不是吏部尚书者，吏部尚书附铨选意见。
  * - 皇帝从荐举名单中任选，皆不降低任何派系忠诚；只有破格任命非官职倾向派系才降。
  * - 三省长官（除侍中任世家外）须有至少6季高级官员任职经历；无人合格时可权署
@@ -190,10 +190,10 @@ function collectPeerOpinions(state: GameState, rng: SeededRng, excludeIds: strin
   return out;
 }
 
-/** 三师在任者署名意见（二级/三级折用） */
-function sanshiSignatures(state: GameState): { name: string; office: string; faction: FactionId; note: string }[] {
+/** 三公在任者署名意见（二级/三级折用） */
+function sangongSignatures(state: GameState): { name: string; office: string; faction: FactionId; note: string }[] {
   const out: { name: string; office: string; faction: FactionId; note: string }[] = [];
-  for (const r of state.sanshi ?? []) {
+  for (const r of state.sangong ?? []) {
     const o = state.officials[r.officialId];
     if (!o) continue;
     out.push({
@@ -797,7 +797,7 @@ export function generateHighOfficeRecommendation(state: GameState, rng: SeededRn
           name: o.name, office: o.officeLabel ?? '六部尚书', faction: o.faction,
           note: `${o.officeLabel ?? '六部尚书'}${o.name}（${FACTION_META[o.faction].name}）附议：此选公允，臣无间言。`,
         }));
-        coSignatures.push(...sanshiSignatures(state));
+        coSignatures.push(...sangongSignatures(state));
         // 侍中出缺：世家自荐折（保持其清议衣冠旧族的传统）
         // 自荐人须与荐举候选池同口径合例——此前直接 find 在任世家高官 push
         // 绕过出身/品级/祖制硬门槛，折中所列之人一到朱批即被任命链拦回（"为祖制所格"），名实不符。

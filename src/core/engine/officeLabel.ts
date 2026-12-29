@@ -92,7 +92,7 @@ export function displayOfficialLabel(state: GameState, off: Pick<Official, 'offi
  * 玩家可见「任地标签」：地缘档 + 具体地名，如「京畿·京兆府」「边境·朔方道」「内地·清禾县」。
  * 供卷宗、优叙折、轮转折解释「同秩迁重」——品级照旧、任地由轻移重。
  * - 地缘档取自所属道的 id/isFrontier（京畿道→京畿，边道→边境，其余→内地）
- * - 道级官取本道、府州军取所属道、县取所属道；中央官/内廷/观风/皇城司/三师无地方任地，返回空串。
+ * - 道级官取本道、府州军取所属道、县取所属道；中央官/内廷/观风/皇城司/三公无地方任地，返回空串。
  * 纯只读派生：不消费 rng、不写存档字段、不暴露内部 ID 或数字权重。
  */
 function regionOfDao(state: GameState, daoId: string | undefined): string {

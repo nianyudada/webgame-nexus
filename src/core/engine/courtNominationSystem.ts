@@ -39,7 +39,7 @@ function ambitionRiskNoteOf(state: GameState, candidateId: string): string | und
 
 /** 原 11 席 + 三省长官中的中书令、侍中 + 御史中丞 = 14 席（尚书令本在 11 席内） */
 export const TUITUI_SEATS = [
-  'sanshi', 'shangshuling', 'zhongshuling', 'shizhong',
+  'sangong', 'shangshuling', 'zhongshuling', 'shizhong',
   'libu_personnel', 'hubu', 'bingbu', 'libu_rites', 'xingbu', 'gongbu',
   'yushi_zhongcheng', 'shumi_fushi', 'dianqiansi', 'guanfeng',
 ] as const;
@@ -116,8 +116,8 @@ function officeRules(state: GameState, officeId: string): OfficeRules {
 
 /** 推荐人权重：官职越高，一言越重 */
 function voterWeight(state: GameState, officialId: string, officeId?: string, officeLabel?: string): number {
-  if (state.sanshi?.some((r) => r.officialId === officialId && !r.restoredTurn)) return 4;
-  if (officeId === 'sanshi') return 4;
+  if (state.sangong?.some((r) => r.officialId === officialId && !r.restoredTurn)) return 4;
+  if (officeId === 'sangong') return 4;
   if (officeId && ['shangshuling', 'zhongshuling', 'shizhong'].includes(officeId)) return 4;
   if (officeId && ['shumishi', 'shumi_fushi', 'yushi_zhongcheng', 'libu_personnel', 'hubu', 'bingbu', 'libu_rites', 'xingbu', 'gongbu', 'dianqiansi', 'hanlin_xueshi'].includes(officeId)) return 3;
   if (officeId?.startsWith('dao:')) return 2;

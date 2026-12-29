@@ -20,7 +20,7 @@ import { pickDebateEvent, pickDebateEvents, buildEventDebate, DEBATE_EVENTS, get
 import { buildNationalDebate } from './nationalPolicy';
 import { P2_FLAGS } from './p2Modifiers';
 import { displayOfficialLabel } from './officeLabel';
-import { EXTERNAL_COURT_EXCLUDED_EUNUCH_IDS } from './directAppointmentOffices';
+import { EXTERNAL_COURT_EXCLUDED_OFFICE_IDS } from './directAppointmentOffices';
 import { countMeritReserve } from './militaryReserveFallback';
 import type { DebateEventDef } from './debateEvents';
 import { confidantStanceFor } from './confidantSystem';
@@ -39,7 +39,7 @@ export interface LedgerExpenseParts {
   military: number;          // 军饷粮饷（三军朝廷承担部分）
   officialSalary: number;    // 官员俸禄（折色现银）
   salaryGrainSilver: number; // 禄米折俸（本色禄米按 3 石=1 两折银呈现，非现金支出）
-  sanshiSalary: number;      // 三师荣养（国库现银）
+  sangongSalary: number;      // 三公荣养（国库现银）
   adminMisc: number;         // 行政杂费
   royalStipend: number;      // 宗室俸禄
   bonus: number;             // 绩优加俸
@@ -76,7 +76,7 @@ export function accumulateAnnualLedger(
     const e = parts.expenseParts;
     addPart(led.expense, '官员俸禄', e.officialSalary);
     addPart(led.expense, '禄米折俸', e.salaryGrainSilver);
-    addPart(led.expense, '三师荣养', e.sanshiSalary);
+    addPart(led.expense, '三公荣养', e.sangongSalary);
     addPart(led.expense, '行政杂费', e.adminMisc);
     addPart(led.expense, '军饷粮饷', e.military);
     addPart(led.expense, '宗室俸禄', e.royalStipend);
@@ -825,7 +825,7 @@ function buildDecision(
 
 /**
  * 生成某列席者对当前待定夺事的定性看法。
- * 在派系+性格基础上，叠加身份（三师/枢密/台阁/述职官）、辖区实况（灾情/边患）、与玩家忠诚
+ * 在派系+性格基础上，叠加身份（三公/枢密/台阁/述职官）、辖区实况（灾情/边患）、与玩家忠诚
  * 使每个人回复更贴身。仅定性文案：不报精确数、不改数值、不写卷宗。
  */
 function buildCourtOpinion(
@@ -856,8 +856,8 @@ function buildCourtOpinion(
     : '愿陛下权衡利弊，持其中道';
 
   // 2) 身份口吻：三公优礼不预政、枢密主兵、台阁主铨、述职官陈地方
-  const isSanshi = a.group === 'central' && (state.sanshi ?? []).some((r) => r.officialId === a.refId);
-  const identityWord = isSanshi
+  const isSangong = a.group === 'central' && (state.sangong ?? []).some((r) => r.officialId === a.refId);
+  const identityWord = isSangong
     ? '臣备位三公，优礼不预庶政，然国本所系，敢以所见闻备顾问。'
     : /枢密|同知/.test(label)
     ? '臣掌枢筦军，敢以边计民生相参酌。'
@@ -970,8 +970,8 @@ type Attendee = import('../types/game').GrandCourtAttendee;
 /** 职权边界：谁能知道什么。不预闻者绝不带出未掌握的实情 */
 function attendeeAccess(state: GameState, a: Attendee, qid: CourtQuestionId): { scope: QaScope; access: QaAccess } {
   const oid = a.officeId ?? '';
-  const isSanshi = a.group === 'central' && (state.sanshi ?? []).some((r) => r.officialId === a.refId);
-  if (isSanshi) return { scope: '朝仪', access: qid === 'decision' ? '闻见' : '不预闻' };
+  const isSangong = a.group === 'central' && (state.sangong ?? []).some((r) => r.officialId === a.refId);
+  if (isSangong) return { scope: '朝仪', access: qid === 'decision' ? '闻见' : '不预闻' };
   // 本议是朝堂风向题：无论职权均可表态，只按本道/全国区分范围
   if (qid === 'decision') {
     return (a.group === 'jingji' || a.group === 'audit')
@@ -1013,8 +1013,8 @@ function attendeeAccess(state: GameState, a: Attendee, qid: CourtQuestionId): { 
 /** 身份口吻：决定谁以什么资格开口 */
 function courtQaIdentity(state: GameState, a: Attendee): string {
   const label = a.officeLabel ?? '';
-  const isSanshi = a.group === 'central' && (state.sanshi ?? []).some((r) => r.officialId === a.refId);
-  if (isSanshi) return '臣备位三公，优礼不预庶政';
+  const isSangong = a.group === 'central' && (state.sangong ?? []).some((r) => r.officialId === a.refId);
+  if (isSangong) return '臣备位三公，优礼不预庶政';
   if (/枢密|都指挥|殿前/.test(label)) return '臣掌枢筦';
   if (/吏部/.test(label)) return '臣掌铨政';
   if (/户部/.test(label)) return '臣掌度支';
@@ -1164,17 +1164,17 @@ export function buildGrandCourt(
   const summary = `${shangshu?.name ?? shangshuActing?.label ?? '尚书令'}伏奏：${lines.financeLine}；${lines.grainLine}；${lines.warLine}；${lines.disasterLine}；铨政各处缺员${lines.vacancies}处；${lines.agendaLine}${lines.factionLine ? `；${lines.factionLine}` : ''}。` +
     `刑狱、工役各具六部奏牍。来年之计，一在清丈田亩以广税源，二在饬边备以固封疆，三在慎刑狱以安黎庶。臣等谨当恪恭职守，以副圣望。${shangshuActing?.note ?? ''}`;
 
-  // 朝堂列席：中央官 + 三师（在任荣誉列席）+ 京畿道文武 + 京兆府知府钤辖 + 本季述职官
+  // 朝堂列席：中央官 + 三公（在任荣誉列席）+ 京畿道文武 + 京兆府知府钤辖 + 本季述职官
   type Att = import('../types/game').GrandCourtAttendee;
   const attendees: Att[] = [];
   Object.values(state.centralOffices).forEach((slot) => {
     const off = slot.holderId ? state.officials[slot.holderId] : undefined;
-    // 内侍四职属内廷，不上宣政殿外朝；殿前司/皇城司/宗正寺卿仍照常列席
-    if (off && off.status === 'active' && !EXTERNAL_COURT_EXCLUDED_EUNUCH_IDS.has(off.officeId ?? '')) {
+    // 内侍四职与提举皇城司属内廷，不上宣政殿外朝；殿前司/宗正寺卿仍照常列席
+    if (off && off.status === 'active' && !EXTERNAL_COURT_EXCLUDED_OFFICE_IDS.has(off.officeId ?? '')) {
       attendees.push({ name: off.name, officeLabel: displayOfficialLabel(state, off), officeId: off.officeId ?? undefined, group: 'central', refId: off.id, faction: off.faction, personality: off.personality });
     }
   });
-  (state.sanshi ?? []).filter((r) => !r.restoredTurn).forEach((r) => {
+  (state.sangong ?? []).filter((r) => !r.restoredTurn).forEach((r) => {
     attendees.push({ name: r.name, officeLabel: r.title, honoraryTitle: r.title, group: 'central', refId: r.officialId, faction: r.faction, personality: state.officials[r.officialId]?.personality });
   });
   const jj = state.daos.jingji;

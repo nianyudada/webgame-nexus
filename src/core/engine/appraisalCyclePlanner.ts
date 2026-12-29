@@ -575,7 +575,7 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
         if (move !== 'promotion') return false;
         if (reserved.has(oid) || contestedOfficeIds.has(oid)) return false;
         if (!(oid in CENTRAL_OFFICES) && !plan.localOffices?.[oid]) return false;
-        if (DIRECT_APPOINT_SKIP.has(oid) || /^county:|^ct:|^sanshi:|^palace:|^eunuch:/.test(oid)) return false;
+        if (DIRECT_APPOINT_SKIP.has(oid) || /^county:|^ct:|^sangong:|^palace:|^eunuch:/.test(oid)) return false;
         return !vacancyEligibility(plan, off, oid, { move });
       });
       // 下一迁之职全员上上则本轮不替换

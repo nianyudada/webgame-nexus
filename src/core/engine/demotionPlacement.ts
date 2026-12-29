@@ -6,7 +6,7 @@
  * - 贬官 = 降 1~2 级使用，从 `pendingVacancies` 找原职低 1~2 级的真实空阙直接降补、留官身
  *   无合例下位阙才清实职入候选池待复。
  * - 只有「削职为民」才写 `wasCommoner=true`、起复须自县职始；普通贬官不起用该限制。
- * - 排除县/三师/皇城司/内廷等专门通路与禁军祖制限制、不改传入 state。
+ * - 排除县/三公/皇城司/内廷等专门通路与禁军祖制限制、不改传入 state。
  */
 import { CentralOfficeId, GameState, Official } from '../types/game';
 import { CENTRAL_OFFICES } from '../data/staticData';
@@ -14,8 +14,8 @@ import { gradeOfOffice } from './promotionRules';
 import { guardCommanderRestrictions } from './royalPeerageSystem';
 import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
 
-/** 贬官降补不碰的空阙 prefix（县级/三师/皇城司/内廷等专门通路） */
-const DEMOTION_EXCLUDED_PREFIXES = ['county:', 'ct:', 'sanshi:', 'chenghuangsi', 'palace:', 'eunuch:'];
+/** 贬官降补不碰的空阙 prefix（县级/三公/皇城司/内廷等专门通路） */
+const DEMOTION_EXCLUDED_PREFIXES = ['county:', 'ct:', 'sangong:', 'chenghuangsi', 'palace:', 'eunuch:'];
 
 /**
  * 找原职低 1~2 级的真实空阙。品级数字越大越低，故区间为 (originGrade, originGrade+2]。

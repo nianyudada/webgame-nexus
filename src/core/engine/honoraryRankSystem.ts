@@ -77,7 +77,7 @@ export function eligibleHonoraryRank(state: GameState, off: Official): HonoraryR
   if (off.faction === 'eunuch') return null;
   if (isHonoraryRetired(state, off.id)) return null;
   // 已在三公册者不重复荣养
-  if ((state.sanshi ?? []).some((r) => r.officialId === off.id && r.restoredTurn === undefined)) return null;
+  if ((state.sangong ?? []).some((r) => r.officialId === off.id && r.restoredTurn === undefined)) return null;
   const oid = off.officeId;
   if (oid === 'chenghuangsi' || oid.startsWith('guanfeng') || oid.startsWith('county:')) return null;
   // 宗室血亲（殿前司等皇族职）不纳入散官体系

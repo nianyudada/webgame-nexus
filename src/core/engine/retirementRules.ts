@@ -7,7 +7,7 @@
  *   ramp: 65→10%、66→20%、67→30%、68→40%、69→50%、70→100%（渐进档）
  * - 五~六级（rank 5~6，府州与县）：60 岁起每年递增概率，65 岁必致。
  *   ramp: 60→8%、61→16%、62→24%、63→32%、64→40%、65→100%（渐进档）
- * - 三师（荣誉虚衔 rank 1）：只有 75 岁仍未去世才触发致仕（75→100%）。
+ * - 三公（荣誉虚衔 rank 1）：只有 75 岁仍未去世才触发致仕（75→100%）。
  * - 观风参议（observer）：不触发致仕；离任仅"任上死亡 / 三年届满换届 / 玩家罢免"。
  * - 战争豁免：官员任职地（道/州府）正在战事或被占领、且事件未结束前，不触发致仕，不受年龄限制。
  *
@@ -15,11 +15,11 @@
  */
 import { GameState, Official } from '../types/game';
 import { classifyForRetirement } from './officialRelations';
-import { SANSHI_TITLES } from './sanshiSystem';
+import { SANGONG_TITLES } from './sangongSystem';
 
 export interface RetirementVerdict {
   shouldRequest: boolean;
-  reason: 'rank3plus' | 'rank4minus' | 'sanshi' | 'none';
+  reason: 'rank3plus' | 'rank4minus' | 'sangong' | 'none';
   age: number;
   chance: number;
   mandatory: boolean;
@@ -37,16 +37,16 @@ export function isStationInWar(state: GameState, off: Official): boolean {
   return false;
 }
 
-/** 是否三师出身（在册虚衔，或已起复但仍按三师致仕线计） */
-export function isSanshiHolder(state: GameState, off: Official): boolean {
-  if (off.honoraryTitle && (SANSHI_TITLES as string[]).includes(off.honoraryTitle)) return true;
-  if (off.restoredFromSanshiTurn !== undefined) return true; // 起复老臣：仍走三师线
-  return (state.sanshi ?? []).some((r) => r.officialId === off.id && !r.restoredTurn);
+/** 是否三公出身（在册虚衔，或已起复但仍按三公致仕线计） */
+export function isSangongHolder(state: GameState, off: Official): boolean {
+  if (off.honoraryTitle && (SANGONG_TITLES as string[]).includes(off.honoraryTitle)) return true;
+  if (off.restoredFromSangongTurn !== undefined) return true; // 起复老臣：仍走三公线
+  return (state.sangong ?? []).some((r) => r.officialId === off.id && !r.restoredTurn);
 }
 
-/** 致仕年龄门槛：普通三师 75，起复后再延 2 年 → 77 */
-export function sanshiRetirementAge(off: Official): number {
-  return off.restoredFromSanshiTurn !== undefined ? 77 : 75;
+/** 致仕年龄门槛：普通三公 75，起复后再延 2 年 → 77 */
+export function sangongRetirementAge(off: Official): number {
+  return off.restoredFromSangongTurn !== undefined ? 77 : 75;
 }
 
 /**
@@ -55,7 +55,7 @@ export function sanshiRetirementAge(off: Official): number {
  * 杜绝「授任→次年又按年龄必致→再入池」的空转。
  * - officeId 给定时按拟补职位职能层判定（与任官后 evaluateRetirement 的口径一致）；
  *   未给定时按候选自身原职／最近实任履历推定，无履历者按三级兜底。
- * - 观风参议不触发致仕；三师按 75／77 岁线；三师起复、战争豁免等既有特例另行保留。
+ * - 观风参议不触发致仕；三公按 75／77 岁线；三公起复、战争豁免等既有特例另行保留。
  */
 export function isPastMandatoryRetirementAge(
   state: GameState,
@@ -69,7 +69,7 @@ export function isPastMandatoryRetirementAge(
   if (info.sphere === 'observer') return false;
   // 战争豁免：任职地正在战事／被占领者不受年龄必致线约束，仍可照常任事。
   if (isStationInWar(state, off)) return false;
-  if (isSanshiHolder(state, off)) return off.age >= sanshiRetirementAge(off);
+  if (isSangongHolder(state, off)) return off.age >= sangongRetirementAge(off);
   const mandatory = info.rank <= 4 ? 70 : 65;
   return off.age >= mandatory;
 }
@@ -90,11 +90,11 @@ export function evaluateRetirement(state: GameState, off: Official): RetirementV
   // 战争豁免：不受年龄限制，事件结束前绝不触发
   if (isStationInWar(state, off)) return none;
 
-  // 三师：75 岁触发；危难起复者再延 2 年（77 岁）
-  if (isSanshiHolder(state, off)) {
-    const threshold = sanshiRetirementAge(off);
+  // 三公：75 岁触发；危难起复者再延 2 年（77 岁）
+  if (isSangongHolder(state, off)) {
+    const threshold = sangongRetirementAge(off);
     if (off.age < threshold) return none;
-    return { shouldRequest: true, reason: 'sanshi', age: off.age, chance: 1, mandatory: true };
+    return { shouldRequest: true, reason: 'sangong', age: off.age, chance: 1, mandatory: true };
   }
 
   if (info.rank <= 4) {
@@ -120,12 +120,12 @@ export function buildRetirementMemorial(
   off: Official,
   verdict: RetirementVerdict,
   turn: number,
-  availableSanshiTitles: string[],
+  availableSangongTitles: string[],
 ): import('../types/game').Memorial {
   const isRank2 = classifyForRetirement(off, state).rank === 2;
   const styleNote =
-    verdict.reason === 'sanshi'
-      ? `臣犬马之齿已及${sanshiRetirementAge(off) === 77 ? '七十七' : '七十五'}，精神不逮，久忝荣养之列，恐负朝廷优礼，谨乞骸骨，归老林下。`
+    verdict.reason === 'sangong'
+      ? `臣犬马之齿已及${sangongRetirementAge(off) === 77 ? '七十七' : '七十五'}，精神不逮，久忝荣养之列，恐负朝廷优礼，谨乞骸骨，归老林下。`
       : verdict.mandatory
       ? `臣年已${off.age}，受力就衰，依制当致仕归乡。犬马之力已竭，伏乞陛下恩准，赐半俸以终余年。`
       : `臣年已${off.age}，精力渐衰，恐误公事，依制恳请致仕归乡，伏乞陛下恩准。`;
@@ -140,10 +140,10 @@ export function buildRetirementMemorial(
     );
   }
   // 二级官员（rank 2）：挽留之外，另可擢为三公以备顾问，延缓其致仕；具体官名由玩家自选。
-  if (isRank2 && availableSanshiTitles.length > 0) {
-    availableSanshiTitles.forEach((title) => {
+  if (isRank2 && availableSangongTitles.length > 0) {
+    availableSangongTitles.forEach((title) => {
       choices.push({
-        id: `promote_sanshi:${title}`,
+        id: `promote_sangong:${title}`,
         label: `不准致仕。擢为${title}，侍朕论道，赞襄国猷，毋辞。`,
         costEnergy: 1,
         hint: '清其原职、虚其权而优其禄；保留顾问之益，阻塞后进之弊仍在',
@@ -155,7 +155,7 @@ export function buildRetirementMemorial(
     id: `mem_ret_${turn}_${off.id}`,
     turn,
     kind: 'retirement_request',
-    title: `${off.officeLabel}${off.name}${verdict.reason === 'sanshi' ? '乞休' : '乞骸骨请致仕'}折`,
+    title: `${off.officeLabel}${off.name}${verdict.reason === 'sangong' ? '乞休' : '乞骸骨请致仕'}折`,
     senderName: off.name,
     senderOffice: off.officeLabel,
     senderFaction: off.faction,

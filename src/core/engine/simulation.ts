@@ -305,7 +305,7 @@ import {
 } from './disasterSystem';
 import { buildMinisterDossier, buildMinisterShiyiMemorial, recordMinisterShiyi, hasHighGradeService, hasCleanRecord, highestOfficeLabel, wasVerifiedConviction } from './ministerShiyi';
 import { namedOfficeSender } from './officeLabel';
-import { isSanshiEligible, eligibleSanshiTitle, vacantSanshiTitle, vacantSanshiTitles, buildSanshiMemorial, promoteToSanshi, restoreSanshi, sanshiRestoreOptions, returnElderToSanshi, settleSanshiSalaries, isNationalCrisis, SANSHI_QUARTERLY_SALARY } from './sanshiSystem';
+import { isSangongEligible, eligibleSangongTitle, vacantSangongTitle, vacantSangongTitles, buildSangongMemorial, promoteToSangong, restoreSangong, sangongRestoreOptions, returnElderToSangong, settleSangongSalaries, isNationalCrisis, SANGONG_QUARTERLY_SALARY } from './sangongSystem';
 import {
   HONORARY_RANK_BY_NAME, HONORARY_RANKS, eligibleHonoraryRank, buildHonoraryPromotionMemorial,
   promoteToHonoraryRank, releaseHonoraryRank, settleHonorarySalaries, honoraryRestoreVacancies,
@@ -553,7 +553,7 @@ import {
   magistrateTaxFactor, anfuAdminFactor, marshalPatrolFactor, marshalCorruptionLeak,
   guanfengSurveyTargets, guanfengSurveyScope, guanfengHiddenLandDelta, royalStipendEffect,
   observerIntelFactor, prefectureCivilEffect, prefectureMilitaryDaoFactor,
-  shumiFushiAuditFactor, sanshiCounselEffect,
+  shumiFushiAuditFactor, sangongCounselEffect,
   zhongshiFieldworkProfile, neishiEdictDistortionFactor, borderSubsidySavings,
 } from './officeDutySystem';
 import {
@@ -1080,7 +1080,7 @@ export function appointToOffice(
   /** 特旨破格（两考上上/立有战功）才允许越过荫补出身天花板。 */
   specialPromotion = false,
   /** 顶替前任入两院待制录的缘由；仅三类无过腾阙可入录，缺省不入录转普通候补。 */
-  daizhiCause?: 'player_unrated' | 'top_appraisal' | 'sanshi_restore'
+  daizhiCause?: 'player_unrated' | 'top_appraisal' | 'sangong_restore'
 ): GameState {
   const state = cloneState(prevState);
 
@@ -1136,7 +1136,7 @@ export function appointToOffice(
   }
 
   // 内部规则（不向玩家展示规则术语）：同知枢密院事系文臣佐枢，只可转文资，禁转一切武职。
-  // 例外：三师为荣誉虚衔，另走 sanshiSystem 流程，不经此任官函数。
+  // 例外：三公为荣誉虚衔，另走 sangongSystem 流程，不经此任官函数。
   if (isDeputyShumishiTransferForbidden(candidate, officeId, state)) {
     state.toastMessage = '吏部奏：同知枢密院事系文臣佐枢之职，旧制不授边镇兵柄。若改文资，容臣铨拟。';
     return state;
@@ -1220,7 +1220,7 @@ export function appointToOffice(
       const kinDirectAppointmentVacated = isImperialKin && DIRECT_APPOINT_OFFICE_IDS.has(officeId);
       const vacatedGrade = gradeOfOffice(officeId, state);
       const unratedByPlayer = daizhiCause === 'player_unrated' && !isAppraisalTenureEligible(prevHolder);
-      const allowedCause = unratedByPlayer || daizhiCause === 'top_appraisal' || daizhiCause === 'sanshi_restore';
+      const allowedCause = unratedByPlayer || daizhiCause === 'top_appraisal' || daizhiCause === 'sangong_restore';
       if (prevHolder.faction !== 'eunuch' && !kinDirectAppointmentVacated
           && daizhiGradeEligible(vacatedGrade) && allowedCause) {
         markDaizhi(prevHolder, officeId, state.turn);
@@ -1853,16 +1853,16 @@ export function punishOfficial(
     case 'idle_title': {
       // 三公甲：废弃「假致仕 + 虚衔」路径（会让人凭空消失），改走正统三公册。
       // 资格收窄为二品（枢密使/三省长官），剔除同知；文武对应选衔（太尉限武、司徒司空限文）。
-      if (!isSanshiEligible(off)) {
+      if (!isSangongEligible(off)) {
         state.toastMessage = '此人不合三公资格（唯二品枢密使与三省长官可升），优礼作罢。';
         return state;
       }
-      const title = eligibleSanshiTitle(state, off);
+      const title = eligibleSangongTitle(state, off);
       if (!title) {
         state.toastMessage = '对应三公之席已满，须先腾出，优礼作罢。';
         return state;
       }
-      if (!promoteToSanshi(state, officialId, title, false)) {
+      if (!promoteToSangong(state, officialId, title, false)) {
         state.toastMessage = '三公优礼未成（已在册或此衔有主）。';
         return state;
       }
@@ -1994,7 +1994,7 @@ export function punishOfficial(
     }
     case 'execute': {
       const oldLabel = off.officeLabel;
-      const wasSanshi = (state.sanshi ?? []).some((r) => r.officialId === off.id);
+      const wasSangong = (state.sangong ?? []).some((r) => r.officialId === off.id);
       // 依律极刑：已由三法司按验定罪者按「伏诛」记，不叠加好感、震荡与同派忠诚普跌；
       // 仅加等/越法路径才生政治代价。
       const deathLabel = lawful ? '依律伏诛' : '赐死';
@@ -2013,8 +2013,8 @@ export function punishOfficial(
         delete off.sinecureCountyId;
       }
       // 三公被处死：销册腾衔
-      if (wasSanshi && state.sanshi?.length) {
-        state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
+      if (wasSangong && state.sangong?.length) {
+        state.sangong = state.sangong.filter((r) => r.officialId !== off.id);
       }
       appendExecutionShiyi(state, off, oldLabel, deathLabel, rng, legitimacy !== 'edict');
       fac.favor = clamp(fac.favor - favorLoss, 0, 100);
@@ -2043,7 +2043,7 @@ export function punishOfficial(
     }
     case 'implicate': {
       const oldLabel = off.officeLabel;
-      const wasSanshi = (state.sanshi ?? []).some((r) => r.officialId === off.id);
+      const wasSangong = (state.sangong ?? []).some((r) => r.officialId === off.id);
       // 依律株连：保留法定亲族同党连坐，但不叠加政治震荡、冤狱与失政恶名；
       // 仅加等/越法路径才按大狱记代价。
       const deathLabel = lawful ? '依律株连伏诛' : '株连伏诛';
@@ -2061,8 +2061,8 @@ export function punishOfficial(
         delete off.sinecureCountyId;
       }
       // 三公伏诛：销册腾衔
-      if (wasSanshi && state.sanshi?.length) {
-        state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
+      if (wasSangong && state.sangong?.length) {
+        state.sangong = state.sangong.filter((r) => r.officialId !== off.id);
       }
       // 恶谥折入《佞臣录》
       appendExecutionShiyi(state, off, oldLabel, deathLabel, rng, legitimacy !== 'edict');
@@ -2086,8 +2086,8 @@ export function punishOfficial(
           closeCareer(k, state.turn);
           k.officeId = null;
         }
-        if (state.sanshi && state.sanshi.some((r) => r.officialId === k.id)) {
-          state.sanshi = state.sanshi.filter((r) => r.officialId !== k.id);
+        if (state.sangong && state.sangong.some((r) => r.officialId === k.id)) {
+          state.sangong = state.sangong.filter((r) => r.officialId !== k.id);
         }
       };
       const markKin = (k: Official, relation: string, fate: string, deathCause?: string) => {
@@ -3698,7 +3698,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  // ==== 宗室赐名 / 辅臣谥议 / 三师荣养 ====
+  // ==== 宗室赐名 / 辅臣谥议 / 三公荣养 ====
   if (mem.kind === 'royal_naming') {
     // 赐名奏章以候选名回查待命名队列（生成时未绑定 targetOfficialId）
     const naming = state.pendingRoyalNaming?.find((p) => p.candidates.join('|') === (mem.namingCandidates ?? []).join('|'));
@@ -3849,19 +3849,19 @@ function resolveMemorialCore(
     return state;
   }
 
-  if (mem.kind === 'sanshi_promotion' && mem.targetOfficialId && mem.sanshiTitle) {
+  if (mem.kind === 'sangong_promotion' && mem.targetOfficialId && mem.sangongTitle) {
     const off = state.officials[mem.targetOfficialId];
     if (off) {
       const withReward = choiceId === 'reward';
-      const promoted = choiceId === 'reject' ? false : promoteToSanshi(state, mem.targetOfficialId, mem.sanshiTitle, withReward);
+      const promoted = choiceId === 'reject' ? false : promoteToSangong(state, mem.targetOfficialId, mem.sangongTitle, withReward);
       mem.resolved = true;
       mem.resolutionNote = choiceId === 'reject'
         ? `不准，${off.name}仍留原任。`
         : promoted
-          ? `升${off.name}为${mem.sanshiTitle}，优禄虚衔，军国实权归三省枢密。${withReward ? '内帑另加恩赏。' : ''}`
-          : `${mem.sanshiTitle}一衔已有人，此番荣养未果，${off.name}仍留原任。`;
+          ? `升${off.name}为${mem.sangongTitle}，优禄虚衔，军国实权归三省枢密。${withReward ? '内帑另加恩赏。' : ''}`
+          : `${mem.sangongTitle}一衔已有人，此番荣养未果，${off.name}仍留原任。`;
       if (promoted) {
-        addChronicle(state, '人事', `帝升${off.name}为${mem.sanshiTitle}，位尊而无实权，朝局无扰。`, true);
+        addChronicle(state, '人事', `帝升${off.name}为${mem.sangongTitle}，位尊而无实权，朝局无扰。`, true);
       }
       state.toastMessage = mem.resolutionNote;
     }
@@ -3890,7 +3890,7 @@ function resolveMemorialCore(
     return state;
   }
 
-  if (mem.kind === 'sanshi_restore' && mem.targetOfficialId) {
+  if (mem.kind === 'sangong_restore' && mem.targetOfficialId) {
     const targetId = mem.targetOfficialId;
     const elder = state.officials[targetId];
     const options = mem.restoreOfficeOptions ?? [];
@@ -3899,7 +3899,7 @@ function resolveMemorialCore(
       const officeId = choiceId.slice('restore:'.length);
       if (!options.some((o) => o.officeId === officeId)) {
         note = '所择官职不在吏部拟起复名单内，此议作罢。';
-      } else if (elder.sanshiRestoredOnce) {
+      } else if (elder.sangongRestoredOnce) {
         note = `${elder.name}此生已起复过一次，祖制不许再起。`;
       } else if (!isNationalCrisis(state)) {
         note = '国难已平，起复之议作罢，仍享虚禄。';
@@ -3911,16 +3911,16 @@ function resolveMemorialCore(
         const prevHolderName = prevHolderId ? state.officials[prevHolderId]?.name : undefined;
         // 先走真实任命链（原任者自动改入备选池、原阙销账、履历齐备），授职成功后才扣起复资/清虚衔
         // 避免授职失败时留下「钱扣了、虚衔清了、实职没拿到」的中间态。
-        const restored = appointToOffice(state, officeId, targetId, true, true, false, false, 'sanshi_restore');
+        const restored = appointToOffice(state, officeId, targetId, true, true, false, false, 'sangong_restore');
         Object.assign(state, restored);
         const ok = state.officials[targetId]?.officeId === officeId;
         if (!ok) {
           note = `起复${elder.name}未果：${state.toastMessage ?? '官职未就'}。`;
         } else {
-          const marked = restoreSanshi(state, targetId, officeId);
+          const marked = restoreSangong(state, targetId, officeId);
           if (!marked) {
             // 国难中途平息等极端情况：撤销授职，退回虚衔，不留下既成事实
-            const rolled = returnElderToSanshi(state, targetId);
+            const rolled = returnElderToSangong(state, targetId);
             note = rolled
               ? '国难已平，起复未果，仍享虚禄。'
               : '起复未果，且回衔异常，须圣裁。';
@@ -3946,7 +3946,7 @@ function resolveMemorialCore(
     let note = '';
     if (choiceId === 'return' && off) {
       const vacatedOfficeId = off.officeId;
-      const ok = returnElderToSanshi(state, mem.targetOfficialId);
+      const ok = returnElderToSangong(state, mem.targetOfficialId);
       let restoreNote = '';
       if (ok && vacatedOfficeId) {
         // 老臣归老腾出的实职，优先由当年被其顶替的两院待制复掌
@@ -3970,7 +3970,7 @@ function resolveMemorialCore(
         }
       }
       note = ok
-        ? `准${off.name}归第荣养，复三师虚衔、腾出实职；${restoreNote}其一生已起复，归老后不复出。`
+        ? `准${off.name}归第荣养，复三公虚衔、腾出实职；${restoreNote}其一生已起复，归老后不复出。`
         : `${off.name}当前无法归养，此议暂缓。`;
       if (ok) addChronicle(state, '人事', `${off.name}国难既定，乞归荣养，帝许之，复居虚衔备顾问。`);
     } else {
@@ -4374,23 +4374,23 @@ function resolveMemorialCore(
         off.status = 'retired';
         off.officeLabel = '致仕荣休（半俸顾问）';
         // 三公致仕即销册，衔位腾出可再授；起复老臣致仕则彻底退休，不回册、不可再起复
-        if (state.sanshi?.length) {
-          state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
+        if (state.sangong?.length) {
+          state.sangong = state.sangong.filter((r) => r.officialId !== off.id);
         }
-        if (off.restoredFromSanshiTurn !== undefined) {
-          off.sanshiRestoredOnce = true;
+        if (off.restoredFromSangongTurn !== undefined) {
+          off.sangongRestoredOnce = true;
           off.honoraryTitle = undefined;
           off.officeLabel = '致仕荣休（不复位）';
         }
         state.factions[off.faction].favor = clamp(state.factions[off.faction].favor + 4, 0, 100);
-        mem.resolutionNote = `准${off.name}致仕，赐半俸终老，朝野称贤。${off.restoredFromSanshiTurn !== undefined ? '其已起复在册，今退休不复位。' : ''}`;
-      } else if (choiceId.startsWith('promote_sanshi:')) {
-        // 二级官员：不准致仕，擢为三师备顾问（官名由玩家自选），延缓其致仕
-        const title = choiceId.slice('promote_sanshi:'.length) as import('../types/game').SanshiTitle;
+        mem.resolutionNote = `准${off.name}致仕，赐半俸终老，朝野称贤。${off.restoredFromSangongTurn !== undefined ? '其已起复在册，今退休不复位。' : ''}`;
+      } else if (choiceId.startsWith('promote_sangong:')) {
+        // 二级官员：不准致仕，擢为三公备顾问（官名由玩家自选），延缓其致仕
+        const title = choiceId.slice('promote_sangong:'.length) as import('../types/game').SangongTitle;
         const formerOfficeId = off.officeId;
-        const promoted = promoteToSanshi(state, off.id, title, false);
+        const promoted = promoteToSangong(state, off.id, title, false);
         if (promoted && formerOfficeId && formerOfficeId in state.centralOffices) {
-          // 原实职出缺，走高层荐举链（promoteToSanshi 已清空该槽 holderId）
+          // 原实职出缺，走高层荐举链（promoteToSangong 已清空该槽 holderId）
           registerVacancy(state, formerOfficeId, 'transfer');
         }
         mem.resolutionNote = promoted
@@ -9394,8 +9394,8 @@ export function advanceSeason(prevState: GameState): GameState {
   state.lastSeasonGrainRevenue = seasonGrainRevenue;
 
   // 年度财政账累积（供年末大朝会汇总；均为平时结算的真实值）
-  // 支出分项单列；三师俸禄于季末 settleSanshiSalaries 单独扣银，此处按同口径计入账本
-  const sanshiQuarter = (state.sanshi?.length ?? 0) * SANSHI_QUARTERLY_SALARY;
+  // 支出分项单列；三公俸禄于季末 settleSangongSalaries 单独扣银，此处按同口径计入账本
+  const sangongQuarter = (state.sangong?.length ?? 0) * SANGONG_QUARTERLY_SALARY;
   accumulateAnnualLedger(state, {
     seasonRevenue,
     seasonExpense,
@@ -9407,7 +9407,7 @@ export function advanceSeason(prevState: GameState): GameState {
       military: militaryExpense,
       officialSalary: salarySilverExpense,
       salaryGrainSilver: salaryBatch.grainAsSilver,
-      sanshiSalary: sanshiQuarter,
+      sangongSalary: sangongQuarter,
       adminMisc: ADMIN_MISC_QUARTER,
       royalStipend: royalExpense,
       bonus: 0, // 考课增减俸已并入官员俸禄与禄米折俸，不再单列绩优加俸分项
@@ -9547,8 +9547,8 @@ export function advanceSeason(prevState: GameState): GameState {
   }
   // 朝中观望随季缓释，避免中旨一次失当永久累积
   // 第 5 批：三公坐议——高声望忠诚者助观望速释，贪鄙低声望者迟滞（观望值仍隐藏）
-  const sanshiCounsel = sanshiCounselEffect(state);
-  state.courtEdictCaution = Math.max(0, (state.courtEdictCaution ?? 0) - (3 + sanshiCounsel.stabilizeDelta));
+  const sangongCounsel = sangongCounselEffect(state);
+  state.courtEdictCaution = Math.max(0, (state.courtEdictCaution ?? 0) - (3 + sangongCounsel.stabilizeDelta));
   // 部务指令在下一次结算（即所下令之季的后续一季）仍生效，再下一季清除；冷却保留
   SIX_MINISTRIES.forEach((mid) => {
     const a = state.ministryAffairs?.[mid];
@@ -9743,7 +9743,7 @@ export function advanceSeason(prevState: GameState): GameState {
       });
     }
 
-    // 致仕请示（新制：分级年龄 + 战争豁免 + 观风/三师例外；仅跨年判定一次）
+    // 致仕请示（新制：分级年龄 + 战争豁免 + 观风/三公例外；仅跨年判定一次）
     const hasOpenRetirement = state.memorials.some(
       (m) => !m.resolved && m.kind === 'retirement_request' && m.targetOfficialId === off.id
     );
@@ -9759,7 +9759,7 @@ export function advanceSeason(prevState: GameState): GameState {
           : rng;
         if (fileRng.chance(verdict.chance)) {
           state.memorials.unshift(buildRetirementMemorial(
-            state, off, verdict, state.turn, vacantSanshiTitles(state)
+            state, off, verdict, state.turn, vacantSangongTitles(state)
           ));
         }
       }
@@ -9830,8 +9830,8 @@ export function advanceSeason(prevState: GameState): GameState {
         delete off.sinecureCountyId;
       }
       // 三公薨逝即销册，太尉/司徒/司空衔位腾出，可再授他人
-      if (state.sanshi?.length) {
-        state.sanshi = state.sanshi.filter((r) => r.officialId !== off.id);
+      if (state.sangong?.length) {
+        state.sangong = state.sangong.filter((r) => r.officialId !== off.id);
       }
       // 编年按真实有无子嗣定性（动态名册在世男丁，或已入仕子嗣），不再依赖静态 hasHeir
       const hasRealSon =
@@ -11296,7 +11296,7 @@ export function advanceSeason(prevState: GameState): GameState {
   // V1.4：异族灭国改由“京兆府失守”唯一触发（压力槽/威胁阶仅驱动州府攻势，不再直接亡国）。
   // 州府沿接壤逐府失守，京兆府为最后一关；南蛮按设定不北犯京畿。
   // A2：doomTurns 已由 advanceOccupation 作为围城倒计时推进
-  // 京兆失守则锁定在缓冲档位以上（供三师危难起复），围城未解时不再在此清零。
+  // 京兆失守则锁定在缓冲档位以上（供三公危难起复），围城未解时不再在此清零。
   const foreignDoom = capitalHasFallen(state);
   if (foreignDoom) state.doomTurns = Math.max(state.doomTurns ?? 0, CAPITAL_SIEGE_TURNS_REQUIRED);
   // 宫变方向二（宗室夺位、禁军护驾）：概率与护驾系数统一收口到 royalCoupSystem
@@ -11333,30 +11333,30 @@ export function advanceSeason(prevState: GameState): GameState {
     endingTrigger = 'natural_end';
   }
 
-  // ==== 三师：每季俸禄（国库支出）+ 荣养机会 + 危难起复奏章 ====
-  settleSanshiSalaries(state);
+  // ==== 三公：每季俸禄（国库支出）+ 荣养机会 + 危难起复奏章 ====
+  settleSangongSalaries(state);
   // 散官：每季厚禄（国库支出、账本单列），与三公/致仕半俸/候缺廪给互不重叠
   settleHonorarySalaries(state);
   // 翰林院／武英院待制：候缺满 12 季自动按才具改授低一级职
   autoReassignDaizhi(state);
-  // 危难起复：国难当头时，在册三师可起复实职（每季至多一奏）
-  if (state.sanshi && state.sanshi.length > 0 && isNationalCrisis(state) && !endingTrigger) {
-    const hasRestoreMemorial = state.memorials.some((m) => m.kind === 'sanshi_restore' && !m.resolved);
+  // 危难起复：国难当头时，在册三公可起复实职（每季至多一奏）
+  if (state.sangong && state.sangong.length > 0 && isNationalCrisis(state) && !endingTrigger) {
+    const hasRestoreMemorial = state.memorials.some((m) => m.kind === 'sangong_restore' && !m.resolved);
     if (!hasRestoreMemorial) {
-      const candidate = state.sanshi.find((r) => !r.restoredTurn);
-      if (candidate && !state.officials[candidate.officialId]?.sanshiRestoredOnce) {
+      const candidate = state.sangong.find((r) => !r.restoredTurn);
+      if (candidate && !state.officials[candidate.officialId]?.sangongRestoredOnce) {
         const off = state.officials[candidate.officialId];
-        const options = sanshiRestoreOptions(state, candidate.officialId);
+        const options = sangongRestoreOptions(state, candidate.officialId);
         // 无可授实职（候选职位全被派系锁死等）则不出折，避免生成只有"不许"的空折
         if (options.length > 0) state.memorials.push({
-          id: `sanshi_restore_${candidate.officialId}_${state.turn}`,
-          kind: 'sanshi_restore',
+          id: `sangong_restore_${candidate.officialId}_${state.turn}`,
+          kind: 'sangong_restore',
           turn: state.turn,
           title: `危难起复：起用${candidate.name}`,
           ...namedOfficeSender(state, 'libu_personnel', {
             senderName: '吏部尚书', senderOffice: '吏部', senderFaction: 'qingliu',
           }),
-          body: `今国势阽危，(${candidate.title})${candidate.name}虽居虚衔，然素有声望。吏部奏请起复实职以济时艰，起复后致仕之年依三师例再延二载；然一生只得起复一次，伏请陛下钦定所授之职。`,
+          body: `今国势阽危，(${candidate.title})${candidate.name}虽居虚衔，然素有声望。吏部奏请起复实职以济时艰，起复后致仕之年依三公例再延二载；然一生只得起复一次，伏请陛下钦定所授之职。`,
           resolved: false,
           urgent: true,
           targetOfficialId: candidate.officialId,
@@ -11376,11 +11376,11 @@ export function advanceSeason(prevState: GameState): GameState {
   }
   // 国难平息后：已起复的老臣可请归荣养（让玩家定去留，不自动收回）
   if (!isNationalCrisis(state) && !endingTrigger) {
-    const restoredElders = (state.sanshi ?? []).filter((r) => r.restoredTurn);
+    const restoredElders = (state.sangong ?? []).filter((r) => r.restoredTurn);
     for (const rec of restoredElders) {
       const off = state.officials[rec.officialId];
       if (!off || off.status !== 'active' || !off.officeId) continue;
-      if (state.turn - (off.restoredFromSanshiTurn ?? state.turn) < 4) continue; // 至少任事一年
+      if (state.turn - (off.restoredFromSangongTurn ?? state.turn) < 4) continue; // 至少任事一年
       if (state.memorials.some((m) => !m.resolved && m.kind === 'elder_return' && m.targetOfficialId === rec.officialId)) continue;
       state.memorials.unshift({
         id: `elder_return_${rec.officialId}_${state.turn}`,
@@ -11394,7 +11394,7 @@ export function advanceSeason(prevState: GameState): GameState {
         body: `臣${off.name}自起复视事，于今一载。赖陛下神威，国难粗平，臣犬马之齿已高，精力不逮，恐负委任。伏乞恩准归第荣养，仍备顾问；或留任视事，惟陛下裁之。`,
         resolved: false,
         choices: [
-          { id: 'return', label: `准奏，${off.name}归第荣养`, hint: '回三师虚衔、腾出实职；其一生已起复，归老后不可再起', style: 'primary' },
+          { id: 'return', label: `准奏，${off.name}归第荣养`, hint: '回三公虚衔、腾出实职；其一生已起复，归老后不可再起', style: 'primary' },
           { id: 'stay', label: '慰留，继续任事', hint: '仍掌实职，至致仕之年依法请退', style: 'secondary' },
         ],
       });
@@ -12053,26 +12053,26 @@ export function markYuqinRulesSeen(prevState: GameState): GameState {
   return state;
 }
 
-// ===== 三师荣养 / 危难起复对外入口 =====
-/** 玩家发起：拟升某重臣为三师，生成吏部奏章进入待批（不立即生效，需玩家批准） */
-export function proposeSanshiPromotionAction(prevState: GameState, officialId: string): GameState {
+// ===== 三公荣养 / 危难起复对外入口 =====
+/** 玩家发起：拟升某重臣为三公，生成吏部奏章进入待批（不立即生效，需玩家批准） */
+export function proposeSangongPromotionAction(prevState: GameState, officialId: string): GameState {
   const state = cloneState(prevState);
   const off = state.officials[officialId];
-  if (!off || !isSanshiEligible(off)) {
+  if (!off || !isSangongEligible(off)) {
     state.toastMessage = '此人非三省长官或枢密使，不得升三公。';
     return state;
   }
-  // 三公甲：文武对应选衔（太尉限武/司徒司空限文），与卷宗「荣养三师」入口共用同一真相源。
-  const title = eligibleSanshiTitle(state, off) ?? vacantSanshiTitle(state);
+  // 三公甲：文武对应选衔（太尉限武/司徒司空限文），与卷宗「荣养三公」入口共用同一真相源。
+  const title = eligibleSangongTitle(state, off) ?? vacantSangongTitle(state);
   if (!title) {
     state.toastMessage = '对应三公之席已满，须先腾出。';
     return state;
   }
-  if (state.memorials.some((m) => m.kind === 'sanshi_promotion' && m.targetOfficialId === officialId && !m.resolved)) {
+  if (state.memorials.some((m) => m.kind === 'sangong_promotion' && m.targetOfficialId === officialId && !m.resolved)) {
     state.toastMessage = '吏部已有此人的荣养奏章待批。';
     return state;
   }
-  state.memorials.push(buildSanshiMemorial(state, off, title));
+  state.memorials.push(buildSangongMemorial(state, off, title));
   state.toastMessage = `吏部已拟奏章：升${off.name}为${title}，请于宣政殿批阅。`;
   return state;
 }

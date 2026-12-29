@@ -310,15 +310,14 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-/** 分流：普通地方文武 / 皇帝直领近臣 / 观风参议列席 */
-export type AppraisalStream = 'local' | 'courtier' | 'guanfeng';
+/** 分流：普通地方文武 / 皇帝直领近臣（观风参议不参与考课，不在名单内） */
+export type AppraisalStream = 'local' | 'courtier';
 
-/** 近臣/观风参议名单收敛至 directAppointmentOffices，与考课择阙排除表共用单一真相源 */
+/** 近臣名单收敛至 directAppointmentOffices，与考课择阙排除表共用单一真相源 */
 
 /** 单官分流判定：三公荣养者无实职，天然不在在任名单内，无需特判豁免 */
 export function appraisalStreamOf(off: Official): AppraisalStream {
   const oid = off.officeId ?? '';
-  if (GUANFENG_OFFICES.has(oid)) return 'guanfeng';
   if (COURTIER_OFFICES.has(oid)) return 'courtier';
   return 'local';
 }
@@ -366,8 +365,6 @@ export interface AnnualAppraisal {
   censured: AppraisalEntry[];
   /** 近臣考课小折：直领官有动作者，自行成折 */
   courtier: AppraisalEntry[];
-  /** 观风参议附记：不入决策折 */
-  guanfengNotes: AppraisalEntry[];
   /** 连续两考上上、本届仍无空阙者：供「优等腾阙折」提请圣裁 */
   displacement: AppraisalEntry[];
 }
@@ -377,8 +374,12 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
   // 本任未满一年（<4 季）者不参与本届考课。
   // 新官接手的是前任治理的存量辖区，用当期快照评分等于替前任背锅；此处整体排除
   // 不评分、不写回 lastAppraisal、不入 entries/allGrades，连考与记名计数亦不动。
+  // 观风参议三年一换、无实权无兵财、既不能升亦不能贬，考课于铨选无意义，
+  // 与「本任未满一年」同口径整体排除：不评分、不写回 lastAppraisal、不入 entries/allGrades，
+  // 亦不累加连考与记名计数。
   const active = Object.values(state.officials).filter(
     (o) => o.status === 'active' && o.officeId && isAppraisalTenureEligible(o)
+      && !GUANFENG_OFFICES.has(o.officeId)
   );
   const allGrades: AnnualAppraisal['allGrades'] = [];
   const detailed = state.detailAppraisalReview === true;
@@ -476,7 +477,6 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
   const meritSet = new Set(merit.map((e) => e.officialId));
   const silent = entries.filter((e) => e.stream !== 'courtier' && isHigh(e) && !meritSet.has(e.officialId));
   const courtier = entries.filter((e) => e.stream === 'courtier');
-  const guanfengNotes = entries.filter((e) => e.stream === 'guanfeng');
   return {
     entries,
     promoted: entries.filter((e) => e.grade === '上上'),
@@ -488,7 +488,6 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
     admonished: entries.filter((e) => e.stream === 'local' && e.grade === '中下' && !e.consecutiveLowMiddle),
     censured: entries.filter((e) => e.stream === 'local' && (e.grade === '下下' || e.consecutiveLowMiddle)),
     courtier,
-    guanfengNotes,
     displacement,
   };
 }
@@ -533,12 +532,6 @@ export function appraisalReportBody(result: AnnualAppraisal): string {
   return lines.join('\n');
 }
 
-/** 观风参议附记行：豪强列席只附记考等，不参与铨选裁决 */
-function guanfengNoteLines(notes: AppraisalEntry[]): string[] {
-  if (!notes.length) return [];
-  return [`【列席附记】观风参议${notes.map((e) => `${e.name}${e.grade}`).join('、')}；系豪强列席，无实权无兵财，附记考等不入铨选。`];
-}
-
 /** 优叙折正文：只列有阙可迁者，无缺高分者后台静默加俸不占折 */
 export function meritAppraisalBody(state: GameState, result: AnnualAppraisal, silentCount: number): string {
   const lines: string[] = [];
@@ -561,7 +554,6 @@ export function meritAppraisalBody(state: GameState, result: AnnualAppraisal, si
     }
   }
   if (silentCount > 0) lines.push('', `另有优等${silentCount}员，朝无相当空阙，已由吏部记名待擢、照章加俸留任，不烦圣虑。`);
-  lines.push(...guanfengNoteLines(result.guanfengNotes));
   lines.push('', '优等只补真实空阙，不凭空授官；迁转仍须核资历、品秩与任地。');
   return lines.join('\n');
 }

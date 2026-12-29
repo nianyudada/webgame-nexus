@@ -124,7 +124,7 @@ export function vacancyEligibility(
   opts?: { move?: PromotionKind; fromOfficeId?: string | null },
 ): string | null {
   // 〇、致仕年龄红线：已过本职能层必致年龄者不入候补池、不再起复补缺，
-  // 杜绝「授任→跨年又按年龄必致→再入池」的空转（三师起复与战争豁免按原特例保留）。
+  // 杜绝「授任→跨年又按年龄必致→再入池」的空转（三公起复与战争豁免按原特例保留）。
   if (candidate.status !== 'active' && isPastMandatoryRetirementAge(state, candidate, officeId)) {
     return '年岁已及致仕之限，不合起复补缺';
   }

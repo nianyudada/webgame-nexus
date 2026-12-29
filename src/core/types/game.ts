@@ -380,10 +380,10 @@ export interface Official {
   displacedFromOfficeId?: string;
   /** 入两院待制录的回合（满 12 季自动改授低一级职） */
   displacedTurn?: number;
-  /** 三师危难起复后所任实职的 officeId；用于致仕线按三师 +2 年计 */
-  restoredFromSanshiTurn?: number;
+  /** 三公危难起复后所任实职的 officeId；用于致仕线按三公 +2 年计 */
+  restoredFromSangongTurn?: number;
   /** 一生只起复一次：已起复过则不可再起复 */
-  sanshiRestoredOnce?: boolean;
+  sangongRestoredOnce?: boolean;
   retainedPastRetirement?: number; // 挽留超龄年数（隐性降效）
   salaryDockSeasons?: number;    // 夺俸剩余季数
   /** 致仕半俸：致仕时按原职名义季俸冻结的每季额（两），status='retired' 期间按季发放，转 dead 即停；旧档缺省 0 */
@@ -1091,9 +1091,9 @@ export type MemorialKind =
   | 'heir_primary'          // 宗正寺奏请立嫡长子为皇太子（嫡长成年）
   | 'harem_expansion'       // 三十岁宗正寺奏请广选德妃贤妃（后宫扩至五人）
   | 'sacrifice_reminder'   // 三年祭祀 advisory（礼部上奏提醒，非待办）
-  // ==== 三师 / 辅臣谥议 / 宗室赐名 ====
-  | 'sanshi_promotion'     // 三师荣养：吏部奏请升任不听话的重臣为太尉/司徒/司空
-  | 'sanshi_restore'       // 危难起复：三师起复实职奏章
+  // ==== 三公 / 辅臣谥议 / 宗室赐名 ====
+  | 'sangong_promotion'     // 三公荣养：吏部奏请升任不听话的重臣为太尉/司徒/司空
+  | 'sangong_restore'       // 危难起复：三公起复实职奏章
   | 'honorary_promotion'   // v2.7 散官荣养：从二品/正三品/正四品官优礼虚衔、夺实权、厚禄
   | 'honorary_restore'     // v2.7 散官起复：有阙时玩家主动起复在册散官（代价逐次递增）
   | 'elder_return'         // 国难平息：起复老臣请归荣养折
@@ -1364,8 +1364,8 @@ export interface Memorial {
     line?: 'civil' | 'military';
     /** 预判可补的空阙（仅展示/诊断用，裁决时仍以空阙实况为准） */
     vacancyOfficeId?: string;
-    /** 分流类别，近臣/观风参议自带标记 */
-    stream?: 'local' | 'courtier' | 'guanfeng';
+    /** 分流类别，近臣自带标记（观风参议不参与考课） */
+    stream?: 'local' | 'courtier';
     /** 下下任职地有战事/被占领：削职议处暂缓，留任申饬 */
     warExempt?: boolean;
     /** 宗室血亲掌殿前司，按祖制硬性免削议 */
@@ -1475,9 +1475,9 @@ export interface Memorial {
   };
   /** 是否已由三省议处过（避免重复推演） */
   councilHandled?: boolean;
-  // ==== 三师 / 辅臣谥议 / 宗室赐名 ====
-  /** 三师荣养：拟升任的虚衔、原职、收益说明 */
-  sanshiTitle?: SanshiTitle;
+  // ==== 三公 / 辅臣谥议 / 宗室赐名 ====
+  /** 三公荣养：拟升任的虚衔、原职、收益说明 */
+  sangongTitle?: SangongTitle;
   formerOfficeLabel?: string;
   /** 散官荣养：拟授虚衔与其档位/文武系 */
   honoraryRank?: HonoraryRank;
@@ -1539,7 +1539,7 @@ export interface Memorial {
   shumiDossierNote?: string;
   /** 凯旋裁定折：军报所载歼敌数，战后削丁口不得低于此数，杜绝虚报战功 */
   populationLossFloor?: number;
-  /** 荐举折：在任六部尚书/三师/在任二级官员的联名附署意见（二级三省长官出缺用） */
+  /** 荐举折：在任六部尚书/三公/在任二级官员的联名附署意见（二级三省长官出缺用） */
   coSignatures?: { name: string; office: string; faction: FactionId; note: string }[];
   /** 荐举折：是否世家自荐折（侍中出缺，世家主动推举本派） */
   selfNominationByShijia?: boolean;
@@ -2424,14 +2424,14 @@ export interface TutorialState {
   seasonChecklist?: { turn: number; readIds: string[] };
 }
 
-// ==== 三师（太尉/司徒/司空）荣养虚衔 ====
-export type SanshiTitle = '太尉' | '司徒' | '司空';
+// ==== 三公（太尉/司徒/司空）荣养虚衔 ====
+export type SangongTitle = '太尉' | '司徒' | '司空';
 
-/** 三师在册记录：只拿俸禄、可议政、无实权；不听其言不影响派系 */
-export interface SanshiRecord {
+/** 三公在册记录：只拿俸禄、可议政、无实权；不听其言不影响派系 */
+export interface SangongRecord {
   officialId: string;
   name: string;
-  title: SanshiTitle;
+  title: SangongTitle;
   promotedTurn: number;
   formerOfficeLabel: string;
   /** 原实职 officeId（荣养时记录，供起复指定官职时反查） */
@@ -2443,7 +2443,7 @@ export interface SanshiRecord {
   restoredToOfficeId?: string;
 }
 
-/** 三师起复资格所需的"国难"标记由引擎按危机局面判定 */
+/** 三公起复资格所需的"国难"标记由引擎按危机局面判定 */
 
 // ==== 散官荣养（从二品/正三品/正四品明升暗降，文武分治）====
 /** 散官虚衔：上散官（从二品，只文系）、中散官（正三品，文武）、下散官（正四品，文武） */
@@ -2479,7 +2479,7 @@ export type MinisterShiyiTier = '文臣' | '武臣' | '通谥' | '恶谥';
 export interface MinisterDossier {
   officialId: string;
   name: string;
-  /** 最高实职（三省长官/枢密使/三师/边帅等） */
+  /** 最高实职（三省长官/枢密使/三公/边帅等） */
   peakOfficeLabel: string;
   faction: FactionId;
   isMartial: boolean;
@@ -2907,8 +2907,8 @@ export interface GameState {
     /** 同一官员受密赐次数，用于边际递减（第n次增益 = 12×0.65^(n-1)，下限2） */
     bribeCounts?: Record<string, number>;
   };
-  // ==== 三师 / 辅臣录·佞臣录 / 宗室赐名 ====
-  sanshi?: SanshiRecord[];                          // 在册三师（最多3人，各职1人）
+  // ==== 三公 / 辅臣录·佞臣录 / 宗室赐名 ====
+  sangong?: SangongRecord[];                          // 在册三公（最多3人，各职1人）
   /** 在册散官（上散文1、中散文武各2、下散文武各3），厚禄不预政、有阙可起复 */
   honoraryRoster?: HonoraryRankRecord[];
   /** 散官起复累计次数（按官员ID，离册后仍保留供下次代价递增） */
@@ -3101,7 +3101,7 @@ export interface GrandCourt {
   };
   /** 尚书令年度总结与来年计划 */
   summary: string;
-  /** 朝堂列席：中央官员 + 京畿道文武二官 + 京兆府知府钤辖 + 三师（在任）+ 本季回京述职官 */
+  /** 朝堂列席：中央官员 + 京畿道文武二官 + 京兆府知府钤辖 + 三公（在任）+ 本季回京述职官 */
   attendees?: GrandCourtAttendee[];
   /** 本场可询问意见的官员（按席位/辖区生成的定性看法，仅参考不改数值） */
   opinions?: Record<string, string>;
@@ -3126,7 +3126,7 @@ export interface GrandCourtAttendee {
   name: string;
   officeLabel: string;
   officeId?: string;          // 立绘取用（中央官）
-  /** 三师列席：按荣誉虚衔取三公像，不占实职 officeId */
+  /** 三公列席：按荣誉虚衔取三公像，不占实职 officeId */
   honoraryTitle?: string;
   countyType?: '县' | '寨' | '堡';  // 立绘取用（地方官）
   group: 'central' | 'jingji' | 'audit';  // 中央 / 京畿道 / 本季述职
@@ -3321,7 +3321,7 @@ export interface DebateOpinion {
   publicText: string;                  // 朝堂公开表态（精简版，与紫宸殿私密问询区分）
   privateText?: string;                // 玩家追问后的补充（完整版发言，公开场合仍能说的分寸内）
   silverSuggestion?: number;           // 对拨款的异议（如户部尚书主张削减）
-  /** 席位标识（官名，如"枢密使""三师""提举皇城司"）；文案按席位绑定 */
+  /** 席位标识（官名，如"枢密使""三公""提举皇城司"）；文案按席位绑定 */
   seat?: string;
   /** 廷议甲：动态五档立场；旧档缺字段按 stance 映射为 support/oppose/neutral 兜底 */
   stanceLevel?: DebateStanceLevel;

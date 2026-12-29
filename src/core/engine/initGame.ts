@@ -1665,8 +1665,8 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       totalBribes: 0,
       bribeCount: 0,
     },
-    // ==== 三师 / 辅臣录·佞臣录 / 宗室赐名 ====
-    sanshi: [],
+    // ==== 三公 / 辅臣录·佞臣录 / 宗室赐名 ====
+    sangong: [],
     ministerDossiers: {},
     starchives: [],
     shameArchives: [],

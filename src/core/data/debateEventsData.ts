@@ -14,7 +14,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"接待外使、定立盟约，礼典规制需审慎拟定，不可失大国体面。",short:"外使盟约，礼典不可轻忽。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"当谨守京畿重地，严加戒备，提防对方假借和谈之名，行偷袭之事。",short:"谨守京畿，防其诈和偷袭。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"边境互市可通商惠民，利于沿路商贾生业，管束宜宽，不必苛责。",short:"通商利于边境商贸，宜宽其约束。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"和战皆关乎国本，当徐徐图之，毋急决断",short:"和战事关国本，不可仓促决断"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"和战皆关乎国本，当徐徐图之，毋急决断",short:"和战事关国本，不可仓促决断"}
   ],choices:[
     {id:"a",label:"许互市，予岁币",hint:"因势利导，影响有限",style:"primary",effect:{"note": "廷议定「许互市，予岁币」：因势利导，影响有限。"}},
     {id:"b",label:"拒和，增兵戍边",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「拒和，增兵戍边」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
@@ -31,7 +31,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"贡使朝见、赏赐答礼，需依蕃邦礼制，区分等差。",short:"贡使礼数，当依蕃邦典制。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"西疆增防需统筹调度，严防借通商之名窥探虚实。",short:"谨防借通商窥探边防虚实。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"support",full:"边关互市利于沿路商贾，能增地方货利，宜准其请求。",short:"通商利商贾，可准其所请。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"怀柔远人贵在长久，不可图一时之利",short:"怀远贵在长久，勿贪近利"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"怀柔远人贵在长久，不可图一时之利",short:"怀远贵在长久，勿贪近利"}
   ],choices:[
     {id:"a",label:"应允开市，优待贡使",hint:"因势利导，影响有限",style:"primary",effect:{"note": "廷议定「应允开市，优待贡使」：因势利导，影响有限。"}},
     {id:"b",label:"回绝请求，闭关守御",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"xirong": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「回绝请求，闭关守御」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
@@ -48,7 +48,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"粮饷自有国库调度，地方自筹，赋税簿籍难以管控。",short:"粮饷归国库，地方自筹难管控。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"oppose",full:"乡勇员额必须严加管控，不可无限制扩编，谨防地方私兵日渐坐大。",short:"严控员额，谨防私兵坐大。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"oppose",full:"就地筹粮，负担终究落在乡族身上，于民不利，此议应当驳回。",short:"加重乡族负担，宜驳回。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"募兵筹饷，最忌法度崩坏，需慎之又慎",short:"法度为重，不可轻易放宽"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"募兵筹饷，最忌法度崩坏，需慎之又慎",short:"法度为重，不可轻易放宽"}
   ],choices:[
     {id:"a",label:"准奏施行",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「准奏施行」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"驳回此议",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「驳回此议」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -65,7 +65,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbu",seatLabel:"兵部尚书",stance:"oppose",full:"军中制衡之法，维系百年，轻易改动恐生变数。",short:"军制相衡，改动易生变故。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"oppose",full:"朝堂贵在多方制衡，不可让一人独掌重兵，生出隐患。",short:"需多方制衡，忌独掌重兵。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"oppose",full:"旧制行之已久，边境赖以安定，不宜轻易改动。",short:"旧制久安，不宜轻动。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"制衡之道，是祖宗安邦之法，不宜轻废",short:"制衡为安邦之本，慎改"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"制衡之道，是祖宗安邦之法，不宜轻废",short:"制衡为安邦之本，慎改"}
   ],choices:[
     {id:"a",label:"撤去边地监军",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「撤去边地监军」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"保留监军旧制",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「保留监军旧制」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -82,7 +82,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"归化部族，需拟定教化之礼，慢慢训导。",short:"渐施教化，导以礼俗。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"部族之人不得进入京畿范围，避免滋生变数。",short:"部族之人不得入京畿。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"部族入境开垦，会侵占本土百姓田产生计，应当遣返回山。",short:"恐夺本土田产，宜遣返回山。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"招抚归化，重在恩德，不可一味强压",short:"招抚以德，勿专任威压"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"招抚归化，重在恩德，不可一味强压",short:"招抚以德，勿专任威压"}
   ],choices:[
     {id:"a",label:"接纳安置，编入户籍",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「接纳安置，编入户籍」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"遣返回山",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「遣返回山」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
@@ -99,7 +99,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"贪冒军饷触犯律法，应当全力支持，依律纠查。",short:"贪冒当查，全力支持。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"京师禁军同步自查，以示公允，不偏不倚。",short:"禁军同步自检，以示公允。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"清查牵动地方，扰及乡闾，暂缓为宜。",short:"扰动乡闾，暂缓为宜。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"革除积弊固然是好事，切忌操切生乱",short:"除弊宜缓，勿激生变乱"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"革除积弊固然是好事，切忌操切生乱",short:"除弊宜缓，勿激生变乱"}
   ],choices:[
     {id:"a",label:"全力清查整治",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「全力清查整治」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"暂缓整顿",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「暂缓整顿」：因势利导，影响有限。"}},
@@ -116,7 +116,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbu",seatLabel:"兵部尚书",stance:"neutral",full:"战马是军国重资，稳定马源可缓牧马监压力。",short:"稳定马源，减牧监压力。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"与蕃部通商，当定下往来礼规。",short:"通商先定往来礼规。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"互市兴盛，边境百姓可获生计。",short:"通商惠及边民。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"茶马固是良策，贵在管束有度，不启隐患",short:"策虽有益，管束不可松弛"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"茶马固是良策，贵在管束有度，不启隐患",short:"策虽有益，管束不可松弛"}
   ],choices:[
     {id:"a",label:"准奏开设茶马市",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「准奏开设茶马市」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"驳回，维持官牧采买",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「驳回，维持官牧采买」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
@@ -133,7 +133,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"轮戍沿途粮饷、转运开销大增，国库负担加重。",short:"转运粮饷耗费甚巨。"},
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"可择部分精锐轮戍，老弱留守京师。",short:"精锐出戍，老弱守京。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"军士常年离家，久戍容易滋生逃兵。",short:"久戍易生逃卒。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"居安思危是常理，亦不可轻撤根本之防",short:"不忘武备，勿轻动摇根本"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"居安思危是常理，亦不可轻撤根本之防",short:"不忘武备，勿轻动摇根本"}
   ],choices:[
     {id:"a",label:"推行禁军轮戍",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「推行禁军轮戍」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
     {id:"b",label:"驳回，只在京操练",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「驳回，只在京操练」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -150,7 +150,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"要严查驿官借驿传盘剥过往行旅。",short:"严防驿官盘剥商旅。"},
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"军情驿道优先修缮，普通州县驿道暂缓。",short:"先修军情要道。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"驿役摊派地方，容易加重乡里负担。",short:"驿役摊派，苦累乡邻。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"驿传为国之血脉，兴役宜避农时",short:"驿传为重，兴工避农忙"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"驿传为国之血脉，兴役宜避农时",short:"驿传为重，兴工避农忙"}
   ],choices:[
     {id:"a",label:"全面修缮驿传",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「全面修缮驿传」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"仅优先整修军情要道",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「仅优先整修军情要道」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
@@ -167,7 +167,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"可遣使责问其王庭，先礼后兵。",short:"遣使责问王庭，先礼后兵。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"京畿戒严，防其乘势深入。",short:"京畿戒严，防其深入。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"边村民户已流散，久则生内乱。",short:"边民流散，久必生乱。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"新君初立，兵事宜慎，勿轻启大衅",short:"新君初立，兵事宜慎"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"新君初立，兵事宜慎，勿轻启大衅",short:"新君初立，兵事宜慎"}
   ],choices:[
     {id:"a",label:"出兵逐剿",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「出兵逐剿」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"遣使责问，增修边备",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「遣使责问，增修边备」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
@@ -182,7 +182,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"增护卫又增开支，须核减别项。",short:"增护卫又增开支，须核减别项。"},
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"改道近堡，缩短粮程，减其可劫之处。",short:"改道近堡，缩短粮程。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"征夫护粮，苦累边民。",short:"征夫护粮，苦累边民。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"粮道不靖，则边堡难守",short:"粮道不靖，边堡难守"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"粮道不靖，则边堡难守",short:"粮道不靖，边堡难守"}
   ],choices:[
     {id:"a",label:"增设护粮兵",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「增设护粮兵」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"改移粮道，就近转运",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「改移粮道，就近转运」：因势利导，影响有限。"}},
@@ -197,7 +197,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"军号颁赐须依制度，不可滥予。",short:"军号颁赐，须依制度。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"新堡粮饷须编入常额。",short:"新堡粮饷，编入常额。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"新堡当归枢密节制，不入私门。",short:"新堡当归枢密节制。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"名正，则军心定",short:"名正，则军心定"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"名正，则军心定",short:"名正，则军心定"}
   ],choices:[
     {id:"a",label:"依制赐号颁印",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「依制赐号颁印」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"暂缓，待堡寨稳固",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「暂缓，待堡寨稳固」：因势利导，影响有限。"}},
@@ -225,7 +225,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumishi",seatLabel:"枢密使",stance:"neutral",full:"陛下亲巡，可振边军之气。",short:"亲巡可振边军之气。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"巡边须禁军扈从，京师空虚可虑。",short:"巡边则京师空虚可虑。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"巡幸之费，恐扰沿途州县。",short:"巡幸之费，恐扰州县。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"天子守国，不轻出",short:"天子守国，不轻出"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"天子守国，不轻出",short:"天子守国，不轻出"}
   ],choices:[
     {id:"a",label:"亲巡边镇，劳军振威",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「亲巡边镇，劳军振威」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"遣使劳军，不亲出",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「遣使劳军，不亲出」：因势利导，影响有限。"}},
@@ -296,7 +296,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"应当仔细核验军功册籍，严防有人虚报战功、冒领封赏。",short:"严查虚报军功，冒领封赏。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"oppose",full:"边军声势不可过盛，需与京师禁军维持平衡。",short:"边军声势，当与禁军平衡。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"边境乡舍子弟奋勇杀敌，厚赏可以安抚边地民心。",short:"厚赏可安边地民心。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"赏以酬功，亦不可乱朝堂铨选之规",short:"赏功亦不可乱铨选法度"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"赏以酬功，亦不可乱朝堂铨选之规",short:"赏功亦不可乱铨选法度"}
   ],choices:[
     {id:"a",label:"破格授官厚赏",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「破格授官厚赏」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"只赏财帛，不升官职",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「只赏财帛，不升官职」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -313,7 +313,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbu",seatLabel:"兵部尚书",stance:"oppose",full:"若出兵，需预先筹算粮草退路，不可孤军深入。",short:"若出兵，必筹退路粮饷。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"oppose",full:"不可轻易调动重兵远出，防备别处生变。",short:"重兵不可轻易远调。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"兴兵远伐，耗费财力，于国内百姓无益。",short:"远战耗财，无益民生。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"远邦内乱，能抚则抚，慎于兴师",short:"外邦纷争，抚而不妄战"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"远邦内乱，能抚则抚，慎于兴师",short:"外邦纷争，抚而不妄战"}
   ],choices:[
     {id:"a",label:"出兵扶持亲附部族",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"xirong": {"pressure": -6}}, "note": "廷议定「出兵扶持亲附部族」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"遣使调停，不发兵马",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「遣使调停，不发兵马」：因势利导，影响有限。"}},
@@ -330,7 +330,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"要定时核查名册，防止土官借机兼并土地。",short:"定期核查，防兼并土地。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"土兵授田抵饷，可减少国库粮饷支出。",short:"授田抵饷，减国库负担。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"土兵世代扎根，与乡族盘根错节，难管束。",short:"乡族盘结，管束为难。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"土兵利在持久，隐患亦在世代相袭",short:"利在长久，戒其尾大不掉"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"土兵利在持久，隐患亦在世代相袭",short:"利在长久，戒其尾大不掉"}
   ],choices:[
     {id:"a",label:"准许设立世袭土兵",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「准许设立世袭土兵」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"依旧轮换戍守",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「依旧轮换戍守」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
@@ -347,7 +347,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"先派遣官吏前往实地勘验灾情，防止地方谎报灾情，从中牟利。",short:"先勘灾情，防谎报牟利。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"oppose",full:"禁军粮饷供给为根本，不可断绝。",short:"禁军粮饷不可断。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"乡族历经水患，生计艰难，应当全部免除赋税。",short:"民生艰难，宜尽数免除。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"灾年恤民，乃是仁政，也要兼顾国库根本",short:"恤民与国库，二者当权衡"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"灾年恤民，乃是仁政，也要兼顾国库根本",short:"恤民与国库，二者当权衡"}
   ],choices:[
     {id:"a",label:"全免当年田赋",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「全免当年田赋」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"减半征收",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「减半征收」：因势利导，影响有限。"}},
@@ -362,7 +362,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"工程耗资巨大，国库储备难以支撑。",short:"耗资甚巨，国库难支。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"先核验工程预算，防止工部虚报开支，从中贪墨。",short:"先核预算，防虚报贪墨。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"征调民役会耽误农时，只需小规模修缮，暂缓大举动工。",short:"征役误农，宜小修缓办。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"漕运为命脉，兴工当择农闲之时",short:"漕运为重，兴工避农忙"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"漕运为命脉，兴工当择农闲之时",short:"漕运为重，兴工避农忙"}
   ],choices:[
     {id:"a",label:"全额拨款兴修",hint:"因势利导，影响有限",style:"primary",effect:{"note": "廷议定「全额拨款兴修」：因势利导，影响有限。"}},
     {id:"b",label:"小修缓办",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「小修缓办」：因势利导，影响有限。"}},
@@ -378,7 +378,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"必须派官监管，防止仓官挪用、克扣仓粮。",short:"严管仓官，防挪用克扣。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"优先在多灾州县先行设立，逐步推广。",short:"灾地优先，逐步推行。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"仓粮收储，会抬高丰年粮价，损害农户。",short:"收粮抬价，有损农户。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"储粮安民，是固本之政，重在守管得人",short:"储粮安民，关键在用人"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"储粮安民，是固本之政，重在守管得人",short:"储粮安民，关键在用人"}
   ],choices:[
     {id:"a",label:"全国普设常平仓",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「全国普设常平仓」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"小范围试点，观察成效",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「小范围试点，观察成效」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -394,7 +394,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"须设专官核验钱式，严定铸额。",short:"专官核验钱式，严定铸额。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"oppose",full:"铸钱须有铜本，不可虚增钱数。",short:"铸钱须有铜本。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"百姓习惯旧钱，新钱初行未必即信。",short:"百姓惯用旧钱，新钱难即信。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"support",full:"钱法便民，最怕私铸滥恶",short:"钱法便民，患在私铸"}
+    {seat:"sangong",seatLabel:"三公",stance:"support",full:"钱法便民，最怕私铸滥恶",short:"钱法便民，患在私铸"}
   ],choices:[
     {id:"a",label:"改铸新钱，新旧钱并行",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「改铸新钱，新旧钱并行」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"驳回，只用旧钱",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「驳回，只用旧钱」：因势利导，影响有限。"}},
@@ -409,7 +409,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"oppose",full:"定则不可骤改，宜循旧额渐进。",short:"定则不可骤改，宜循旧额。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"定则须遣官核实田亩，防吏胥舞弊。",short:"遣官核实田亩，防舞弊。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"乡族田产各有肥瘠，一概加赋必生怨。",short:"田有肥瘠，一概加赋必怨。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"赋有常经，民乃安业",short:"赋有常经，民乃安业"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"赋有常经，民乃安业",short:"赋有常经，民乃安业"}
   ],choices:[
     {id:"a",label:"重定三等田则",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「重定三等田则」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"循旧额，逐年微调",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「循旧额，逐年微调」：因势利导，影响有限。"}},
@@ -424,7 +424,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"亏空多由侵蚀，当追责经手官吏。",short:"亏空多由侵蚀，当追责。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"派员清查旧账，分年追补。",short:"清查旧账，分年追补。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"追补旧欠，恐累及现任良吏。",short:"追补旧欠，恐累良吏。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"旧账不清，新政难立",short:"旧账不清，新政难立"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"旧账不清，新政难立",short:"旧账不清，新政难立"}
   ],choices:[
     {id:"a",label:"严追旧欠，不足则加赋补足",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「严追旧欠，不足则加赋补足」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"豁免积欠，另立新账",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「豁免积欠，另立新账」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -480,7 +480,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"关市之征，可补国用。",short:"关市之征，可补国用。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"关卡一多，商旅裹足，市面即衰。",short:"关卡一多，商旅裹足。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"关税须明榜，禁吏胥勒索。",short:"关税须明榜，禁吏胥勒索。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"取商之利，不可竭商之力",short:"取商之利，不可竭商之力"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"取商之利，不可竭商之力",short:"取商之利，不可竭商之力"}
   ],choices:[
     {id:"a",label:"遍设关卡，重征商税",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「遍设关卡，重征商税」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
     {id:"b",label:"只征大宗，免其细碎",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「只征大宗，免其细碎」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
@@ -494,7 +494,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"盐铁官营，可益国用。",short:"盐铁官营，可益国用。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"盐铁在民间久矣，一旦收之，必致纷扰。",short:"一旦收之，必致纷扰。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"私煮私冶者，当禁。",short:"私煮私冶者，当禁。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"与民争利，非善政也",short:"与民争利，非善政也"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"与民争利，非善政也",short:"与民争利，非善政也"}
   ],choices:[
     {id:"a",label:"盐铁尽收官营",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「盐铁尽收官营」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"只榷盐，铁冶仍许民营",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「只榷盐，铁冶仍许民营」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -509,7 +509,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"oppose",full:"私盐触犯律法，依律断罪，不可姑息。",short:"私盐触法，依律惩治。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"严查官员与盐商勾结，贪赃牟利的勾当。",short:"严查官商勾结贪腐。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"现行盐法过于严苛，民生困苦，恳请放宽禁令。",short:"盐法苛酷，恳请放宽。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"盐利为国之财本，宽严之间，需仔细斟酌",short:"盐利关国库，宽严慎择"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"盐利为国之财本，宽严之间，需仔细斟酌",short:"盐利关国库，宽严慎择"}
   ],choices:[
     {id:"a",label:"严刑整肃盐政",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「严刑整肃盐政」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"弛禁适度通商",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「弛禁适度通商」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -525,7 +525,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"support",full:"此法本意可行，但是必须约束官吏，不许借机苛虐百姓。",short:"法度可行，约束官吏勿虐民。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"禁军名下庄田，一同纳入核验，不搞特殊优待。",short:"禁军庄田一并核验。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"oppose",full:"清丈会侵夺乡族田产，阻力甚大，不宜推行。",short:"侵夺乡族田产，阻力深重。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"清丈意在固本，最怕官吏借机扰民",short:"善政，最怕吏胥滋扰百姓"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"清丈意在固本，最怕官吏借机扰民",short:"善政，最怕吏胥滋扰百姓"}
   ],choices:[
     {id:"a",label:"全国推行清丈",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「全国推行清丈」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"搁置此议",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「搁置此议」：因势利导，影响有限。"}},
@@ -541,7 +541,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"oppose",full:"可以增设，但必须严格划定职权，不可越权行事。",short:"可增设，严限职权。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"巡察官员不得擅自调动地方武装。",short:"巡察不得擅调地方武备。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"官吏频繁下乡，滋扰乡族，劳扰百姓。",short:"官吏下乡，滋扰乡族。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"多设耳目，固然可知民情，最怕骚扰民间",short:"察民情，勿扰民生"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"多设耳目，固然可知民情，最怕骚扰民间",short:"察民情，勿扰民生"}
   ],choices:[
     {id:"a",label:"增设巡察下沉县乡",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「增设巡察下沉县乡」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"驳回提议",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「驳回提议」：因势利导，影响有限。"}},
@@ -557,7 +557,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"neutral",full:"学官考核纳入考课，不合格者降调。",short:"学官优劣计入考课。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"学官俸禄微薄，难以安心治学，宜增俸。",short:"俸薄难安，宜增俸禄。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"择德望士人为学官，教化为先。",short:"选有德望者掌教。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"教化是长久之功，不可急于求成",short:"教化贵在长久，不宜操切"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"教化是长久之功，不可急于求成",short:"教化贵在长久，不宜操切"}
   ],choices:[
     {id:"a",label:"严劾怠官，整肃学风",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严劾怠官，整肃学风」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"增俸优待，徐徐教化",hint:"库银有耗、民心稍升、流民稍安、吏治稍清、清流称善等",style:"secondary",effect:{"silver": -24400, "morale": 3.7, "county": {"refugees": -8, "corruption": -2.8}, "favor": {"qingliu": 3.4, "imperial": 1, "shijia": 0.7}, "note": "廷议定「增俸优待，徐徐教化」：库银有耗、民心稍升、流民稍安、吏治稍清、清流称善等。"}},
@@ -572,7 +572,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"oppose",full:"先朝贪墨之吏，不可留用。",short:"先朝贪臣，不可留用。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"留其能者，黜其贪者。",short:"留其能者，黜其贪者。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"旧臣多通乡情，尽黜恐失民心。",short:"旧臣通乡情，尽黜失民心。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"用人唯贤，不问新旧",short:"用人唯贤，不问新旧"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"用人唯贤，不问新旧",short:"用人唯贤，不问新旧"}
   ],choices:[
     {id:"a",label:"考核留用，黜退贪墨",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「考核留用，黜退贪墨」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"尽罢旧臣，加赋以给新员俸禄",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「尽罢旧臣，加赋以给新员俸禄」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
@@ -586,7 +586,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"新律当宽简，以示新政。",short:"新律当宽简，以示新政。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"乱世宜用重典，法不严则奸不止。",short:"乱世宜用重典。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"律须明示天下，使民知所避。",short:"律须明示天下。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"法者公共之器，不可偏重",short:"法者公共之器，不可偏重"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"法者公共之器，不可偏重",short:"法者公共之器，不可偏重"}
   ],choices:[
     {id:"a",label:"颁宽简之律，削去苛细之条",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「颁宽简之律，削去苛细之条」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"颁严律，重惩奸盗",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「颁严律，重惩奸盗」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
@@ -601,7 +601,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"察举久行，骤改恐失士心。",short:"察举久行，骤改恐失士心。"},
     {seat:"hanlin",seatLabel:"翰林院学士",stance:"neutral",full:"科举须有定式，方可公信。",short:"科举须有定式。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"科举一开，寒门争进，大族之势自削。",short:"科举一开，大族之势自削。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"取士之法，贵在得人，不在其名",short:"取士贵在得人，不在其名"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"取士之法，贵在得人，不在其名",short:"取士贵在得人，不在其名"}
   ],choices:[
     {id:"a",label:"立科举，考试取士",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「立科举，考试取士」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
     {id:"b",label:"科举与察举并行",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「科举与察举并行」：因势利导，影响有限。"}},
@@ -629,7 +629,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"neutral",full:"州县太密，官多民少。",short:"州县太密，官多民少。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"并省可省俸禄。",short:"并省可省俸禄。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"州县一省，士绅失所依，必有怨言。",short:"州县一省，士绅失所依。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"疆理之制，宜因山川，不可尽以省费为准",short:"疆理宜因山川，不可以省费为准"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"疆理之制，宜因山川，不可尽以省费为准",short:"疆理宜因山川，不可以省费为准"}
   ],choices:[
     {id:"a",label:"大并州县，省官省费",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「大并州县，省官省费」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"只并小县，存其大者",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只并小县，存其大者」：因势利导，影响有限。"}},
@@ -645,7 +645,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"削去俸禄、降其官职，保全性命。",short:"削俸降职，保全其身。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"国法有定，徇功宽纵，律法便失去威信。",short:"宽纵则律法无威。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"该官平日善待乡邻，恳请朝廷宽宥。",short:"善待乡邻，恳请宽宥。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"功是功，过是过，国法不可偏废，亦不必过苛",short:"功过两分，处置贵在持平"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"功是功，过是过，国法不可偏废，亦不必过苛",short:"功过两分，处置贵在持平"}
   ],choices:[
     {id:"a",label:"下狱严惩",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「下狱严惩」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"宽宥降职",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「宽宥降职」：因势利导，影响有限。"}},
@@ -659,7 +659,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"严惩涉事官吏，修订地方考课的法度。",short:"严惩官吏，修订考课。"},
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"oppose",full:"考课制度牵一发而动全身，不宜轻易改动。",short:"考课牵系甚广，不宜轻改。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"考课标准太过严苛，官吏才不得不粉饰，应当放宽标准。",short:"考课过严，方致粉饰，宜放宽。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"考课为用人之绳，宽严皆要适度",short:"考课驭吏，贵在适中"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"考课为用人之绳，宽严皆要适度",short:"考课驭吏，贵在适中"}
   ],choices:[
     {id:"a",label:"重罚涉案官吏",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「重罚涉案官吏」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"修改地方考课制度",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「修改地方考课制度」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -674,7 +674,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"崇元庙国礼，改动一字都要审慎考据。",short:"崇元庙大典，考据为先。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"崇元庙国礼至为庄重，应当广泛商议之后再定。",short:"国礼庄重，广议而后定。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"同步修订祭祀之时，禁军护卫的相关规制。",short:"同步修订祭祀护卫规制。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"崇元庙为根本，旧礼不轻改，改则务求周全",short:"祖庙为重，改礼务求周全"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"崇元庙为根本，旧礼不轻改，改则务求周全",short:"祖庙为重，改礼务求周全"}
   ],choices:[
     {id:"a",label:"准奏修订礼制",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「准奏修订礼制」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"维持旧礼不变",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「维持旧礼不变」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
@@ -690,7 +690,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"oppose",full:"若优仪从过隆，易生私势，宜限以定制。",short:"仪从过隆易生私势。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"提防公主府私蓄护卫力量。",short:"提防私蓄护卫。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"公主贤德，特许增置府署并无不妥。",short:"公主贤明，可以特许。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"恩赏可以丰厚，制度不宜破例",short:"厚赏无妨，制度莫轻破"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"恩赏可以丰厚，制度不宜破例",short:"厚赏无妨，制度莫轻破"}
   ],choices:[
     {id:"a",label:"优给仪从，不置僚属",hint:"民心稍升、皇权稍损、内廷称善",style:"primary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「优给仪从，不置僚属」：民心稍升、皇权稍损、内廷称善。"}},
     {id:"b",label:"驳回，增岁俸优待",hint:"民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等",style:"secondary",effect:{"authority": 2.3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 3.4, "xungui": -1}, "morale": 0.7, "note": "廷议定「驳回，增岁俸优待」：民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等。"}}
@@ -704,7 +704,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"东宫讲读之礼，为天下重典，等差分毫不可乱。",short:"东宫讲读之礼，等差严谨。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"oppose",full:"仪制事关国本，不可轻率，当审慎议定。",short:"事关国本，审慎议定。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"护卫仪仗的规格，严守分寸，不越礼制。",short:"讲读侍从严守分寸。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"储君之礼，尊而不僭，方为稳妥",short:"礼尊而不僭，最为妥当"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"储君之礼，尊而不僭，方为稳妥",short:"礼尊而不僭，最为妥当"}
   ],choices:[
     {id:"a",label:"讲读仪制从隆",hint:"库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等",style:"primary",effect:{"silver": -12000, "morale": 1.7, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4}, "authority": -0.7, "note": "廷议定「讲读仪制从隆」：库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等。"}},
     {id:"b",label:"讲读仪制从简",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「讲读仪制从简」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
@@ -718,7 +718,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"仪注须合古礼，兼适时宜。",short:"仪注合古礼，兼适时宜。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"大典为天下观瞻，一字不可苟。",short:"大典为天下观瞻，不可苟。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"仪注既定，当载之典册。",short:"仪注既定，载之典册。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"礼者，国之干也",short:"礼者，国之干也"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"礼者，国之干也",short:"礼者，国之干也"}
   ],choices:[
     {id:"a",label:"参酌古今，重定仪注",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「参酌古今，重定仪注」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"一循先朝旧仪",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「一循先朝旧仪」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
@@ -732,7 +732,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"庙号须称其功德，不可虚美。",short:"庙号须称功德，不可虚美。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"七庙之制，昭穆有序。",short:"七庙之制，昭穆有序。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"oppose",full:"庙号既定，载于国史，不可轻改。",short:"庙号载于国史，不可轻改。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"尊祖敬宗，礼之大者",short:"尊祖敬宗，礼之大者"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"尊祖敬宗，礼之大者",short:"尊祖敬宗，礼之大者"}
   ],choices:[
     {id:"a",label:"依功德定美号",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「依功德定美号」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"从谦，用平实之号",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「从谦，用平实之号」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
@@ -747,7 +747,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"临州转运仓亦须修，然不可与京仓并急。",short:"临州转运仓可缓修。"},
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"修仓署工役不小，宜核物料、避农时。",short:"工役浩大，须核料避农。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"修葺之费，先以库银支给，勿扰州县。",short:"费用出库银，勿摊州县。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"仓场为国本，修葺宜慎，不可因陋就简。",short:"仓固国本，修葺宜慎。"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"仓场为国本，修葺宜慎，不可因陋就简。",short:"仓固国本，修葺宜慎。"}
   ],choices:[
     {id:"a",label:"修京仓与官署，工部核料",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「修京仓与官署，工部核料」：皇权稍张、吏治稍清、治安稍靖、内廷称善。"}},
     {id:"b",label:"暂缓修葺，只补漏",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「暂缓修葺，只补漏」：因势利导，影响有限。"}},
@@ -775,7 +775,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hanlin",seatLabel:"翰林院学士",stance:"neutral",full:"先帝起居注散在诸司，宜汇集校勘，勿使遗失。",short:"起居注散佚，宜汇录校勘。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"遗诏与奏对，关系国本，宜速成编。",short:"遗诏奏对，宜速编次。"},
     {seat:"zhongshuling",seatLabel:"中书令",stance:"oppose",full:"史笔须公，不可尽归罪先朝。",short:"史笔须公，不可尽归罪先朝。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"史者，后世之镜",short:"史者，后世之镜"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"史者，后世之镜",short:"史者，后世之镜"}
   ],choices:[
     {id:"a",label:"设局汇录，直书其事",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「设局汇录，直书其事」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"汇录而曲笔，以彰本朝",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「汇录而曲笔，以彰本朝」：因势利导，影响有限。"}},
@@ -789,7 +789,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"郊祀告成，不可废，然须量力而行。",short:"郊祀不可废，须量力。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"加赋以供大典，库银可裕，然民力堪忧。",short:"加赋供祀，民力堪忧。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"国用未充而加赋，恐招物议，宜从省。",short:"加赋招议，宜从省。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"祀典贵诚，不在糜费",short:"祀贵在诚，不在糜费"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"祀典贵诚，不在糜费",short:"祀贵在诚，不在糜费"}
   ],choices:[
     {id:"a",label:"加赋以供郊祀",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善",style:"primary",effect:{"silver": 27600, "morale": -2.3, "county": {"refugees": 6, "corruption": -2.8}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": 0.4, "shijia": 0.7}, "note": "廷议定「加赋以供郊祀」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善。"}},
     {id:"b",label:"罢郊祀，行藉田赈恤",hint:"库银有耗、民心稍升、流民稍安、清流称善",style:"secondary",effect:{"silver": -24400, "morale": 3.7, "county": {"refugees": -8, "corruption": -2.8}, "favor": {"qingliu": 3.4, "imperial": 1, "shijia": 0.7}, "note": "廷议定「罢郊祀，行藉田赈恤」：库银有耗、民心稍升、流民稍安、清流称善。"}},
@@ -802,7 +802,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
   speeches:[
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"朝会仪制，不可无序。",short:"朝会仪制，不可无序。"},
     {seat:"hanlin",seatLabel:"翰林院学士",stance:"neutral",full:"请考旧仪，重定班次。",short:"考旧仪，重定班次。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"仪者，肃朝班之器，不可废",short:"乐者，和人心之器"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"仪者，肃朝班之器，不可废",short:"乐者，和人心之器"}
   ],choices:[
     {id:"a",label:"考订旧仪，重定班次",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「考订旧仪，重定班次」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"因旧制而略正其失",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「因旧制而略正其失」：因势利导，影响有限。"}},
@@ -818,7 +818,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"宗室大量占有田土，会挤压普通百姓的生计。",short:"宗室占田，挤压民生。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"需要严加防范王府私蓄护卫，滋生私兵。",short:"防王府私蓄护卫。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"王府增田，容易和地方乡族引发田产诉讼。",short:"易生田产讼争。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"尊养宗室是本分，不可使其侵夺民业",short:"厚待宗室，勿侵百姓田产"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"尊养宗室是本分，不可使其侵夺民业",short:"厚待宗室，勿侵百姓田产"}
   ],choices:[
     {id:"a",label:"应允增封田邑",hint:"民心稍升、皇权稍损、内廷称善",style:"primary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「应允增封田邑」：民心稍升、皇权稍损、内廷称善。"}},
     {id:"b",label:"依礼制驳回",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「依礼制驳回」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -835,7 +835,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"派遣官吏随行，核查物资流向，防止中途截留。",short:"派员核查，防物资截留。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"封锁道路，隔绝疫区，防止瘟疫传入京师。",short:"隔绝疫区，防疫入京师。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"官府官吏下乡容易惊扰百姓，交由地方自行救治。",short:"官差下乡扰民，令地方自救。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"救民为急，防疫亦不可松懈",short:"救民为先，严防疫祸扩散"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"救民为急，防疫亦不可松懈",short:"救民为先，严防疫祸扩散"}
   ],choices:[
     {id:"a",label:"全力调拨物资赈灾",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「全力调拨物资赈灾」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"少量拨付，地方自救",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「少量拨付，地方自救」：因势利导，影响有限。"}},
@@ -852,7 +852,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"chenghuangsi",seatLabel:"提举皇城司",stance:"neutral",full:"当严拿散播谣言之人，彻底禁绝流言。",short:"严拿传谣，禁绝流言。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"城门、宫城加派巡逻兵力，戒备防范。",short:"城门宫城增兵戒备。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"传令乡里长老，劝导乡民，安定人心。",short:"令乡老劝导，安定乡里。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"止谣重在安民，而非一味用刑",short:"安民为先，刑罚次之"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"止谣重在安民，而非一味用刑",short:"安民为先，刑罚次之"}
   ],choices:[
     {id:"a",label:"严查抓捕传谣者",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「严查抓捕传谣者」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"出榜安抚，不事株连",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「出榜安抚，不事株连」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}}
@@ -867,7 +867,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"工匠薪料出自国库，须立定额。",short:"工匠物料出库银，须定额。"},
     {seat:"chenghuangsi",seatLabel:"提举皇城司",stance:"neutral",full:"工匠出入宫禁，门禁须严加查验。",short:"工匠出入，门禁宜严。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"奢靡一开，风气难收。",short:"奢靡不可启。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"奉养宫闱，贵在简约",short:"宫闱宜简，戒奢省费"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"奉养宫闱，贵在简约",short:"宫闱宜简，戒奢省费"}
   ],choices:[
     {id:"a",label:"准其增造，令户部加赋供费",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「准其增造，令户部加赋供费」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
     {id:"b",label:"驳回增造，罢不急之费",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「驳回增造，罢不急之费」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -883,7 +883,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"礼制条文明晰，才能避免日后后宫争竞。",short:"礼制分明，防日后争竞。"},
     {seat:"bingbi_taijian",seatLabel:"入内内侍省都知",stance:"neutral",full:"适度调和等级差距，免得后宫生出嫌隙。",short:"调和等差，免后宫生隙。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"同步拟定后宫朝见之时的护卫礼仪。",short:"同步拟定朝见护卫之礼。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"后宫等差重在分明，亦不宜悬殊过甚",short:"等差分明，勿令悬殊太过"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"后宫等差重在分明，亦不宜悬殊过甚",short:"等差分明，勿令悬殊太过"}
   ],choices:[
     {id:"a",label:"严格厘定等级仪制",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「严格厘定等级仪制」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"适度缩小等级差异",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「适度缩小等级差异」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}}
@@ -898,7 +898,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"一旦开此先例，后续外戚请托将络绎不绝。",short:"开例则请托不绝。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"可授闲散清职，不可掌州县钱粮刑狱实权。",short:"可授清散闲职，不与实权。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"外戚无功得官，士民非议四起。",short:"无功授官，招朝野非议。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"中宫贵戚，恩宜厚，权不可轻予",short:"厚恩外戚，慎予权柄"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"中宫贵戚，恩宜厚，权不可轻予",short:"厚恩外戚，慎予权柄"}
   ],choices:[
     {id:"a",label:"严词回绝，不许特授官职",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严词回绝，不许特授官职」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"授予清闲无实权文散官",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「授予清闲无实权文散官」：民心稍升、皇权稍损、内廷称善。"}},
@@ -914,7 +914,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"chenghuangsi",seatLabel:"提举皇城司",stance:"neutral",full:"遣使慰抚，护卫简便，不烦中宫涉险。",short:"出行安保压力巨大。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"可由内廷拨付抚恤钱粮，不必亲自出行。",short:"遣内侍送钱粮即可。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"中宫遣使抚恤，亦彰仁厚。",short:"亲往可显仁厚。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"仁心可嘉，当兼顾礼法安危",short:"仁心可贵，礼法为先"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"仁心可嘉，当兼顾礼法安危",short:"仁心可贵，礼法为先"}
   ],choices:[
     {id:"a",label:"增拨宫中钱粮，遣使抚恤",hint:"库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3.7, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 2.4}, "authority": -0.7, "note": "廷议定「增拨宫中钱粮，遣使抚恤」：库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等。"}},
     {id:"b",label:"于岁供内支给，遣内侍慰问",hint:"库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等",style:"secondary",effect:{"silver": -16000, "morale": 3.7, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 2.4}, "authority": -0.7, "note": "廷议定「于岁供内支给，遣内侍慰问」：库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等。"}},
@@ -930,7 +930,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"可授其酋长虚职，留质子，分散部众。",short:"授酋长虚职，留质子。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"内附之礼，当备册封仪注。",short:"内附之礼，当备册封。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"部众入境，恐与边民争地。",short:"部众入境，恐争边地。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"招徕远人，恩威并施",short:"招徕远人，恩威并施"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"招徕远人，恩威并施",short:"招徕远人，恩威并施"}
   ],choices:[
     {id:"a",label:"接纳册封，分散安置",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「接纳册封，分散安置」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
     {id:"b",label:"拒其内附，严守边关",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"xirong": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「拒其内附，严守边关」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
@@ -945,7 +945,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"修筑烽燧须征夫取材。",short:"修筑烽燧，须征夫取材。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"常年养斥候，开支不轻。",short:"常年养斥候，开支不轻。"},
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"先修要道烽燧，次要者缓。",short:"先修要道，次要者缓。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"耳目不广，兵家大忌",short:"耳目不广，兵家大忌"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"耳目不广，兵家大忌",short:"耳目不广，兵家大忌"}
   ],choices:[
     {id:"a",label:"全面修烽燧、增斥候",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「全面修烽燧、增斥候」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
     {id:"b",label:"只修要道烽燧",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「只修要道烽燧」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
@@ -960,7 +960,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"打造军器，耗费甚巨。",short:"打造军器，耗费甚巨。"},
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"可征匠户定额打造，岁课验收。",short:"征匠户定额打造，岁课验收。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"严防匠官虚报数目、以劣充良。",short:"严防虚报数目、以劣充良。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"兵者凶器，不可不备",short:"兵者凶器，不可不备"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"兵者凶器，不可不备",short:"兵者凶器，不可不备"}
   ],choices:[
     {id:"a",label:"全额拨款整顿",hint:"库银有耗、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "note": "廷议定「全额拨款整顿」：库银有耗、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"定额逐年更换",hint:"库银有耗、皇权稍张、边备增强、士气稍振、吏治稍清等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「定额逐年更换」：库银有耗、皇权稍张、边备增强、士气稍振、吏治稍清等。"}},
@@ -975,7 +975,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbu",seatLabel:"兵部尚书",stance:"neutral",full:"须设市监兵，护市兼察奸细。",short:"设市监兵，护市兼察奸细。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"oppose",full:"劫掠者依律处断，不可纵。",short:"劫掠者依律处断。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"商贾裹足，边民失其生计。",short:"商贾裹足，边民失业。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"support",full:"通商以安边，护市以安商",short:"通商安边，护市安商"}
+    {seat:"sangong",seatLabel:"三公",stance:"support",full:"通商以安边，护市以安商",short:"通商安边，护市安商"}
   ],choices:[
     {id:"a",label:"设市监兵护市",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「设市监兵护市」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
     {id:"b",label:"严缉马贼，悬赏捕拿",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严缉马贼，悬赏捕拿」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -990,7 +990,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"首恶必办，胁从可赦。",short:"首恶必办，胁从可赦。"},
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"清核军籍，断其根源。",short:"清核军籍，断其根源。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"山中饥民附之，一味剿杀恐激变。",short:"饥民附之，剿杀恐激变。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"剿抚并用，方不失民心",short:"剿抚并用，不失民心"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"剿抚并用，方不失民心",short:"剿抚并用，不失民心"}
   ],choices:[
     {id:"a",label:"发兵进剿",hint:"库银稍裕、民心受压、边患稍缓、边备增强、士气稍振等",style:"primary",effect:{"silver": 19200, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02, "troops": 420, "armyMorale": 2.1}, "favor": {"haoqiang": 1, "qingliu": -1, "xungui": 1.4}, "frontier": {"nanman": {"pressure": -4.2}}, "note": "廷议定「发兵进剿」：库银稍裕、民心受压、边患稍缓、边备增强、士气稍振等。"}},
     {id:"b",label:"招抚为首，赦其胁从",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「招抚为首，赦其胁从」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -1005,7 +1005,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"造船募水军，耗费不赀。",short:"造船募军，耗费不赀。"},
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"可修旧船，先备其半。",short:"先修旧船，备其半。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"渔户可募为水手，兼给口粮。",short:"募渔户为水手，给口粮。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"海防不立，则沿海无宁岁",short:"海防不立，沿海无宁岁"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"海防不立，则沿海无宁岁",short:"海防不立，沿海无宁岁"}
   ],choices:[
     {id:"a",label:"设立水寨，编练水军",hint:"库银有耗、皇权稍张、边备增强、士气稍振、吏治稍清等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「设立水寨，编练水军」：库银有耗、皇权稍张、边备增强、士气稍振、吏治稍清等。"}},
     {id:"b",label:"修缮旧船，量力设防",hint:"库银有耗、边备增强、士气稍振、勋贵称善",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "note": "廷议定「修缮旧船，量力设防」：库银有耗、边备增强、士气稍振、勋贵称善。"}},
@@ -1022,7 +1022,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumishi",seatLabel:"枢密使",stance:"neutral",full:"近海港口要设海防，防备海盗。",short:"配套海防，防备海盗。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"设立市舶官吏，防止官吏贪墨税银。",short:"设官监税，杜绝贪腐。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"海贸兴盛，沿海百姓可依海为生。",short:"沿海百姓可赖海谋生。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"开海有利财货，海防不可松懈",short:"通商取利，海防为先"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"开海有利财货，海防不可松懈",short:"通商取利，海防为先"}
   ],choices:[
     {id:"a",label:"准设口岸，开放近海贸易",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「准设口岸，开放近海贸易」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"严海禁，不许民间出海",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「严海禁，不许民间出海」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
@@ -1039,7 +1039,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"自筹船只，不用国库出钱，减轻负担。",short:"民船自备，不耗国库。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"御史定期巡查，防止借捕盗之名劫掠商船。",short:"严查借捕盗劫掠商船。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"渔户本以捕鱼为生，巡海会耽误本业。",short:"耽误渔户本业生计。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"以民御盗固是权宜，法度不可缺失",short:"权宜之策，法度不可松弛"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"以民御盗固是权宜，法度不可缺失",short:"权宜之策，法度不可松弛"}
   ],choices:[
     {id:"a",label:"准许招募渔勇巡海",hint:"库银有耗、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "note": "廷议定「准许招募渔勇巡海」：库银有耗、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"驳回，由水师专职剿盗",hint:"库银有耗、皇权稍张、边备增强、士气稍振、吏治稍清等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「驳回，由水师专职剿盗」：库银有耗、皇权稍张、边备增强、士气稍振、吏治稍清等。"}},
@@ -1081,7 +1081,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"仓储已旧，须修廒防霉。",short:"仓储已旧，须修廒防霉。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"派员监粜，防豪强囤积。",short:"派员监粜，防豪强囤积。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"平粜只及城市，乡野未沾其惠。",short:"平粜只及城市，乡野未沾。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"粮价稳，则人心安",short:"粮价稳，则人心安"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"粮价稳，则人心安",short:"粮价稳，则人心安"}
   ],choices:[
     {id:"a",label:"开仓平粜，遍及城乡",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「开仓平粜，遍及城乡」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"只粜京师，余者缓议",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只粜京师，余者缓议」：因势利导，影响有限。"}},
@@ -1096,7 +1096,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"私铸之罪，当重惩。",short:"私铸之罪，当重惩。"},
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"铸钱须开炉置局，费工甚巨。",short:"开炉置局，费工甚巨。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"新钱一出，旧钱折价，小民先受其损。",short:"新钱一出，小民先损。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"钱者，民之命脉，不可轻变",short:"钱者民命，不可轻变"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"钱者，民之命脉，不可轻变",short:"钱者民命，不可轻变"}
   ],choices:[
     {id:"a",label:"开炉铸新钱，禁用旧钱",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「开炉铸新钱，禁用旧钱」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"新旧并行，渐次收兑",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「新旧并行，渐次收兑」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -1111,7 +1111,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"课额既定，违者以贪论。",short:"课额既定，违者以贪论。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"立课额于州县，使民知数。",short:"立课额于州县，使民知数。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"山泽之利多归豪家，课额须核。",short:"山泽之利，多归豪家。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"取之有度，用之有节",short:"取之有度，用之有节"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"取之有度，用之有节",short:"取之有度，用之有节"}
   ],choices:[
     {id:"a",label:"定三课常额，明示于民",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「定三课常额，明示于民」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
     {id:"b",label:"仍旧例，由地方酌定",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「仍旧例，由地方酌定」：因势利导，影响有限。"}},
@@ -1126,7 +1126,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"耕牛须购于牧地，耗费不轻。",short:"耕牛须购，耗费不轻。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"严防胥吏冒领，转卖种牛。",short:"严防冒领、转卖种牛。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"乡族愿助佃户，官府不必尽给。",short:"乡族愿助佃户，不必尽给。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"民归田，则赋有出",short:"民归田，则赋有出"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"民归田，则赋有出",short:"民归田，则赋有出"}
   ],choices:[
     {id:"a",label:"官给种牛，三年还本",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「官给种牛，三年还本」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"劝乡族相助，官给其半",hint:"库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等",style:"secondary",effect:{"silver": -16000, "morale": 3.7, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 2.4}, "authority": -0.7, "note": "廷议定「劝乡族相助，官给其半」：库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等。"}},
@@ -1143,7 +1143,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"农具铁器依赖铁矿，封禁过严，民生不便。",short:"铁供农具，封禁过严不便民生。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"划定官矿、民矿边界，造册登记。",short:"划定矿界，登记在册。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"开矿容易破坏山林，引发矿民聚集生事。",short:"矿民聚集，易生事端。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"铁利便民，亦不可忘武备之防",short:"便民取利，不忘兵器之戒"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"铁利便民，亦不可忘武备之防",short:"便民取利，不忘兵器之戒"}
   ],choices:[
     {id:"a",label:"放宽矿禁，登记开采",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「放宽矿禁，登记开采」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"维持封禁，官矿专营",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「维持封禁，官矿专营」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
@@ -1159,7 +1159,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"官吏验收丝帛，容易挑剔品级，盘剥蚕户。",short:"验收易生苛索盘剥。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"定丝帛品级标准，御史定期查验。",short:"立定品级，定期核查。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"蚕户收成有丰歉，强征丝帛，歉年难支。",short:"蚕收有歉，强征为难。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"因地制宜固善，不可困小民于歉岁",short:"因地制宜，勿忘歉岁恤民"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"因地制宜固善，不可困小民于歉岁",short:"因地制宜，勿忘歉岁恤民"}
   ],choices:[
     {id:"a",label:"江南改征丝帛实物",hint:"因势利导，影响有限",style:"primary",effect:{"note": "廷议定「江南改征丝帛实物」：因势利导，影响有限。"}},
     {id:"b",label:"依旧征钱，官府自行采买",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「依旧征钱，官府自行采买」：因势利导，影响有限。"}},
@@ -1215,7 +1215,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"分道定额，可兼顾边远。",short:"分道定额，兼顾边远。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"严防考官徇私、举子挟书。",short:"严防徇私、挟书。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"寒门路远，赴京艰难，宜宽其限。",short:"寒门路远，宜宽其限。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"取士以公，天下乃服",short:"取士以公，天下乃服"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"取士以公，天下乃服",short:"取士以公，天下乃服"}
   ],choices:[
     {id:"a",label:"分道定额，稍宽边远",hint:"库银有耗、民心稍升、流民稍安、吏治稍清、清流称善等",style:"primary",effect:{"silver": -24400, "morale": 3.7, "county": {"refugees": -8, "corruption": -2.8}, "favor": {"qingliu": 3.4, "imperial": 1, "shijia": 0.7}, "note": "廷议定「分道定额，稍宽边远」：库银有耗、民心稍升、流民稍安、吏治稍清、清流称善等。"}},
     {id:"b",label:"定额从严，宁缺毋滥",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「定额从严，宁缺毋滥」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
@@ -1230,7 +1230,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"可选士人暂摄，待铨选补实。",short:"选士暂摄，待铨选补实。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"oppose",full:"暂摄者亦须考绩，不可久任。",short:"暂摄者亦须考绩。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"补官即增俸禄，须备其费。",short:"补官增俸，须备其费。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"官不缺，则民不扰",short:"官不缺，则民不扰"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"官不缺，则民不扰",short:"官不缺，则民不扰"}
   ],choices:[
     {id:"a",label:"速行铨选，尽数补实",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「速行铨选，尽数补实」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"择士人暂摄，候补",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「择士人暂摄，候补」：因势利导，影响有限。"}},
@@ -1245,7 +1245,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"neutral",full:"巡察结果须入考课，方有实效。",short:"巡察结果入考课。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"期限宜短，久则生弊。",short:"期限宜短，久则生弊。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"巡察频下，州县疲于迎送。",short:"巡察频下，州县疲于迎送。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"法立而后行，事乃有章",short:"法立而后行"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"法立而后行，事乃有章",short:"法立而后行"}
   ],choices:[
     {id:"a",label:"立巡察新规，限期一年",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「立巡察新规，限期一年」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"宽其期限，重实效",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「宽其期限，重实效」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
@@ -1260,7 +1260,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"结党营私，当察其迹。",short:"结党营私，当察其迹。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"调和众议，使各尽其才。",short:"调和众议，各尽其才。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"朝中党争，波及地方用人。",short:"朝中党争，波及地方。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"党同伐异，国之蠹也",short:"党同伐异，国之蠹也"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"党同伐异，国之蠹也",short:"党同伐异，国之蠹也"}
   ],choices:[
     {id:"a",label:"严察结党，调离挑事者",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严察结党，调离挑事者」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"两派并用，各授其职",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「两派并用，各授其职」：因势利导，影响有限。"}},
@@ -1276,7 +1276,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"oppose",full:"乡绅多掌地方田产，一味强压，恐生抵触。",short:"强压大族，易生抵触。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"乡绅调处小事，可补县衙不及，不必全禁。",short:"小事调停，补县衙不足。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"小事许其调处，刑罪大案必须归官。",short:"小事可劝，刑案必归官府。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"权柄在官府，乡绅只可调停，不可断狱",short:"断狱之权在公，乡绅只可调停"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"权柄在官府，乡绅只可调停，不可断狱",short:"断狱之权在公，乡绅只可调停"}
   ],choices:[
     {id:"a",label:"严令禁止，查办私堂",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「严令禁止，查办私堂」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"小事听其调处，重案归官",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「小事听其调处，重案归官」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -1291,7 +1291,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"每一次举荐，都要御史复核才生效。",short:"举荐必经御史复核。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"减少举荐，加重科举取士比重。",short:"减举荐，重科举。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"oppose",full:"寒门无科举门路，举荐是上升通道，不宜过严。",short:"举荐是寒门出路，不宜过苛。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"取士求贤，不可堵寒门之路，亦不可开徇私之门",short:"广纳贤才，防人情徇私"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"取士求贤，不可堵寒门之路，亦不可开徇私之门",short:"广纳贤才，防人情徇私"}
   ],choices:[
     {id:"a",label:"收紧举荐，连带追责",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「收紧举荐，连带追责」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"削减举荐，偏重科举",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「削减举荐，偏重科举」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
@@ -1307,7 +1307,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"缺官则俸禄开支少，省国库支出。",short:"缺官可省俸禄开销。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"小县事简，不必强设佐官。",short:"小县事简，不必添官。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"紧要大县优先补官，偏远小县可酌情简省。",short:"繁剧大县优先补员。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"官制贵在相维，独权最易生弊",short:"官贵相制，独权多弊"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"官制贵在相维，独权最易生弊",short:"官贵相制，独权多弊"}
   ],choices:[
     {id:"a",label:"一律补齐佐贰官员",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「一律补齐佐贰官员」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"大县补官，小县简省",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「大县补官，小县简省」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -1349,7 +1349,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"册立之礼，当备其仪。",short:"册立之礼，当备其仪。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"择贤而立，不必拘长幼。",short:"择贤而立，不拘长幼。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"立长则名正，免诸王觊觎。",short:"立长则名正。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"国本一定，则社稷稳",short:"国本一定，社稷乃稳"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"国本一定，则社稷稳",short:"国本一定，社稷乃稳"}
   ],choices:[
     {id:"a",label:"立长，以定名分",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「立长，以定名分」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"择贤而立",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「择贤而立」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
@@ -1364,7 +1364,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"从祀为千古荣典，不可轻易应允。",short:"荣典重大，不宜轻许。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"核查此人品行，有无私议、非议朝政之言。",short:"核查品行言论。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"大儒教化世人，应当旌表从祀。",short:"教化有功，宜入文庙。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"从祀关乎千秋道统，不可仓促定论",short:"千秋典制，慎之又慎"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"从祀关乎千秋道统，不可仓促定论",short:"千秋典制，慎之又慎"}
   ],choices:[
     {id:"a",label:"准予从祀文庙",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「准予从祀文庙」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"驳回，只给旌表、赐匾额",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「驳回，只给旌表、赐匾额」：因势利导，影响有限。"}},
@@ -1379,7 +1379,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"隐田不税，国用受损。",short:"隐田不税，国用受损。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"诡寄田产者，当禁。",short:"诡寄田产者，当禁。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"乡民倚田为生，骤核隐田，恐激民怨。",short:"骤核隐田，恐激民怨。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"隐田之事，宜渐核，不可骤扰",short:"隐田之事，宜渐核"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"隐田之事，宜渐核，不可骤扰",short:"隐田之事，宜渐核"}
   ],choices:[
     {id:"a",label:"清查隐田，括其诡寄",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「清查隐田，括其诡寄」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"只禁诡寄，不骤清丈",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只禁诡寄，不骤清丈」：因势利导，影响有限。"}},
@@ -1394,7 +1394,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"平粜之外，须遣官勘灾。",short:"平粜之外，须遣官勘灾。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"查地方有无匿灾不报。",short:"查地方匿灾不报。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"乡民已掘井自救，官须助之。",short:"乡民掘井自救，官须助之。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"备荒恤民，不可徒事虚文",short:"备荒恤民，不可徒事虚文"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"备荒恤民，不可徒事虚文",short:"备荒恤民，不可徒事虚文"}
   ],choices:[
     {id:"a",label:"开仓平粜，遣官勘灾",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -24400, "morale": 3.7, "county": {"refugees": -8, "corruption": -2.8}, "favor": {"qingliu": 3.4, "imperial": 1, "shijia": 0.7}, "dao": {"relieveDisaster": true}, "note": "廷议定「开仓平粜，遣官勘灾」：库银有耗、民心稍升、灾情得纾、流民稍安、吏治稍清等。"}},
     {id:"b",label:"修省庶政，量给赈粮",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「修省庶政，量给赈粮」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
@@ -1409,7 +1409,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"抚恤与修葺并举，费出不赀。",short:"抚恤与修葺并举，费出不赀。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"严防奸人趁乱劫掠。",short:"严防奸人趁乱劫掠。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"宫城受损，宿卫须加严。",short:"宫城受损，宿卫加严。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"天变之后，当修政以应",short:"天变之后，当修政以应"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"天变之后，当修政以应",short:"天变之后，当修政以应"}
   ],choices:[
     {id:"a",label:"先修民庐，缓修宫室",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「先修民庐，缓修宫室」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"宫室民庐并修",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「宫室民庐并修」：因势利导，影响有限。"}},
@@ -1423,7 +1423,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbi_taijian",seatLabel:"入内内侍省都知",stance:"neutral",full:"宫中用度将绌，请裁不急之费。",short:"宫中用度将绌，请裁不急之费。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"若拨国库，须有定额。",short:"拨国库须有定额。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"内廷开支，宜有簿籍可查。",short:"内廷开支，宜有簿籍。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"宫用有节，则国用有余",short:"宫用有节，国用有余"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"宫用有节，则国用有余",short:"宫用有节，国用有余"}
   ],choices:[
     {id:"a",label:"裁减宫中用度，立簿稽查",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「裁减宫中用度，立簿稽查」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
     {id:"b",label:"由国库岁拨定额",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「由国库岁拨定额」：因势利导，影响有限。"}},
@@ -1437,7 +1437,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbi_taijian",seatLabel:"入内内侍省都知",stance:"neutral",full:"宫人无归，久必生怨。",short:"宫人无归，久必生怨。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"愿归家者听之，无家者官为赡养。",short:"愿归者听之，无家者赡养。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"赡养之费，须有限额。",short:"赡养之费，须有限额。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"恤其孤弱，亦所以安宫闱",short:"恤其孤弱，以安宫闱"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"恤其孤弱，亦所以安宫闱",short:"恤其孤弱，以安宫闱"}
   ],choices:[
     {id:"a",label:"愿归者遣归，余者官养",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「愿归者遣归，余者官养」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"尽数遣散，各给路费",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「尽数遣散，各给路费」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -1452,7 +1452,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"裁汰可省禄米。",short:"裁汰可省禄米。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"裁汰须防其挟怨生事。",short:"防其挟怨生事。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"内侍出入宫禁，员额宜清。",short:"内侍出入宫禁，员额宜清。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"宫禁之内，人少则事简",short:"宫禁之内，人少则事简"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"宫禁之内，人少则事简",short:"宫禁之内，人少则事简"}
   ],choices:[
     {id:"a",label:"裁汰冗员，明定员额",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「裁汰冗员，明定员额」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
     {id:"b",label:"渐次裁减，不使生怨",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「渐次裁减，不使生怨」：因势利导，影响有限。"}},
@@ -1468,7 +1468,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"讲读供给、女师薪资，由国库支给。",short:"经费由国库支给。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"oppose",full:"内廷之事，不宜向外过度铺张扬厉。",short:"内廷教化，不宜张扬。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"女子不必广学经籍，守礼即可。",short:"重在守礼，不必广学。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"闺范教化，是固本之风，贵在简约不奢",short:"教化宜简，不可铺张"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"闺范教化，是固本之风，贵在简约不奢",short:"教化宜简，不可铺张"}
   ],choices:[
     {id:"a",label:"准奏，设宗女讲读",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「准奏，设宗女讲读」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"准许小规模讲习，不立学署",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「准许小规模讲习，不立学署」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
@@ -1484,7 +1484,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumishi",seatLabel:"枢密使",stance:"neutral",full:"可择近镇军务列为讲题，不须亲履险地。",short:"讲近镇军务，不须亲往。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"储君身系国本，讲读可也，远涉非宜。",short:"国本所系，讲读为宜。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"增讲图籍，费用有限，可省随行供亿。",short:"增讲省费，不烦供亿。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"储君知兵是好事，安稳为先",short:"宜知兵，首重安稳"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"储君知兵是好事，安稳为先",short:"宜知兵，首重安稳"}
   ],choices:[
     {id:"a",label:"增讲边防图籍，枢密院辅导",hint:"库银有耗、民心稍升、皇权稍损、边备增强、士气稍振等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2, "imperial": 1.4}, "morale": 0.7, "authority": -0.7, "note": "廷议定「增讲边防图籍，枢密院辅导」：库银有耗、民心稍升、皇权稍损、边备增强、士气稍振等。"}},
     {id:"b",label:"在京讲论边防，不赴边",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「在京讲论边防，不赴边」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
@@ -1500,7 +1500,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"雕版、纸墨、工匠，长期耗费不菲。",short:"雕版物料耗费长久。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"崇文殿刊书，容易引来“邀誉”的非议。",short:"易招私收人心的非议。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"书稿需先送礼部审核，不得私刻异端文字。",short:"书稿必经礼部核验。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"储君重教化是本心，避树私恩之嫌",short:"教化可嘉，避私恩之嫌"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"储君重教化是本心，避树私恩之嫌",short:"教化可嘉，避私恩之嫌"}
   ],choices:[
     {id:"a",label:"由崇文殿校刊，礼部审核书稿",hint:"库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等",style:"primary",effect:{"silver": -12000, "morale": 1.7, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4}, "authority": -0.7, "note": "廷议定「由崇文殿校刊，礼部审核书稿」：库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等。"}},
     {id:"b",label:"由国子监刊印，不别设书局",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「由国子监刊印，不别设书局」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
@@ -1516,7 +1516,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"抢修堤堰，需懂水利官员同行。",short:"需水利官员随同。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"灾区疫病、流民混杂，储君安危为重。",short:"灾区纷乱，恐有不测。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"遣使前往，可震慑贪墨灾粮的官吏。",short:"专使亲临，震慑贪吏。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"恤民之心可贵，随行重臣必须持重",short:"恤民可嘉，护卫重臣必选老成"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"恤民之心可贵，随行重臣必须持重",short:"恤民可嘉，护卫重臣必选老成"}
   ],choices:[
     {id:"a",label:"捐东宫岁供，遣使勘灾放粮",hint:"库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3.7, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 2.4}, "authority": -0.7, "note": "廷议定「捐东宫岁供，遣使勘灾放粮」：库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等。"}},
     {id:"b",label:"不准亲往，遣大臣主理赈灾",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「不准亲往，遣大臣主理赈灾」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
@@ -1532,7 +1532,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"大战一起，耗费浩大，须备三年之粮。",short:"大战一起，须备三年之粮。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"京畿戒严，增备禁军。",short:"京畿戒严，增备禁军。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"边民再遭兵祸，恐复流散。",short:"边民再遭兵祸，恐复流散。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"兵凶战危，慎而后动",short:"兵凶战危，慎而后动"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"兵凶战危，慎而后动",short:"兵凶战危，慎而后动"}
   ],choices:[
     {id:"a",label:"遣大军出战",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「遣大军出战」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"固守待其疲，再出击",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「固守待其疲，再出击」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
@@ -1548,7 +1548,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"oppose",full:"只究其一部，勿使诸部合谋。",short:"只究一部，勿使合谋。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"互市一绝，边地货价必踊。",short:"互市一绝，货价必踊。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"商贾被扣，边民失其利。",short:"商贾被扣，边民失利。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"远夷之争，以计不以力",short:"远夷之争，以计不以力"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"远夷之争，以计不以力",short:"远夷之争，以计不以力"}
   ],choices:[
     {id:"a",label:"遣使索还，严责违约",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「遣使索还，严责违约」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"绝市陈兵，示威于关隘",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"xirong": {"pressure": -6}}, "note": "廷议定「绝市陈兵，示威于关隘」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
@@ -1563,7 +1563,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"募兵即增饷，须筹其费。",short:"募兵增饷，须筹其费。"},
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"可募边民壮丁，给田免赋。",short:"募边民壮丁，给田免赋。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"壮丁尽入军，田亩谁耕。",short:"壮丁尽入军，田亩谁耕。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"兵贵精，不贵多",short:"兵贵精，不贵多"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"兵贵精，不贵多",short:"兵贵精，不贵多"}
   ],choices:[
     {id:"a",label:"就地募补，给田免赋",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「就地募补，给田免赋」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
     {id:"b",label:"由内地调兵填额",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「由内地调兵填额」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
@@ -1578,7 +1578,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbu",seatLabel:"兵部尚书",stance:"neutral",full:"军屯不复，边军何以自养。",short:"屯不复，边军何以自养。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"清查侵屯之家，依律追还。",short:"清查侵屯之家，依律追还。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"屯田与民田交错，清查恐扰乡里。",short:"屯田与民田交错，清查扰民。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"屯政坏，则边费倍",short:"屯政坏，则边费倍"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"屯政坏，则边费倍",short:"屯政坏，则边费倍"}
   ],choices:[
     {id:"a",label:"清查侵屯，追还田土",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「清查侵屯，追还田土」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"招民承佃，官收其租",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「招民承佃，官收其租」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
@@ -1593,7 +1593,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"峒寨险阻，强攻必损，宜剿抚并用。",short:"峒寨险阻，宜剿抚并用。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"oppose",full:"杀吏掠民，法不可赦。",short:"杀吏掠民，法不可赦。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"峒与民杂处，剿之恐激诸峒并叛。",short:"剿之恐诸峒并叛。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"山险之贼，抚之为上",short:"山险之贼，抚之为上"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"山险之贼，抚之为上",short:"山险之贼，抚之为上"}
   ],choices:[
     {id:"a",label:"发兵进剿诸峒",hint:"库银稍裕、民心受压、边患稍缓、边备增强、士气稍振等",style:"primary",effect:{"silver": 19200, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02, "troops": 420, "armyMorale": 2.1}, "favor": {"haoqiang": 1, "qingliu": -1, "xungui": 1.4}, "frontier": {"nanman": {"pressure": -4.2}}, "note": "廷议定「发兵进剿诸峒」：库银稍裕、民心受压、边患稍缓、边备增强、士气稍振等。"}},
     {id:"b",label:"剿其首恶，抚其余峒",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「剿其首恶，抚其余峒」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
@@ -1622,7 +1622,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"河段淤浅，宜先疏浚。",short:"河段淤浅，宜先疏浚。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"查沉船实数，防虚报冒领。",short:"查沉船实数，防虚报。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"漕卒苦累，亦当恤之。",short:"漕卒苦累，亦当恤之。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"漕事不理，京师必匮",short:"漕事不理，京师必匮"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"漕事不理，京师必匮",short:"漕事不理，京师必匮"}
   ],choices:[
     {id:"a",label:"疏浚河段，不增损耗额",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「疏浚河段，不增损耗额」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"增损耗额，宽恤漕卒",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「增损耗额，宽恤漕卒」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -1637,7 +1637,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"改法之际私盐必炽，须严缉。",short:"改法之际，私盐必炽。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"查盐司有无与商勾结。",short:"查盐司有无与商勾结。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"商本已竭，再增课则商散。",short:"商本已竭，再增课则商散。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"法久必弊，弊则当更",short:"法久必弊，弊则当更"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"法久必弊，弊则当更",short:"法久必弊，弊则当更"}
   ],choices:[
     {id:"a",label:"改行新盐法，减引增课",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「改行新盐法，减引增课」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"清理旧引，宽其期限",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「清理旧引，宽其期限」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -1665,7 +1665,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"私铸不止，钱法将坏。",short:"私铸不止，钱法将坏。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"私铸者当弃市，以绝其源。",short:"私铸者当弃市，以绝其源。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"私铸多在山谷，官不能尽捕。",short:"私铸多在山谷，官不能尽捕。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"钱者，天下之信，信失则乱",short:"钱者天下之信，信失则乱"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"钱者，天下之信，信失则乱",short:"钱者天下之信，信失则乱"}
   ],choices:[
     {id:"a",label:"严刑禁私铸，籍其炉",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「严刑禁私铸，籍其炉」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"收兑私钱，官为改铸",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「收兑私钱，官为改铸」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -1679,7 +1679,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"番商日众，宜抽解以益国用。",short:"番商日众，宜抽解以益国用。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"番商远来，宜厚待以怀远人。",short:"远来宜厚待，以怀远人。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"抽解太重，则番商不复来。",short:"抽解太重，则番商不复来。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"商旅之来，为我所用，不可虐取",short:"商旅之来，不可虐取"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"商旅之来，为我所用，不可虐取",short:"商旅之来，不可虐取"}
   ],choices:[
     {id:"a",label:"重抽番货，以益国用",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「重抽番货，以益国用」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
     {id:"b",label:"轻抽以怀远人",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「轻抽以怀远人」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -1695,7 +1695,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"清查冗余税卡，严惩苛索商民的税吏。",short:"清裁冗卡，惩治贪吏。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"商税过重，商旅不行，市面萧条。",short:"税重商旅绝迹，市面凋敝。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"oppose",full:"可裁并关卡，税率不宜骤降。",short:"合并关卡，税率不宜骤降。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"通商方能富民，税苛则商旅断绝",short:"通商富民，戒苛税困商"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"通商方能富民，税苛则商旅断绝",short:"通商富民，戒苛税困商"}
   ],choices:[
     {id:"a",label:"削减商税，裁撤税卡",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「削减商税，裁撤税卡」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"维持旧税，只严查税吏贪索",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「维持旧税，只严查税吏贪索」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -1711,7 +1711,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"勘定水道，区分灌溉优先、碾磨次之。",short:"先农灌，后碾磨。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"豪强恃势侵水，依律惩戒。",short:"恃势侵水，依法惩戒。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"oppose",full:"贫民也赖水碾营生，不宜一概拆毁。",short:"贫民赖此为生，不宜全拆。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"农为根本，水利当先惠及田亩",short:"农耕为本，分水优先农田"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"农为根本，水利当先惠及田亩",short:"农耕为本，分水优先农田"}
   ],choices:[
     {id:"a",label:"尽数拆毁私碾，保农用水",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「尽数拆毁私碾，保农用水」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
     {id:"b",label:"准许保留，立规约分水",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「准许保留，立规约分水」：因势利导，影响有限。"}},
@@ -1726,7 +1726,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"重考复试，黜落舞弊者。",short:"重考复试，黜落舞弊。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"考官漏题，须从严论罪。",short:"漏题考官，从严论罪。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"一案尽办，恐牵累士林。",short:"一案尽办，恐累士林。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"取士之公，系于天下观听",short:"取士之公，系天下观听"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"取士之公，系于天下观听",short:"取士之公，系天下观听"}
   ],choices:[
     {id:"a",label:"严办考官，重考复试",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「严办考官，重考复试」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
     {id:"b",label:"只黜举子，宽宥考官",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只黜举子，宽宥考官」：因势利导，影响有限。"}},
@@ -1740,7 +1740,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"狱讼积压，囚多瘐死。",short:"狱讼积压，囚多瘐死。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"当遣使虑囚，平其冤滞。",short:"遣使虑囚，平其冤滞。"},
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"neutral",full:"州县缺官，狱讼无人决。",short:"州县缺官，狱讼无人决。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"狱者，人命所系，不可久滞",short:"狱者人命所系，不可久滞"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"狱者，人命所系，不可久滞",short:"狱者人命所系，不可久滞"}
   ],choices:[
     {id:"a",label:"遣使虑囚，平冤决滞",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「遣使虑囚，平冤决滞」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"增置州县佐官，专理狱讼",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「增置州县佐官，专理狱讼」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -1757,7 +1757,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"chenghuangsi",seatLabel:"提举皇城司",stance:"oppose",full:"当深挖追查，广泛侦捕相关人员，杜绝朋党隐患。",short:"深挖侦捕，绝朋党隐患。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"重点防范朝臣和外镇将帅私下勾结。",short:"慎防朝臣勾结外镇将帅。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"大肆株连追查，会扰动地方安定。",short:"大肆株连，扰动地方。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"朋党为祸，但是无据而查，恐伤朝堂和气",short:"防朋党，亦不可妄兴狱案"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"朋党为祸，但是无据而查，恐伤朝堂和气",short:"防朋党，亦不可妄兴狱案"}
   ],choices:[
     {id:"a",label:"彻查此案",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「彻查此案」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"搁置不查",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「搁置不查」：因势利导，影响有限。"}},
@@ -1772,7 +1772,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"馈送虽非重金，积习成风即是贪腐源头。",short:"积习渐起贪腐。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"由朝廷统一供给赴任路费，断绝借口。",short:"朝廷发路费，断其借口。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"地方人情往来，难以完全禁绝。",short:"人情难一刀禁绝。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"小节不防，渐成贪墨之习",short:"小恶不遏，终成大弊"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"小节不防，渐成贪墨之习",short:"小恶不遏，终成大弊"}
   ],choices:[
     {id:"a",label:"严令禁绝馈送，违者弹劾",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严令禁绝馈送，违者弹劾」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"供给官费，默许薄礼往来",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「供给官费，默许薄礼往来」：因势利导，影响有限。"}},
@@ -1787,7 +1787,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"致仕官员尊养优待，当顾惜体面。",short:"元老当优礼存体面。"},
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"neutral",full:"致仕官虽无实职，声望足以动摇地方。",short:"旧臣声望足以扰政。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"oppose",full:"乡中德高老者，可以建言，不可主事。",short:"可建言，不可主事。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"优礼元老，亦不可侵有司之权",short:"尊养元老，不侵官府职权"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"优礼元老，亦不可侵有司之权",short:"尊养元老，不侵官府职权"}
   ],choices:[
     {id:"a",label:"严禁致仕官干预地方公务",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严禁致仕官干预地方公务」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"允许建言，不许决断公事",hint:"民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等",style:"secondary",effect:{"authority": 2.3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 3.4, "xungui": -1}, "morale": 0.7, "note": "廷议定「允许建言，不许决断公事」：民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等。"}},
@@ -1802,7 +1802,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"封王之礼，须备册命仪注。",short:"封王之礼，须备册命。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"师宜择端方老成之士。",short:"师宜择端方老成之士。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"诸王并封，恐难约束。",short:"诸王并封，恐难约束。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"教之于早，则德成于后",short:"教之于早，德成于后"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"教之于早，则德成于后",short:"教之于早，德成于后"}
   ],choices:[
     {id:"a",label:"依制封王，慎择师保",hint:"库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等",style:"primary",effect:{"silver": -12000, "morale": 1.7, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4}, "authority": -0.7, "note": "廷议定「依制封王，慎择师保」：库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等。"}},
     {id:"b",label:"暂缓封王，先令就学",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「暂缓封王，先令就学」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
@@ -1817,7 +1817,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"公主下嫁，仪注有别。",short:"公主下嫁，仪注有别。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"外戚因嫁而骤贵，须察其家。",short:"外戚因嫁骤贵，须察其家。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"婚配当择旧族，以固宗盟。",short:"婚配择旧族，以固宗盟。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"婚姻之选，德为先，贵次之",short:"婚姻之选，德为先"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"婚姻之选，德为先，贵次之",short:"婚姻之选，德为先"}
   ],choices:[
     {id:"a",label:"择世族端良者下嫁",hint:"库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等",style:"primary",effect:{"silver": -12000, "morale": 1.7, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4}, "authority": -0.7, "note": "廷议定「择世族端良者下嫁」：库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等。"}},
     {id:"b",label:"择寒门才俊，示不私亲",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「择寒门才俊，示不私亲」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -1831,7 +1831,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"宗室应举，与寒士争途，礼所未有。",short:"宗室应举，与寒士争途。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"宗室入仕，宜别立其途。",short:"宗室入仕，宜别立其途。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"宗人读书已久，何独不许一试。",short:"宗人读书已久，何不许一试。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"用人唯才，何分宗庶",short:"用人唯才，何分宗庶"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"用人唯才，何分宗庶",short:"用人唯才，何分宗庶"}
   ],choices:[
     {id:"a",label:"许宗室应举，与士同试",hint:"库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等",style:"primary",effect:{"silver": -12000, "morale": 1.7, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4}, "authority": -0.7, "note": "廷议定「许宗室应举，与士同试」：库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等。"}},
     {id:"b",label:"别立宗室科，另榜取之",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「别立宗室科，另榜取之」：民心稍升、皇权稍损、内廷称善。"}},
@@ -1847,7 +1847,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"宗室人数众多，常年接济，国库负担沉重。",short:"人多日久，耗损国库。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"防止有人冒认宗室身份，骗取抚恤。",short:"严查冒认宗室骗赏。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"远支早已无异于民，不必由朝廷供养。",short:"远支如平民，不必供养。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"厚待本宗，亦要有节制之规",short:"优恤宗亲，法度不可无节"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"厚待本宗，亦要有节制之规",short:"优恤宗亲，法度不可无节"}
   ],choices:[
     {id:"a",label:"按亲疏等次发放抚恤",hint:"库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3.7, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 2.4}, "authority": -0.7, "note": "廷议定「按亲疏等次发放抚恤」：库银有耗、民心稍升、皇权稍损、流民稍安、清流称善等。"}},
     {id:"b",label:"驳回，令其自谋生计",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「驳回，令其自谋生计」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
@@ -1862,7 +1862,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"藩王仪制写在典章，等差不可僭越。",short:"典章等差，不可僭越。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"若纵容，其余宗室争相效仿，礼制崩坏。",short:"纵容则宗室竞相效仿。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"藩王远道来朝，不必苛责小节。",short:"远道来朝，不必苛责。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"礼制是尊卑之纲，宽纵则纲纪渐弛",short:"礼制为纲，不可宽纵"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"礼制是尊卑之纲，宽纵则纲纪渐弛",short:"礼制为纲，不可宽纵"}
   ],choices:[
     {id:"a",label:"下诏训诫，收回逾制仪仗",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「下诏训诫，收回逾制仪仗」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"口头提醒，不予追究",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「口头提醒，不予追究」：民心稍升、皇权稍损、内廷称善。"}},
@@ -1878,7 +1878,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"古人以蝗为天谴，宜修省。",short:"蝗为天谴，宜修省。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"查地方有无匿灾。",short:"查地方匿灾。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"oppose",full:"民力已竭，征夫捕蝗恐生怨。",short:"民力已竭，征夫恐生怨。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"救灾如救火，不可迟疑",short:"救灾如救火，不可迟疑"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"救灾如救火，不可迟疑",short:"救灾如救火，不可迟疑"}
   ],choices:[
     {id:"a",label:"征夫捕蝗，开仓赈济",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「征夫捕蝗，开仓赈济」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"只赈不捕，听其自消",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只赈不捕，听其自消」：因势利导，影响有限。"}},
@@ -1893,7 +1893,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"修堤之费，须另筹。",short:"修堤之费，须另筹。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"严防河工官吏侵冒工料。",short:"严防河工侵冒工料。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"征夫修堤，正值农时。",short:"征夫修堤，正值农时。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"河防之事，当为百年计",short:"河防之事，当为百年计"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"河防之事，当为百年计",short:"河防之事，当为百年计"}
   ],choices:[
     {id:"a",label:"拨帑大修堤防",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「拨帑大修堤防」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"先塞决口，后图全堤",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「先塞决口，后图全堤」：因势利导，影响有限。"}},
@@ -1923,7 +1923,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"chenghuangsi",seatLabel:"提举皇城司",stance:"neutral",full:"应当暗中追查源头，掐断流言。",short:"暗查源头，断绝流言。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"增派巡兵，维持京师秩序。",short:"增巡维持京师秩序。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"晓谕乡族，安定民间心绪。",short:"晓谕乡族，安定民心。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"流言止于明晓实情，不在严刑",short:"明实情，则流言自息。"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"流言止于明晓实情，不在严刑",short:"明实情，则流言自息。"}
   ],choices:[
     {id:"a",label:"暗中追查源头",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「暗中追查源头」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"公开安抚，不事追索",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「公开安抚，不事追索」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}}
@@ -1938,7 +1938,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"清理积压旧案，从轻处置轻罪囚犯。",short:"清狱减刑，宽宥轻囚。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"不必过度惊惧，重在务实恤民。",short:"戒惧在实务，不必惶然。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"借机减免民间赋税，安抚百姓。",short:"趁时减免赋税安民。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"灾歉当警，戒在人事，不在虚仪",short:"戒惧在于人事，而非虚仪"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"灾歉当警，戒在人事，不在虚仪",short:"戒惧在于人事，而非虚仪"}
   ],choices:[
     {id:"a",label:"省刑减膳，开仓赈恤",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -24400, "morale": 3.7, "county": {"refugees": -8, "corruption": -2.8}, "favor": {"qingliu": 3.4, "imperial": 1, "shijia": 0.7}, "dao": {"relieveDisaster": true}, "note": "廷议定「省刑减膳，开仓赈恤」：库银有耗、民心稍升、灾情得纾、流民稍安、吏治稍清等。"}},
     {id:"b",label:"务实恤民，不重虚礼",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「务实恤民，不重虚礼」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
@@ -1954,7 +1954,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"派员维持秩序，防止灾民哄抢。",short:"维持秩序，防哄抢。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"派员监察钱粮，防止救灾物资被截留。",short:"监察救灾物资去向。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"征夫太多，耽误农时，量力而行。",short:"征夫过多，耽误农时。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"救险为先，安抚百姓，勿使流离",short:"救险安民为第一要务。"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"救险为先，安抚百姓，勿使流离",short:"救险安民为第一要务。"}
   ],choices:[
     {id:"a",label:"全力征夫疏通，转移百姓",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「全力征夫疏通，转移百姓」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"暂不挖堰，加高下游堤防",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「暂不挖堰，加高下游堤防」：因势利导，影响有限。"}},
@@ -1968,7 +1968,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbi_taijian",seatLabel:"入内内侍省都知",stance:"neutral",full:"宫中事务日繁，员额不敷。",short:"宫中事务日繁，员额不敷。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"增员即增禄米，须核其数。",short:"增员增禄米，须核其数。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"内侍日增，恐启干政之渐。",short:"内侍日增，恐启干政之渐。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"宫禁之制，宜简不宜繁",short:"宫禁之制，宜简不宜繁"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"宫禁之制，宜简不宜繁",short:"宫禁之制，宜简不宜繁"}
   ],choices:[
     {id:"a",label:"酌增员额，明定其数",hint:"因势利导，影响有限",style:"primary",effect:{"note": "廷议定「酌增员额，明定其数」：因势利导，影响有限。"}},
     {id:"b",label:"驳回，裁并诸务",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「驳回，裁并诸务」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
@@ -1984,7 +1984,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"外戚不得插手禁军军务。",short:"外戚不得干预禁军。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"外戚到地方任职，会侵害乡族利益。",short:"外戚赴任，侵害乡族利益。"},
     {seat:"bingbi_taijian",seatLabel:"入内内侍省都知",stance:"neutral",full:"此人若确有才干，不妨授官试用。",short:"有才可用，不妨授官试用。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"外戚恩养可以丰厚，外任牧守，终究要避嫌",short:"厚赏外戚，宜避地方实职"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"外戚恩养可以丰厚，外任牧守，终究要避嫌",short:"厚赏外戚，宜避地方实职"}
   ],choices:[
     {id:"a",label:"授官外放",hint:"民心稍升、皇权稍损、内廷称善",style:"primary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「授官外放」：民心稍升、皇权稍损、内廷称善。"}},
     {id:"b",label:"只给虚衔俸禄",hint:"民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等",style:"secondary",effect:{"authority": 2.3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 3.4, "xungui": -1}, "morale": 0.7, "note": "廷议定「只给虚衔俸禄」：民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等。"}},
@@ -2001,7 +2001,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"chenghuangsi",seatLabel:"提举皇城司",stance:"neutral",full:"皇城司为天子耳目，可探查地方隐秘情弊。",short:"皇城司为天子耳目，可察地方隐弊。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"皇城司不得干涉禁军内部事务。",short:"皇城司不得干涉禁军事务。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"内廷侦缉下乡，地方乡绅人人自危。",short:"侦缉下乡，乡绅自危。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"内外各司其职，不可混淆边界",short:"内外分野，不可紊乱"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"内外各司其职，不可混淆边界",short:"内外分野，不可紊乱"}
   ],choices:[
     {id:"a",label:"准许巡察地方",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「准许巡察地方」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"申明内外分际，侦缉不得扰民",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「申明内外分际，侦缉不得扰民」：皇城司仍察外州风闻，但不得越俎代庖干预州县刑狱，内外权责稍清。"}},
@@ -2017,7 +2017,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"可宫中行家礼，外朝不宜大肆铺张。",short:"庆贺止于内廷家礼。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"oppose",full:"地方官借机逢迎，此风不可助长。",short:"杜绝地方逢迎之风。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"借生辰减税，百姓可得实惠。",short:"减税可惠及百姓。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"中宫之庆，重在家礼，勿以庆贺劳天下",short:"家礼为本，勿劳万民"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"中宫之庆，重在家礼，勿以庆贺劳天下",short:"家礼为本，勿劳万民"}
   ],choices:[
     {id:"a",label:"只行内宫家礼，外朝不贺",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「只行内宫家礼，外朝不贺」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"准许简化朝贺，不减免赋税",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「准许简化朝贺，不减免赋税」：因势利导，影响有限。"}},
@@ -2033,7 +2033,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"后宫争竞，有伤宫闱雅化。",short:"争竞有伤宫闱教化。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"帝王之家，不宜深究细查，激化矛盾。",short:"深究容易矛盾激化。"},
     {seat:"chenghuangsi",seatLabel:"提举皇城司",stance:"neutral",full:"留心探查，防止滋生祸事。",short:"暗中留意防生变。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"闺内嫌隙，劝和为先，勿兴大狱",short:"劝和为主，不兴刑狱"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"闺内嫌隙，劝和为先，勿兴大狱",short:"劝和为主，不兴刑狱"}
   ],choices:[
     {id:"a",label:"皇后出面调停，劝和二妃，不追责",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「皇后出面调停，劝和二妃，不追责」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"严查传谣内侍，惩戒警示",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「严查传谣内侍，惩戒警示」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
@@ -2049,7 +2049,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"当弹劾挑事官员，调离东宫。",short:"弹劾挑事者，调离东宫。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"太子正宜学习辨别是非，不必直接干预。",short:"可借此事历练太子识断。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"两派相争，容易误导储君。",short:"恐误导储君判断。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"东宫宜静，朋党之习不可入储贰之地",short:"储宫清净，不容朋党"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"东宫宜静，朋党之习不可入储贰之地",short:"储宫清净，不容朋党"}
   ],choices:[
     {id:"a",label:"调离争竞属官，更换东宫僚属",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「调离争竞属官，更换东宫僚属」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"下诏训诫，令其和衷共事，不换人",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「下诏训诫，令其和衷共事，不换人」：因势利导，影响有限。"}},
@@ -2064,7 +2064,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"久任则易成私势，宜三年一调。",short:"久任易成私势，宜三年一调。"},
     {seat:"bingbu",seatLabel:"兵部尚书",stance:"neutral",full:"调防则将不知兵，兵不知将。",short:"调防则将不知兵。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"久任者多贪，调防可察其迹。",short:"久任多贪，调防可察。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"用人不疑，亦不可不防",short:"用人不疑，亦不可不防"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"用人不疑，亦不可不防",short:"用人不疑，亦不可不防"}
   ],choices:[
     {id:"a",label:"三年一调，著为定制",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「三年一调，著为定制」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"久任不调，专其责成",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「久任不调，专其责成」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
@@ -2079,7 +2079,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"造船须大木良匠，历时一年。",short:"造船须大木良匠，历时一年。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"一船之费，可养千兵。",short:"一船之费，可养千兵。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"沿海渔户已有小船，可募为辅助。",short:"募沿海渔户为辅。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"海防之器，不可苟简",short:"海防之器，不可苟简"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"海防之器，不可苟简",short:"海防之器，不可苟简"}
   ],choices:[
     {id:"a",label:"拨款造大战船",hint:"库银有耗、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "note": "廷议定「拨款造大战船」：库银有耗、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"修旧船，募渔户为辅",hint:"库银有耗、民心稍升、边备增强、士气稍振、流民稍安等",style:"secondary",effect:{"silver": -32800, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1, "xungui": 1.4}, "dao": {"troops": 420, "armyMorale": 2.1}, "note": "廷议定「修旧船，募渔户为辅」：库银有耗、民心稍升、边备增强、士气稍振、流民稍安等。"}},
@@ -2136,7 +2136,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"均定必触豪家，须有决心。",short:"均定必触豪家，须有决心。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"均定须遣官核实，防吏胥舞弊。",short:"遣官核实，防吏胥舞弊。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"乡族田产世代相传，骤改必生讼。",short:"田产世代相传，骤改生讼。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"赋平，则民安",short:"赋平，则民安"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"赋平，则民安",short:"赋平，则民安"}
   ],choices:[
     {id:"a",label:"全面均定田赋",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「全面均定田赋」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
     {id:"b",label:"只均定重困州县",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「只均定重困州县」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -2151,7 +2151,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"官籴须有仓廪。",short:"官籴须有仓廪。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"防豪商趁势压价收囤。",short:"防豪商压价收囤。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"农家无钱纳税，苦于钱重。",short:"农家无钱纳税，苦于钱重。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"物价平，则农末俱安",short:"物价平，则农商俱安"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"物价平，则农末俱安",short:"物价平，则农商俱安"}
   ],choices:[
     {id:"a",label:"官为收籴，平抑谷价",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「官为收籴，平抑谷价」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"以物折钱纳税，宽其扰",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「以物折钱纳税，宽其扰」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -2166,7 +2166,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"官营一开，易生侵夺商利之讼。",short:"官营一开，易生侵商之讼。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"平准官吏，最易贪墨。",short:"平准官吏，最易贪墨。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"官与商争利，小商先困。",short:"官与商争利，小商先困。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"与民争利，非王道之政",short:"与民争利，非王道之政"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"与民争利，非王道之政",short:"与民争利，非王道之政"}
   ],choices:[
     {id:"a",label:"行平准法，官为收放",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「行平准法，官为收放」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"只在京师小试",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只在京师小试」：因势利导，影响有限。"}},
@@ -2181,7 +2181,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"宗禄有定制，减之则伤亲亲之义。",short:"减禄则伤亲亲之义。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"可减远支，优近支。",short:"减远支，优近支。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"减禄则宗人不堪。",short:"减禄则宗人不堪。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"亲亲有节，乃能久远",short:"亲亲有节，乃能久远"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"亲亲有节，乃能久远",short:"亲亲有节，乃能久远"}
   ],choices:[
     {id:"a",label:"减远支宗禄，优近支",hint:"民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等",style:"primary",effect:{"authority": 2.3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 3.4, "xungui": -1}, "morale": 0.7, "note": "廷议定「减远支宗禄，优近支」：民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等。"}},
     {id:"b",label:"全依旧额，另筹其费",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「全依旧额，另筹其费」：民心稍升、皇权稍损、内廷称善。"}},
@@ -2210,7 +2210,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"neutral",full:"取财有道，不可滥赏名器。",short:"名器不可滥，取财须有道。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"榷额一增，商民负担益重，宜有节。",short:"榷额宜有节。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"此门一开，后不能闭，须立限制。",short:"增榷须立限。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"名器者，国之根本，不可滥也",short:"名器不可滥"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"名器者，国之根本，不可滥也",short:"名器不可滥"}
   ],choices:[
     {id:"a",label:"增榷额、核隐田以充国用",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「增榷额、核隐田以充国用」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
     {id:"b",label:"只增税额，不滥赏名器",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只增税额，不滥赏名器」：因势利导，影响有限。"}},
@@ -2225,7 +2225,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"把持案牍，多以舞文弄法取利。",short:"舞文弄法，取利其间。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"当立胥吏考核、迁转之法。",short:"立胥吏考核迁转之法。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"吏去则政废，不能尽逐。",short:"吏去则政废，不可尽逐。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"官弱吏强，政之蠹也",short:"官弱吏强，政之蠹也"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"官弱吏强，政之蠹也",short:"官弱吏强，政之蠹也"}
   ],choices:[
     {id:"a",label:"立胥吏考课，逐年迁换",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「立胥吏考课，逐年迁换」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"裁汰冗吏，募士人代之",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「裁汰冗吏，募士人代之」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
@@ -2240,7 +2240,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"oppose",full:"依律论罪，不可宽纵。",short:"依律论罪，不可宽纵。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"一经查实，立黜其职。",short:"一经查实，立黜其职。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"御史下州，迎送本厚，须明其界。",short:"御史下州，迎送宜明其界。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"正人先正己",short:"正人先正己"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"正人先正己",short:"正人先正己"}
   ],choices:[
     {id:"a",label:"严办受贿御史，通令禁馈",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严办受贿御史，通令禁馈」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"黜职不究，以全体面",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「黜职不究，以全体面」：因势利导，影响有限。"}},
@@ -2255,7 +2255,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"迁转过频，则政无久计。",short:"迁转过频，政无久计。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"迁转须以考绩为准。",short:"迁转须以考绩为准。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"地方官数易，民不知其令。",short:"官数易，民不知其令。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"support",full:"久任与迁转，各有利弊",short:"久任与迁转，各有利弊"}
+    {seat:"sangong",seatLabel:"三公",stance:"support",full:"久任与迁转，各有利弊",short:"久任与迁转，各有利弊"}
   ],choices:[
     {id:"a",label:"立三年一迁之制",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「立三年一迁之制」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"依考绩迁转，不拘年限",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「依考绩迁转，不拘年限」：因势利导，影响有限。"}},
@@ -2271,7 +2271,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"派员分道清狱，纠其冤滞。",short:"派员分道清狱。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"清狱之外，须增置推官。",short:"清狱之外，须增置推官。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"狱吏拖延，多索贿赂。",short:"狱吏拖延，多索贿赂。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"刑狱冤滥，伤天地之和",short:"刑狱冤滥，伤天地之和"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"刑狱冤滥，伤天地之和",short:"刑狱冤滥，伤天地之和"}
   ],choices:[
     {id:"a",label:"分道清狱，平反冤滞",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「分道清狱，平反冤滞」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
     {id:"b",label:"增置推官，专理积案",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「增置推官，专理积案」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -2286,7 +2286,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"祥瑞亦昭教化，不宜尽禁。",short:"祥瑞亦昭教化，不宜尽禁。"},
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"neutral",full:"报瑞者多求迁赏，宜入考课惩戒。",short:"报瑞求迁赏，宜入考课惩戒。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"地方报瑞，亦是敬上之意。",short:"地方报瑞，亦是敬上。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"务实为政，祥瑞何足恃",short:"务实为政，祥瑞何恃"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"务实为政，祥瑞何足恃",short:"务实为政，祥瑞何恃"}
   ],choices:[
     {id:"a",label:"严禁虚报祥瑞",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严禁虚报祥瑞」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"只许实有，不许粉饰",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只许实有，不许粉饰」：因势利导，影响有限。"}},
@@ -2300,7 +2300,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密院事",stance:"neutral",full:"诸道联名请权，其势可疑。",short:"诸道联名请权，其势可疑。"},
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"neutral",full:"便宜行事，则朝廷之令不行。",short:"便宜行事，则朝令不行。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"诸道苦于文移往返，请权亦有其理。",short:"诸道苦于文移往返。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"权不可轻假，假而不还，遂成尾大",short:"权不可轻假，假则成尾大"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"权不可轻假，假而不还，遂成尾大",short:"权不可轻假，假则成尾大"}
   ],choices:[
     {id:"a",label:"不许，诸道皆依常制",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「不许，诸道皆依常制」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"许其便宜，事后奏闻",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「许其便宜，事后奏闻」：因势利导，影响有限。"}},
@@ -2315,7 +2315,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"宗亲之罪，宜先训诫，再议刑名。",short:"宗亲之罪，先训诫再议刑。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"议亲之典，古有八议。",short:"议亲之典，古有八议。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"oppose",full:"八议不可为纵罪之借口。",short:"八议不可为纵罪之借口。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"法行自贵始，乃能服众",short:"法行自贵始，乃能服众"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"法行自贵始，乃能服众",short:"法行自贵始，乃能服众"}
   ],choices:[
     {id:"a",label:"依律论罪，不避宗亲",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「依律论罪，不避宗亲」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"依八议减等，罚而不刑",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「依八议减等，罚而不刑」：民心稍升、皇权稍损、内廷称善。"}},
@@ -2329,7 +2329,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"配享之典，须论功业。",short:"配享之典，须论功业。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"配享名额有定，不可滥入。",short:"配享名额有定，不可滥。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"防有子孙为其祖请托。",short:"防子孙为其祖请托。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"配食崇元庙，千秋之荣，不可苟",short:"配食崇元庙，千秋之荣"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"配食崇元庙，千秋之荣，不可苟",short:"配食崇元庙，千秋之荣"}
   ],choices:[
     {id:"a",label:"依功业定配享",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「依功业定配享」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"只取开国元勋",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「只取开国元勋」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
@@ -2343,7 +2343,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"宗禄积欠，库中无以为给。",short:"宗禄积欠，库中无以为给。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"宗人聚诉，有失体统。",short:"宗人聚诉，有失体统。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"禄米不给，宗人何以自存。",short:"禄米不给，宗人何以自存。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"宗禄者，祖制也，不可轻废",short:"宗禄者，祖制也，不可轻废"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"宗禄者，祖制也，不可轻废",short:"宗禄者，祖制也，不可轻废"}
   ],choices:[
     {id:"a",label:"折支宗禄，减其半而给",hint:"民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等",style:"primary",effect:{"authority": 2.3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 3.4, "xungui": -1}, "morale": 0.7, "note": "廷议定「折支宗禄，减其半而给」：民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等。"}},
     {id:"b",label:"尽数补发，以安宗人",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「尽数补发，以安宗人」：民心稍升、皇权稍损、内廷称善。"}},
@@ -2358,7 +2358,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"政出多门，臣下无所适从。",short:"政出多门，臣下无所适从。"},
     {seat:"taizi_taifu",seatLabel:"太子太傅",stance:"neutral",full:"太子所言，亦为国事。",short:"太子所言，亦为国事。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"两相争执，宜付廷议公决。",short:"两相争执，宜付廷议。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"政之得失，不在其位之高下",short:"政之得失，不在其位"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"政之得失，不在其位之高下",short:"政之得失，不在其位"}
   ],choices:[
     {id:"a",label:"从太子之议，更张新政",hint:"民心稍升、皇权稍损、内廷称善",style:"primary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「从太子之议，更张新政」：民心稍升、皇权稍损、内廷称善。"}},
     {id:"b",label:"从宰辅之议，仍循旧贯",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「从宰辅之议，仍循旧贯」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -2372,7 +2372,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"贡使留京逾岁，供亿不赀。",short:"贡使留京逾岁，供亿不赀。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"贡使日给，皆出州县。",short:"贡使日给，皆出州县。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"贡使实为商，留而不去，以图市利。",short:"贡使实为商，留图市利。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"怀远之道，在礼不在费",short:"怀远在礼不在费"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"怀远之道，在礼不在费",short:"怀远在礼不在费"}
   ],choices:[
     {id:"a",label:"遣还贡使，限其留期",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「遣还贡使，限其留期」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"厚赐遣归，以示怀远",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「厚赐遣归，以示怀远」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -2387,7 +2387,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"根源在饥，赈之则散。",short:"根源在饥，赈之则散。"},
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"可剿可抚，宜先抚。",short:"可剿可抚，宜先抚。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"饥民本非盗，赈之即民。",short:"饥民本非盗，赈之即民。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"民饥而为盗，罪在政不在民",short:"民饥为盗，罪在政不在民"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"民饥而为盗，罪在政不在民",short:"民饥为盗，罪在政不在民"}
   ],choices:[
     {id:"a",label:"开仓赈济，招其归农",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「开仓赈济，招其归农」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"发兵进剿，以儆效尤",hint:"库银稍裕、民心受压、边备增强、士气稍振、赋基稍增等",style:"danger",effect:{"silver": 19200, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02, "troops": 420, "armyMorale": 2.1}, "favor": {"haoqiang": 1, "qingliu": -1, "xungui": 1.4}, "note": "廷议定「发兵进剿，以儆效尤」：库银稍裕、民心受压、边备增强、士气稍振、赋基稍增等。"}},
@@ -2415,7 +2415,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"私社敛财，宜禁约。",short:"私社敛财，宜禁约。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"借社敛财者，当以法治。",short:"借祠为奸者，以妖言论。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"乡民习之久，禁之宜缓。",short:"乡民习之久，禁之宜缓。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"祀典之外，皆当禁，然不可急",short:"祀典之外皆当禁，然不可急"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"祀典之外，皆当禁，然不可急",short:"祀典之外皆当禁，然不可急"}
   ],choices:[
     {id:"a",label:"严禁私社敛财，立约禁约",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严禁私社敛财，立约禁约」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"只禁敛财，祠宇不毁",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「只禁敛财，祠宇不毁」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
@@ -2430,7 +2430,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"京师粮不敷，难以尽赈。",short:"京师粮不敷，难以尽赈。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"流民之源，在州县不能抚。",short:"流民之源，在州县不能抚。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"流民本有田，因赋重而弃之。",short:"流民有田，因赋重而弃之。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"民之流，非民之罪",short:"民之流，非民之罪"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"民之流，非民之罪",short:"民之流，非民之罪"}
   ],choices:[
     {id:"a",label:"开仓赈济，遣还本籍",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「开仓赈济，遣还本籍」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"驱之出城，禁其入",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「驱之出城，禁其入」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
@@ -2445,7 +2445,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"chenghuangsi",seatLabel:"提举皇城司",stance:"neutral",full:"当彻查出入人等，严门禁。",short:"彻查出入，严门禁。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"禁军宿卫不严，请增巡。",short:"宿卫不严，请增巡。"},
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"修复宫殿，须核工料。",short:"修复宫殿，须核工料。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"宫禁不严，祸起萧墙",short:"宫禁不严，祸起萧墙"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"宫禁不严，祸起萧墙",short:"宫禁不严，祸起萧墙"}
   ],choices:[
     {id:"a",label:"彻查纵火，严门禁",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「彻查纵火，严门禁」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"只修宫殿，整饬宿卫",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「只修宫殿，整饬宿卫」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -2460,7 +2460,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"外戚之盛，前代之祸可鉴。",short:"外戚之盛，前代之祸可鉴。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"后族之封，礼有所限。",short:"后族之封，礼有所限。"},
     {seat:"bingbi_taijian",seatLabel:"入内内侍省都知",stance:"oppose",full:"中宫之意，亦不可尽拂。",short:"中宫之意，不可尽拂。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"外戚之患，在予之权，不在其亲",short:"外戚之患，在予之权"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"外戚之患，在予之权，不在其亲",short:"外戚之患，在予之权"}
   ],choices:[
     {id:"a",label:"裁抑后族，散其职任",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「裁抑后族，散其职任」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"外示优礼，内削其权",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「外示优礼，内削其权」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -2490,7 +2490,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"追查匿名上书之人，杜绝谗言。",short:"可追查造谣之人。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"储君以仁为本，仁柔未必是短处。",short:"仁本是储君之德。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"oppose",full:"也需历练决断，不可一味宽柔。",short:"亦需历练决断魄力。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"国本不可轻摇，流言不可助长",short:"国本宜稳，勿滋谗言"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"国本不可轻摇，流言不可助长",short:"国本宜稳，勿滋谗言"}
   ],choices:[
     {id:"a",label:"不予追查，流言置之不理",hint:"民心稍升、皇权稍损、内廷称善",style:"primary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「不予追查，流言置之不理」：民心稍升、皇权稍损、内廷称善。"}},
     {id:"b",label:"派人追查上书者，加以惩戒",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「派人追查上书者，加以惩戒」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
@@ -2506,7 +2506,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密院事",stance:"neutral",full:"宗室典禁军，威望足压宿将，亦易生嫌。",short:"宗室典禁军，威望足压宿将，亦易生嫌。"},
     {seat:"bingbu",seatLabel:"兵部尚书",stance:"neutral",full:"若用宗室，需限其员额、别设统制。",short:"若用，必设监军副帅。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"宗室典禁军，亦须避嫌。",short:"宗藩典禁军，亦须避嫌。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"其志可嘉，禁军不可轻易付宗藩",short:"忠心可嘉，禁军慎予宗室"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"其志可嘉，禁军不可轻易付宗藩",short:"忠心可嘉，禁军慎予宗室"}
   ],choices:[
     {id:"a",label:"准入禁军，限员额、别设统制",hint:"库银有耗、民心稍升、皇权稍张、边备增强、士气稍振等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 2.8}, "authority": 1.4, "county": {"corruption": -1.4, "security": 2.1}, "morale": 0.7, "note": "廷议定「准入禁军，限员额、别设统制」：库银有耗、民心稍升、皇权稍张、边备增强、士气稍振等。"}},
     {id:"b",label:"驳回，不许宗室典禁军",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「驳回，不许宗室典禁军」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -2522,7 +2522,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"宗藩岁禄，典章有定数，不可逾制。",short:"岁禄有典，不可逾额。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"藩王广占田土，地方百姓失地。",short:"广占田地，损害小民。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"可增加宫中岁赐，不增封田。",short:"可加钱帛，不加田亩。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"优养宗藩，不可侵夺民产",short:"厚待藩王，勿夺民产"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"优养宗藩，不可侵夺民产",short:"厚待藩王，勿夺民产"}
   ],choices:[
     {id:"a",label:"依奏增给钱帛岁禄",hint:"民心稍升、皇权稍损、内廷称善",style:"primary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「依奏增给钱帛岁禄」：民心稍升、皇权稍损、内廷称善。"}},
     {id:"b",label:"维持原额，增宫中岁赐",hint:"民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等",style:"secondary",effect:{"authority": 2.3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 3.4, "xungui": -1}, "morale": 0.7, "note": "廷议定「维持原额，增宫中岁赐」：民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等。"}},
@@ -2538,7 +2538,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"藩王入朝，本当各居府邸，不宜频繁往来。",short:"藩王宜各守府邸，不宜密会。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"朝觐自有礼制，私聚过多，不合规矩。",short:"朝觐自有仪制。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"下诏告诫，减少私下会面。",short:"下诏告诫节制。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"骨肉叙情是本分，亦要避结聚之嫌",short:"骨肉有情，当避嫌疑"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"骨肉叙情是本分，亦要避结聚之嫌",short:"骨肉有情，当避嫌疑"}
   ],choices:[
     {id:"a",label:"下诏劝诫，约束私会频次",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「下诏劝诫，约束私会频次」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"不加干预，听任亲王叙旧",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「不加干预，听任亲王叙旧」：民心稍升、皇权稍损、内廷称善。"}},
@@ -2554,7 +2554,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"藩王举荐府臣，容易形成宗藩私党。",short:"恐形成宗藩私党。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"可以纳入铨选，不得超次提拔。",short:"可参选，不可超次拔擢。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"有才干之人，不必因举荐身份而弃用。",short:"有才之人，不宜弃置。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"取士为公，不可由藩王私引近人入朝堂",short:"朝堂用人，当出于公"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"取士为公，不可由藩王私引近人入朝堂",short:"朝堂用人，当出于公"}
   ],choices:[
     {id:"a",label:"准许正常参选，不破格提拔",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「准许正常参选，不破格提拔」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"破格提拔，应允亲王举荐",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「破格提拔，应允亲王举荐」：民心稍升、皇权稍损、内廷称善。"}},
@@ -2570,7 +2570,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumishi",seatLabel:"枢密使",stance:"neutral",full:"若立军功，升迁过快，军心难服。",short:"骤得军功高位，难服军心。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"可以入军，但军功、升迁和旁人同例，不享优待。",short:"准入军，不得特殊优待。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"宗室从军，也是激励宗人自立的办法。",short:"可激励宗室自立。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"许其自立，不可给宗室军中特权",short:"许其建功，不授特权"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"许其自立，不可给宗室军中特权",short:"许其建功，不授特权"}
   ],choices:[
     {id:"a",label:"准许入禁军，军功升迁与士卒同例",hint:"库银有耗、民心稍升、皇权稍张、边备增强、士气稍振等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 2.8}, "authority": 1.4, "county": {"corruption": -1.4, "security": 2.1}, "morale": 0.7, "note": "廷议定「准许入禁军，军功升迁与士卒同例」：库银有耗、民心稍升、皇权稍张、边备增强、士气稍振等。"}},
     {id:"b",label:"准许入军，但只安排仪仗、宿卫闲职",hint:"民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等",style:"secondary",effect:{"authority": 2.3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 3.4, "xungui": -1}, "morale": 0.7, "note": "廷议定「准许入军，但只安排仪仗、宿卫闲职」：民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等。"}},
@@ -2586,7 +2586,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"京畿禁军可拨一半北上。",short:"京畿禁军可拨一半北上。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"大军一动，粮饷亿万。",short:"大军一动，粮饷亿万。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"边民南逃，州县已不能纳。",short:"边民南逃，州县难纳。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"大敌当前，宜弃小忿，共御外侮",short:"大敌当前，宜共御外侮"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"大敌当前，宜弃小忿，共御外侮",short:"大敌当前，宜共御外侮"}
   ],choices:[
     {id:"a",label:"调诸道兵决战",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "note": "廷议定「调诸道兵决战」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善。"}},
     {id:"b",label:"弃外堡，聚守府城",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"secondary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"beidi": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「弃外堡，聚守府城」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
@@ -2601,7 +2601,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"可遣间使，离其诸部。",short:"遣间使，离其诸部。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"遣使修好，厚赐其盟主。",short:"修好厚赐，固其盟主。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"厚赐与驻军，二者皆费。",short:"厚赐与驻军，二者皆费。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"远夷之事，以计不以力",short:"远夷之事，以计不以力"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"远夷之事，以计不以力",short:"远夷之事，以计不以力"}
   ],choices:[
     {id:"a",label:"增兵石城，驻军震慑",hint:"库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "frontier": {"xirong": {"pressure": -6}}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「增兵石城，驻军震慑」：库银有耗、皇权稍张、边患稍缓、边备增强、士气稍振等。"}},
     {id:"b",label:"遣间使离其诸部",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「遣间使离其诸部」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -2616,7 +2616,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"峒寨险阻，宜分道进讨，先破其首。",short:"分道进讨，先破其首。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"oppose",full:"叛者当诛，不可招抚了事。",short:"叛者当诛，不可招抚。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"峒与民杂处，剿之则民亦受害。",short:"剿之则民亦受害。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"众怒难犯，宜先抚其胁从",short:"众怒难犯，先抚胁从"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"众怒难犯，宜先抚其胁从",short:"众怒难犯，先抚胁从"}
   ],choices:[
     {id:"a",label:"分道进剿诸峒",hint:"库银稍裕、民心受压、边患稍缓、边备增强、士气稍振等",style:"primary",effect:{"silver": 19200, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02, "troops": 420, "armyMorale": 2.1}, "favor": {"haoqiang": 1, "qingliu": -1, "xungui": 1.4}, "frontier": {"nanman": {"pressure": -4.2}}, "note": "廷议定「分道进剿诸峒」：库银稍裕、民心受压、边患稍缓、边备增强、士气稍振等。"}},
     {id:"b",label:"招抚胁从，专讨首恶",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「招抚胁从，专讨首恶」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
@@ -2631,7 +2631,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"国库空虚，无从骤发。",short:"国库空虚，无从骤发。"},
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"可先发一半，余以盐引抵。",short:"先发一半，余以盐引抵。"},
     {seat:"shumishi",seatLabel:"枢密使",stance:"neutral",full:"军心已动，迟则生变。",short:"军心已动，迟则生变。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"军无信则不战，饷不可失信",short:"饷不可失信"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"军无信则不战，饷不可失信",short:"饷不可失信"}
   ],choices:[
     {id:"a",label:"尽发欠饷，以安军心",hint:"库银有耗、民心稍升、边患稍缓、边备增强、士气稍振等",style:"primary",effect:{"silver": -32800, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1, "xungui": 1.4}, "dao": {"troops": 420, "armyMorale": 2.1}, "frontier": {"beidi": {"pressure": -4.2}}, "note": "廷议定「尽发欠饷，以安军心」：库银有耗、民心稍升、边患稍缓、边备增强、士气稍振等。"}},
     {id:"b",label:"先发半数，余以盐引抵",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「先发半数，余以盐引抵」：因势利导，影响有限。"}},
@@ -2647,7 +2647,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumi_fushi",seatLabel:"同知枢密",stance:"neutral",full:"和而备战，两不相废。",short:"和而备战，两不相废。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"和议须有体面，不可称臣。",short:"和议须有体面。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"oppose",full:"京师不可空虚，战守须兼顾。",short:"京师不可空虚。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"和战关乎社稷，宜审时度势",short:"和战关乎社稷，宜审时度势"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"和战关乎社稷，宜审时度势",short:"和战关乎社稷，宜审时度势"}
   ],choices:[
     {id:"a",label:"决意主战，倾国御敌",hint:"库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善；廷议授权此后可主动宣战，威望稍损",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 2}, "frontier": {"beidi": {"pressure": -6}}, "warDeclare": {"factionId": "beidi", "authorityCost": 5}, "note": "廷议定「决意主战，倾国御敌」：库银有耗、边患稍缓、边备增强、士气稍振、勋贵称善；授权朝廷可主动宣讨北狄，威望稍损。"}},
     {id:"b",label:"许岁币议和，暗中备战",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「许岁币议和，暗中备战」：因势利导，影响有限。"}},
@@ -2662,7 +2662,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shumishi",seatLabel:"枢密使",stance:"neutral",full:"临敌易将，兵家大忌。",short:"临敌易将，兵家大忌。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"朝命不行，是尾大不掉。",short:"朝命不行，尾大不掉。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"若其举兵内向，京畿难御。",short:"若举兵内向，京畿难御。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"将不可专，兵不可久假",short:"将不可专，兵不可久假"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"将不可专，兵不可久假",short:"将不可专，兵不可久假"}
   ],choices:[
     {id:"a",label:"分其兵柄，另置副帅",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「分其兵柄，另置副帅」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"暂不裁抑，待战事毕",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「暂不裁抑，待战事毕」：因势利导，影响有限。"}},
@@ -2677,7 +2677,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"加赋则民怨，宜先节用。",short:"加赋则民怨，宜先节用。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"加赋须明其数，禁吏胥加派。",short:"加赋须明其数，禁加派。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"民力已竭，再加必生乱。",short:"民力已竭，再加必乱。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"财竭而加赋，是竭泽而渔",short:"财竭加赋，是竭泽而渔"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"财竭而加赋，是竭泽而渔",short:"财竭加赋，是竭泽而渔"}
   ],choices:[
     {id:"a",label:"加赋以充军费",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「加赋以充军费」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
     {id:"b",label:"先裁冗费，再加其半",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「先裁冗费，再加其半」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -2692,7 +2692,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"私铸遍市，当严刑。",short:"伪造遍市，当严刑。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"铸钱无制，故钱轻物重。",short:"铸钱无制，钱轻物重。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"私钱不行，交易复归以物易物。",short:"私钱不行，复归物物相易。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"钱无制则轻，轻则民不信",short:"钱无制则轻"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"钱无制则轻，轻则民不信",short:"钱无制则轻"}
   ],choices:[
     {id:"a",label:"收兑私钱，重定钱式",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「收兑私钱，重定钱式」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"废私钱，专用官铸",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「废私钱，专用官铸」：因势利导，影响有限。"}},
@@ -2707,7 +2707,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"括富户之财，近于劫夺。",short:"括富户之财，近于劫夺。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"借税须有偿还之约。",short:"借税须有偿还之约。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"商贾一散，市面即空。",short:"商贾一散，市面即空。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"取财有道，乃能久行",short:"取财有道，乃能久行"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"取财有道，乃能久行",short:"取财有道，乃能久行"}
   ],choices:[
     {id:"a",label:"预借商税，许以偿还",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「预借商税，许以偿还」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"括富户之财，以充军费",hint:"库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1}, "note": "廷议定「括富户之财，以充军费」：库银稍裕、民心受压、赋基稍增、流民略增、豪强称善等。"}},
@@ -2722,7 +2722,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"当清查隐田，追补旧欠。",short:"清查隐田，追补旧欠。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"大族世代盘踞，骤追恐激变。",short:"骤追恐激变。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"抗税不纳，依律论罪。",short:"抗税不纳，依律论罪。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"赋出于田，田隐则国贫",short:"田隐则国贫"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"赋出于田，田隐则国贫",short:"田隐则国贫"}
   ],choices:[
     {id:"a",label:"清查隐田，严追旧欠",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「清查隐田，严追旧欠」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"只追新欠，旧者宽免",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「只追新欠，旧者宽免」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -2737,7 +2737,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"gongbu",seatLabel:"工部尚书",stance:"neutral",full:"急浚漕渠，昼夜兴工。",short:"急浚漕渠，昼夜兴工。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"严缉截漕之盗。",short:"严缉截漕之盗。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"oppose",full:"京师粮荒，恐生民变，须增巡。",short:"粮荒恐生民变，须增巡。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"京师无粮，社稷之危",short:"京师无粮，社稷之危"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"京师无粮，社稷之危",short:"京师无粮，社稷之危"}
   ],choices:[
     {id:"a",label:"急浚漕渠，并缉截漕之盗",hint:"库银有耗、皇权稍张、边备增强、士气稍振、吏治稍清等",style:"primary",effect:{"silver": -24000, "dao": {"troops": 600, "armyMorale": 3}, "favor": {"xungui": 1.3, "imperial": 1.4}, "authority": 2.1, "county": {"corruption": -1.4, "security": 2.1}, "note": "廷议定「急浚漕渠，并缉截漕之盗」：库银有耗、皇权稍张、边备增强、士气稍振、吏治稍清等。"}},
     {id:"b",label:"改行海运，别辟粮道",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「改行海运，别辟粮道」：因势利导，影响有限。"}},
@@ -2752,7 +2752,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"两党皆有赃迹，宜并察之。",short:"两党皆有赃迹，宜并察。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"宜调停两党，各退一步。",short:"调停两党，各退一步。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"朝党相攻，地方用人亦分彼此。",short:"地方用人，亦分彼此。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"党争之祸，甚于外患",short:"党争之祸，甚于外患"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"党争之祸，甚于外患",short:"党争之祸，甚于外患"}
   ],choices:[
     {id:"a",label:"并察两党，择罪重者黜之",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「并察两党，择罪重者黜之」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"调停两党，各授其职",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「调停两党，各授其职」：因势利导，影响有限。"}},
@@ -2767,7 +2767,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"宜复其职，以开言路。",short:"复其职，以开言路。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"言路一开，恐群议纷然。",short:"言路一开，恐群议纷然。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"民间已不敢言政。",short:"民间已不敢言政。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"防民之口，甚于防川",short:"防民之口，甚于防川"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"防民之口，甚于防川",short:"防民之口，甚于防川"}
   ],choices:[
     {id:"a",label:"复御史之职，广开言路",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「复御史之职，广开言路」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
     {id:"b",label:"不复议，另选言官",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「不复议，另选言官」：因势利导，影响有限。"}},
@@ -2782,7 +2782,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_personnel",seatLabel:"吏部尚书",stance:"neutral",full:"可析其权，分置副贰。",short:"可析其权，分置副贰。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"其贪迹已著，宜先察。",short:"其贪迹已著，宜先察。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"大吏虽跋扈，亦能安一方。",short:"大吏虽跋扈，亦能安一方。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"尾大不掉，宜早为之所",short:"尾大不掉，宜早为之所"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"尾大不掉，宜早为之所",short:"尾大不掉，宜早为之所"}
   ],choices:[
     {id:"a",label:"分其权柄，另置副贰",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「分其权柄，另置副贰」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"召其入朝，别授他职",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"secondary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「召其入朝，别授他职」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
@@ -2797,7 +2797,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"可留其半，许其半归。",short:"留其半，许其半归。"},
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"老者当优礼，不可强留。",short:"老者当优礼，不可强留。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"老臣归乡，亦能安地方。",short:"老臣归乡，亦能安地方。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"用贤不限年，亦当恤老",short:"用贤不限年，亦当恤老"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"用贤不限年，亦当恤老",short:"用贤不限年，亦当恤老"}
   ],choices:[
     {id:"a",label:"优礼许归，另选新进",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「优礼许归，另选新进」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
     {id:"b",label:"留其半，许其半归",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「留其半，许其半归」：因势利导，影响有限。"}},
@@ -2812,7 +2812,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"其功虽大，封公足矣。",short:"其功虽大，封公足矣。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"封王之礼，不可轻议。",short:"封王之礼，不可轻议。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"异姓为王，宗室不服。",short:"异姓为王，宗室不服。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"赏不失制，乃能长久",short:"赏不失制，乃能长久"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"赏不失制，乃能长久",short:"赏不失制，乃能长久"}
   ],choices:[
     {id:"a",label:"依制驳回，改封国公",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「依制驳回，改封国公」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"准其封王，以酬大功",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「准其封王，以酬大功」：民心稍升、皇权稍损、内廷称善。"}},
@@ -2827,7 +2827,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"政令两出，臣下无所适从。",short:"政令两出，臣下无所适从。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"当立东宫参议条例，不得侵宰辅之权。",short:"当立参议条例。"},
     {seat:"taizi_taifu",seatLabel:"太子太傅",stance:"neutral",full:"参议政事，方能历练。",short:"参议政事，方能历练。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"权责分明，则上下安",short:"权责分明，则上下安"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"权责分明，则上下安",short:"权责分明，则上下安"}
   ],choices:[
     {id:"a",label:"立参议条例，明其权责",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「立参议条例，明其权责」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"太子专决庶务，宰辅总其大",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「太子专决庶务，宰辅总其大」：民心稍升、皇权稍损、内廷称善。"}},
@@ -2842,7 +2842,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"oppose",full:"储位已定，不可轻易。",short:"储位已定，不可轻易。"},
     {seat:"zhongshuling",seatLabel:"中书令、御史中丞",stance:"neutral",full:"诸王私结朝臣，宜察。",short:"诸王私结朝臣，宜察。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"诸王皆帝子，何独厚一。",short:"诸王皆帝子，何独厚一。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"储贰之位，定则不可摇",short:"储贰之位，定则不可摇"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"储贰之位，定则不可摇",short:"储贰之位，定则不可摇"}
   ],choices:[
     {id:"a",label:"固守储位，禁诸王交通朝臣",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「固守储位，禁诸王交通朝臣」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"择贤更立，以安社稷",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"secondary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「择贤更立，以安社稷」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
@@ -2856,7 +2856,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"neutral",full:"祔庙迁昭穆，礼有明文。",short:"祔庙迁昭穆，礼有明文。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"当依七庙之制，迁其远祖。",short:"依七庙之制，迁其远祖。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"oppose",full:"迁庙大事，不可苟简。",short:"迁庙大事，不可苟简。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"礼有因革，不失其序",short:"礼有因革，不失其序"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"礼有因革，不失其序",short:"礼有因革，不失其序"}
   ],choices:[
     {id:"a",label:"依七庙制迁祧",hint:"库银有耗、民心稍升、吏治稍清、清流称善、世家称善",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1}, "note": "廷议定「依七庙制迁祧」：库银有耗、民心稍升、吏治稍清、清流称善、世家称善。"}},
     {id:"b",label:"别建一庙，不迁昭穆",hint:"库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等",style:"secondary",effect:{"silver": -12000, "morale": 1.7, "county": {"corruption": -4}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4}, "authority": -0.7, "note": "廷议定「别建一庙，不迁昭穆」：库银有耗、民心稍升、皇权稍损、吏治稍清、清流称善等。"}},
@@ -2871,7 +2871,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"复爵须核其世系。",short:"复爵须核其世系。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"宗人失爵久矣，宜复其旧。",short:"宗人失爵久矣，宜复其旧。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"复爵即复禄，国用难支。",short:"复爵即复禄，国用难支。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"恩不滥施，亦不永绝",short:"恩不滥施，亦不永绝"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"恩不滥施，亦不永绝",short:"恩不滥施，亦不永绝"}
   ],choices:[
     {id:"a",label:"核其世系，分别复爵",hint:"民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等",style:"primary",effect:{"authority": 2.3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 3.4, "xungui": -1}, "morale": 0.7, "note": "廷议定「核其世系，分别复爵」：民心稍升、皇权稍张、吏治稍清、治安稍靖、内廷称善等。"}},
     {id:"b",label:"尽复旧爵，以安宗人",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「尽复旧爵，以安宗人」：民心稍升、皇权稍损、内廷称善。"}},
@@ -2886,7 +2886,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"顾命之臣，宜择重望者。",short:"宜择重望者。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"oppose",full:"顾命之臣权太重，恐生他变。",short:"顾命权太重，恐生他变。"},
     {seat:"zongshi",seatLabel:"宗室",stance:"neutral",full:"宗室亦当预闻后事。",short:"宗室亦当预闻后事。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"后事之定，宜早不宜迟",short:"后事之定，宜早不宜迟"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"后事之定，宜早不宜迟",short:"后事之定，宜早不宜迟"}
   ],choices:[
     {id:"a",label:"预定顾命之臣，托以大事",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「预定顾命之臣，托以大事」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"顾命以宗室、宰辅共之",hint:"民心稍升、皇权稍损、内廷称善",style:"secondary",effect:{"morale": 1, "authority": -1, "favor": {"imperial": 2}, "note": "廷议定「顾命以宗室、宰辅共之」：民心稍升、皇权稍损、内廷称善。"}},
@@ -2902,7 +2902,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"疫死者众，须禁弃尸于野。",short:"禁弃尸于野。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"防疫物资，须防截留。",short:"防疫物资，须防截留。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"京师门禁，须察疫气。",short:"京师门禁，须察疫气。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"疫者天灾，救之在人",short:"疫者天灾，救之在人"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"疫者天灾，救之在人",short:"疫者天灾，救之在人"}
   ],choices:[
     {id:"a",label:"遣医发药，遍及州县",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「遣医发药，遍及州县」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"封锁疫区，禁其出入",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"danger",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「封锁疫区，禁其出入」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
@@ -2917,7 +2917,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"赈济与修堤，费出浩大。",short:"赈济与修堤，费出浩大。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"察地方匿灾与侵冒赈粮。",short:"察匿灾与侵冒赈粮。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"oppose",full:"流民入城，恐生事端。",short:"流民入城，恐生事端。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"水患之后，必有饥疫",short:"水患之后，必有饥疫"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"水患之后，必有饥疫",short:"水患之后，必有饥疫"}
   ],choices:[
     {id:"a",label:"大修堤防，广赈流民",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「大修堤防，广赈流民」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"只赈不修，暂安目前",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只赈不修，暂安目前」：因势利导，影响有限。"}},
@@ -2932,7 +2932,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"谣传多过其实，然边备不可弛。",short:"谣传多过其实，然边备不可弛。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"可借此察边镇弊政、开言路。",short:"借边报开言路、察弊政。"},
     {seat:"dianqiansi",seatLabel:"殿前司都指挥使",stance:"neutral",full:"京师人心浮动，宜增巡守。",short:"京师人心浮动，宜增巡守。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"谣传不足畏，边备不可废",short:"谣传不足畏，边备不可废"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"谣传不足畏，边备不可废",short:"谣传不足畏，边备不可废"}
   ],choices:[
     {id:"a",label:"预储军粮、整饬边备",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -24400, "morale": 3.7, "county": {"refugees": -8, "corruption": -2.8}, "favor": {"qingliu": 3.4, "imperial": 1, "shijia": 0.7}, "dao": {"relieveDisaster": true}, "note": "廷议定「预储军粮、整饬边备」：库银有耗、民心稍升、灾情得纾、流民稍安、吏治稍清等。"}},
     {id:"b",label:"置之不理，照常视朝",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「置之不理，照常视朝」：因势利导，影响有限。"}},
@@ -2948,7 +2948,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"根源在米价，开仓即散。",short:"根源在米价，开仓即散。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"宜察激变之由，惩其贪吏。",short:"察激变之由，惩其贪吏。"},
     {seat:"guanfeng",seatLabel:"观风参议",stance:"neutral",full:"民本非乱，饥耳。",short:"民本非乱，饥耳。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"oppose",full:"民可安，不可激",short:"民可安，不可激"}
+    {seat:"sangong",seatLabel:"三公",stance:"oppose",full:"民可安，不可激",short:"民可安，不可激"}
   ],choices:[
     {id:"a",label:"开仓平粜，宣谕散众",hint:"库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "dao": {"relieveDisaster": true}, "note": "廷议定「开仓平粜，宣谕散众」：库银有耗、民心稍升、灾情得纾、流民稍安、清流称善等。"}},
     {id:"b",label:"发兵弹压，严办首恶",hint:"库银稍裕、民心受压、边备增强、士气稍振、赋基稍增等",style:"danger",effect:{"silver": 19200, "morale": -3, "county": {"refugees": 6}, "dao": {"taxBasePct": 0.02, "troops": 420, "armyMorale": 2.1}, "favor": {"haoqiang": 1, "qingliu": -1, "xungui": 1.4}, "note": "廷议定「发兵弹压，严办首恶」：库银稍裕、民心受压、边备增强、士气稍振、赋基稍增等。"}},
@@ -2962,7 +2962,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbi_taijian",seatLabel:"入内内侍省都知",stance:"neutral",full:"宫中岁供已竭，请借支国库。",short:"宫中岁供已竭，请借支国库。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"国库亦空，无可借支。",short:"国库亦空，无可借支。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"宫中借库，须立券、限期归还。",short:"借库须立券、限期归还。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"宫用当节，不当取之国用",short:"宫用当节，不当取之国用"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"宫用当节，不当取之国用",short:"宫用当节，不当取之国用"}
   ],choices:[
     {id:"a",label:"裁减宫中用度，不借国库",hint:"库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等",style:"primary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8, "corruption": -1.4, "security": 2.1}, "favor": {"qingliu": 2, "imperial": 2.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「裁减宫中用度，不借国库」：库银有耗、民心稍升、皇权稍张、流民稍安、吏治稍清等。"}},
     {id:"b",label:"借支国库，立券限期归还",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「借支国库，立券限期归还」：因势利导，影响有限。"}},
@@ -2977,7 +2977,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbi_taijian",seatLabel:"入内内侍省都知",stance:"neutral",full:"内侍只供使令，何曾预政。",short:"内侍只供使令，何曾预政。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"内外之界，须明定。",short:"内外之界，须明定。"},
     {seat:"chenghuangsi",seatLabel:"提举皇城司",stance:"neutral",full:"内侍出入，皆在稽查之内。",short:"内侍出入，皆在稽查之内。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"内侍预政，历代之祸可鉴",short:"内侍预政，历代之祸可鉴"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"内侍预政，历代之祸可鉴",short:"内侍预政，历代之祸可鉴"}
   ],choices:[
     {id:"a",label:"严禁内侍交通外朝",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严禁内侍交通外朝」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"只罪其尤者，余不深究",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只罪其尤者，余不深究」：因势利导，影响有限。"}},
@@ -2992,7 +2992,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"shizhong",seatLabel:"侍中",stance:"oppose",full:"中宫之位，礼有定分，不可摇。",short:"中宫之位，礼有定分。"},
     {seat:"libu_rites",seatLabel:"礼部尚书",stance:"neutral",full:"位号既定，宜正其仪。",short:"位号既定，宜正其仪。"},
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"外朝不得附后宫，宜察交通。",short:"外朝不得附后宫。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"内乱不弭，必及于外",short:"内乱不弭，必及于外"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"内乱不弭，必及于外",short:"内乱不弭，必及于外"}
   ],choices:[
     {id:"a",label:"正位号，明定尊卑",hint:"库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等",style:"primary",effect:{"silver": -12000, "morale": 1, "county": {"corruption": -5.4, "security": 2.1}, "favor": {"qingliu": 2, "shijia": 1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「正位号，明定尊卑」：库银有耗、民心稍升、皇权稍张、吏治稍清、治安稍靖等。"}},
     {id:"b",label:"调和两宫，各安其分",hint:"库银有耗、民心稍升、流民稍安、清流称善、内廷称善",style:"secondary",effect:{"silver": -16000, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1}, "note": "廷议定「调和两宫，各安其分」：库银有耗、民心稍升、流民稍安、清流称善、内廷称善。"}},
@@ -3007,7 +3007,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"bingbu",seatLabel:"兵部尚书",stance:"neutral",full:"当立军法，明其赏罚。",short:"当立军法，明其赏罚。"},
     {seat:"xingbu",seatLabel:"刑部尚书",stance:"neutral",full:"犯法者与民同罪。",short:"犯法者与民同罪。"},
     {seat:"hubu",seatLabel:"户部尚书",stance:"neutral",full:"整肃须增饷，以安其心。",short:"整肃须增饷，以安其心。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"兵骄则难制，制之在法",short:"兵骄难制，制之在法"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"兵骄则难制，制之在法",short:"兵骄难制，制之在法"}
   ],choices:[
     {id:"a",label:"严立军法，整肃禁军",hint:"皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望",style:"primary",effect:{"authority": 3, "county": {"corruption": -2, "security": 3}, "favor": {"imperial": 2, "xungui": -1}, "note": "廷议定「严立军法，整肃禁军」：皇权稍张、吏治稍清、治安稍靖、内廷称善、勋贵怨望。"}},
     {id:"b",label:"增饷慰劳，渐次整肃",hint:"库银有耗、民心稍升、边备增强、士气稍振、流民稍安等",style:"secondary",effect:{"silver": -32800, "morale": 3, "county": {"refugees": -8}, "favor": {"qingliu": 2, "imperial": 1, "xungui": 1.4}, "dao": {"troops": 420, "armyMorale": 2.1}, "note": "廷议定「增饷慰劳，渐次整肃」：库银有耗、民心稍升、边备增强、士气稍振、流民稍安等。"}},
@@ -3022,7 +3022,7 @@ export const RAW_DEBATE_EVENTS: RawEvent[] = [
     {seat:"yushi_zhongcheng",seatLabel:"御史中丞",stance:"neutral",full:"内外勾结，宜并察之。",short:"内外勾结，宜并察之。"},
     {seat:"bingbi_taijian",seatLabel:"入内内侍省都知",stance:"neutral",full:"往来者多因公事，未可尽疑。",short:"往来多因公事，未可尽疑。"},
     {seat:"shangshuling",seatLabel:"尚书令",stance:"neutral",full:"若深究，恐牵连太广。",short:"若深究，恐牵连太广。"},
-    {seat:"sanshi",seatLabel:"三公",stance:"neutral",full:"内外之交，国之隙也",short:"内外之交，国之隙也"}
+    {seat:"sangong",seatLabel:"三公",stance:"neutral",full:"内外之交，国之隙也",short:"内外之交，国之隙也"}
   ],choices:[
     {id:"a",label:"借彻查之名，籍没其赀以充国用",hint:"库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等",style:"primary",effect:{"silver": 36000, "morale": -3, "county": {"refugees": 6, "corruption": -1.4, "security": 2.1}, "dao": {"taxBasePct": 0.02}, "favor": {"haoqiang": 1, "qingliu": -1, "imperial": 1.4, "xungui": -0.7}, "authority": 2.1, "note": "廷议定「借彻查之名，籍没其赀以充国用」：库银稍裕、民心受压、皇权稍张、赋基稍增、流民略增等。"}},
     {id:"b",label:"只罪内侍，宽其外臣",hint:"因势利导，影响有限",style:"secondary",effect:{"note": "廷议定「只罪内侍，宽其外臣」：因势利导，影响有限。"}},

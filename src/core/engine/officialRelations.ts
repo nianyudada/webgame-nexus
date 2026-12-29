@@ -5,10 +5,10 @@
 // 宦官：属内廷，常驻紫宸殿，互不统属、皆为同级，无上下级；监军督公定期密折另见密折系统。
 // 提举皇城司：独属皇权，不入官员序列，不朝会、不单独召见，常驻皇城司（存 intelligence.chiefId）。
 // 观风参议：豪强列席廷议，仅具三级品级、无实权、无上下级；不入召见列表与上下级映射。
-// 三师（太尉/司徒/司空）：一级荣誉虚衔，与二级无上下级，唯同列相见。
+// 三公（太尉/司徒/司空）：一级荣誉虚衔，与二级无上下级，唯同列相见。
 //
 // 【外廷两系六级】同级同品；一至四级在京可廷议，五、六级为地方官、回京述职不廷议。
-// 品级编号（含半级）：一级三师；二级 侍中/尚书令/中书令、枢密使；二级半 同知枢密院事、殿前司都指挥使
+// 品级编号（含半级）：一级三公；二级 侍中/尚书令/中书令、枢密使；二级半 同知枢密院事、殿前司都指挥使
 // 三级 六部尚书/翰林学士/御史中丞/宗正寺卿/司农寺卿/观风参议(标级)
 // 四级 安抚/观察/监察御史(文)、经略/防御(武)、提举皇城司(秩同正三品不上外朝)；四级半 转运使
 // 五级 知府/知州/按察御史(文)、钤辖/都监/知军(武)、宦官四职(标级不上外朝)
@@ -37,9 +37,9 @@ export interface RelationTarget {
 }
 
 /** 供紫宸殿召见列表使用的层级判定（保留原 level 语义，新增特例层级供剔除） */
-export type Level = 'central' | 'eunuch' | 'dao' | 'prefecture' | 'county' | 'observer' | 'sanshi' | 'huangchengsi' | 'censor';
+export type Level = 'central' | 'eunuch' | 'dao' | 'prefecture' | 'county' | 'observer' | 'sangong' | 'huangchengsi' | 'censor';
 export type Line = 'civil' | 'military';
-type Sphere = 'inner' | 'huangcheng' | 'observer' | 'sanshi' | 'outer' | 'censor';
+type Sphere = 'inner' | 'huangcheng' | 'observer' | 'sangong' | 'outer' | 'censor';
 /** 一级~六级（半级以 rankOrder 表达，rank 取相邻整数） */
 type Rank = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -79,7 +79,7 @@ const RANK3_CIVIL_SUPERIOR: Record<string, string> = {
 };
 const RANK3_CIVIL_IDS = new Set([...Object.keys(RANK3_CIVIL_SUPERIOR), 'zongzheng_qing']);
 /** 一级虚衔 */
-const SANSHI_TITLES = new Set(['太尉', '司徒', '司空']);
+const SANGONG_TITLES = new Set(['太尉', '司徒', '司空']);
 
 function toTarget(t: RelationTarget | undefined): RelationTarget[] { return t ? [t] : []; }
 
@@ -153,10 +153,10 @@ function classify(off: Official, state: GameState): OfficeInfo {
   if (EUNUCH_OFFICE_IDS.has(oid) || off.faction === 'eunuch') return { sphere: 'inner', level: 'eunuch', rank: 5, line: 'civil' };
   // 观风参议：标三级、列席廷议、无上下级
   if (oid.startsWith('guanfeng')) return { sphere: 'observer', level: 'observer', rank: 3, line: 'civil' };
-  // 三师虚衔：荣誉一级
-  const isSanshi = !!off.honoraryTitle && SANSHI_TITLES.has(off.honoraryTitle)
-    || (state.sanshi ?? []).some((r) => r.officialId === off.id && !r.restoredTurn);
-  if (isSanshi) return { sphere: 'sanshi', level: 'sanshi', rank: 1, line: off.military >= 55 ? 'military' : 'civil' };
+  // 三公虚衔：荣誉一级
+  const isSangong = !!off.honoraryTitle && SANGONG_TITLES.has(off.honoraryTitle)
+    || (state.sangong ?? []).some((r) => r.officialId === off.id && !r.restoredTurn);
+  if (isSangong) return { sphere: 'sangong', level: 'sangong', rank: 1, line: off.military >= 55 ? 'military' : 'civil' };
 
   // 道级：dao:<daoId>:civil | defense | expedition | censor | transport
   const daoMatch = oid.match(/^dao:([^:]+):(.+)$/);
@@ -284,7 +284,7 @@ function countiesOfPref(state: GameState, prefId: string | undefined, civil: boo
 
 /**
  * 供致仕规则使用：暴露 classify 的 rank（为 1~6）/sphere/辖区，不改既有关系逻辑。
- * 三师 rank=1、观风参议 sphere='observer'，致仕规则据此做例外判定。
+ * 三公 rank=1、观风参议 sphere='observer'，致仕规则据此做例外判定。
  */
 export function classifyForRetirement(off: Official, state: GameState): {
   rank: number; sphere: string; daoId?: string; prefId?: string; countyId?: string;
@@ -370,10 +370,10 @@ export function resolveRelationTargets(off: Official, state: GameState, kind: Re
     }
     return [];
   }
-  if (info.sphere === 'sanshi') {
-    // 三师荣誉虚衔，与二级无上下级；仅同列（其他三师）为同级
+  if (info.sphere === 'sangong') {
+    // 三公荣誉虚衔，与二级无上下级；仅同列（其他三公）为同级
     if (kind === 'peer') {
-      const pool = uniq((state.sanshi ?? [])
+      const pool = uniq((state.sangong ?? [])
         .filter((r) => r.officialId !== off.id)
         .map((r) => officialFromId(state, r.officialId))
         .filter((t): t is RelationTarget => !!t));
@@ -435,7 +435,7 @@ export function resolveRelationTargets(off: Official, state: GameState, kind: Re
   }
 
   if (kind === 'superior') {
-    // 一级三师：已被 sanshi 分支处理
+    // 一级三公：已被 sangong 分支处理
     if (rank === 2) {
       // 殿前司都指挥使（从二品）直属皇帝——非官员对象；其余二级无行政上级
       if (oidIs(off, 'dianqiansi')) return [{ name: '陛下', label: '皇帝', civil: false }];

@@ -218,15 +218,15 @@ export const BACKGROUNDS = {
 /** 皇城司主官立绘（宋代皇城司内廷缉察风格） */
 export const CHENGHUANGSI_PORTRAIT = '/portraits/m_chenghuangsi.webp';
 
-/** 三师立绘（太尉武将铠甲 / 司徒文臣民政 / 司空文臣水土），荣养虚衔，官职一致换人不换图 */
-export const SANSHI_PORTRAITS: Record<string, string> = {
+/** 三公立绘（太尉武将铠甲 / 司徒文臣民政 / 司空文臣水土），荣养虚衔，官职一致换人不换图 */
+export const SANGONG_PORTRAITS: Record<string, string> = {
   太尉: '/portraits/m_taiyi.webp',
   司徒: '/portraits/m_situ.webp',
   司空: '/portraits/m_sikong.webp',
 };
 
-export function getSanshiPortrait(title: string): string {
-  return SANSHI_PORTRAITS[title] ?? '/portraits/m_situ.webp';
+export function getSangongPortrait(title: string): string {
+  return SANGONG_PORTRAITS[title] ?? '/portraits/m_situ.webp';
 }
 
 /**
@@ -362,8 +362,8 @@ export function getOfficialDossierPortrait(opts: {
   countyType?: '县' | '寨' | '堡';
 }): string {
   // 三公荣养虚衔：officeId 已清空，按 honoraryTitle 取像
-  if (!opts.officeId && opts.honoraryTitle && opts.honoraryTitle in SANSHI_PORTRAITS) {
-    return SANSHI_PORTRAITS[opts.honoraryTitle];
+  if (!opts.officeId && opts.honoraryTitle && opts.honoraryTitle in SANGONG_PORTRAITS) {
+    return SANGONG_PORTRAITS[opts.honoraryTitle];
   }
   if (!opts.officeId) return getOfficePortrait('');
   if (opts.officeId === 'chenghuangsi') return CHENGHUANGSI_PORTRAIT;
@@ -460,8 +460,8 @@ export function getUnassignedPortrait(
   const hasRealPost = Boolean(off?.officeId)
     && !['reserve', 'sinecure', 'dismissed', 'dead'].includes(off?.status ?? '');
   if (hasRealPost && off) return getOfficialDossierPortrait({ ...off, countyType });
-  if (!off?.officeId && off?.honoraryTitle && off.honoraryTitle in SANSHI_PORTRAITS) {
-    return getSanshiPortrait(off.honoraryTitle);
+  if (!off?.officeId && off?.honoraryTitle && off.honoraryTitle in SANGONG_PORTRAITS) {
+    return getSangongPortrait(off.honoraryTitle);
   }
   const martial = isMartialOfficeHint(targetOfficeId, targetOfficeLabel)
     || Boolean(off?.wukeTier || off?.wukeWaiting || off?.meritTier || off?.warMerit || off?.militaryReserve || off?.clerkTrack === '武')
@@ -494,15 +494,15 @@ export function getOfficialDisplayPortrait(
   return getUnassignedPortrait(merged, targetOfficeId, targetOfficeLabel, 'civil', countyType);
 }
 
-/** 廷议席位取像的宽松结构（后妃/宗室/三师按人物身份，不按官职） */
+/** 廷议席位取像的宽松结构（后妃/宗室/三公按人物身份，不按官职） */
 interface DebatePortraitState {
   consorts?: { id: string; rank: string; age: number; portrait?: string }[];
   royals?: { id: string; title: string; gender: '男' | '女'; age: number; portrait?: string; relation?: string; isCrownPrince?: boolean }[];
-  sanshi?: { officialId: string; title: string; restoredTurn?: number }[];
+  sangong?: { officialId: string; title: string; restoredTurn?: number }[];
 }
 
 /**
- * 廷议表态取像：三师、皇后、太子、亲王、宗室不再落到郑注占位。
+ * 廷议表态取像：三公、皇后、太子、亲王、宗室不再落到郑注占位。
  * 优先沿用人物已定立的后妃/宗室立绘；未成年按统一规则不示人。
  */
 export function getDebateOpinionPortrait(state: DebatePortraitState, op: {
@@ -511,10 +511,10 @@ export function getDebateOpinionPortrait(state: DebatePortraitState, op: {
   officeLabel?: string;
   seat?: string;
 }): string | undefined {
-  const sanshi = (state.sanshi ?? []).find((r) => r.officialId === op.officialId && !r.restoredTurn);
-  if (sanshi) return getSanshiPortrait(sanshi.title);
+  const sangong = (state.sangong ?? []).find((r) => r.officialId === op.officialId && !r.restoredTurn);
+  if (sangong) return getSangongPortrait(sangong.title);
   if (op.officeId === 'shangshuling' && /^(太尉|司徒|司空)$/.test(op.officeLabel ?? '')) {
-    return getSanshiPortrait(op.officeLabel as string);
+    return getSangongPortrait(op.officeLabel as string);
   }
   if (op.officialId.startsWith('consort_')) {
     const c = (state.consorts ?? []).find((x) => x.id === op.officialId.slice('consort_'.length));

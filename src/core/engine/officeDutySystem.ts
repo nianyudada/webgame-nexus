@@ -658,7 +658,7 @@ export function shumiFushiAuditFactor(state: GameState): ShumiFushiAuditEffect {
   return { troopRoll, supplyRelief, note };
 }
 
-export interface SanshiCounselEffect {
+export interface SangongCounselEffect {
   /** 季末朝议观望衰减修正（-1 迟滞 / 0 如常 / +1 回稳更快） */
   stabilizeDelta: number;
   note: string;
@@ -669,8 +669,8 @@ export interface SanshiCounselEffect {
  * 高声望忠诚者坐镇议风、观望速释；贪鄙低声望者迟滞。只影响朝议风向
  * 不改廷议席权重与属性立场、不碰荣养/起复损益、不新增奏折。
  */
-export function sanshiCounselEffect(state: GameState): SanshiCounselEffect {
-  const records = (state.sanshi ?? []).filter((r) => !r.restoredTurn);
+export function sangongCounselEffect(state: GameState): SangongCounselEffect {
+  const records = (state.sangong ?? []).filter((r) => !r.restoredTurn);
   if (!records.length) return { stabilizeDelta: 0, note: '' };
   let sum = 0;
   let count = 0;
@@ -697,9 +697,9 @@ export function sanshiCounselEffect(state: GameState): SanshiCounselEffect {
 }
 
 /** 某官员是否在册三公且未起复：供卷宗判定是否显示坐议说明。 */
-export function isSanshiIncumbent(state: GameState, officialId?: string | null): boolean {
+export function isSangongIncumbent(state: GameState, officialId?: string | null): boolean {
   if (!officialId) return false;
-  return (state.sanshi ?? []).some((r) => r.officialId === officialId && !r.restoredTurn);
+  return (state.sangong ?? []).some((r) => r.officialId === officialId && !r.restoredTurn);
 }
 
 // ==================== F：府州与寨堡守御实职====================

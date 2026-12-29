@@ -3,7 +3,7 @@
  *
  * 规则基线：
  * - 上上优先晋职擢官，无晋职阙则同秩迁重；上中只同秩迁重。
- * - 只认 pendingVacancies 里的真实空阙，不凭空造官位；县级/三师/皇城司/内廷走专门通路。
+ * - 只认 pendingVacancies 里的真实空阙，不凭空造官位；县级/三公/皇城司/内廷走专门通路。
  * - 严格循显式迁转路线图逐级擢补（vacancyEligibility 统一把关），不越级、不以「权」字绕资序。
  * - 本模块只读 state（除 grantAppraisalSalaryBonus 明确改官员加俸次数），不掷骰。
  */
@@ -14,8 +14,8 @@ import { vacancyEligibility } from './vacancyEligibility';
 import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
 import { tuituiOfficeLabel } from './officeLabel';
 
-/** 考课擢升不碰的空阙 prefix（县级/三师/皇城司/内廷等专门通路） */
-const EXCLUDED_PREFIXES = ['county:', 'ct:', 'sanshi:', 'chenghuangsi', 'palace:', 'eunuch:'];
+/** 考课擢升不碰的空阙 prefix（县级/三公/皇城司/内廷等专门通路） */
+const EXCLUDED_PREFIXES = ['county:', 'ct:', 'sangong:', 'chenghuangsi', 'palace:', 'eunuch:'];
 
 export interface VacancyPick {
   officeId: string;
@@ -47,7 +47,7 @@ export function findAppraisalVacancy(
   for (const v of queue) {
     if (reserved?.has(v.officeId)) continue;
     if (EXCLUDED_PREFIXES.some((p) => v.officeId.startsWith(p))) continue;
-    // 修偏差 B：内廷近臣与观风参议由皇帝直授，只参与考课、不进考课擢补
+    // 修偏差 B：内廷近臣由皇帝直授、只随近臣考课折处置，观风参议不参与考课；二者皆不进考课擢补
     // 旧前缀表漏掉四宦官具体 ID（bingbi_taijian 等）、宗正寺卿与三名观风参议
     // 导致其出缺被误判可擢升、进折后落地又被派系锁/祖制拒绝的假成功。
     if (DIRECT_APPOINT_OFFICE_IDS.has(v.officeId)) continue;

@@ -34,7 +34,7 @@ import { effectiveStats } from './officialCapacity';
 import { gradeToPinLabel, getOfficialGrade, resolveLevel } from './officialRelations';
 import { gradeOfOffice } from './promotionRules';
 import { daizhiTitleForOffice, isDaizhi } from './daizhiSystem';
-import { SANSHI_TITLES } from './sanshiSystem';
+import { SANGONG_TITLES } from './sangongSystem';
 
 /** 在任重臣兼领 / 待制复出的一次性差遣公费 */
 export function envoyCostFor(source: MinistryEnvoySource): number {
@@ -63,14 +63,14 @@ const EXCLUDED_OFFICE_IDS = new Set([
   'chenghuangsi',
 ]);
 
-function isSanshiHolder(state: GameState, off: Official): boolean {
-  if (off.honoraryTitle && SANSHI_TITLES.includes(off.honoraryTitle as typeof SANSHI_TITLES[number])) return true;
-  return (state.sanshi ?? []).some((r) => r.officialId === off.id && !r.restoredTurn);
+function isSangongHolder(state: GameState, off: Official): boolean {
+  if (off.honoraryTitle && SANGONG_TITLES.includes(off.honoraryTitle as typeof SANGONG_TITLES[number])) return true;
+  return (state.sangong ?? []).some((r) => r.officialId === off.id && !r.restoredTurn);
 }
 
 /** 候选资格核验：在任三级以上中央官，或原职三级以上的两院待制。 */
 function eligibilityFor(state: GameState, off: Official): { source: MinistryEnvoySource; grade: number; rankLabel: string } | null {
-  if (isSanshiHolder(state, off)) return null;
+  if (isSangongHolder(state, off)) return null;
   if (off.faction === 'eunuch') return null;
 
   if (isDaizhi(off)) {

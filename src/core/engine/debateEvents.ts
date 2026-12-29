@@ -1,7 +1,7 @@
 /**
  * 廷议随机事件池（200 件，九类）——文案来自《御衡_廷议事件总稿200条》。
  * 每个事件：完整版/精简版简述、按官职席位绑定的发言（两种版本）、立场、2-3 个选项。
- * 发言严格按席位：三师荣誉虚衔仅献言（有人在任才触发）；内廷事件才纳入内廷官
+ * 发言严格按席位：三公荣誉虚衔仅献言（有人在任才触发）；内廷事件才纳入内廷官
  * 皇后/太子/亲王/宗室等席位由 state.consorts / state.royals 解析，无人则跳过。
  * 标签（仁政/苛政/重武/崇文/强中央/宽宗藩）已在生成时配平成真实数值，不在 UI 展示。
  * 分批解锁：unlockYear=1/8/16/26/36；加权抽取：宗室×0.45、新解锁×1.4、重复惩罚、局势×1.5。
@@ -27,11 +27,11 @@ export type DebateEventCategory =
 /** 宗室相关分类（触发降权 ×0.45：朝议以军国大事为主，不为宗室琐事牵绊） */
 const CLAN_CATEGORIES: DebateEventCategory[] = ['礼制宗藩', '皇后相关', '太子相关', '亲王相关'];
 
-/** 席位标识：映射到具体官职 seat id，或特殊席位（sanshi/皇城司/皇室） */
+/** 席位标识：映射到具体官职 seat id，或特殊席位（sangong/皇城司/皇室） */
 export type DebateSeat =
   | 'shangshuling' | 'zhongshuling' | 'shizhong' | 'shumishi' | 'shumi_fushi'
   | 'libu_personnel' | 'hubu' | 'libu_rites' | 'bingbu' | 'xingbu' | 'gongbu'
-  | 'yushi_zhongcheng' | 'dali_qing' | 'dianqiansi' | 'guanfeng' | 'sanshi'
+  | 'yushi_zhongcheng' | 'dali_qing' | 'dianqiansi' | 'guanfeng' | 'sangong'
   | 'bingbi_taijian' | 'chenghuangsi' | 'jianjun_dugong' | 'suwei_taijian' | 'xuncha_zhongshi'
   | 'zongshi' | 'huanghou' | 'taizi' | 'qinwang' | 'hanlin' | 'taizi_taifu';
 
@@ -158,7 +158,7 @@ export const CATEGORY_CLASS: Record<DebateEventCategory, string> = {
 
 // ==================== 席位解析 ====================
 
-/** 席位 → 在任官。三师取第一位在任者，皇城司取 intelligence.chiefId，观风取第一位。 */
+/** 席位 → 在任官。三公取第一位在任者，皇城司取 intelligence.chiefId，观风取第一位。 */
 export interface SeatedOfficial {
   officialId: string;
   name: string;
@@ -175,8 +175,8 @@ export function resolveSeat(state: GameState, seat: DebateSeat): SeatedOfficial 
     if (!off || off.status !== 'active') return undefined;
     return { officialId: off.id, name: off.name, officeLabel: displayOfficialLabel(state, off) || '该职', officeId: off.officeId ?? undefined, faction: off.faction };
   };
-  if (seat === 'sanshi') {
-    const r = (state.sanshi ?? []).find((x) => !x.restoredTurn);
+  if (seat === 'sangong') {
+    const r = (state.sangong ?? []).find((x) => !x.restoredTurn);
     if (!r) return undefined;
     const off = state.officials[r.officialId];
     return { officialId: r.officialId, name: r.name, officeLabel: r.title, faction: r.faction ?? off?.faction ?? 'qingliu', portraitOfficeId: 'shangshuling' };
@@ -215,15 +215,15 @@ export function resolveSeat(state: GameState, seat: DebateSeat): SeatedOfficial 
     if (!kin) return undefined;
     return { officialId: `royal_${kin.id}`, name: kin.name, officeLabel: kin.title, faction: 'imperial', portraitOfficeId: 'prince' };
   }
-  // 太子太傅：取东宫属官（若有），否则由三师首位兼任
+  // 太子太傅：取东宫属官（若有），否则由三公首位兼任
   if (seat === 'taizi_taifu') {
     const tutor = fromCentral('taizi_taifu');
     if (tutor) return tutor;
-    return resolveSeat(state, 'sanshi');
+    return resolveSeat(state, 'sangong');
   }
   // 翰林院学士：取第一位在任翰林
   if (seat === 'hanlin') {
-    return fromCentral('hanlin_1') ?? fromCentral('hanlin_xueshi') ?? resolveSeat(state, 'sanshi');
+    return fromCentral('hanlin_1') ?? fromCentral('hanlin_xueshi') ?? resolveSeat(state, 'sangong');
   }
   const map: Partial<Record<DebateSeat, string>> = {
     shangshuling: 'shangshuling', zhongshuling: 'zhongshuling', shizhong: 'shizhong',
@@ -379,7 +379,7 @@ export function applyStanceFavor(state: GameState, event: DebateEventDef, choice
   noteDebateStanceTrend(state, trendEntries, 'high');
 }
 
-/** 从事件生成廷议表态（按席位，缺席位则跳过；三师无人自动跳过） */
+/** 从事件生成廷议表态（按席位，缺席位则跳过；三公无人自动跳过） */
 export function buildEventOpinions(
   state: GameState,
   event: DebateEventDef

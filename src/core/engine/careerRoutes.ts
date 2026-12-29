@@ -18,7 +18,7 @@
  *   - 边境道防御使为经略使副贰，升本道经略使不得跨道；内地防御使须先同秩迁重至
  *     边境道防御使，方可升本道经略使。
  *   - 监察序列未设从四品阶，按察御史晋升内地监察御史硬性要求本任至少历经两次考课。
- *   - 正一品三师（司徒/司空/太尉）为虚职，不依考课自动升迁，仍走原有玩家特旨拔擢，
+ *   - 正一品三公（司徒/司空/太尉）为虚职，不依考课自动升迁，仍走原有玩家特旨拔擢，
  *     故不列入下方常规升迁边表。
  *
  * 纯判定：只读 state、不修改状态、不消费随机数。
@@ -116,7 +116,7 @@ function daoRegion(state: GameState, daoId: string): 'jingji' | 'frontier' | 'in
   return dao.isFrontier ? 'frontier' : 'inland';
 }
 
-/** 把具体 officeId 解析为迁转路线节点；无法归位者（直授官/内廷/三师等）返回 null */
+/** 把具体 officeId 解析为迁转路线节点；无法归位者（直授官/内廷/三公等）返回 null */
 export function resolveCareerNode(
   officeId: string | null | undefined,
   state: GameState,

@@ -1,11 +1,11 @@
 // ===== 开局先帝顾命老臣（太尉虚衔）——谥号玩法引子 =====
 // 开局预设一位年高德劭的先帝旧臣，居太尉荣养之列；约第三年末（第11~14季）寿终
 // 走标准病逝→谥议折流程，让玩家在开局阶段便能体验"钦定大臣谥号"。
-import { FactionId, GameState, Official, SanshiTitle } from '../types/game';
+import { FactionId, GameState, Official, SangongTitle } from '../types/game';
 import { SeededRng } from './rng';
 
 export const PREDECESSOR_ELDER_ID = 'off_predecessor_elder';
-export const PREDECESSOR_ELDER_TITLE: SanshiTitle = '太尉';
+export const PREDECESSOR_ELDER_TITLE: SangongTitle = '太尉';
 
 /** 美谥事迹池：分五类，开局随机抽 3~5 段写入生平档案（皆为可褒之迹，保证好谥） */
 const DEED_POOL: string[] = [
@@ -80,7 +80,7 @@ export function installPredecessorElder(state: GameState, rng: SeededRng): void 
       { officeId: 'ladder:defense_jingji', officeLabel: '京畿道防御使', startTurn: 73, seasons: 24 },
       { officeId: 'shumi_qianshu', officeLabel: '佥书枢密院事', startTurn: 97, seasons: 36 },
       { officeId: 'shumishi', officeLabel: '枢密使', startTurn: 133, seasons: 48 },
-      { officeId: 'predecessor_sanshi', officeLabel: '太尉（荣养）', startTurn: 181, seasons: 0 },
+      { officeId: 'predecessor_sangong', officeLabel: '太尉（荣养）', startTurn: 181, seasons: 0 },
     ],
     hasHeir: true,
     hometownDaoId: 'jingji',
@@ -91,10 +91,10 @@ export function installPredecessorElder(state: GameState, rng: SeededRng): void 
     presetDeeds: rollPredecessorDeeds(rng),
   };
   state.officials[elder.id] = elder;
-  if (!state.sanshi) state.sanshi = [];
+  if (!state.sangong) state.sangong = [];
   // 已在册者不重复；本衔开局即被占用，玩家无法再授太尉，待其薨后销册腾出
-  if (!state.sanshi.some((r) => r.title === PREDECESSOR_ELDER_TITLE)) {
-    state.sanshi.unshift({
+  if (!state.sangong.some((r) => r.title === PREDECESSOR_ELDER_TITLE)) {
+    state.sangong.unshift({
       officialId: elder.id,
       name: elder.name,
       title: PREDECESSOR_ELDER_TITLE,

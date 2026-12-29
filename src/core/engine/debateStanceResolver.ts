@@ -239,7 +239,7 @@ export function resolveSeatStance(
 /** 席位权重：以席称为准；分母只取在席者，缺员不失真 */
 export function seatWeight(op: DebateOpinion): number {
   const seat = `${op.seat ?? ''} ${op.officeLabel ?? ''} ${op.officeId ?? ''}`;
-  if (/三师|太尉|司徒|司空|枢密使|尚书令|中书令|侍中|皇后|太子|亲王/.test(seat)) return 2;
+  if (/三公|太尉|司徒|司空|枢密使|尚书令|中书令|侍中|皇后|太子|亲王/.test(seat)) return 2;
   if (/同知|佥书|御史中丞|都知|观风|六部|尚书/.test(seat)) return 1.5;
   return 1;
 }

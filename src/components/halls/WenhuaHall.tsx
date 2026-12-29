@@ -2,7 +2,7 @@ import { formatYear } from '../../core/utils/chrono';
 import React, { useEffect, useState } from 'react';
 import { GraduationCap, Scroll, Library, ScrollText, Crown, BookOpen, Landmark, UserRound } from 'lucide-react';
 import { FACTION_META, SEASONS, getQualitativeLoyalty, getQualitativeStat } from '../../core/data/staticData';
-import { getSanshiPortrait, getOfficePortrait, getUnassignedPortrait, getHonoraryPortrait, getDaizhiPortrait } from '../../core/data/portraits';
+import { getSangongPortrait, getOfficePortrait, getUnassignedPortrait, getHonoraryPortrait, getDaizhiPortrait } from '../../core/data/portraits';
 import { PersonCard, PresidingOfficeCard } from '../PersonCard';
 import { GameState, MinisterShiyiEntry, Official } from '../../core/types/game';
 import { CultureActionId, CulturePolicyPatch, getOfficeMeta } from '../../core/engine/simulation';
@@ -42,7 +42,7 @@ interface WenhuaHallProps {
   onSubViewChange?: (view: string) => void;
 }
 
-type WenhuaSubView = 'rites' | 'chronicle' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sanshi' | 'honorary' | 'hanlin';
+type WenhuaSubView = 'rites' | 'chronicle' | 'wenjiao' | 'ritual' | 'starchives' | 'shame' | 'sangong' | 'honorary' | 'hanlin';
 
 /** 卒年取自死亡当季；旧档缺 deathTurn 时退回入录季，避免把入录年误作卒年。 */
 const archiveDeathTurn = (entry: MinisterShiyiEntry): number => (
@@ -161,7 +161,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
     ritual: { heading: '礼乐典仪', subtitle: '祭祀规格 · 朝会仪轨 · 服色车舆' },
     starchives: { heading: '辅臣录', subtitle: '名臣善谥 · 忠烈入录' },
     shame: { heading: '佞臣录', subtitle: '恶谥别存 · 昭兹炯戒' },
-    sanshi: { heading: '三公优礼', subtitle: '太尉 · 司徒 · 司空' },
+    sangong: { heading: '三公优礼', subtitle: '太尉 · 司徒 · 司空' },
     honorary: { heading: '散官荣养录', subtitle: '虚衔优禄 · 有阙起复' },
   };
   const currentMeta = viewMeta[subView];
@@ -1133,7 +1133,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
       )}
 
       {/* ===== 三公优礼：太尉/司徒/司空荣养虚衔 ===== */}
-      {subView === 'sanshi' && (
+      {subView === 'sangong' && (
         <HallSection
           zone="display"
           title="三公优礼 · 优礼不预政"
@@ -1149,7 +1149,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
         >
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {(['太尉', '司徒', '司空'] as const).map((title) => {
-              const rec = (state.sanshi ?? []).find((r) => r.title === title);
+              const rec = (state.sangong ?? []).find((r) => r.title === title);
               const holder = rec ? state.officials[rec.officialId] : null;
               return (
                 <PersonCard
@@ -1157,7 +1157,7 @@ export const WenhuaHall: React.FC<WenhuaHallProps> = ({
                   layout="card"
                   portraitSize="md"
                   tone={rec ? 'accent' : 'muted'}
-                  portraitSrc={getSanshiPortrait(title)}
+                  portraitSrc={getSangongPortrait(title)}
                   portraitAlt={title}
                   portraitMuted={!rec}
                   name={
