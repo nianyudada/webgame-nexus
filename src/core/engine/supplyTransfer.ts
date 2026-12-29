@@ -163,7 +163,7 @@ export function buildTransportQuotes(state: GameState, targetDaoId: DaoId, short
   const target = state.daos[targetDaoId];
   if (!target || shortfall <= 0) return quotes;
 
-  // 转运使吏治/操守：在距离定额之上修正途耗，脚价按操守虚报程度放大。
+  // 转运使治才/操守：在距离定额之上修正途耗，脚价按操守虚报程度放大。
   // 司农寺岁计「转运纾困」只在原定额上酌减，不替代转运使本职。
   const eff = transportOfficialEffect(state, targetDaoId);
   const outlineAdj = sinongOutlineTransportAdjustment(state);

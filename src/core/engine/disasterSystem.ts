@@ -436,7 +436,7 @@ export function settleDisasterInquiries(state: GameState, rng: SeededRng): void 
 }
 
 /**
- * 统一赈济结算：所有赈济入口（急递折/勘灾折/大司农/大朝会）共走此函数。
+ * 统一赈济结算：所有赈济入口（急递折/勘灾折/司农寺卿/大朝会）共走此函数。
  * 返回是否成功；已赈济的灾不再重复扣费。
  */
 export function relieveDisaster(

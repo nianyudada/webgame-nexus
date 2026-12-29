@@ -506,7 +506,7 @@ export function judgeImpeachment(state: GameState, c: ImpeachmentCase, rng: Seed
   // 欺罔（大灾瞒报）证据来自勘灾硬据，事实分独立于官员贪腐，仍可被法司立场左右
   const fraudBoost = c.crime === '欺罔' ? 20 : 0;
   const integrity = evidenceScoreModifier(state, c);
-  // 监察线查实准确度：中丞/本道监察御史吏治高则实据更易采信、贪腐高则徇私压案。
+  // 监察线查实准确度：中丞/本道监察御史治才高则实据更易采信、贪腐高则徇私压案。
   // 纯确定性加分，不改弹劾触发条件、不消费 rng（rng.int 仍在原位原序），只改判决分。
   const localDaoId = impeachmentSignerTier(c) !== 'central' ? targetJurisdiction(state, target).daoId : undefined;
   const verify = censorVerificationBonus(state, localDaoId);

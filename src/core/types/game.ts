@@ -288,7 +288,7 @@ export interface OfficeDefinition {
   isFrontierMilitary?: boolean;
   /** 荐举路由：高层空缺由谁主荐 */
   nominationRoute?: 'civil_local' | 'six_minister' | 'military' | 'san_sheng' | 'other_civil' | 'none';
-  /** 是否禁止从本官升任枢密使（枢密副使专用） */
+  /** 是否禁止从本官升任枢密使（同知枢密院事专用） */
   cannotPromoteToShumishi?: boolean;
   /** 祖制红线：在册皇太子不得担任本实兵权职 */
   forbiddenHeir?: boolean;
@@ -316,7 +316,7 @@ export interface OfficeNominee {
   endorsements?: { name: string; office: string; faction: FactionId; note: string }[]; // 联名/附议
   lacksSeniorExperience?: boolean; // 候选人不满足6季高级经历（只用于三省长官）
   isActingFallback?: boolean;      // 全部不合资格时的权署人选
-  /** 枢密副使对枢密使人选的附议立场 */
+  /** 同知枢密院事对枢密使人选的附议立场 */
   deputyStance?: 'agree' | 'disagree';
   deputyName?: string;
   deputyReason?: string;     // 反对原因 / 赞成理由
@@ -345,8 +345,8 @@ export interface Official {
   age: number;
   lifespan: number;
   // Hidden 4D stats (0-100)
-  admin: number;      // 吏治
-  military: number;   // 兵略
+  admin: number;      // 治才
+  military: number;   // 武略
   prestige: number;   // 声望
   ambition: number;   // 野心
   loyalty: number;    // 对皇帝个人忠诚度 (0-100)
@@ -2821,7 +2821,7 @@ export interface GameState {
   auditFrontierLastTurn?: Partial<Record<DaoId, number>>;
   /** 监军督公上次定期密折的回合：有边情每季一封、无事每两季一封 */
   lastJianjunReportTurn?: number;
-  yuqinRulesSeen?: boolean;                              // 御寝祖制弹窗是否已看过
+  yuqinRulesSeen?: boolean;                              // 清宁殿祖制弹窗是否已看过
   /** 精力软节奏：本季经三省议处批复的奏章数（用于太监季末禀报） */
   councilResolvedThisTurn?: number;
   /** 本季已授任过的官职 id 列表：同一官职每季只能授任一次，下季方可再换人 */

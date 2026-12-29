@@ -25,20 +25,20 @@ export const OFFICE_DUTY_NOTE: Record<string, string> = {
   shangshuling: '统摄六部、汇总章奏；三省议处政务，人事之议由吏部会同尚书令主裁。',
   zhongshuling: '掌起草制诏；财赋、礼制相关行政议题会同户部参议；中书缺员或草诏受阻时，径下行政中旨易招朝议非议。',
   shizhong: '掌门下封驳；行政诏令得失由侍中主议，违制行政中旨得以封还；兵事廷议、出师之令不由门下审核。',
-  libu_personnel: '掌铨选考课；铨政成效系于派系与吏治，决定寒门登用、世家向背，缺员则铨选滞缓。',
-  hubu: '掌田赋、商税、转运经费；财赋成效视派系、吏治、操守而定，缺员则税课亏减。',
-  dasinong_qing: '掌常平仓储、赈恤流民、土地编审与地方账籍；仓储清丈成效取决于吏治操守，缺员则钱粮事务弛废。',
-  libu_rites: '掌贡举、谥议、郊庙、藩朝仪事；派系、声望、吏治影响科场风纪，缺员则贡举失监。',
-  bingbu: '掌兵籍军政；审核军功；军械、兵籍虚实、边军士气受制于派系、兵略、操守，缺员则军籍失核。',
-  xingbu: '总领刑狱；三法司会审量刑，视其派系、吏治、操守而定，缺员则狱讼壅积。',
-  gongbu: '掌河工、城防、营缮诸事；成效系于吏治，可主持修浚城渠，缺员则边防工事颓坏。',
+  libu_personnel: '掌铨选考课；铨政成效系于派系与治才，决定寒门登用、世家向背，缺员则铨选滞缓。',
+  hubu: '掌田赋、商税、转运经费；财赋成效视派系、治才、操守而定，缺员则税课亏减。',
+  dasinong_qing: '掌常平仓储、赈恤流民、土地编审与地方账籍；仓储清丈成效取决于治才操守，缺员则钱粮事务弛废。',
+  libu_rites: '掌贡举、谥议、郊庙、藩朝仪事；派系、声望、治才影响科场风纪，缺员则贡举失监。',
+  bingbu: '掌兵籍军政；审核军功；军械、兵籍虚实、边军士气受制于派系、武略、操守，缺员则军籍失核。',
+  xingbu: '总领刑狱；三法司会审量刑，视其派系、治才、操守而定，缺员则狱讼壅积。',
+  gongbu: '掌河工、城防、营缮诸事；成效系于治才，可主持修浚城渠，缺员则边防工事颓坏。',
   yushi_zhongcheng: '领御史台纠劾、巡按核查；刑狱相关议题会同刑部参议。',
   dali_qing: '掌天下刑狱覆审、录囚勘狱、平反冤滞；三法司会审专司详核案情，驳正失当之狱。',
   hanlin_xueshi: '典领文翰、国子讲习，草拟部分制诰，为东宫侍讲之臣，参议谥议得失。',
   zongzheng_qing: '掌宗室谱牒、宗禄支给；在任可核查裁抑虚冒宗禄，易招宗室怨怼；缺员则宗禄糜耗。',
   shumishi: '枢密院长官，主持兵议；廷议拟定出师之令，枢密使得封驳军事命令。',
-  shumi_fushi: '佐枢密使参议戎务，掌兵籍勘核、军费稽核；吏治清明则虚冒稍止、兵额核实，操守败坏则军籍耗损；平时无封驳之权，枢密使阙则权领府议。',
-  shumi_qianshu: '掌军议方略、军械稽核、汇总边报军情；无统兵、封驳之权；吏治佳则军械精良、采办清核，操守劣则采办虚耗；为经略使、防御使迁枢要之阶。',
+  shumi_fushi: '佐枢密使参议戎务，掌兵籍勘核、军费稽核；治才清明则虚冒稍止、兵额核实，操守败坏则军籍耗损；平时无封驳之权，枢密使阙则权领府议。',
+  shumi_qianshu: '掌军议方略、军械稽核、汇总边报军情；无统兵、封驳之权；治才佳则军械精良、采办清核，操守劣则采办虚耗；为经略使、防御使迁枢要之阶。',
   dianqiansi: '总领殿前司禁军，参与枢密军议，主禁军校阅调度；禁军出征则统本部兵马。',
   guanfeng_1: '三年一任，地方耆族之代表；朝会得陈乡土利弊，察访地方田册民情；无行政署事之权。',
   guanfeng_2: '三年一任，地方耆族之代表；朝会得陈乡土利弊，察访地方田册民情；无行政署事之权。',
@@ -52,18 +52,18 @@ export const OFFICE_DUTY_NOTE: Record<string, string> = {
 
 /** 按官职名（地方官为动态 officeLabel）匹配职掌 */
 const LABEL_DUTY: [string, string][] = [
-  ['转运使', '隶户部，驻道掌钱粮转运、灾缺调拨；吏治良则耗损少，贪弊则运费虚糜。'],
-  ['安抚使', '掌一道民政、逋赋督征、灾情奏报；吏治良则清丈追征见效，贪瞒则灾情隐匿。'],
-  ['观察使', '掌一道民政、逋赋督征、灾情奏报；转运使阙则暂领转运；吏治良则清丈追征见效，贪瞒则灾情隐匿。'],
-  ['监察御史', '掌一道纠劾，按验官吏贪枉；吏治良则弹劾得实，操守劣则诬告成风。'],
+  ['转运使', '隶户部，驻道掌钱粮转运、灾缺调拨；治才良则耗损少，贪弊则运费虚糜。'],
+  ['安抚使', '掌一道民政、逋赋督征、灾情奏报；治才良则清丈追征见效，贪瞒则灾情隐匿。'],
+  ['观察使', '掌一道民政、逋赋督征、灾情奏报；转运使阙则暂领转运；治才良则清丈追征见效，贪瞒则灾情隐匿。'],
+  ['监察御史', '掌一道纠劾，按验官吏贪枉；治才良则弹劾得实，操守劣则诬告成风。'],
   ['经略使', '边镇主将；野战战力系于武略；缺员则边备弛废。'],
   ['防御使', '掌本道防务；京畿防御使居京，得参枢密军议。'],
-  ['知府', '掌一府民政钱粮；督属县核税、安辑流民；吏治良则财赋清、流民归业，贪惰则耗弊滋生、民不安居。'],
-  ['知州', '掌一州民政钱粮；督属县核税、安辑流民；吏治良则财赋清、流民归业，贪惰则耗弊滋生、民不安居。'],
+  ['知府', '掌一府民政钱粮；督属县核税、安辑流民；治才良则财赋清、流民归业，贪惰则耗弊滋生、民不安居。'],
+  ['知州', '掌一州民政钱粮；督属县核税、安辑流民；治才良则财赋清、流民归业，贪惰则耗弊滋生、民不安居。'],
   ['兵马钤辖', '掌本府驻军守备、军纪整肃；武略优则城守坚、军容肃，贪惰则军纪废弛；兵籍统归本道，不得擅征。'],
   ['兵马都监', '掌本州驻军守备、军纪整肃；武略优则城守坚、军容肃，贪惰则军纪废弛；兵籍统归本道，不得擅征。'],
   ['知军', '掌边地军级行政区民政与守备、军纪整肃；武略优则城守坚、军容肃，贪惰则军纪废弛；兵籍统归本道，不得擅征。'],
-  ['知县', '掌一县赋税、地方治安；贪腐则税源流失，吏治攸关民生，不入朝班。'],
+  ['知县', '掌一县赋税、地方治安；贪腐则税源流失，治才攸关民生，不入朝班。'],
   ['县尉', '掌县内捕盗治安、弓手教习巡防；武略定缉捕成效，贪腐则侵吞弓手廪粮。'],
   ['寨主', '边地寨戍武官，隶于军，主寨防戍守；守御增益视武略、操守而定，缺员则寨防无辅。'],
   ['堡监押', '边地堡戍武官，隶于军，主堡防戍守；守御增益视武略、操守而定，缺员则堡防无辅。'],
@@ -181,7 +181,7 @@ export function officeRiskNote(officeId?: string | null, label?: string): string
 
 // ==================== A：地方官属性接入钱粮 ====================
 
-/** 知县吏治对夏秋两税的系数：吏治 25→0.90，50→1.00，75→1.10；贪腐≥60 则不许有加成。 */
+/** 知县治才对夏秋两税的系数：治才 25→0.90，50→1.00，75→1.10；贪腐≥60 则不许有加成。 */
 export function magistrateTaxFactor(c: CountyData): number {
   if (c.vacantSeasons > 0) return 1;
   const factor = 1 + ((c.magistrateAdmin ?? 50) - 50) * 0.004;
@@ -189,7 +189,7 @@ export function magistrateTaxFactor(c: CountyData): number {
   return clamp(corrupt >= 60 ? Math.min(1, factor) : factor, 0.9, 1.1);
 }
 
-/** 本道安抚使吏治对清丈成效与积欠追征的系数：缺员 0.8，吏治 50→1.0，90→1.16。 */
+/** 本道安抚使治才对清丈成效与积欠追征的系数：缺员 0.8，治才 50→1.0，90→1.16。 */
 export function anfuAdminFactor(state: GameState, daoId: string): number {
   const dao = state.daos[daoId as keyof GameState['daos']];
   const hid = dao ? state.localOffices[dao.civilOfficeId]?.holderId : undefined;
@@ -207,7 +207,7 @@ export interface TransportOfficialEffect {
   note: string;
 }
 
-/** 转运使吏治与操守影响途耗和脚价：缺员按代署废弛处理。 */
+/** 转运使治才与操守影响途耗和脚价：缺员按代署废弛处理。 */
 export function transportOfficialEffect(state: GameState, daoId: string): TransportOfficialEffect {
   const dao = state.daos[daoId as keyof GameState['daos']];
   const oid = dao?.transportOfficeId;
@@ -216,7 +216,7 @@ export function transportOfficialEffect(state: GameState, daoId: string): Transp
   if (!off || off.status !== 'active') {
     return { lossDelta: 0.03, freightFactor: 1.08, note: '转运使缺员，代署稽核不周，途耗与脚价稍增' };
   }
-  // 吏治 50、贪腐 ≤45 为定额基准：不增不减；能吏省耗，贪吏增耗，缺员另加 3%。
+  // 治才 50、贪腐 ≤45 为定额基准：不增不减；能吏省耗，贪吏增耗，缺员另加 3%。
   // 才具影响适度放大（仍封顶），使换用能吏/贪吏在转运折报价上可感知；缺员兜底不变。
   const lossDelta = clamp(
     -(off.admin - 50) * 0.0018 + Math.max(0, off.corruption - 45) * 0.0018,
@@ -277,8 +277,8 @@ export function guanfengSeatCount(state: GameState): number {
 }
 
 /**
- * 观风参议访察力度（第 6 批扩面）：席位不变，各席吏治决定访察县数与隐田下调成效。
- * 吏治 50 → 权重 1.0（与旧口径一致）；25 → 0.7；75 → 1.3；封顶 1.5。
+ * 观风参议访察力度（第 6 批扩面）：席位不变，各席治才决定访察县数与隐田下调成效。
+ * 治才 50 → 权重 1.0（与旧口径一致）；25 → 0.7；75 → 1.3；封顶 1.5。
  * 访察县数上限由 3 抬到 5；随机掷取仍最多 3 次（不漂移主 RNG），超出部分按隐田排序确定性补足。
  * 纯函数。
  */
@@ -293,7 +293,7 @@ export function guanfengSurveyStrength(state: GameState): { seats: number; weigh
   return { seats, weight, targetCount: Math.min(5, Math.max(0, Math.round(seats * weight))) };
 }
 
-/** 观风参议单县隐田下调幅度：基幅 0.015，按吏治权重缩放，隐田硬上限 0.55。 */
+/** 观风参议单县隐田下调幅度：基幅 0.015，按治才权重缩放，隐田硬上限 0.55。 */
 export function guanfengHiddenLandDelta(state: GameState): number {
   return 0.015 * guanfengSurveyStrength(state).weight;
 }
@@ -430,7 +430,7 @@ export function eunuchIntelBonus(state: GameState, kind: 'frontier' | 'investiga
  * 巡察中使外派密查的履职画像（用户确认口径）：
  * - 缺员/非在任则不可差遣，引擎层给中文定性提示，不扣内帑、不掷 RNG。
  * - 清廉则密折更详、豪强好感多压；贪鄙则密折降为风闻、宦官势力增幅减半
- *   忠诚低则借案邀功、势力额外 +1；吏治高则按验详明。
+ *   忠诚低则借案邀功、势力额外 +1；治才高则按验详明。
  * 纯函数、不暴露概率/公式/内部 ID，玩家侧只见中文定性。
  */
 export interface ZhongshiFieldworkProfile {
@@ -492,8 +492,8 @@ export function royalStipendEffect(state: GameState): { factor: number; favorDel
 // 3. 不改考课公式、升迁规则、弹劾触发条件；只影响在岗办事系数。
 
 /**
- * 尚书令中枢统筹：吏治 + 声望驱动的「章奏流转 / 六部积压消解」系数。
- * 吏治 50、声望 50 为中性基准 1.0；高则流转提速、跨部阻滞减少，缺员按基准。
+ * 尚书令中枢统筹：治才 + 声望驱动的「章奏流转 / 六部积压消解」系数。
+ * 治才 50、声望 50 为中性基准 1.0；高则流转提速、跨部阻滞减少，缺员按基准。
  * 返回 flowFactor（>1 流转更快）与 cooldownCut（部务指令冷却减免季数，0~1）。
  */
 export function chancelleryCoordinationFactor(state: GameState): {
@@ -515,7 +515,7 @@ export function chancelleryCoordinationFactor(state: GameState): {
 }
 
 /**
- * 监察线查实准确度：御史中丞（+本道监察御史）吏治越高越能查实、不易诬告成案
+ * 监察线查实准确度：御史中丞（+本道监察御史）治才越高越能查实、不易诬告成案
  * 贪腐越高越徇私、压下实据。返回送入 judgeImpeachment 的确定性分数修正，不掷骰。
  * 只影响「查得准不准」，不改 isImpeachmentWorthy 的弹劾触发门槛。
  */
@@ -545,9 +545,9 @@ export function censorVerificationBonus(state: GameState, daoId?: string): { bon
 }
 
 /**
- * 内地观察使民情预警：吏治驱动的民情上报及时性、流民预警敏感度（与边境安抚使对称
+ * 内地观察使民情预警：治才驱动的民情上报及时性、流民预警敏感度（与边境安抚使对称
  * 安抚使管清丈追征，观察使管民事民情；不侵入转运使的钱粮途耗脚价，纠劾属监察御史）。
- * 返回乘入「新增流民」的系数：吏治高→<1（预警先觉、增长被抚平）；吏治低→>1（民情迟滞、酿成流民）。
+ * 返回乘入「新增流民」的系数：治才高→<1（预警先觉、增长被抚平）；治才低→>1（民情迟滞、酿成流民）。
  */
 export function observerIntelFactor(state: GameState, daoId: string): { factor: number; note: string } {
   const dao = state.daos[daoId as keyof GameState['daos']];
@@ -563,7 +563,7 @@ export function observerIntelFactor(state: GameState, daoId: string): { factor: 
 }
 
 /**
- * 侍中门下认可度：声望为主、吏治为辅，影响朝臣对制敕的认可度、无故抵制概率。
+ * 侍中门下认可度：声望为主、治才为辅，影响朝臣对制敕的认可度、无故抵制概率。
  * 与中书令草诏质量（文本）分工不同——此处是「朝臣认不认、抵不抵制」，不碰草诏文字
  * 也不参与军事封驳（仍归枢密使）。返回抗旨额外概率的抵减量（>0 表示更不易抗旨）。
  */
@@ -576,7 +576,7 @@ export function menxiaEdictAcceptanceFactor(state: GameState): { relief: number;
 }
 
 /**
- * 入内内侍省都知中旨传递：吏治高则中旨传递顺畅、执行不走样；贪腐高则内廷采办虚耗、
+ * 入内内侍省都知中旨传递：治才高则中旨传递顺畅、执行不走样；贪腐高则内廷采办虚耗、
  * 传递失真。返回乘入中旨执行系数的倍率（0.9~1.0，越接近 1 越不走样）。
  * 忠诚仍走「会不会泄密勾结外廷」的事件触发，不进此处日常产出。
  */
@@ -594,7 +594,7 @@ export function neishiEdictDistortionFactor(state: GameState): { factor: number;
 }
 
 /**
- * 军议方略：兵略为主、声望为辅，影响军械调拨成色与出师士气（经军议提出更有利方略）。
+ * 军议方略：武略为主、声望为辅，影响军械调拨成色与出师士气（经军议提出更有利方略）。
  * 佥书枢密院事为武官入枢正途、掌兵谋，军议方略优先读佥书
  * 佥书空缺（旧档/未补）时回退枢密使，保证旧档数值口径不变。
  * 不碰主将战力 commanderFactor、不改调兵统兵分离——枢密使仍只掌调度文书/军议/封驳。
@@ -611,7 +611,7 @@ export function shumishiStrategyFactor(state: GameState): { factor: number; note
 
 /**
  * 佥书枢密院事「兵籍稽核 / 军械采办虚冒」职权：
- * - 吏治（admin）高：兵籍勘核较严，边镇兵马虚实不易漏报，军械账目清
+ * - 治才（admin）高：兵籍勘核较严，边镇兵马虚实不易漏报，军械账目清
  * - 操守（corruption）差：军械采办虚冒、成色下降、军费虚耗。
  * 本函数只返回军械成色的额外倍率（0.96~1.04），乘入 warfare 的 armoryFactor
  * 不碰主将战力、不改调兵统兵分离；与勋贵坐大军械通道（制度性）为两个独立来源，可叠加。
@@ -639,7 +639,7 @@ export interface ShumiFushiAuditEffect {
 }
 
 /**
- * 同知枢密院事：兵籍核销与军费稽核。吏治高则虚冒稍清、实到兵额稍足
+ * 同知枢密院事：兵籍核销与军费稽核。治才高则虚冒稍清、实到兵额稍足
  * 操守差则兵籍虚耗、实到稍减。缺员按中性返回，旧档零漂移。
  */
 export function shumiFushiAuditFactor(state: GameState): ShumiFushiAuditEffect {

@@ -64,13 +64,13 @@ export function commanderDeathRisk(
     reasons.push('补给充足');
   }
 
-  // 主帅兵略：善兵者知进退，庸将轻身
+  // 主帅武略：善兵者知进退，庸将轻身
   if (cmd.military >= 75) {
     chance *= 0.6;
     reasons.push('主帅善兵');
   } else if (cmd.military < 40) {
     chance *= 1.5;
-    reasons.push('主帅兵略浅');
+    reasons.push('主帅武略浅');
   }
 
   // 监军掣肘：号令不一、临阵误机

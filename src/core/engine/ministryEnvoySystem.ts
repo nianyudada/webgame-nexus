@@ -48,7 +48,7 @@ export function envoyTopicFaction(topic: MinistryAgendaTopicId): FactionId {
   return 'qingliu';
 }
 
-/** 议题对口能力：兵事看兵略，礼闱兼看声望，其余以治才为主。 */
+/** 议题对口能力：兵事看武略，礼闱兼看声望，其余以治才为主。 */
 function relevantStat(off: Official, topic: MinistryAgendaTopicId): number {
   const s = effectiveStats(off);
   if (topic === 'check_rolls' || topic === 'frontier_reward') return s.military;

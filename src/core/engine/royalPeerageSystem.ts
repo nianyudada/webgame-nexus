@@ -217,7 +217,7 @@ export function royalStipendUnits(state: GameState): number {
 
 /**
  * 宗室属性口径（用户定）：宗室有额外禄米、自幼受教，故贪腐偏低、
- * 吏治与武略下限抬高、上限照常。仅作用于宗室（血亲/远支），外戚沿用常格
+ * 治才与武略下限抬高、上限照常。仅作用于宗室（血亲/远支），外戚沿用常格
  * 纯函数、就地修正给定官员对象，旧档不追溯重判。
  */
 export function applyDynasticKinStats(off: Official): void {

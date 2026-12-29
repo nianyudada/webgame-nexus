@@ -351,7 +351,7 @@ export function eligibleCandidatesForOffice(
     // 祖制源头过滤：同知枢密院事不得转武职（含枢密使/兵部/边镇等）
     // 与 appointToOffice 的任命红线同口径，避免折子"准奏"却不落地。
     if (isDeputyShumishiTransferForbidden(off, officeId, state)) return false;
-    // 文武分轨：文职职位不取武官（兵略≥55），武职职位不取文官。
+    // 文武分轨：文职职位不取武官（武略≥55），武职职位不取文官。
     // 阈值沿用 officialRelations 现行口径（off.military >= 55 判武官）。
     const candidateIsMilitary = (off.military ?? 0) >= 55;
     if (!targetIsMilitary && candidateIsMilitary) return false;

@@ -2,7 +2,7 @@
  * 司农寺卿实权与钱粮工程台账
  *
  * 司农寺此前只是场景名，钱粮成效全由户部/工部尚书决定。本模块让司农寺卿成为实官：
- * - 清丈、编审、招抚、水利拨款等由寺卿吏治/派系/贪腐决定成效
+ * - 清丈、编审、招抚、水利拨款等由寺卿治才/派系/贪腐决定成效
  * - 工程工期按事项与距京兆府远近分档，京畿快、远道慢
  * - 每笔钱粮事项按年入台账，供大朝会"去岁实绩"奏报引用。
  */
@@ -23,7 +23,7 @@ export function sinongQingFactor(state: GameState): number {
   const holderId = state.centralOffices.dasinong_qing?.holderId;
   const holder = holderId ? state.officials[holderId] : undefined;
   if (!holder) return 0.78;
-  // 挽留超龄的老臣按实效吏治办事，兑现「隐性降效」文案
+  // 挽留超龄的老臣按实效治才办事，兑现「隐性降效」文案
   const admin = clamp(effectiveStats(holder).admin, 0, 100);
   const corrupt = clamp(holder.corruption ?? 0, 0, 100);
   let factor = 0.88 + (admin - 50) / 250;

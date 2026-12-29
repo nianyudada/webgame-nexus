@@ -45,7 +45,7 @@ export function rollFatedDeathTurn(rng: SeededRng): number {
 /**
  * 在开局官员表与三公册中植入先帝顾命老臣。
  * - 太尉荣养虚衔（不占中央职槽、无实权）
- * - 71 岁、高治绩四维：吏治 92 / 声望 90 / 忠诚 94 / 贪腐 6 → 治绩分 ≈ 92，稳落"文正/文贞"
+ * - 71 岁、高治绩四维：治才 92 / 声望 90 / 忠诚 94 / 贪腐 6 → 治绩分 ≈ 92，稳落"文正/文贞"
  * - 生平事迹随机 3~5 段，全部为褒迹
  */
 export function installPredecessorElder(state: GameState, rng: SeededRng): void {

@@ -198,7 +198,7 @@ export function getPendingTodos(state: GameState): PendingTodo[] {
     todos.push({ id: 'campaigns', label: '边战在行', detail: `${campaigns} 路战事进行中`, hall: 'shumi', badge: `${campaigns}`, order: 10 });
   }
 
-  // 翰林院／武英院：两院待制有可起补的空缺，分别在文华殿、枢密殿提示。
+  // 翰林院／武英院：两院待制有可起补的空缺，分别在崇文殿、枢密院提示。
   const readyHanlin = daizhiList(state, 'civil').filter((off) => daizhiVacantOffices(state, off).length > 0).length;
   if (readyHanlin > 0) {
     todos.push({

@@ -1123,7 +1123,7 @@ export function createInitialGameState(config: NewDynastyConfig): GameState {
       });
     }
   });
-  // 对开局科举出身候补按吏治确定性分甲第（一甲翰林、二三甲庶吉士）。
+  // 对开局科举出身候补按治才确定性分甲第（一甲翰林、二三甲庶吉士）。
   // 复用科场当榜分档规则 kejuTierForRank，按 admin 降序；不掷骰。
   const openingKeju = (Object.values(officials) as Official[])
     .filter((o) => o.status === 'reserve' && o.entryPath === '科举')

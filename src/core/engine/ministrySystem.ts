@@ -136,7 +136,7 @@ export function examFraudFactor(state: GameState): number {
 }
 
 /**
- * 中书令草诏质量：缺员 0.6；派系定基调，吏治/操守作 ±12% 修正。
+ * 中书令草诏质量：缺员 0.6；派系定基调，治才/操守作 ±12% 修正。
  * 上限夹到 1.0——「奉行如旨」已是不打折扣的顶点，能吏不应凭空抵消既有朝中观望。
  */
 export function edictDraftQuality(state: GameState): { quality: number; note: string } {
@@ -163,7 +163,7 @@ export function edictDraftQuality(state: GameState): { quality: number; note: st
 /**
  * 发中旨时的额外违制代价：中书草诏越不得力，朝议反弹越大。
  * 门下审署常态化：叠加侍中门下认可度（menxiaEdictAcceptanceFactor）——
- * 侍中在任且声望/吏治高，径发行政中旨的违制反弹更著；缺员或认可度低则阻力小。
+ * 侍中在任且声望/治才高，径发行政中旨的违制反弹更著；缺员或认可度低则阻力小。
  * 纯函数。
  */
 export function edictBypassPenaltyFactor(state: GameState): { factor: number; note: string } {

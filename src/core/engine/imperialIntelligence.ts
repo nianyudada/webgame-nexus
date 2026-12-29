@@ -106,7 +106,7 @@ function intelStamp(state: GameState): { year: number; season: GameState['season
 
 /**
  * 提举皇城司主官才具对密查的加成（-1~+2）：
- * 吏治/声望高且操守尚可则线人网络经营有方；贪鄙或忠诚不足则虚报、误报渐多。
+ * 治才/声望高且操守尚可则线人网络经营有方；贪鄙或忠诚不足则虚报、误报渐多。
  */
 function chiefIntelAbility(state: GameState): number {
   const id = state.intelligence?.chiefId;

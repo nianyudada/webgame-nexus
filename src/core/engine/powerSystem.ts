@@ -315,7 +315,7 @@ export function settleWarEdictOutcome(state: GameState, victory: boolean, zoneNa
  */
 export function warEdictExecutionFactor(state: GameState): number {
   const caution = state.frontierEdictCaution ?? 0;
-  // 入内内侍省都知：吏治高中旨传递不走样、贪腐高则内廷采办虚耗致执行打折。
+  // 入内内侍省都知：治才高中旨传递不走样、贪腐高则内廷采办虚耗致执行打折。
   const distortion = neishiEdictDistortionFactor(state).factor;
   return clamp((1 - caution / 250) * distortion, 0.6, 1);
 }

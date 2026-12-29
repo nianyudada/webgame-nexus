@@ -2764,7 +2764,7 @@ export function summonOfficial(prevState: GameState, officialId: string, questio
   // 对答全文玩家已在召见面谈中读过，风闻只记摘要，避免同一段文字重复堆叠。
   addRumor(state, '宦官密报', `紫宸殿召见${off.name}（${off.officeLabel}）：问以${dialogue.map((d) => d.questionLabel).join('、')}，对答详见紫宸殿召见实录。`, off.faction);
   addChronicle(state, '密奏', `于紫宸殿召见${off.name}，问以${dialogue.map((d) => d.questionLabel).join('、')}，加意安抚。`);
-  const rangeLine = `（已召${count}次 · 治才${getStatRange(off.admin, count)} 兵略${getStatRange(off.military, count)} 声望${getStatRange(off.prestige, count)} 野心${getStatRange(off.ambition, count)} · ${getFactionHint(off, count, stanceHistory)}）`;
+  const rangeLine = `（已召${count}次 · 治才${getStatRange(off.admin, count)} 武略${getStatRange(off.military, count)} 声望${getStatRange(off.prestige, count)} 野心${getStatRange(off.ambition, count)} · ${getFactionHint(off, count, stanceHistory)}）`;
   state.toastMessage = `召见${off.name}完成。${rangeLine}\n对话已记入密折——可在紫宸殿「单独召见朝臣」页左侧查阅召回实录。`;
   return state;
 }
@@ -4192,7 +4192,7 @@ function resolveMemorialCore(
             ? `【中使密折】查获${cand.name}私田账册与行贿书信，贪墨劣迹确凿，且由${mem.senderName}力保！`
             : resType === 'nepotism'
             ? `【中使密折】${cand.name}本身无大过，然查实其系${mem.senderName}同宗姻亲（${FACTION_META[cand.faction].name}脉络），属结党请托。`
-            : `【中使密折】详查田产往来，${cand.name}出身${cand.entryPath}（${FACTION_META[cand.faction].name}），清白无隐案，吏治堪任。`
+            : `【中使密折】详查田产往来，${cand.name}出身${cand.entryPath}（${FACTION_META[cand.faction].name}），清白无隐案，治才堪任。`
           : resType === 'obstructed'
           ? `【御史奏报】地方官绅互相遮掩，所得皆套话，未能查实${cand.name}劣迹，但知其系${cand.hometownNote}。`
           : resType === 'corrupt'
@@ -6850,7 +6850,7 @@ export function performFinanceAction(
     state.treasury -= 12000;
     state.grain -= 160000;
     let settled = 0;
-    // 司农寺卿经办招抚：吏治高则归农者众，贪腐废弛则事倍功半
+    // 司农寺卿经办招抚：治才高则归农者众，贪腐废弛则事倍功半
     const settleRatio = clamp(0.65 * sinongQingFactor(state) + sinongOutlineRefugeeBonus(state), 0.3, 0.9);
     Object.values(state.counties).forEach((c) => {
       if (c.daoId === dao.id && c.refugees > 0) {
@@ -7438,7 +7438,7 @@ function settlePendingProjects(state: GameState, rng: SeededRng): void {
       const hubuOff = state.centralOffices.hubu.holderId ? state.officials[state.centralOffices.hubu.holderId] : undefined;
       const baseEff = (hubuOff?.faction === 'shijia' ? 0.02 : hubuOff?.faction === 'haoqiang' ? 0.04 : 0.07)
         * sinongQingFactor(state) * sinongOutlineActionFactor(state, 'land_survey')
-      // 安抚使吏治决定地方配合程度：缺员或庸懦则清丈事倍功半
+      // 安抚使治才决定地方配合程度：缺员或庸懦则清丈事倍功半
       const anfuEff = anfuAdminFactor(state, dao.id);
       const rngPenalty = rng.chance(0.2) ? 0.5 : 1; // 豪强暗中阻挠
       let cleared = 0;
@@ -7477,7 +7477,7 @@ function settlePendingProjects(state: GameState, rng: SeededRng): void {
       state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 3, 0, 100);
       state.toastMessage = `${dao.name}清丈工程本季告成，隐田入册。`;
     } else if (p.type === 'register_population') {
-      // 编审竣工时按户部派系与寺卿吏治结算，隐丁入册、商税税源稍增；豪强世家好感按竣工一次扣减。
+      // 编审竣工时按户部派系与寺卿治才结算，隐丁入册、商税税源稍增；豪强世家好感按竣工一次扣减。
       const hubuOff = state.centralOffices.hubu.holderId ? state.officials[state.centralOffices.hubu.holderId] : undefined;
       const eff = (hubuOff?.faction === 'shijia' ? 0.03 : 0.11) * sinongQingFactor(state)
         * sinongOutlineActionFactor(state, 'register_population')
@@ -7500,7 +7500,7 @@ function settlePendingProjects(state: GameState, rng: SeededRng): void {
       addChronicle(state, '政事', `司农寺奏：${dao.name}编审户口本季告成，新增在册人丁约 ${addedPop.toLocaleString()} 口，人丁税基与商税税源俱增。`);
       state.toastMessage = `${dao.name}编审本季告成，隐丁入册。`;
     } else if (p.type === 'water_works') {
-      const factor = sinongQingFactor(state) * sinongOutlineActionFactor(state, 'water_works'); // 司农寺拨款核实，成色随寺卿吏治与岁计
+      const factor = sinongQingFactor(state) * sinongOutlineActionFactor(state, 'water_works'); // 司农寺拨款核实，成色随寺卿治才与岁计
       state.grain += Math.round(280000 * factor);
       dao.grainStock += Math.round(6000 * factor);
       dao.waterWorksUntilTurn = state.turn + 3; // 三年内水患减免流民
@@ -7927,7 +7927,7 @@ export function performCultureAction(
     state.factions.shijia.favor = clamp(state.factions.shijia.favor - 5, 0, 100);
     state.rngSeed = rng.seed;
     const enNames = `${enQuota}名`;
-    // 恩科当榜内按吏治排名分等，回写待诏条目、登科录按名次记录
+    // 恩科当榜内按治才排名分等，回写待诏条目、登科录按名次记录
     const enRanked = rankKejuAdmitted(enRankCandidates);
     enRanked.forEach((r) => {
       const entry = state.talentPool?.find((t) => t.id === r.id);
@@ -8018,7 +8018,7 @@ export function performCultureAction(
     const hanlinId = state.centralOffices.hanlin_xueshi?.holderId;
     const hanlinXueshi = hanlinId && state.officials[hanlinId]?.status === 'active'
       ? state.officials[hanlinId] : undefined;
-    // 教习成效随当任翰林学士吏治分档（50→3，25→2，75→5），空缺仅 1
+    // 教习成效随当任翰林学士治才分档（50→3，25→2，75→5），空缺仅 1
     const bonus = hanlinXueshi
       ? Math.round(clamp(3 + (effectiveStats(hanlinXueshi).admin - 50) * 0.06, 2, 5))
       : 1;
@@ -8296,7 +8296,7 @@ function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Se
 
 /**
  * 县级派系优先举荐：县级是入仕第一步、不入考课，从合例候补名录中优先取与举主同派系者
- * 同派系内按吏治/声望排序；无同派系者回退到池中考等或资历最高者（仍为既存官，避免凭空造人）。
+ * 同派系内按治才/声望排序；无同派系者回退到池中考等或资历最高者（仍为既存官，避免凭空造人）。
  * 纯函数、不消费 RNG（eligibleCandidatesForOffice 与排序均只读）。
  */
 function pickMeritCountyCandidate(
@@ -8875,7 +8875,7 @@ export function advanceSeason(prevState: GameState): GameState {
     chengping: 0,
   };
 
-  // 内地观察使民情预警：按道缓存系数（吏治高则流民增长被抚平），只在新增流民处乘入
+  // 内地观察使民情预警：按道缓存系数（治才高则流民增长被抚平），只在新增流民处乘入
   // 不动田赋/途耗（转运使专责）、不动边境安抚使的清丈追征。
   const observerFactorByDao: Partial<Record<DaoId, number>> = {};
   (Object.keys(state.daos) as DaoId[]).forEach((did) => {
@@ -8943,7 +8943,7 @@ export function advanceSeason(prevState: GameState): GameState {
         } else if (c.vacantSeasons >= 2 || c.magistrateCorruption >= 62) {
           c.morale = clamp(c.morale - 1, 5, 100);
           // 宗族衰弱放大流民压力（统一出口 +1 封顶，不改原有阈值）
-          // 再乘内地观察使民情预警系数（吏治高则早察觉、增长放缓；边境道 factor=1 不受影响）
+          // 再乘内地观察使民情预警系数（治才高则早察觉、增长放缓；边境道 factor=1 不受影响）
           const observerF = observerFactorByDao[c.daoId as DaoId] ?? 1;
           c.refugees += Math.max(1, Math.round((6 + clampP2Modifier(
             'localUnrest',
@@ -8998,12 +8998,12 @@ export function advanceSeason(prevState: GameState): GameState {
         // 查核导致的田赋减额由 0.78 调轻为 0.88（道级事件保留、影响不再过大）。
         const stallPenalty = dao.stallSeasons > 0 || c.underInvestigation ? 0.88 : 1.0;
         const disasterPenalty = dao.disaster && !dao.disasterRelieved ? DISASTER_SEVERITY[severityOf(dao)].taxMultiplier : 1.0;
-        // 户部尚书吏治/操守经部务效率进田赋实收（缺员仍按旧 0.88）
+        // 户部尚书治才/操守经部务效率进田赋实收（缺员仍按旧 0.88）
         const hubuPenalty = hubuVacant ? 0.88 : clamp(hubuFactionFactor(state), 0.8, 1.15);
         const corruptLeak = 1 - Math.min(0.35, c.magistrateCorruption * 0.0028);
         // 隐田与隐丁双重漏税；清查田亩/人丁即降低这两项
         const hiddenLeak = 1 - c.hiddenLandRate * 0.7 - hiddenPopRate * 0.3;
-        // 知县吏治：±10% 实收系数（贪腐≥60 者不给加成），与贪腐漏损叠加
+        // 知县治才：±10% 实收系数（贪腐≥60 者不给加成），与贪腐漏损叠加
         // 再乘知府/知州统筹系数（属县钱粮稽核），两层独立；军不设文官者按中性 1
         const prefTax = prefCivilByPf[c.prefectureId]?.taxFactor ?? 1;
         const collected = Math.max(
@@ -10192,7 +10192,7 @@ export function advanceSeason(prevState: GameState): GameState {
       });
       rankCandidates.push(w.entry);
     });
-    // 当榜内按吏治排名分一二三甲，回写待诏条目供卡片显示，登科录按名次记录
+    // 当榜内按治才排名分一二三甲，回写待诏条目供卡片显示，登科录按名次记录
     const ranked = rankKejuAdmitted(rankCandidates);
     ranked.forEach((r) => {
       const entry = state.talentPool?.find((t) => t.id === r.id);
@@ -11580,7 +11580,7 @@ function stanceFromDialogue(off: Official, dialogue: SummonDialogueExchange[]): 
   return { direction, context: labels.length ? `问对·${labels.slice(0, 2).join('与')}` : '一次召对' };
 }
 
-// ===== 改版：登基首朝 / 崇元庙 / 述职 / 御寝 对外入口 =====
+// ===== 改版：登基首朝 / 崇元庙 / 述职 / 清宁殿 对外入口 =====
 
 /** 首次进入宣政殿上朝时生成"登基首朝三事"（幂等：handled 标记后不再生成） */
 export function ensureAccessionMemorials(prevState: GameState): GameState {
@@ -11990,7 +11990,7 @@ export function confrontAuditExchangeAction(
   return state;
 }
 
-/** 御寝祖制弹窗：标记已看过 */
+/** 清宁殿祖制弹窗：标记已看过 */
 /**
  * 主动奏请转运：玩家在司农寺台账对缺粮道奏请中央调拨/邻道协济。
  * 不直接执行——生成转运折交紫宸殿朱批，与季末自动折同构、互斥去重。
@@ -12843,7 +12843,7 @@ function applyGrandCourtDirectChoice(state: GameState, court: import('../types/g
   let morale = 0;
   let authority = 2;
   if (id === 'relief_full' || id === 'relief_part') {
-    // 与急递折/勘灾折/大司农共用统一赈济口径：按灾级基数取足额或减半，不再写死大灾金额。
+    // 与急递折/勘灾折/司农寺卿共用统一赈济口径：按灾级基数取足额或减半，不再写死大灾金额。
     const full = id === 'relief_full';
     const daoId = (court.decision.daoId ?? '') as DaoId;
     const dao = state.daos[daoId];

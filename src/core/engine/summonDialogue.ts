@@ -725,7 +725,7 @@ export function generateSummonDialogue(
 
 /**
  * 互证对质：被评者当殿自陈，与提问官此前评价比对。
- * 结论只按可查考的客观档案（吏治/操守/治下情势）裁定，不凭派系或性格臆断
+ * 结论只按可查考的客观档案（治才/操守/治下情势）裁定，不凭派系或性格臆断
  * 性格只影响自陈措辞（直认 / 辩解），不影响 verdict。
  */
 export function buildConfrontation(

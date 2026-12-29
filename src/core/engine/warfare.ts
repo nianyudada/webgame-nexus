@@ -26,7 +26,7 @@ export const CAMPAIGN_VICTORY_SCORE = 58;
 
 export type BattleTier = '大胜' | '小胜' | '僵持' | '小败' | '大败';
 
-/** 战力五项相乘：兵力、主将兵略、军械、士气、地形天时；敌方另加部族特长 */
+/** 战力五项相乘：兵力、主将武略、军械、士气、地形天时；敌方另加部族特长 */
 export interface CombatPower {
   troopFactor: number;
   commanderFactor: number;
@@ -143,17 +143,17 @@ export function computeCombatPower(
   // 禁军为京畿精锐：同等人数按更低的折算基准计战力（15000 即达满系数）
   const troopFactor = clamp(effectiveTroops / (guard ? 15000 : 20000), 0.5, 1.6);
 
-  // 主将兵略：60 为基准，每高10分战力+1成，每低10分-1成；空缺或文官遥制按50计
+  // 主将武略：60 为基准，每高10分战力+1成，每低10分-1成；空缺或文官遥制按50计
   const military = cmd?.military ?? 50;
   const commanderFactor = clamp(0.5 + (military / 10) * 0.1, 0.5, 1.5);
 
   // 军械：兵部军械储备（以国库银两近似），缺口三成以上战力减两成
-  // 兵部尚书兵略/操守经部务效率再作 ±15% 成色修正（军粮军饷固定公式不动）
-  // 枢密使军议方略：兵略高的枢密使调度军械更有方，军械成色再作微调
-  // 只改军械/士气、不碰 commanderFactor（主将兵略），枢密使仍无统兵权（调兵统兵分离）。
+  // 兵部尚书武略/操守经部务效率再作 ±15% 成色修正（军粮军饷固定公式不动）
+  // 枢密使军议方略：武略高的枢密使调度军械更有方，军械成色再作微调
+  // 只改军械/士气、不碰 commanderFactor（主将武略），枢密使仍无统兵权（调兵统兵分离）。
   const baseArmory = isTreasuryDeficit(state) || state.treasury <= 0 ? 0.7 : state.treasury < 160000 ? 0.85 : 1;
   const strategy = shumishiStrategyFactor(state).factor;
-  // 佥书兵籍稽核/军械采办：吏治高则军械账清、操守差则虚冒成色下降（旧档无此职返回 1）
+  // 佥书兵籍稽核/军械采办：治才高则军械账清、操守差则虚冒成色下降（旧档无此职返回 1）
   const armoryFactor = baseArmory * clamp(getMinistryEfficiency(state, 'bingbu').factor, 0.85, 1.15)
     * strategy * xunguiArmoryFactor(state) * qianshuArmoryAuditFactor(state)
 
@@ -164,7 +164,7 @@ export function computeCombatPower(
   if (morale < 20) moraleFactor = 0.5;
   else if (morale < 40) moraleFactor = 0.7;
   moraleFactor = clamp(moraleFactor + (morale < 40 ? trait.lowMoraleBonus : 0), 0.4, 1.1);
-  // 枢密使军议方略：提出有利方略有助出师士气（同样不改主将兵略系数）
+  // 枢密使军议方略：提出有利方略有助出师士气（同样不改主将武略系数）
   moraleFactor = clamp(moraleFactor * strategy, 0.4, 1.1);
 
   // 地形与天时：草原利骑、山地利步、城寨利守；冬季粮道损耗加倍

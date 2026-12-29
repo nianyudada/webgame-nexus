@@ -706,7 +706,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                   </div>
                 </div>
                 <div className="p-3.5 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.1)]">
-                  <div className="text-xs text-[var(--color-ink-muted)]">兵略</div>
+                  <div className="text-xs text-[var(--color-ink-muted)]">武略</div>
                   <div className="font-mono tabular-nums font-semibold text-[var(--color-ink)] mt-1">
                     {getQualitativeStat(targetOfficial.military, targetOfficial.intelLevel)}
                   </div>
@@ -832,7 +832,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 <div className="p-6 text-center text-sm text-[var(--color-ink-muted)] border border-[rgba(31,28,24,0.12)]">
                   {officeId === 'zongzheng_qing'
                     ? '宗正寺卿祖制宗室专任，不预文官铨选之序，请于下方「玉牒宗支直任」于玉牒成年远支中钦点。'
-                    : '此刻无合此职的候补（文职可赴文华殿查看翰林院官员名录与翰林院待制，或待下轮科举/荫补/起复；武职见枢密院武英院官员名录与武英院待制）。'}
+                    : '此刻无合此职的候补（文职可赴崇文殿查看翰林院官员名录与翰林院待制，或待下轮科举/荫补/起复；武职见枢密院武英院官员名录与武英院待制）。'}
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -889,7 +889,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                             </span>
                           </div>
                           <div className="text-xs text-[var(--color-ink-soft)] mt-1 font-mono tabular-nums">
-                            治才 {getQualitativeStat(cand.admin, cand.intelLevel)} · 兵略 {getQualitativeStat(cand.military, cand.intelLevel)} · 声望 {getQualitativeStat(cand.prestige, cand.intelLevel)}
+                            治才 {getQualitativeStat(cand.admin, cand.intelLevel)} · 武略 {getQualitativeStat(cand.military, cand.intelLevel)} · 声望 {getQualitativeStat(cand.prestige, cand.intelLevel)}
                           </div>
                           {actingNeeded ? (
                             <div className="text-xs text-[var(--color-ochre)] mt-1">

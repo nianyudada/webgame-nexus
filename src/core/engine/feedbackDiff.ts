@@ -85,8 +85,8 @@ const ACTION_TITLES: Record<string, string> = {
   relieve_disaster: '开仓赈济灾道',
   settle_refugees: '招抚流民归农',
   extra_levy: '加征杂税救急',
-  // 宗室与御寝
-  rest_emperor: '御寝静养圣体',
+  // 宗室与清宁殿
+  rest_emperor: '清宁殿静养圣体',
   visit_consort: '临幸后宫',
   designate_heir: '册立皇太子',
   educate_child: '择师教养皇嗣',

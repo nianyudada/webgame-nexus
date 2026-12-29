@@ -188,7 +188,7 @@ export interface MilitaryEvidence {
 }
 
 /**
- * 武官实绩分（0-100）。无任职道（如中央殿前司/枢密）返回 null，回退到兵略+贪腐口径。
+ * 武官实绩分（0-100）。无任职道（如中央殿前司/枢密）返回 null，回退到武略+贪腐口径。
  * 权重：城防 35%、军心 25%、盗贼（治安）25%、边患压力反相 15%。
  * 与文官的赋税/狱讼口径彻底分开，武官不再因"辖区积欠"被误判。
  */
@@ -225,7 +225,7 @@ export function isMilitaryLine(state: GameState, off: Official): boolean {
   return resolveLevel(off, state).line === 'military';
 }
 
-/** 三载考绩总分：基础才守 + 实绩修正 + 问对加分；武官改用兵略与边防实绩 */
+/** 三载考绩总分：基础才守 + 实绩修正 + 问对加分；武官改用武略与边防实绩 */
 export function appraisalScore(state: GameState, off: Official): number {
   const auditBonus = off.auditNote && /从优叙/.test(off.auditNote) ? 10 : 0;
   const military = isMilitaryLine(state, off);
@@ -278,7 +278,7 @@ export function effectiveAppraisalStrictness(state: GameState): AppraisalStrictn
 
 /** 文官阈值（已按文官 admin 分布校准） */
 export function scoreToGrade(score: number): AppraisalGrade;
-/** 文武分轨阈值：武官兵略均值比文官吏治低约 15 分，另立一档避免系统性吃亏 */
+/** 文武分轨阈值：武官武略均值比文官治才低约 15 分，另立一档避免系统性吃亏 */
 export function scoreToGrade(score: number, military: boolean): AppraisalGrade;
 /** 带殿最宽严修正的阈值（第三参为 strictness，旧档/缺省传 undefined 即原口径） */
 export function scoreToGrade(score: number, military: boolean, strictness: AppraisalStrictness | undefined): AppraisalGrade;
@@ -499,7 +499,7 @@ function entryEvidenceText(e: AppraisalEntry): string {
     const m = e.militaryEvidence;
     return m
       ? `（${m.daoName}城防${getQualitativeFortification(m.fortification)}、军心${getQualitativeArmyMorale(m.armyMorale)}、治安${getQualitativeSecurity(m.security)}、边患${getQualitativeFrontierPressure(m.frontierPressure)}）`
-      : centralDutyEvidenceText(e.dutyEvidence ?? null) ?? '（京营无辖区，核兵略操守）';
+      : centralDutyEvidenceText(e.dutyEvidence ?? null) ?? '（京营无辖区，核武略操守）';
   }
   return e.evidence
     ? `（治安${getQualitativeSecurity(e.evidence.security)}、民心${getQualitativeMorale(e.evidence.morale)}、积欠${e.evidence.taxArrears}两、流民${e.evidence.refugees}）`
