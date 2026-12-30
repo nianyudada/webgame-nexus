@@ -38,7 +38,7 @@ function countyOf(state: GameState, off: Official) {
 export function vacateCountySeat(
   state: GameState,
   off: Official,
-  reason: 'death' | 'execute' | 'retirement' | 'mourning' | 'dismissal' | 'transfer',
+  reason: 'battle_death' | 'death' | 'execute' | 'retirement' | 'mourning' | 'dismissal' | 'transfer',
 ): boolean {
   if (!state.counties) return false;
   const c = countyOf(state, off);

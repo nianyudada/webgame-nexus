@@ -124,8 +124,10 @@ export function conveneActiveDebate(
   eventId: string,
   target?: TuituiTarget,
   plan?: CourtDebate['taxPlan'],
+  opts?: { exemptQuota?: boolean; strictEligibleOnly?: boolean },
 ): { ok: boolean; note: string } {
-  if (activeDebateUsedThisSeason(state)) {
+  // 中枢阙奏请廷推折（甲方案）：豁免每季主动廷议额度，且不占用玩家本季那一次额度
+  if (!opts?.exemptQuota && activeDebateUsedThisSeason(state)) {
     return { ok: false, note: '本季已发起过廷议，请待换季后再举。' };
   }
   const ev = getActiveDebateEvent(eventId);
@@ -166,12 +168,18 @@ export function conveneActiveDebate(
   }
 
   // 廷推补缺 / 驳罢举荐：必须绑定真实空阙或荐举折，生成得荐名单后动态改写选项
+  // 中枢阙奏请廷推（exemptQuota）：直接以传入 target 为准，走严格合例名单（去名单外钦点与暂缓）
   if (ev.id === 'act_01' || ev.id === 'act_02') {
     const kind = ev.id === 'act_01' ? 'vacancy' : 'rejected';
-    const valid = getTuituiTargets(state, kind);
-    const chosen = target && valid.find((t) => (
-      t.officeId === target.officeId && (kind === 'vacancy' || t.memorialId === target.memorialId)
-    ));
+    let chosen: TuituiTarget | undefined;
+    if (opts?.exemptQuota && target) {
+      chosen = { ...target, officeLabel: target.officeLabel || tuituiOfficeLabel(state, target.officeId) };
+    } else {
+      const valid = getTuituiTargets(state, kind);
+      chosen = target && valid.find((t) => (
+        t.officeId === target.officeId && (kind === 'vacancy' || t.memorialId === target.memorialId)
+      ));
+    }
     if (!chosen) {
       return {
         ok: false,
@@ -183,10 +191,12 @@ export function conveneActiveDebate(
     const nomination = buildCourtNomination(state, kind, chosen);
     if (!nomination) return { ok: false, note: '朝中无可用推荐人或合格候选，廷推作罢。' };
     debate.nomination = nomination;
-    debate.choices = tuituiChoices(nomination);
+    debate.choices = tuituiChoices(nomination, opts?.strictEligibleOnly ? { strictEligibleOnly: true } : undefined);
     const scope = nomination.fromGrandCourt ? '大朝会全体列席' : '朝班十四席';
     if (kind === 'vacancy') {
-      debate.proposal = `廷推${nomination.officeLabel}补缺：${scope}各举所知，得荐多者三人候圣择，亦可另择他人。`;
+      debate.proposal = opts?.strictEligibleOnly
+        ? `廷推${nomination.officeLabel}补缺：${scope}各举所知，只就合例众议推重者候圣择。`
+        : `廷推${nomination.officeLabel}补缺：${scope}各举所知，得荐多者三人候圣择，亦可另择他人。`;
     } else {
       debate.proposal = `所荐${chosen.recommendedNames || '之人'}不惬圣意，令${scope}别举：得荐多者三人候圣择，亦可另择他人。`;
     }
@@ -214,7 +224,8 @@ export function conveneActiveDebate(
     state.courtDebate = debate;
     state.pendingDebates = [];
   }
-  state.activeDebateUsedTurn = state.turn;
+  // 中枢阙奏请廷推折豁免额度且不占用玩家本季那一次主动廷议额度
+  if (!opts?.exemptQuota) state.activeDebateUsedTurn = state.turn;
   if (!state.activeDebateStats) state.activeDebateStats = {};
   const prev = state.activeDebateStats[ev.id];
   state.activeDebateStats[ev.id] = { count: (prev?.count ?? 0) + 1, lastTurn: state.turn };

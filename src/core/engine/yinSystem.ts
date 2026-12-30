@@ -27,6 +27,7 @@ import { deriveMeritScore, tierForNewEntrant } from './meritRanking';
 import { takeAdultOffspringOf } from './kejuOffspringSystem';
 import { extractSurname, patronSurname } from './clanSystem';
 import { gradeOfOffice } from './promotionRules';
+import { namedOfficeSender } from './officeLabel';
 
 /** 官位层级 → 恩荫名额（年度 / 世家勋贵终身）。正一品三公虚职不入恩荫，殿前司祖制限亲王亦不入。 */
 interface YinQuotaRule {
@@ -178,21 +179,19 @@ export function yinAcademyForStats(admin: number, military: number): '翰林院'
 /**
  * 荫叙子弟入仕安置：按治才/武略分流翰林院或武英院，写入 yinKind/yinTrack 与待诏标志，
  * 补阙视同科举三甲（教习两次），任官上限视同府佐/戎佐。纯写入、零 rng。
- * - 武备缺员兜底（militaryReserve）同样纳入教习：入武英院待诏、教习两次、散馆后方补武职候补，
- *   仅在人才库条目标记 militaryReserve 以标识武备来源，不再豁免待诏教习。
  */
 export function settleYinEntrant(
   state: GameState,
   yinOff: Official,
   cand: Pick<RecommendedCandidate, 'admin' | 'military'>,
   kind: '恩荫' | '难荫',
-  opts?: { militaryReserve?: boolean; meritScore?: number; familyNote?: string; patronOfficialId?: string },
+  opts?: { familyNote?: string; patronOfficialId?: string },
 ): void {
   const academy = yinAcademyForStats(cand.admin, cand.military);
   const track = academy === '武英院' ? '武' : '文';
   yinOff.yinKind = kind;
   yinOff.yinTrack = track;
-  const wukeWait = opts?.militaryReserve || track === '武';
+  const wukeWait = track === '武';
   if (wukeWait) {
     yinOff.wukeWaiting = true;
     yinOff.officeLabel = '荫叙入仕·武英院待诏';
@@ -213,7 +212,6 @@ export function settleYinEntrant(
     ...(opts?.familyNote ? { familyNote: opts.familyNote } : {}),
     personality: yinOff.personality,
     entryYear: state.year,
-    ...(opts?.militaryReserve ? { militaryReserve: true, ...(opts.meritScore !== undefined ? { meritScore: opts.meritScore } : {}) } : {}),
   });
 }
 
@@ -297,10 +295,10 @@ export function generateYinPetition(state: GameState, rng: SeededRng): Memorial 
  * - 折内候选若有真实适龄成年未仕子，改以真实子嗣姓名/年龄/门第/子嗣ID结转；
  * - 若无真实适龄子嗣，则将异姓候选姓名改为父祖本姓（支持复姓），并同步门第说明、正文与标题，
  *   使其与请荫者家族链自洽，准奏后不再造成异姓入谱。
- * 覆盖恩荫奏请、武备缺员兜底、恩荫家风核查三类未决折。
+ * 覆盖恩荫奏请、恩荫家风核查两类未决折。
  */
 export function rectifyLegacyYinMemorials(state: GameState): void {
-  const kinds = new Set(['yin_petition', 'yin_military_fallback', 'yin_investigation']);
+  const kinds = new Set(['yin_petition', 'yin_investigation']);
   const replace = (text: string, from: string, to: string): string =>
     text.split(from).join(to);
   for (const mem of state.memorials ?? []) {
@@ -351,6 +349,7 @@ export function registerNanyinForFallen(
   state: GameState,
   fallen: Official,
   cause: '殉国' | '病故',
+  track: '文' | '武',
   officeLabel: string,
   finalGrade?: number,
 ): void {
@@ -358,15 +357,19 @@ export function registerNanyinForFallen(
   if (cause === '病故' && (finalGrade === undefined || finalGrade > 3)) return; // 任上病故须正三品及以上
   const pending = state.pendingNanyin ?? (state.pendingNanyin = []);
   if (pending.some((r) => r.fallenId === fallen.id)) return;
-  const hasSon =
-    (state.offspring ?? []).some((o) => o.fatherId === fallen.id && o.alive && o.gender === '男') ||
-    (fallen.childrenIds ?? []).some((cid) => Boolean(state.officials[cid]));
-  if (!hasSon) return; // 始终无子嗣，自然不生成
+  // 仅在难荫待办登记处收紧：有存活且从未入仕的男丁（含未成年在成长中）即可登记，
+  // 待其成年后由 generateNanyinPetition 出折；已入仕（含待制、削职为民、贬官）者不算，
+  // 去掉「已有子弟任官」那条，避免登记了却永远等不到成年未仕子弟的僵尸待办。
+  const hasUnadmittedSon = (state.offspring ?? []).some(
+    (o) => o.fatherId === fallen.id && o.alive && o.gender === '男' && !o.admittedOfficialId,
+  );
+  if (!hasUnadmittedSon) return;
   pending.push({
     fallenId: fallen.id,
     fallenName: fallen.name,
     faction: fallen.faction,
     cause,
+    track,
     officeLabel,
     turn: state.turn,
   });
@@ -402,7 +405,16 @@ export function generateNanyinPetition(state: GameState): Memorial | null {
     reputationNote: rec.cause === '殉国' ? '为国捐躯之后，门风忠烈' : '重臣之后，门风清谨',
     yinOffspringId: offspring.id,
   };
-  const libu = Object.values(state.officials).find((o) => o.officeId === 'libu_personnel' && o.status === 'active')?.name ?? '吏部尚书';
+  // 难荫上奏者文武分轨：文官由吏部尚书、武官由兵部尚书具名；尚书有阙时本部门侍郎代署，
+  // 绝不出现「尚书无人仍以尚书名义上奏」。沿用项目既有缺员代署范式，不新增实体官。
+  const isMilitary = rec.track === '武';
+  const sender = namedOfficeSender(
+    state,
+    isMilitary ? 'bingbu' : 'libu_personnel',
+    isMilitary
+      ? { senderName: '兵部侍郎（代署）', senderOffice: '兵部侍郎（代署）', senderFaction: 'xungui' }
+      : { senderName: '吏部侍郎（代署）', senderOffice: '吏部侍郎（代署）', senderFaction: 'qingliu' },
+  );
   const reason = rec.cause === '殉国'
     ? `故${rec.officeLabel}${rec.fallenName}于国事力战殉国，忠烈昭然，按制不限派系、特予难荫`
     : `故${rec.officeLabel}${rec.fallenName}任上薨逝，位及正三品以上，按制特予难荫`;
@@ -411,10 +423,10 @@ export function generateNanyinPetition(state: GameState): Memorial | null {
     turn: state.turn,
     kind: 'nanyin_petition',
     title: `请难荫${rec.fallenName}子弟入仕疏`,
-    senderName: libu,
-    senderOffice: '尚书省吏部',
-    senderFaction: 'qingliu',
-    body: `臣${libu}谨奏：${reason}。今有其成年未仕子弟${candidate.name}，${candidate.reputationNote}，量其才具当送入${academy}，视同科举三甲教习，散馆后候缺补授。难荫非常之典，不受恩荫名额所限，伏乞圣裁。`,
+    senderName: sender.senderName,
+    senderOffice: sender.senderOffice,
+    senderFaction: sender.senderFaction,
+    body: `臣${sender.senderName}谨奏：${reason}。今有其成年未仕子弟${candidate.name}，${candidate.reputationNote}，量其才具当送入${academy}，视同科举三甲教习，散馆后候缺补授。难荫非常之典，不受恩荫名额所限，伏乞圣裁。`,
     resolved: false,
     choices: [
       { id: 'approve', label: `准奏，特荫${candidate.name}入${academy}`, costEnergy: 1, hint: '酬忠烈、厚本派；不占恩荫名额', style: 'primary' },

@@ -21,7 +21,6 @@ import { buildNationalDebate } from './nationalPolicy';
 import { P2_FLAGS } from './p2Modifiers';
 import { displayOfficialLabel } from './officeLabel';
 import { EXTERNAL_COURT_EXCLUDED_OFFICE_IDS } from './directAppointmentOffices';
-import { countMeritReserve } from './militaryReserveFallback';
 import type { DebateEventDef } from './debateEvents';
 import { confidantStanceFor } from './confidantSystem';
 
@@ -367,12 +366,18 @@ export function archiveAnnualRecord(state: GameState): void {
     (r) => r.birthTurn !== undefined && r.birthTurn >= startTurn && r.birthTurn <= endTurn
   ).map((r) => `${r.name}（${r.relation}）`);
 
+  // 战死/殉国编年单列，病故列表排除战死条目，避免同一条既入「薨逝·病故」又入「战死·殉国」
+  const battleDeaths = pick(/殉国|阵亡|战死|战殁/);
+  const deathKey = /薨|病故|病逝|卒|殁/;
+  const naturalDeaths = pick(deathKey).filter((s) => !battleDeaths.includes(s));
+
   const record: AnnualRecord = {
     year,
     ledger,
     personnel: {
       appointments: pick(/授|拜|除授|补授|擢|任命|荐授|起复/),
-      deaths: pick(/薨|病故|卒|殁/),
+      deaths: naturalDeaths,
+      battleDeaths,
       retirements: pick(/致仕|乞休|归第|荣养/),
       executions: pick(/伏诛|赐死|族诛|诛杀|弃市/),
       vacancies: [
@@ -487,8 +492,13 @@ function buildGrandCourtReports(state: GameState, led: AnnualLedger): GrandCourt
   const justiceStats = annualJusticeStats(state, led.year);
   // A 类年度补充统计：科举/岁务/司农纲目/派系/天家/钱粮细项/宣召，全部按年只读
   const extra = annualExtraStats(state, led.year);
-  // 在册武职候补：与枢密院「积功候补录」同一口径（三军战功+恩荫兜底、status=reserve）
-  const militaryReserveCount = countMeritReserve(state);
+  // 在册武职候补：与枢密院「积功候补录」同一口径（三军战功+武英院武吏、status=reserve）
+  const militaryReserveCount = (state.talentPool ?? []).filter((t) => {
+    if (state.officials[t.id]?.status !== 'reserve') return false;
+    if (t.inWukeWaiting) return false;
+    if (t.source === '三军战功') return true;
+    return t.source === '吏员迁转' && t.clerkTrack === '武';
+  }).length;
   // 户部并报上年灾情：数据取灾情年度台账，含档位、奏报/瞒报、勘实与赈济
   const disasterStats = annualDisasterStats(state, led.year);
   const disasterLine = disasterStats.total === 0

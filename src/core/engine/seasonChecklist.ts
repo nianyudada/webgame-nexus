@@ -142,3 +142,13 @@ export function isChecklistMandatory(state: GameState): boolean {
   if (state.tutorial?.scenarioDone) return false; // 已习政玩家免强制
   return state.year <= 3;
 }
+
+/** 考课与轮转折（含同分争阙钦定折）未批，不允许换季；暂停持续至本季考课折全部批复 */
+const APPRAISAL_BLOCKING_KINDS: ReadonlySet<string> = new Set([
+  'appraisal_report', 'rotation_report', 'contested_slot_choice',
+  'courtier_appraisal', 'appraisal_censure', 'merit_displacement',
+]);
+
+export function hasPendingAppraisalMemorials(state: GameState): boolean {
+  return (state.memorials ?? []).some((m) => !m.resolved && APPRAISAL_BLOCKING_KINDS.has(m.kind));
+}

@@ -143,6 +143,35 @@ export function getCandidatePinLabel(off: Official, state: GameState): string {
   return '';
 }
 
+/**
+ * 待铨候选的品级数值（越小越尊），与 getCandidatePinLabel 逐档同源，供县级举荐按品级优先排序。
+ * 待制按原任品级（贬后入录加降等），贬谪待复按原品降一等；
+ * 文一甲翰林、武一甲翊威郎、军功首功＝7（正七品）；
+ * 文二三甲庶吉士、武二三甲承节郎、军功次功/积功、荫补＝7.5（从七品）；
+ * 府佐/戎佐（吏员）＝8（正八品）；其余兜底 9。纯只读、零 rng。
+ */
+export function candidatePinGrade(off: Official, state: GameState): number {
+  if (off.officeId) return gradeOfOffice(off.officeId, state);
+  if (off.displacedFromOfficeId) {
+    const base = gradeOfOffice(off.displacedFromOfficeId, state);
+    return (off.status === 'reserve' && typeof off.demotedFromGrade === 'number'
+      && (off.demeritGradePenalty ?? 0) > 0)
+      ? base + (off.demeritGradePenalty ?? 0)
+      : base;
+  }
+  if (off.status === 'demoted' && typeof off.demotedFromGrade === 'number') {
+    return Math.min(6, off.demotedFromGrade + 1);
+  }
+  const origin = officialOrigin(off);
+  if (origin === '翰林') return 7;
+  if (origin === '武科') return off.wukeTier === '一甲' ? 7 : 7.5;
+  if (origin === '庶吉士') return 7.5;
+  if (origin === '军功') return off.meritTier === '首功' ? 7 : 7.5;
+  if (origin === '荫补') return 7.5;
+  if (origin === '吏员') return 8;
+  return 9;
+}
+
 /** 散馆所需教习次数：一甲免、二甲一次、三甲两次；荫叙补阙视同科举三甲（两次）；旧档无甲第按两次从严。 */
 export function teachingRequiredFor(off: Pick<Official, 'entryPath' | 'kejuTier'>): 0 | 1 | 2 {
   if (off.entryPath === '荫补') return 2; // 荫叙（恩荫/难荫）补阙视同科举三甲
@@ -362,4 +391,13 @@ export function originAppointmentCheck(
     if (!hasCompletedTeaching(off)) return { allowed: false, acting: false, reason: '庶吉士教习未满，须散馆后方得正授知县。' };
   }
   return hasGradeCredential(off, officeId, state) ? ALLOWED : ACTING('科举出身资序未足，权署以俟考课。');
+}
+
+/**
+ * 唯一权署例外：世家出任侍中，门下封驳旧例多取衣冠旧族，
+ * 纵考课资序未足亦不加「权」字，实授。仅豁免权署标注，不绕过任何出身/祖制硬禁。
+ * 与荐举折标注（nomineeNeedsActing）及任命链（appointToOffice）共用此单一真相源。
+ */
+export function isShizhongShijiaActingExempt(off: Official, officeId: string): boolean {
+  return officeId === 'shizhong' && off.faction === 'shijia';
 }

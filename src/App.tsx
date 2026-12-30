@@ -75,7 +75,7 @@ import {
   withdrawWarCouncilAction,
 } from './core/engine/simulation';
 import { getHallBadges, getPendingCount } from './core/engine/pendingTodos';
-import { buildSeasonChecklist, CHECKLIST_IDS, isChecklistMandatory } from './core/engine/seasonChecklist';
+import { buildSeasonChecklist, CHECKLIST_IDS, hasPendingAppraisalMemorials, isChecklistMandatory } from './core/engine/seasonChecklist';
 import { longVacancyCount } from './core/engine/vacancyOverview';
 import { tuituiOfficeLabel } from './core/engine/courtNominationSystem';
 import { referMemorialToCouncil } from './core/engine/councilSystem';
@@ -98,6 +98,7 @@ import { PersonageDrawer } from './components/PersonageDrawer';
 import { CountyOfficialDrawer } from './components/CountyOfficialDrawer';
 import { LocalLedgerDrawer } from './components/LocalLedgerDrawer';
 import { EmperorDrawer } from './components/EmperorDrawer';
+import { CandidateDossierDrawer } from './components/CandidateDossierDrawer';
 import { SettingsModal, SettingsTab, UiVisualMode } from './components/SettingsModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TutorialScenarioModal } from './components/TutorialScenarioModal';
@@ -207,7 +208,7 @@ export default function App() {
    * 下列 inspecting* 变量由栈顶派生，渲染层与既有回调零改动。
    */
   const [dossierTrail, setDossierTrail] = useState<
-    Array<{ kind: 'office' | 'official' | 'county' | 'prefecture' | 'dao' | 'personage' | 'emperor'; id: string }>
+    Array<{ kind: 'office' | 'official' | 'county' | 'prefecture' | 'dao' | 'personage' | 'emperor' | 'candidate'; id: string }>
   >([]);
   const dossierTop = dossierTrail[dossierTrail.length - 1] ?? null;
   const inspectingOfficeId = dossierTop?.kind === 'office' ? dossierTop.id : null;
@@ -217,6 +218,7 @@ export default function App() {
   const inspectingDaoId = dossierTop?.kind === 'dao' ? dossierTop.id : null;
   const inspectingPersonageId = dossierTop?.kind === 'personage' ? dossierTop.id : null;
   const showEmperorArchive = dossierTop?.kind === 'emperor';
+  const inspectingCandidateMemorialId = dossierTop?.kind === 'candidate' ? dossierTop.id : null;
 
   /** 召见/述职奏对弹窗（上问—回奏逐条展示） */
   const [summonDialog, setSummonDialog] = useState<SummonDialogPayload | null>(null);
@@ -251,7 +253,7 @@ export default function App() {
 
   /** 打开/下钻卷宗：压入栈顶；回到同类型同一实体时不重复堆叠 */
   const pushDossier = useCallback(
-    (kind: 'office' | 'official' | 'county' | 'prefecture' | 'dao' | 'personage' | 'emperor', id: string) => {
+    (kind: 'office' | 'official' | 'county' | 'prefecture' | 'dao' | 'personage' | 'emperor' | 'candidate', id: string) => {
       setDossierTrail((prev) => {
         const top = prev[prev.length - 1];
         if (top && top.kind === kind && top.id === id) return prev;
@@ -894,6 +896,11 @@ export default function App() {
   /** 点"进入下一季"只预演结算，不直接提交；统一结算框确认后才换季 */
   const handleAdvance = () => {
     if (isScenarioActive) return;
+    // 考课与轮转折（含同分争阙钦定折）未批，不允许换季；暂停持续至本季考课折全部批复
+    if (hasPendingAppraisalMemorials(state)) {
+      setState({ ...state, toastMessage: '考课与轮转折尚未批完，须先逐折钦定，方可进入下一季。' });
+      return;
+    }
     playSound('page', state.settings.muted);
     const next = advanceSeason(state);
     setPendingSeason(next);
@@ -1071,19 +1078,25 @@ export default function App() {
         {state.activeHall === 'xuanzheng' && (
           <XuanzhengHall
             state={state}
-            onResolveMemorial={(memId, choiceId, amount) =>
+            onResolveMemorial={(memId, choiceId, amount) => {
+              const next = resolveMemorial(state, memId, choiceId, amount);
               applyTransition(
                 state,
-                resolveMemorial(state, memId, choiceId, amount),
+                next,
                 { kind: 'memorial', memorialId: memId, choiceId },
                 'seal'
-              )
-            }
+              );
+              // 中枢阙奏请廷推折点「开朝班廷推」后，切至宣政殿廷议视图
+              if (choiceId.startsWith('central_tuitui:') && next.courtDebate && !next.courtDebate.resolved) {
+                focusXuanzhengView('debate');
+              }
+            }}
             onInspectOffice={openOfficeDrawer}
             onInspectOfficial={openOfficialDrawer}
             onInspectPersonage={(pid) => pushDossier('personage', pid)}
             onInspectCounty={(cid) => pushDossier('county', cid)}
             onInspectEmperor={() => pushDossier('emperor', 'emperor')}
+            onInspectCandidate={(mid) => pushDossier('candidate', mid)}
             onConfirmMinistryAgenda={(picked) =>
               applyTransition(
                 state,
@@ -1270,6 +1283,7 @@ export default function App() {
             onInspectPersonage={(pid) => pushDossier('personage', pid)}
             onInspectCounty={(cid) => pushDossier('county', cid)}
             onInspectEmperor={() => pushDossier('emperor', 'emperor')}
+            onInspectCandidate={(mid) => pushDossier('candidate', mid)}
             onOpenMemo={openMemo}
             onOpenLegacyLetter={() => {
               playSound('page', state.settings.muted);
@@ -1670,6 +1684,15 @@ export default function App() {
         />
       )}
 
+      {/* 候补候选卷宗（受限展示家世乡评与核查后底细，不露未核查隐案） */}
+      {inspectingCandidateMemorialId && (
+        <CandidateDossierDrawer
+          state={state}
+          memorialId={inspectingCandidateMemorialId}
+          onClose={popDossier}
+        />
+      )}
+
       {/* 统一系统设置弹窗（音效与偏好 / 存档管理 / 版本历史） */}
       {settingsModalTab && (
         <SettingsModal
@@ -2010,7 +2033,7 @@ export default function App() {
           activeDisasterCount={activeDisasterCount}
           longVacancies={longVacancies}
           pendingCount={pendingCount}
-          advanceDisabled={isScenarioActive}
+          advanceDisabled={isScenarioActive || hasPendingAppraisalMemorials(state)}
           onOpenMap={() => {
             playSound('page', state.settings.muted);
             setMapOverlayFocus(null); // 底部入口仍按总览舆图打开；殿内定位走 onOpenMap(focus)

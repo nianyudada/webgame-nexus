@@ -225,6 +225,38 @@ export function isMilitaryLine(state: GameState, off: Official): boolean {
   return resolveLevel(off, state).line === 'military';
 }
 
+/**
+ * 监察线官职判定：按察御史、监察御史、御史中丞、大理寺卿。
+ * 此线不据辖县钱粮狱讼实绩计分，改以查实纠劾案核「纠劾实绩」（方案乙）。
+ */
+export function isCensorOffice(officeId: string | null | undefined): boolean {
+  if (!officeId) return false;
+  if (officeId === 'yushi_zhongcheng' || officeId === 'dali_qing') return true;
+  if (/^pf:[^:]+:censor$/.test(officeId)) return true;
+  if (/^dao:[^:]+:censor$/.test(officeId)) return true;
+  return false;
+}
+
+/**
+ * 监察官纠劾实绩：只取本任内由本官署名的查实纠劾案，每案 +3，封顶 +12（四案）。
+ * 本任起始回合以当前回合减本任已历季数折算，跨任旧案不计；纯读取、不消费主随机数，
+ * 亦不碰钱粮狱讼。查实为三法司会审结论，属客观史实台账，不作为概率或内部权重外露。
+ */
+export function censorImpeachmentBonus(
+  state: GameState,
+  off: Official,
+): { substantiated: number; bonus: number } {
+  if (!isCensorOffice(off.officeId)) return { substantiated: 0, bonus: 0 };
+  const tenureStart = state.turn - (off.tenureSeasons ?? 0) * 4;
+  const substantiated = (state.impeachments ?? []).filter((c) => {
+    if (c.result !== 'substantiated') return false;
+    if (c.accuserId !== off.id && c.censorId !== off.id && c.pfCensorId !== off.id) return false;
+    const t = c.closedTurn ?? c.startTurn;
+    return t >= tenureStart && t <= state.turn;
+  }).length;
+  return { substantiated, bonus: Math.min(12, substantiated * 3) };
+}
+
 /** 三载考绩总分：基础才守 + 实绩修正 + 问对加分；武官改用武略与边防实绩 */
 export function appraisalScore(state: GameState, off: Official): number {
   const auditBonus = off.auditNote && /从优叙/.test(off.auditNote) ? 10 : 0;
@@ -246,7 +278,7 @@ export function appraisalScore(state: GameState, off: Official): number {
         const duty = centralDutyEvidence(state, off);
         return duty ? (duty.score - 50) * 0.32 : 0;
       })();
-  return base + delta + auditBonus;
+  return base + delta + auditBonus + censorImpeachmentBonus(state, off).bonus;
 }
 
 export type AppraisalStrictness = 'strict' | 'lenient' | 'maintain';
@@ -345,8 +377,10 @@ export interface AppraisalEntry {
   vacancyOfficeId?: string;
   /** 连续两考中下：依例视同下等贬官，考等仍如实记「中下」，折上点名 */
   consecutiveLowMiddle?: boolean;
-  /** 本届考课俸禄增减档：-1 减两成、0 不变、+1 加两成（仅本届有效） */
-  appraisalSalaryDelta?: -1 | 0 | 1;
+  /** 本届考课俸禄增减档：-1 减两成、0 不变、+0.5 留任加一成、+1 留任加两成（仅本届有效） */
+  appraisalSalaryDelta?: -1 | 0 | 0.5 | 1;
+  /** 监察官纠劾实绩（不据辖县钱粮狱讼计分；仅查实纠劾案定性说明） */
+  censorDeeds?: { substantiated: number; bonus: number };
 }
 
 export interface AnnualAppraisal {
@@ -457,9 +491,12 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
           }
         : {}),
       ...(grade === '中下' && lowMiddleStreak >= 2 ? { consecutiveLowMiddle: true } : {}),
-      // 本届拟定俸禄增减档：-1 减两成、+1 加两成、0 不变；效力仅至本次考课周期结束，下届重算。
+      ...(isCensorOffice(off.officeId) ? { censorDeeds: censorImpeachmentBonus(state, off) } : {}),
+      // 本届拟定俸禄增减档：-1 减两成、0 不变、+0.5 留任加一成、+1 留任加两成；
+      // 上上两成、上中一成，使不同考等有待遇区别；效力仅至本次考课周期结束，下届重算。
       // 正式写回 Official.appraisalSalaryDelta 由四道主体折裁决快照落位时执行（方案甲）。
-      appraisalSalaryDelta: grade === '上上' || grade === '上中' ? 1
+      appraisalSalaryDelta: grade === '上上' ? 1
+        : grade === '上中' ? 0.5
         : grade === '中下' && lowMiddleStreak < 2 ? -1
         : grade === '下下' && isStationInWar(state, off) ? -1 : 0,
     };
@@ -499,6 +536,11 @@ function entryEvidenceText(e: AppraisalEntry): string {
     return m
       ? `（${m.daoName}城防${getQualitativeFortification(m.fortification)}、军心${getQualitativeArmyMorale(m.armyMorale)}、治安${getQualitativeSecurity(m.security)}、边患${getQualitativeFrontierPressure(m.frontierPressure)}）`
       : centralDutyEvidenceText(e.dutyEvidence ?? null) ?? '（京营无辖区，核武略操守）';
+  }
+  if (e.censorDeeds) {
+    return e.censorDeeds.substantiated > 0
+      ? '（巡按纠劾，查实有据，风纪振肃）'
+      : '（巡按纠劾，未及查实，核才守）';
   }
   return e.evidence
     ? `（治安${getQualitativeSecurity(e.evidence.security)}、民心${getQualitativeMorale(e.evidence.morale)}、积欠${e.evidence.taxArrears}两、流民${e.evidence.refugees}）`

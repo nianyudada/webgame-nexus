@@ -74,18 +74,18 @@ function riskDelta(state: GameState, off: Official, isMartial: boolean, tier: Si
   return base * tierMul * gradeMul;
 }
 
-/** 守城战殁清槽：中央/地方实职在容器清并登记死亡空缺，县级清平铺字段，幂等 */
+/** 守城战殁清槽：中央/地方实职在容器清并登记战死空缺，县级清平铺字段，幂等 */
 function clearCasualtySlot(state: GameState, off: Official): void {
   const oid = off.officeId;
   if (!oid) return;
   if (oid in state.centralOffices) {
     (state.centralOffices as Record<string, { holderId: string | null }>)[oid].holderId = null;
-    registerVacancy(state, oid, 'death');
+    registerVacancy(state, oid, 'battle_death');
   } else if (state.localOffices[oid]) {
     state.localOffices[oid].holderId = null;
-    registerVacancy(state, oid, 'death');
+    registerVacancy(state, oid, 'battle_death');
   } else if (oid.startsWith('county:')) {
-    vacateCountySeat(state, off, 'death');
+    vacateCountySeat(state, off, 'battle_death');
   }
 }
 
@@ -131,7 +131,7 @@ export function applySiegeCasualty(state: GameState, args: SiegeCasualtyArgs): s
     off.status = 'dead';
     off.officeLabel = '守城殉国';
     appendCasualtyShiyi(state, off, fallenLabel, `守${args.prefName}之役`);
-    registerNanyinForFallen(state, off, '殉国', fallenLabel);
+    registerNanyinForFallen(state, off, '殉国', isMartial ? '武' : '文', fallenLabel);
     state.chronicle.unshift({
       turn: state.turn, year: state.year, season: state.season,
       category: '军务',

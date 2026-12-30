@@ -15,8 +15,9 @@
  * 规制要点：
  *   - 同知枢密院事为从二品，并非晋升正二品的必由之阶：正三品文官/御史中丞/大理寺卿
  *     既可迁同知，亦可直接晋尚书令/中书令/侍中；同知满足升迁条件可晋正二品。
- *   - 边境道防御使为经略使副贰，升本道经略使不得跨道；内地防御使须先同秩迁重至
- *     边境道防御使，方可升本道经略使。
+ *   - 边境道防御使为经略使副贰，升经略使优先本道；本道无经略使阙时，可跨道升补
+ *     其余边境道经略使，不因本道无阙堵死升迁路线；内地防御使须先同秩迁重至
+ *     边境道防御使，方可升经略使。
  *   - 监察序列未设从四品阶，按察御史晋升内地监察御史硬性要求本任至少历经两次考课。
  *   - 正一品三公（司徒/司空/太尉）为虚职，不依考课自动升迁，仍走原有玩家特旨拔擢，
  *     故不列入下方常规升迁边表。
@@ -89,6 +90,56 @@ const CAREER_EDGES: ReadonlyArray<readonly [CareerNodeKind, CareerNodeKind]> = [
 ];
 
 const CAREER_EDGE_SET: ReadonlySet<string> = new Set(CAREER_EDGES.map(([a, b]) => `${a}>${b}`));
+
+/**
+ * 路线节点静态品级（与 promotionRules.gradeOfOffice 口径一致，独立成表以避免循环依赖）。
+ * 供「目标升迁品级静态预估」分组排序使用，数字越小品级越高。
+ */
+const CAREER_NODE_GRADE: Readonly<Record<CareerNodeKind, number>> = {
+  county_magistrate: 6,
+  county_marshal: 6,
+  county_fort: 6,
+  pf_gov_zhou: 5,
+  pf_gov_fu: 5,
+  pf_mil_dujian: 5,
+  pf_mil_qianxia: 5,
+  pf_mil_zhijun: 5,
+  pf_censor: 5,
+  dao_transport: 4.5,
+  dao_civil_inland: 4,
+  dao_civil_jingji_frontier: 4,
+  dao_defense_inland_frontier: 4,
+  dao_defense_jingji: 4,
+  dao_expedition: 4,
+  dao_censor_inland: 4,
+  dao_censor_jingji_frontier: 4,
+  central_civil_3: 3,
+  yushi_zhongcheng: 3,
+  dali_qing: 3,
+  shumi_qianshu: 3,
+  shumi_fushi: 2.5,
+  shumishi: 2,
+  central_zheng2_civil: 2,
+};
+
+/**
+ * 目标升迁品级静态预估：取该官在迁转路线图上所有下一迁节点的静态品级中最高者（数字最小）。
+ * 多可选路线取最高目标品级，纯静态、不依赖实际补到哪个阙，消除循环依赖；无下一迁者返回 null。
+ */
+export function nextCareerStepGrade(
+  officeId: string | null | undefined,
+  state: GameState,
+): number | null {
+  const from = resolveCareerNode(officeId, state);
+  if (!from) return null;
+  let best: number | null = null;
+  for (const [a, b] of CAREER_EDGES) {
+    if (a !== from) continue;
+    const g = CAREER_NODE_GRADE[b];
+    if (best === null || g < best) best = g;
+  }
+  return best;
+}
 
 /** 履历阶梯伪 ID 与府州阶梯伪 ID 的归位（供候选历史履历判定，不依赖具体 state） */
 const LADDER_NODE_MAP: Readonly<Record<string, CareerNodeKind>> = {
@@ -179,7 +230,8 @@ export function resolveCareerNode(
 
 /**
  * 是否构成显式路线图上的「下一迁之职」（严格逐级，不跳阶）。
- * 边境道防御使升经略使须为本道副贰转正，不跨道。
+ * 边境道防御使升经略使优先本道副贰转正，但本道无阙时允许跨道升补其余经略使，
+ * 不堵死升迁路线；本道优先由择阙排序保证，此处只判路线合法性。
  */
 export function isRouteNextCareerStep(
   fromOfficeId: string | null | undefined,
@@ -189,9 +241,6 @@ export function isRouteNextCareerStep(
   const from = resolveCareerNode(fromOfficeId, state);
   const to = resolveCareerNode(targetOfficeId, state);
   if (!from || !to) return false;
-  if (from === 'dao_defense_inland_frontier' && to === 'dao_expedition') {
-    return fromOfficeId!.split(':')[1] === targetOfficeId.split(':')[1];
-  }
   return CAREER_EDGE_SET.has(`${from}>${to}`);
 }
 

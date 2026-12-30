@@ -86,7 +86,8 @@ export function calculateOfficialSalaries(state: GameState): SalaryBatch {
     if (off.status !== 'active' || !off.officeId) continue;
     const grade = getOfficialGrade(off as any, state);
     // 本届考课俸禄增减档并入名义季俸后再拆银米，使加俸、减俸在折色银与本色禄米两处同口径体现；
-    // 新制 appraisalSalaryDelta 为 -1/0/+1（±两成、每届重算），旧档无此字段时按存量 salaryBonusTimes 只读兼容。
+    // 新制 appraisalSalaryDelta 为 -1/0/+0.5/+1（减两成/不变/加一成/加两成，每届重算），
+    // 上上 +1 加两成、上中 +0.5 加一成，旧档无此字段时按存量 salaryBonusTimes 只读兼容。
     const baseNominal = (OFFICIAL_SALARY_BY_GRADE[grade] ?? 150) * salaryPostFactor(state, off.officeId);
     const docked = (off.salaryDockSeasons ?? 0) > 0;
     const delta = docked ? 0 : (off.appraisalSalaryDelta ?? off.salaryBonusTimes ?? 0);

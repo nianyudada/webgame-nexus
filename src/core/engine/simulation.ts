@@ -133,7 +133,7 @@ import {
   adjustScholarMood, cultureProjectPlan, getRitualPolicy, recordCultureDeed,
   ritualMoodDelta, scholarMoodCommonerBias, scholarMoodLoyaltyDrift, scholarMoodLabel, wenhuaOfficeFactor,
 } from './cultureSystem';
-import { calculateAllFactionPowers, createCountyCandidate, createOfficial } from './initGame';
+import { calculateAllFactionPowers, createOfficial } from './initGame';
 import { lockedFactionOfOffice } from './factionOfficeLock';
 import {
   advanceEntrenchmentStreak, applyEntrenchmentCulmination,
@@ -207,7 +207,7 @@ import {
 } from './warfare';
 import { rankKejuAdmitted } from './kejuRanking';
 import {
-  officialOrigin, teachingRequiredFor, hasCompletedTeaching, originAppointmentCheck, isMilitaryTrackOffice, clerkTrackOf, yinTrackOf, isMeritOrigin,
+  officialOrigin, teachingRequiredFor, hasCompletedTeaching, originAppointmentCheck, isMilitaryTrackOffice, clerkTrackOf, yinTrackOf, isMeritOrigin, candidatePinGrade, isShizhongShijiaActingExempt,
 } from './officialOrigin';
 import { isFrontierCommandOffice } from './appointmentRedlines';
 import { commanderDeathRisk, deathCauseNote } from './commanderDeath';
@@ -245,6 +245,7 @@ import { parseNominationChoice, tuituiOfficeLabel } from './courtNominationSyste
 import { gradeOfOffice, hasGradeCredential, isDeputyShumishiTransferForbidden, isNextCareerStepOffice, postWeight } from './promotionRules';
 import { isSameOfficeKindForTenure } from './careerRoutes';
 import { progressivePromotionCheck } from './vacancyEligibility';
+import { hasPendingAppraisalMemorials } from './seasonChecklist';
 // ==== 三法司会审（御史弹劾 → 刑部主持 → 定罪） ====
 import {
   buildImpeachmentMemorial, createImpeachmentCase, pickAutoImpeachmentTarget,
@@ -284,18 +285,20 @@ import {
   openCareer,
   closeCareer,
   registerVacancy,
-  generateShumiEmergency,
+  generateCentralNominationRequest,
+  maybeGenerateDeferredEmergencies,
   generateHighOfficeRecommendation,
   generateHighOfficeRecommendations,
   generatePrefectureRecommendation,
-  generatePairedVacancyEmergency,
   generateLongVacancyRecommendation,
   generateActingReview,
+  nominationActingDecision,
   tickCareerSeasons,
   actingLabel,
   dropActingLabel,
   eligibleCandidatesForOffice,
 } from './nominationSystem';
+import { planVacancyBackfillChain } from './vacancyBackfill';
 import { upgradeIntelligence, intelligenceCommand, bribeOfficial, processIntelligenceSeason, chargeZhongshiEunuchPower, noteZhongshiDossier, noteRecommendationIntel, approveIntelEstablishment, pushSeasonNotice, demoteReporterReliability, IntelCommand } from './imperialIntelligence';
 import { refreshCaseIntegrityNote } from './evidenceIntegrity';
 import {
@@ -345,7 +348,7 @@ import {
   registerNanyinForFallen,
   rectifyLegacyYinMemorials,
 } from './yinSystem';
-import { generateYinMilitaryFallback, createFallbackMilitaryOfficial } from './militaryReserveFallback';
+import { supplementClerkReserve } from './clerkReserveSupplement';
 import { generateEunuchSupplementMemorial, approveEunuchSupplement } from './eunuchReserveFallback';
 import {
   WUKE_ZHENG_QUOTA, WUKE_EN_QUOTA, isWukejuDue, wukejuFactionPlan, rankWukeAdmitted,
@@ -730,24 +733,24 @@ export function clearFallenCommanderSlot(state: GameState, off: Official): void 
   if (!oid) return;
   if (oid in state.centralOffices) {
     state.centralOffices[oid as CentralOfficeId].holderId = null;
-    registerVacancy(state, oid, 'death');
+    registerVacancy(state, oid, 'battle_death');
   } else if (state.localOffices[oid]) {
     state.localOffices[oid].holderId = null;
-    registerVacancy(state, oid, 'death');
+    registerVacancy(state, oid, 'battle_death');
   }
 }
 
 /**
  * 随军武官阵亡清槽。府州军武职（pf:*:mil）在 localOffices
- * 县尉/寨堡在 county 平铺字段；按容器分别清，登记死亡空缺，幂等。
+ * 县尉/寨堡在 county 平铺字段；按容器分别清，登记战死空缺，幂等。
  */
 function clearFallenSubordinateSlot(state: GameState, off: Official): void {
   const oid = off.officeId;
   if (oid && /^pf:[^:]+:mil$/.test(oid) && state.localOffices[oid]) {
     state.localOffices[oid].holderId = null;
-    registerVacancy(state, oid, 'death');
+    registerVacancy(state, oid, 'battle_death');
   } else {
-    vacateCountySeat(state, off, 'death');
+    vacateCountySeat(state, off, 'battle_death');
   }
 }
 
@@ -1145,12 +1148,17 @@ export function appointToOffice(
   // 全官职统一：加「权」与否按出身资序与考课确认，取消三省六季高级资历门槛与侍中世家例外。
   let actingAppointment = originCheck.acting;
   let actingReason = originCheck.reason;
-  // 「所有升迁优先按考课」：破格入口（玩家亲授非上等、荐举退取次等）显式置 meritActing
-  // 目标非县级且有效考等未达上中者，加「权」字暂署，日后考出上等或合例人出现时复奏去权。
-  // 普通候补起复/正常调任不置此标志，不受影响。
-  if (meritActing && !officeId.startsWith('county:') && appraisalRank(candidate) < 3) {
+  // 荐举折裁决统一走 nominationActingDecision 真相源：升官须最近一次考课上上（上中补高阙一律权署）、
+  // 迁重按正常迁重考课要求（上中可实授）、待制原任同品实授／低一级权署、世家任侍中例外。
+  // 普通候补起复/正常调任不置此标志，不受影响；玩家手动自择不经此判定。
+  if (meritActing && !officeId.startsWith('county:') && nominationActingDecision(candidate, officeId, state)) {
     actingAppointment = true;
-    actingReason = '破格擢用而考等未及上中，权署以俟后效。';
+    actingReason = '考等或资序未及升官正格，暂加「权」字署理，俟后考或合例人出现时复奏去权。';
+  }
+  // 唯一权署例外：世家出任侍中纵资序或考等未足亦实授、不加「权」字；与荐举折标注共用真相源。
+  if (isShizhongShijiaActingExempt(candidate, officeId)) {
+    actingAppointment = false;
+    actingReason = undefined;
   }
 
   // Hard rule check: Frontier military requires xungui unless forced (违制)；远支宗室与三军战功出身视同勋贵放行
@@ -3001,6 +3009,7 @@ function buildFourTrackAppraisalMemorials(
     senderId: libu.senderId,
     appraisalEntries: [],
     appraisalDecisions: plan.civilDecisions,
+    vacatedSlots: plan.vacatedByTrack.civil,
     body: appraisalBody('吏部尚书、尚书令', plan.civilDecisions),
     resolved: false,
     choices: [
@@ -3022,6 +3031,7 @@ function buildFourTrackAppraisalMemorials(
     senderId: bingbu.senderId,
     appraisalEntries: [],
     appraisalDecisions: plan.militaryDecisions,
+    vacatedSlots: plan.vacatedByTrack.military,
     body: appraisalBody('兵部尚书、枢密使', plan.militaryDecisions),
     resolved: false,
     choices: [
@@ -3050,24 +3060,13 @@ function buildFourTrackAppraisalMemorials(
     const body = [
       rotationReportBody(entries, plans),
       forced.length ? `连续两考上上强制拔擢${forced.length}员：${forced.map((f) => `${f.name}补${f.toOfficeLabel}`).join('；')}。` : '',
-      contested.length ? `同分争阙待钦定${contested.length}处：${contested.map((c) => `${c.officeLabel}（${c.candidates.map((x) => x.name).join('、')}）`).join('；')}。` : '',
+      contested.length ? `同分争阙${contested.length}处已另出独立钦定折，请逐折钦定其一，不待本折批复。` : '',
     ].filter(Boolean).join('\n');
     const choices: Memorial['choices'] = [
       { id: 'rotate_all', label: `依议全员轮转（${movable}员入池）`, costEnergy: 1, hint: '整折准行：链式轮转、同秩迁重、连续两考上上强制拔擢一并照办；战地暂缓者本轮不动', style: 'primary' },
       { id: 'rotate_heavier_only', label: '只准含迁重的对调与短链', costEnergy: 1, hint: '纯平调组本届缓行；含同秩迁重的整组照准', style: 'secondary' },
       { id: 'hold_all', label: '本届缓行，尽留原任', costEnergy: 1, hint: '链式轮转与连续两考上上强制拔擢一并暂停，来届仍须轮转', style: 'danger' },
     ];
-    for (const c of contested) {
-      for (const cand of c.candidates) {
-        choices.push({
-          id: `contest:${c.officeId}:${cand.officialId}`,
-          label: `钦定${cand.name}补${c.officeLabel}`,
-          costEnergy: 0,
-          hint: '同分争阙，由陛下钦定其一；并准本届轮转与强制拔擢',
-          style: 'primary',
-        });
-      }
-    }
     return {
       id: `mem_rotation_${track}_${state.turn}`,
       turn: state.turn,
@@ -3087,7 +3086,6 @@ function buildFourTrackAppraisalMemorials(
       })),
       rotationPlans: plans,
       forcedPromotions: forced,
-      contestedSlots: contested,
       body,
       resolved: false,
       choices,
@@ -3095,6 +3093,45 @@ function buildFourTrackAppraisalMemorials(
   };
   out.push(buildRotationTrack('civil', civilCo, libu));
   out.push(buildRotationTrack('military', militaryCo, bingbu));
+
+  // 选甲：多处同分争阙各拆成一道独立钦定折，逐折钦定、互不牵连，
+  // 不依附轮转折批复顺序；每折只携一处争阙，独立调用 applyContestedSlotChoice 落位。
+  for (const c of plan.contestedSlots) {
+    const track = rotationLine(c.officeId, state) === 'military' ? 'military' : 'civil';
+    const co = track === 'military' ? militaryCo : civilCo;
+    const lead = track === 'military' ? bingbu : libu;
+    const slug = c.officeId.replace(/[^a-zA-Z0-9]/g, '_');
+    const choices: Memorial['choices'] = c.candidates.map((cand) => ({
+      id: `contest:${c.officeId}:${cand.officialId}`,
+      label: `钦定${cand.name}补${c.officeLabel}`,
+      costEnergy: 0,
+      hint: '同分争阙，钦定其一补阙；本折独立生效，不待轮转折批复',
+      style: 'primary',
+    }));
+    choices.push({
+      id: 'contest_defer',
+      label: '此阙暂缓，留待下届',
+      costEnergy: 0,
+      hint: '本届不于此阙钦定，仍候来届铨选',
+      style: 'danger',
+    });
+    out.push({
+      id: `mem_contested_${track}_${state.turn}_${slug}`,
+      turn: state.turn,
+      kind: 'contested_slot_choice',
+      appraisalTrack: track,
+      coSigners: co,
+      title: `${eraTitle}${c.officeLabel}同分争阙钦定折`,
+      senderName: co.join('、'),
+      senderOffice: lead.senderOffice,
+      senderFaction: lead.senderFaction,
+      senderId: lead.senderId,
+      contestedSlots: [c],
+      body: `${co.join('、')}奏：${c.officeLabel}一阙，本届考课有${c.candidates.map((x) => x.name).join('、')}等同分，例应挨次铨补而名次并列，不敢专断，谨列名单请陛下钦定其一；或暂缓此阙，留俟下届。`,
+      resolved: false,
+      choices,
+    });
+  }
 
   // 近臣专门折：入内内侍省都知署名，携分档处置快照
   out.push({
@@ -3147,6 +3184,28 @@ export function prepareRotationGroup(cur: GameState, officialIds: string[]): Gam
     off.officeLabel = '待调';
   }
   return state;
+}
+
+/** 中枢阙奏请廷推折：某阙授任落地后，移除该阙的廷推/权署选项；诸阙皆补则结案 */
+function pruneCentralNominationMemorial(state: GameState, officeId: string): void {
+  const mem = state.memorials.find((m) => !m.resolved && m.kind === 'central_nomination_request');
+  if (!mem || !mem.coveredOfficeIds?.includes(officeId)) return;
+  mem.coveredOfficeIds = mem.coveredOfficeIds.filter((id) => id !== officeId);
+  mem.choices = mem.choices.filter((c) => c.id !== `central_tuitui:${officeId}` && !c.id.startsWith(`central_acting:${officeId}:`));
+  if (mem.centralChoices) {
+    for (const k of Object.keys(mem.centralChoices)) {
+      if (mem.centralChoices[k].officeId === officeId) delete mem.centralChoices[k];
+    }
+  }
+  if (mem.centralNoEligible) delete mem.centralNoEligible[officeId];
+  const remaining = mem.choices.filter((c) => c.id !== 'central_defer');
+  if (remaining.length === 0) {
+    mem.resolved = true;
+    mem.resolutionNote = '中枢诸阙俱已补授，奏请廷推结案。';
+  } else {
+    mem.turn = state.turn;
+    mem.resolutionNote = '已补一阙，余阙仍悬，折留待续办。';
+  }
 }
 
 // 5. 宣政殿批阅奏章
@@ -3407,8 +3466,7 @@ function resolveMemorialCore(
         .sort((a, b) => b.vacantSeasons - a.vacantSeasons)[0];
       if (target) {
         const choiceRng = new SeededRng(state.rngSeed);
-        const usedNames = new Set(Object.values(state.officials).map((o) => o.name));
-        emitCountyRecommendation(state, choiceRng, usedNames, target, true);
+        emitCountyRecommendation(state, choiceRng, target, true);
         state.rngSeed = choiceRng.seed;
         mem.resolutionNote = `朱批切责${dao.name}道府，令即荐${target.name}正官；举荐折已呈，仍候圣裁。`;
       } else {
@@ -4452,8 +4510,11 @@ function resolveMemorialCore(
       }
     } else {
       state.emperor.appraisalInterveneStreak = 0;
-      state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 3, 0, 100);
-      const notes = applyAppraisalDecisions(state, decisions);
+      // 按轨分派系：文官折加清流、武官折加勋贵、近臣折加皇权好感，不再一律加清流
+      const favorTrack = mem.kind === 'courtier_appraisal' ? 'imperial'
+        : mem.appraisalTrack === 'military' ? 'xungui' : 'qingliu';
+      state.factions[favorTrack].favor = clamp(state.factions[favorTrack].favor + 3, 0, 100);
+      const notes = applyAppraisalDecisions(state, decisions, mem.vacatedSlots);
       mem.resolutionNote = notes.length
         ? `依议照章施行：${notes.join('；')}。`
         : '依议照章施行：本届五等升降、迁重与俸禄增减已按折上快照落位。';
@@ -4461,6 +4522,18 @@ function resolveMemorialCore(
         `三载考课（${mem.appraisalTrack === 'military' ? '武官' : mem.kind === 'courtier_appraisal' ? '近臣' : '文官'}）：${mem.resolutionNote}`);
     }
     mem.resolved = true;
+  } else if (mem.kind === 'contested_slot_choice') {
+    // 选甲：独立同分争阙钦定折，逐折落位，不依赖轮转折批复；暂缓则本阙不动
+    const contestMatch = /^contest:([^:]+):(.+)$/.exec(choiceId);
+    const slot = (mem.contestedSlots ?? [])[0];
+    const line = contestMatch && slot
+      ? applyContestedSlotChoice(state, slot, contestMatch[2])
+      : '';
+    mem.resolved = true;
+    mem.resolutionNote = line
+      ? `奉旨${line}。`
+      : '奉旨此阙暂缓，留待下届铨选。';
+    addChronicle(state, '人事', mem.resolutionNote);
   } else if (mem.appraisalTrack !== undefined && mem.kind === 'rotation_report') {
     // 新制文／武轮转折：按折上快照落位链式轮转整组、连续两考上上强制拔擢与同分争阙钦定，
     // 不依赖考课折是否已批、不重读对方改动；选「本届缓行」时拔擢与轮转一并暂停。
@@ -4476,7 +4549,8 @@ function resolveMemorialCore(
       state,
       entries,
       mem.rotationPlans ?? [],
-      holdAll ? 'hold_all' : 'rotate_all',
+      // 原样透传玩家所选：rotate_heavier_only（只准含迁重）须生效，不再折叠为全员轮转
+      holdAll ? 'hold_all' : (choiceId === 'rotate_heavier_only' ? 'rotate_heavier_only' : 'rotate_all'),
       appointRotationOffice,
       prepareRotationGroup,
     );
@@ -5484,55 +5558,6 @@ function resolveMemorialCore(
       addChronicle(state, '人事', `帝驳${mem.nanyinFallenName ?? patron?.name ?? '故臣'}子弟难荫之请，其家怨望。`);
       state.toastMessage = mem.resolutionNote;
     }
-  } else if (mem.kind === 'yin_military_fallback' && mem.yinCandidate && mem.yinPatronId) {
-    // 武备缺员恩荫兜底：准奏按台账扣名额，造武官入候补名录；派生 RNG 零主漂移
-    const patron = state.officials[mem.yinPatronId];
-    const cand = mem.yinCandidate;
-    if (choiceId === 'approve') {
-      const ledger = state.yinLedger?.find((r) => r.officialId === mem.yinPatronId);
-      if (ledger) { ledger.usedThisYear += 1; ledger.lifetimeUsed += 1; }
-      const { rng: fallbackRng } = createFallbackMilitaryOfficial(state, cand);
-      const id = cand.id;
-      const yinOff = createOfficial(fallbackRng, id, cand.faction, collectUsedNames(state), state.emperor.surname, {
-        overrideName: cand.name,
-        entryPath: '荫补',
-        age: cand.age,
-        minAdmin: cand.admin,
-        minMilitary: cand.military,
-      });
-      attachToPatronFamily(state, yinOff, mem.yinPatronId, mem.yinFamilyNote);
-      // 恩荫折若为真实成年子嗣，结转名册 admittedOfficialId，避免其再以未仕身份应举/重复荫补
-      if (cand.yinOffspringId) {
-        const rec = (state.offspring ?? []).find((o) => o.id === cand.yinOffspringId);
-        if (rec) rec.admittedOfficialId = yinOff.id;
-      }
-      // 武备缺员兜底纳入教习：与荫叙武轨同口径，入武英院待诏、教习两次、散馆后方补武职候补。
-      yinOff.yinKind = '恩荫';
-      yinOff.yinTrack = '武';
-      yinOff.wukeWaiting = true;
-      yinOff.officeLabel = '荫叙入仕·武英院待诏';
-      state.officials[id] = yinOff;
-      if (!state.talentPool) state.talentPool = [];
-      state.talentPool.push({
-        id, name: cand.name, faction: cand.faction, source: '恩荫子弟', inHanlinWaiting: false,
-        inWukeWaiting: true,
-        patronOfficialId: mem.yinPatronId, familyNote: mem.yinFamilyNote,
-        personality: yinOff.personality, entryYear: state.year,
-        militaryReserve: true,
-      });
-      state.factions[patron?.faction ?? cand.faction].favor = clamp(state.factions[patron?.faction ?? cand.faction].favor + 3, 0, 100);
-      mem.resolved = true;
-      mem.resolutionNote = `朱批"准"：${cand.name}以恩荫入武英院待诏，视同科举三甲教习，散馆后候补武职。${mem.yinQuotaNote ?? ''}`;
-      addChronicle(state, '人事', `武备缺员，恩荫${patron?.name ?? '某臣'}子弟${cand.name}入武英院教习，散馆后候补武职。`);
-      state.toastMessage = `已准恩荫补武：${cand.name}入武英院待诏教习，散馆后候补武职。`;
-    } else if (choiceId === 'reject') {
-      state.factions.qingliu.favor = clamp(state.factions.qingliu.favor + 2, 0, 100);
-      state.factions[patron?.faction ?? cand.faction].favor = clamp(state.factions[patron?.faction ?? cand.faction].favor - 4, 0, 100);
-      mem.resolved = true;
-      mem.resolutionNote = `朱批"驳"：所请不准，武备候补仍待积功与铨选。`;
-      addChronicle(state, '人事', `帝驳${patron?.name ?? '某臣'}荫补武职之请，清流称善，请荫之家微怨。`);
-      state.toastMessage = mem.resolutionNote;
-    }
   } else if (mem.kind === 'yin_petition' && mem.yinCandidate && mem.yinPatronId) {
     const patron = state.officials[mem.yinPatronId];
     const cand = mem.yinCandidate;
@@ -5651,6 +5676,64 @@ function resolveMemorialCore(
       mem.resolutionNote = `朱批"驳"：${cand.name}家风有瑕疵，恩荫之请不准。`;
       state.toastMessage = mem.resolutionNote;
     }
+  } else if (mem.kind === 'central_nomination_request') {
+    // 中枢阙奏请廷推折（甲方案）：点折开朝班廷推（豁免额度、只出合例）／无合例先权署占任／暂缓下季再奏
+    if (choiceId === 'central_defer') {
+      mem.resolved = true;
+      mem.resolutionNote = '朱批：暂缓，诸阙仍悬，下季合并再奏。';
+      state.toastMessage = '中枢阙奏请暂缓：下季合并再奏，无冷却。';
+    } else if (choiceId.startsWith('central_tuitui:')) {
+      const officeId = choiceId.slice('central_tuitui:'.length);
+      const label = getOfficeMeta(officeId, state).label;
+      // 同一阙廷推已开且未决时不重复排入待议队列
+      const debateOpen = [state.courtDebate, ...(state.pendingDebates ?? [])]
+        .some((d) => d && !d.resolved && d.nomination?.officeId === officeId);
+      if (debateOpen) {
+        state.toastMessage = `${label}廷推已开，俟朝班议定夺。`;
+      } else {
+      const res = conveneActiveDebate(state, 'act_01', {
+        officeId,
+        officeLabel: label,
+        reason: '官职出缺',
+      }, undefined, { exemptQuota: true, strictEligibleOnly: true });
+      state.toastMessage = res.note;
+      if (res.ok) {
+        addChronicle(state, '人事', `诏开廷推${label}补缺：${res.note}`, true);
+      }
+      }
+    } else if (choiceId.startsWith('central_acting:') && mem.centralChoices?.[choiceId]) {
+      const pick = mem.centralChoices[choiceId];
+      const cand = state.officials[pick.candidateId];
+      if (!cand) {
+        state.toastMessage = '所拟权署之人已不在候补之列，此议作罢。';
+      } else if (state.centralOffices[pick.officeId as CentralOfficeId]?.holderId) {
+        state.toastMessage = '此阙已有人选，此议作罢。';
+        pruneCentralNominationMemorial(state, pick.officeId);
+      } else {
+        const before = cloneState(state);
+        const appointed = appointToOffice(before, pick.officeId, pick.candidateId, false, true, true, false);
+        const landed = appointed.officials[pick.candidateId]?.officeId === pick.officeId;
+        Object.assign(state, appointed);
+        if (!landed) {
+          state.toastMessage = appointed.toastMessage ?? '所拟之人未合此职铨选之制，可另择。';
+        } else {
+          const chain = planVacancyBackfillChain(before, pick.officeId, pick.candidateId);
+          const chainNotes: string[] = [];
+          for (const step of chain) {
+            const r = appointToOffice(state, step.officeId, step.candidateId, false, false, false, false);
+            Object.assign(state, r);
+            if (state.officials[step.candidateId]?.officeId === step.officeId) {
+              chainNotes.push(`${step.candidateName}补${getOfficeMeta(step.officeId, state).label}`);
+            }
+          }
+          const label = getOfficeMeta(pick.officeId, state).label;
+          const note = `朱批“依奏”：暂以${cand.name}权署${label}，俟有合例者改授。${chainNotes.length ? `循升迁次第补齐：${chainNotes.join('、')}。` : ''}`;
+          state.toastMessage = note;
+          addChronicle(state, '人事', note, true);
+          pruneCentralNominationMemorial(state, pick.officeId);
+        }
+      }
+    }
   } else if (mem.kind === 'shumi_emergency' && mem.shumiEmergency) {
     // 枢密院两使并缺军国急递：可逐职授任，补完一职后急递仍留待续裁
     if (choiceId === 'self_appoint') {
@@ -5671,9 +5754,21 @@ function resolveMemorialCore(
         state.toastMessage = `${label}已有人选，此荐作罢。`;
       } else {
         const before = cloneState(state);
-        const appointed = appointToOffice(before, target, cid, false, true, false, false);
+        // 与折面标注共用 nominationActingDecision：考课季后置急递只取权署人选，必加「权」字，
+        // 绝无实授；非考课季按合例实授→权署兜底。零主 RNG 消费。
+        const appointed = appointToOffice(before, target, cid, false, true, true, false);
         Object.assign(state, appointed);
-        const note = `朱批“依荐”：授${cand.name}为${label}。`;
+        const chain = planVacancyBackfillChain(before, target, cid);
+        const chainNotes: string[] = [];
+        for (const step of chain) {
+          const r = appointToOffice(state, step.officeId, step.candidateId, false, false, false, false);
+          Object.assign(state, r);
+          if (state.officials[step.candidateId]?.officeId === step.officeId) {
+            chainNotes.push(`${step.candidateName}补${getOfficeMeta(step.officeId, state).label}`);
+          }
+        }
+        const acting = state.officials[cid]?.officeLabel?.startsWith('权');
+        const note = `朱批“依荐”：${acting ? '权署' : '授'}${cand.name}为${label}${acting ? '（权）' : ''}。${chainNotes.length ? `循升迁次第补齐：${chainNotes.join('、')}。` : ''}`;
         const fresh = state.memorials.find((m) => m.id === memorialId);
         if (fresh) {
           fresh.body += `\n${note}`;
@@ -5706,9 +5801,21 @@ function resolveMemorialCore(
         state.toastMessage = '所荐之人已不在候选之列，此荐作罢。';
       } else {
         const before = cloneState(state);
-        const appointed = appointToOffice(before, pick.officeId, pick.candidateId, false, true, false, false);
+        // 与折面标注共用 nominationActingDecision：考课季后置急递只取权署人选，必加「权」字，
+        // 绝无实授；非考课季按合例实授→权署兜底。零主 RNG 消费。
+        const appointed = appointToOffice(before, pick.officeId, pick.candidateId, false, true, true, false);
         Object.assign(state, appointed);
-        const note = `朱批“依荐”：授${cand.name}为${getOfficeMeta(pick.officeId, state).label}。`;
+        const chain = planVacancyBackfillChain(before, pick.officeId, pick.candidateId);
+        const chainNotes: string[] = [];
+        for (const step of chain) {
+          const r = appointToOffice(state, step.officeId, step.candidateId, false, false, false, false);
+          Object.assign(state, r);
+          if (state.officials[step.candidateId]?.officeId === step.officeId) {
+            chainNotes.push(`${step.candidateName}补${getOfficeMeta(step.officeId, state).label}`);
+          }
+        }
+        const acting = state.officials[pick.candidateId]?.officeLabel?.startsWith('权');
+        const note = `朱批“依荐”：${acting ? '权署' : '授'}${cand.name}为${getOfficeMeta(pick.officeId, state).label}${acting ? '（权）' : ''}。${chainNotes.length ? `循升迁次第补齐：${chainNotes.join('、')}。` : ''}`;
         const fresh = state.memorials.find((m) => m.id === memorialId);
         if (fresh) {
           fresh.body += `\n${note}`;
@@ -5846,8 +5953,8 @@ function resolveMemorialCore(
       const nominee = mem.nominees.find((n) => n.candidateId === cid);
       if (nominee && state.officials[cid]) {
         const before = cloneState(state);
-        // 荐举名单中为退取的次等/无考等者，属破格，加「权」字暂署；上等者照常实授。
-        const meritActing = !mem.targetOfficeId.startsWith('county:') && appraisalRank(state.officials[cid]) < 3;
+        // 与折面标注共用 nominationActingDecision 真相源：升官须上上、上中补高阙权署、迁重上中实授、待制同品实授低一级权署。
+        const meritActing = !mem.targetOfficeId.startsWith('county:');
         const appointed = appointToOffice(before, mem.targetOfficeId, cid, false, true, meritActing, false);
         const appointedOff = appointed.officials[cid];
         Object.assign(state, appointed);
@@ -5872,15 +5979,27 @@ function resolveMemorialCore(
           }
           addChronicle(state, '人事', freshMem.resolutionNote, true);
         } else {
+          // 上上待擢全链补齐：顶端属在岗抽调且为高级阙时，沿升迁路线逐级反查前驱补齐，
+          // 末端由无现职候补补入即终止，避免一路链式出阙。纯读规划＋逐环确定性落位，零主 RNG 消费。
+          const chain = planVacancyBackfillChain(before, mem.targetOfficeId, cid);
+          const chainNotes: string[] = [];
+          for (const step of chain) {
+            const r = appointToOffice(state, step.officeId, step.candidateId, false, false, false, false);
+            Object.assign(state, r);
+            if (state.officials[step.candidateId]?.officeId === step.officeId) {
+              chainNotes.push(`${step.candidateName}补${getOfficeMeta(step.officeId, state).label}`);
+            }
+          }
           const resolvedMem = state.memorials.find((m) => m.id === memorialId);
+          const note = `朱批“依荐”：授${nominee.candidateName}（${FACTION_META[nominee.candidateFaction].name}）为${getOfficeMeta(mem.targetOfficeId, state).label}。圣上自择荐中之人，诸派忠诚无损。${chainNotes.length ? `循升迁次第补齐：${chainNotes.join('、')}。` : ''}`;
           if (resolvedMem) {
             resolvedMem.resolved = true;
-            resolvedMem.resolutionNote = `朱批“依荐”：授${nominee.candidateName}（${FACTION_META[nominee.candidateFaction].name}）为${getOfficeMeta(mem.targetOfficeId, state).label}。圣上自择荐中之人，诸派忠诚无损。`;
+            resolvedMem.resolutionNote = note;
           }
-          state.toastMessage = `依${nominee.nominatorName}所荐，授${nominee.candidateName}。${appointedOff?.officeLabel?.startsWith('权') ? '资历未足，暂加权字。' : ''}`;
+          state.toastMessage = `依${nominee.nominatorName}所荐，授${nominee.candidateName}。${appointedOff?.officeLabel?.startsWith('权') ? '资历未足，暂加权字。' : ''}${chainNotes.length ? `循次第补齐${chainNotes.length}阙。` : ''}`;
           mem.resolved = true;
-          mem.resolutionNote = `朱批“依荐”：授${nominee.candidateName}（${FACTION_META[nominee.candidateFaction].name}）为${getOfficeMeta(mem.targetOfficeId, state).label}。圣上自择荐中之人，诸派忠诚无损。`;
-          addChronicle(state, '人事', mem.resolutionNote);
+          mem.resolutionNote = note;
+          addChronicle(state, '人事', note);
         }
       } else {
         mem.resolved = true;
@@ -5998,6 +6117,12 @@ export function resolveMemorial(
         detail: `办结《${after.title}》（${label}）`,
         weight: 1,
       });
+    }
+    // 考课折批复后：若本季行过考课、且考课／轮转折已全部批复，则触发两类后置急递
+    // （枢密两使并缺、道/州府文武并缺）。考课季一律只权署，零主 RNG 消费、不阻断换季。
+    if (next.lastAppraisalTurn === next.turn && !hasPendingAppraisalMemorials(next)) {
+      const deferred = maybeGenerateDeferredEmergencies(next);
+      deferred.forEach((m) => next.memorials.unshift(m));
     }
   }
   return next;
@@ -8236,7 +8361,7 @@ function recomputeNationalStats(state: GameState): void {
  * - 弹劾折：知县贪腐或不称职时，由对应按察御史与所属本道监察御史联名上奏，接核查链。
  * 两类折都要求该县本季无其他未决县级折，避免刷屏。
  */
-function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Set<string>): void {
+function generateCountyMemorials(state: GameState, rng: SeededRng): void {
   const busyCounties = new Set(
     state.memorials.filter((m) => !m.resolved && m.countyId &&
       ['county_recommendation', 'county_impeachment'].includes(m.kind))
@@ -8250,7 +8375,7 @@ function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Se
     .filter((c) => c.vacantSeasons > 4)
     .sort((a, b) => b.vacantSeasons - a.vacantSeasons);
   if (longVacant.length > 0) {
-    emitCountyRecommendation(state, rng, usedNames, longVacant[0], true);
+    emitCountyRecommendation(state, rng, longVacant[0], true);
     return;
   }
 
@@ -8263,14 +8388,14 @@ function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Se
   const vacant = allCounties.filter((c) => c.vacantSeasons > 0);
   if (vacant.length > 0 && rng.chance(0.7)) {
     const targetCounty = rng.pick(vacant);
-    emitCountyRecommendation(state, rng, usedNames, targetCounty);
+    emitCountyRecommendation(state, rng, targetCounty);
     return;
   }
 
   // 优先一b：县尉自然出缺时补县尉举荐折（不占知县缺额）
   const marshalVacant = allCounties.filter((c) => c.type === '县' && !c.marshalName);
   if (marshalVacant.length > 0 && rng.chance(0.45)) {
-    emitCountyRecommendation(state, rng, usedNames, rng.pick(marshalVacant), false, 'marshal');
+    emitCountyRecommendation(state, rng, rng.pick(marshalVacant), false, 'marshal');
     return;
   }
 
@@ -8295,8 +8420,9 @@ function generateCountyMemorials(state: GameState, rng: SeededRng, usedNames: Se
 }
 
 /**
- * 县级派系优先举荐：县级是入仕第一步、不入考课，从合例候补名录中优先取与举主同派系者
- * 同派系内按治才/声望排序；无同派系者回退到池中考等或资历最高者（仍为既存官，避免凭空造人）。
+ * 县级举荐候选：一律从合例候补名录中择取既存待铨官，绝不凭空造人（Candidate 必须可点开卷宗）。
+ * 排序按待铨品级由高到低（翰林/翊威郎/军功首功正七品 → 庶吉士/承节郎/荫补/军功次积功从七品 → 府佐/戎佐正八品），
+ * 同品级优先年龄较长者使其早入仕，再次举主同派系，末以稳定序号定序。
  * 纯函数、不消费 RNG（eligibleCandidatesForOffice 与排序均只读）。
  */
 function pickMeritCountyCandidate(
@@ -8306,12 +8432,13 @@ function pickMeritCountyCandidate(
   const pool = eligibleCandidatesForOffice(state, officeId);
   if (pool.length === 0) return undefined;
   const ranked = [...pool].sort((a, b) => {
+    const ga = candidatePinGrade(a, state);
+    const gb = candidatePinGrade(b, state);
     const fa = preferredFaction && a.faction === preferredFaction ? 1 : 0;
     const fb = preferredFaction && b.faction === preferredFaction ? 1 : 0;
-    return fb - fa
-      || appraisalRank(b) - appraisalRank(a)
-      || (b.admin ?? 0) - (a.admin ?? 0)
-      || (b.prestige ?? 0) - (a.prestige ?? 0)
+    return ga - gb
+      || (b.age ?? 0) - (a.age ?? 0)
+      || fb - fa
       || a.id.localeCompare(b.id);
   });
   return ranked[0];
@@ -8396,9 +8523,9 @@ function buildYinSpecialPromotionMemorial(state: GameState): Memorial | null {
   return null;
 }
 
-/** 举荐折：仅为真出缺的县生成（原逻辑抽取）；seat=marshal 时为县尉补缺 */
+/** 举荐折：仅为真出缺的县生成；seat=marshal 时为县尉补缺。候选一律取自合例候补名录，池空不出折 */
 function emitCountyRecommendation(
-  state: GameState, rng: SeededRng, usedNames: Set<string>, targetCounty: CountyData, urgent = false,
+  state: GameState, rng: SeededRng, targetCounty: CountyData, urgent = false,
   seat: 'magistrate' | 'marshal' = 'magistrate',
 ): void {
   const dao = state.daos[targetCounty.daoId as DaoId];
@@ -8408,9 +8535,10 @@ function emitCountyRecommendation(
     : dao.civilOfficeId;
   const recId = state.localOffices[recOfficeId]?.holderId;
   const recOff = recId ? state.officials[recId] : undefined;
-  // 有合例既存官（举主同派系优先）时直接复用其档案，否则新造候选。
+  // 候选一律为合例候补名录中的既存待铨官（可点开卷宗），绝不再凭空造人；无合例人选时不出折，留待岁首递补或后续铨选。
   const meritOff = pickMeritCountyCandidate(state, targetCounty, seat, recOff?.faction);
-  const cand = meritOff ? {
+  if (!meritOff) return;
+  const cand = {
     id: meritOff.id,
     name: meritOff.name,
     faction: meritOff.faction,
@@ -8427,7 +8555,7 @@ function emitCountyRecommendation(
     }治才${meritOff.admin >= 78 ? '优' : meritOff.admin >= 60 ? '稳' : '平'}，候补在籍堪任`,
     sourceOfficialId: meritOff.id,
     sourceGrade: meritOff.appraisalPending ?? meritOff.lastAppraisal,
-  } : createCountyCandidate(rng, recOff, usedNames, state.emperor.surname, targetCounty.isFrontierFort || seat === 'marshal');
+  };
   const isMarshal = seat === 'marshal';
   const seatTitle = isMarshal ? '县尉' : targetCounty.isFrontierFort ? (targetCounty.type === '寨' ? '寨主' : '堡监押') : '知县';
 
@@ -9806,6 +9934,8 @@ export function advanceSeason(prevState: GameState): GameState {
       // 难荫资格（任上病故须正三品及以上、致仕后病故不算）：在清槽前取在任品级与衔
       const diedInOffice = off.status === 'active' && Boolean(off.officeId);
       const finalGrade = diedInOffice ? gradeOfOffice(off.officeId!, state) : undefined;
+      // 清槽前定文武轨，供难荫折按轨由吏部/兵部具名上奏
+      const finalTrack: '文' | '武' = isMilitaryTrackOffice(off.officeId ?? '') ? '武' : '文';
       const finalOfficeLabel = off.officeLabel;
       if (off.officeId && off.officeId in state.centralOffices) {
         state.centralOffices[off.officeId as CentralOfficeId].holderId = null;
@@ -9866,7 +9996,7 @@ export function advanceSeason(prevState: GameState): GameState {
       // 难荫资格登记：仅任上正三品及以上病故者，待有成年未仕子弟时出难荫折交朱批；
       // 致仕后病故、低品病故、始终无子嗣皆不登记。纯读、零 rng 消费。
       if (diedInOffice && finalGrade !== undefined) {
-        registerNanyinForFallen(state, off, '病故', finalOfficeLabel, finalGrade);
+        registerNanyinForFallen(state, off, '病故', finalTrack, finalOfficeLabel, finalGrade);
       }
       // 旧版此处自动荫子入候补；新制改由难荫折朱批，不再自动造人。
       // 保留等量主 RNG 消费（参数与旧版一致、结果丢弃不入册），守零主 RNG 漂移。
@@ -10265,8 +10395,9 @@ export function advanceSeason(prevState: GameState): GameState {
       const track = clerkTrackOf(off);
       const isMagistrateSeat = off.countyRole === 'magistrate'
         && off.officeId.startsWith('county:') && !off.officeId.endsWith(':marshal');
+      // 武吏权署只从县级起步（县尉／寨主／堡监押），不落在府州军级武职
       const isMartialSeat = track === '武'
-        && (off.officeId.endsWith(':marshal') || off.officeId.startsWith('pf:')
+        && (off.officeId.endsWith(':marshal')
           || (off.officeId.startsWith('county:') && state.counties[off.officeId.split(':')[1]]?.type !== '县'));
       if (!isMagistrateSeat && !isMartialSeat) continue;
       // 本循环的官员已被 runAnnualAppraisal 过滤为本任满一年（tenureSeasons≥4）者
@@ -10314,12 +10445,13 @@ export function advanceSeason(prevState: GameState): GameState {
     refreshYinLedger(state);
     resetYinAnnualQuota(state);
     // 每年至多一份恩荫奏请折（避免压垮节奏）
-    const pendingYin = state.memorials.some((m) => !m.resolved && (m.kind === 'yin_petition' || m.kind === 'yin_investigation' || m.kind === 'yin_military_fallback'));
+    const pendingYin = state.memorials.some((m) => !m.resolved && (m.kind === 'yin_petition' || m.kind === 'yin_investigation'));
     if (!pendingYin) {
-      // 武备缺员且长期和平时，恩荫兜底折优先；否则仍走常例恩荫奏请
-      const yinMem = generateYinMilitaryFallback(state) ?? generateYinPetition(state, rng);
+      const yinMem = generateYinPetition(state, rng);
       if (yinMem) state.memorials.unshift(yinMem);
     }
+    // 府佐/戎佐岁首递补：确定性各补一名文吏、武吏入候补名录，作为兜底人选；派生 RNG 零主漂移
+    supplementClerkReserve(state);
     // 内廷选补：候补不足时岁首出折，玩家朱批后补足；派生 RNG 零主漂移
     const eunuchMem = generateEunuchSupplementMemorial(state);
     if (eunuchMem) state.memorials.unshift(eunuchMem);
@@ -10455,7 +10587,7 @@ export function advanceSeason(prevState: GameState): GameState {
       // 为国捐躯不限品级、不问贪腐忠诚，主帅与随军武官同入恤谥，并登记难荫资格。
       // zoneName 为敌方据点（如白草原/黑水峒），非我方兵源道，绝不可写「征朔方」。
       appendShiyiMemorial(state, cmd, fallenOfficeLabel, '阵亡殉国', rng, { deathCampaignLabel: `征${cmp.zoneName}之役` });
-      registerNanyinForFallen(state, cmd, '殉国', fallenOfficeLabel);
+      registerNanyinForFallen(state, cmd, '殉国', '武', fallenOfficeLabel);
     } else {
       cmp.logs.push(
         `${state.emperor.eraName}${formatYear(state.year)}${state.season}：第${cmp.elapsedSeasons}/${cmp.totalSeasons}季战报——${delta >= 4 ? '前军节节推进' : delta >= -4 ? '双方相持拉锯' : '敌军反扑我军受挫'}（补给线 ${cmp.supplyHealth}%）。`
@@ -10477,7 +10609,7 @@ export function advanceSeason(prevState: GameState): GameState {
       state.seasonNotices.push(`【武官阵亡】随军${fallenLabel}${sub.name}于${cmp.zoneName}殉国，其职已空出。`);
       // 随军武官虽级别低，同为国捐躯，恤谥折走派生 RNG，并登记难荫资格。
       appendShiyiMemorial(state, sub, fallenLabel, '阵亡殉国', shiyiDerivedRng(state, sub.id, 'sub_shiyi'), { deathCampaignLabel: `征${cmp.zoneName}之役` });
-      registerNanyinForFallen(state, sub, '殉国', fallenLabel);
+      registerNanyinForFallen(state, sub, '殉国', '武', fallenLabel);
     }
 
     // 补给崩溃提前溃退（禁军出征须扣禁军兵籍，不可误扣京畿道）
@@ -10835,7 +10967,7 @@ export function advanceSeason(prevState: GameState): GameState {
 
   // 县级两折：举荐只在真出缺时生成；另生成贪腐/不称职弹劾折。
   // 岗位有人且无罪 -> 不生成任何换人折（用户规则）。
-  generateCountyMemorials(state, rng, usedNames);
+  generateCountyMemorials(state, rng);
   // 连续多季缺县补一道御史风闻折，给玩家显式信号，避免无声卡死。
   generateRecommendationNeglectMemorial(state);
 
@@ -10940,43 +11072,48 @@ export function advanceSeason(prevState: GameState): GameState {
     state.factions.xungui.favor = clamp(state.factions.xungui.favor - supProfile.nobleFavorDrain, 0, 100);
   }
 
-  // 文武主官并缺：生成急折不掷 rng，最后 unshift 置顶，勿让常规荐举抢先。
-  const pairedVacancyMem = generatePairedVacancyEmergency(state);
-  // ==== 高层官职空缺荐举折（取消每季一份上限，边境缺官不限次数）与权署复奏 ====
-  // 枢密院两使并缺兜底（旧存档/漏登记）：军国急递由三省联名荐补两职
-  const shumiEmergency = generateShumiEmergency(state, rng);
-  if (shumiEmergency) state.memorials.unshift(shumiEmergency);
-  const nomMems = generateHighOfficeRecommendations(state, rng);
-  nomMems.forEach((m) => state.memorials.unshift(m));
-  const hasHighNom = nomMems.length > 0;
-  // 四级府州官荐举折：隔1季反馈、按登记先后久缺优先（生成函数取队列首个符合条件者）。
-  // 高层折只取中央/道级、府州折只取 pf:，二者不竞争，取消旧的"高层折当季压制府州折"。
-  // 积压超过 6 缺时每季放 3 份加速消化，平时仍每季 1 份，避免无谓充斥奏折箱。
-  const pfBacklog = (state.pendingVacancies ?? []).filter(
-    (v) => /^pf:[^:]+:(gov|mil|censor)$/.test(v.officeId) && !state.localOffices[v.officeId]?.holderId
-  ).length;
-  const pfQuota = pfBacklog > 6 ? 3 : 1;
-  let pfGenerated = 0;
-  for (let i = 0; i < pfQuota; i++) {
-    const pfMem = generatePrefectureRecommendation(state, rng);
-    if (!pfMem) break;
-    state.memorials.unshift(pfMem);
-    pfGenerated += 1;
+  // 考课当季（本季考课／轮转折尚未批复）：暂停常规非考课举荐折，当季非因考课与轮转新产生的空阙留待下季消化。
+  // 两类急递（枢密两使并缺、道/州府文武并缺）延后至考课折批复后由 resolveMemorial 触发，
+  // 且考课季一律只权署（考课未补阙即无合例实授人选）；全程零主 RNG 消费。
+  const appraisalPause = hasPendingAppraisalMemorials(state);
+  const deferredEmergencies = maybeGenerateDeferredEmergencies(state);
+  deferredEmergencies.forEach((m) => state.memorials.unshift(m));
+  if (!appraisalPause) {
+    // 中枢阙（三省长官／枢密使／同知单缺）奏请廷推折：未任命下季合并催办为一条
+    const centralMem = generateCentralNominationRequest(state);
+    if (centralMem) state.memorials.unshift(centralMem);
+    // ==== 高层官职空缺荐举折（取消每季一份上限，边境缺官不限次数）与权署复奏 ====
+    const nomMems = generateHighOfficeRecommendations(state, rng);
+    nomMems.forEach((m) => state.memorials.unshift(m));
+    const hasHighNom = nomMems.length > 0;
+    // 四级府州官荐举折：隔1季反馈、按登记先后久缺优先（生成函数取队列首个符合条件者）。
+    // 高层折只取中央/道级、府州折只取 pf:，二者不竞争，取消旧的"高层折当季压制府州折"。
+    // 积压超过 6 缺时每季放 3 份加速消化，平时仍每季 1 份，避免无谓充斥奏折箱。
+    const pfBacklog = (state.pendingVacancies ?? []).filter(
+      (v) => /^pf:[^:]+:(gov|mil|censor)$/.test(v.officeId) && !state.localOffices[v.officeId]?.holderId
+    ).length;
+    const pfQuota = pfBacklog > 6 ? 3 : 1;
+    let pfGenerated = 0;
+    for (let i = 0; i < pfQuota; i++) {
+      const pfMem = generatePrefectureRecommendation(state, rng);
+      if (!pfMem) break;
+      state.memorials.unshift(pfMem);
+      pfGenerated += 1;
+    }
+    // 观风参议：三年届满换届 / 出缺荐举（本道观察使/安抚使举荐，皇帝钦点）
+    if (!hasHighNom && pfGenerated === 0) {
+      const gfMem = generateGuanfengRotation(state, rng) ?? generateGuanfengVacancyRecommendation(state, rng);
+      if (gfMem) state.memorials.unshift(gfMem);
+    }
+    const pendingNomKinds = state.memorials.filter((m) => !m.resolved && (m.kind === 'high_office_recommendation' || m.kind === 'prefecture_recommendation' || m.kind === 'acting_review')).length;
+    if (pendingNomKinds === 0) {
+      const reviewMem = generateActingReview(state, rng);
+      if (reviewMem) state.memorials.unshift(reviewMem);
+    }
+    // 久缺兜底——常规荐举折消化后仍有积压逾季的空阙，吏部上折请钦点（绝不自动任命）。
+    const longVacMem = generateLongVacancyRecommendation(state, rng);
+    if (longVacMem) state.memorials.unshift(longVacMem);
   }
-  // 观风参议：三年届满换届 / 出缺荐举（本道观察使/安抚使举荐，皇帝钦点）
-  if (!hasHighNom && pfGenerated === 0) {
-    const gfMem = generateGuanfengRotation(state, rng) ?? generateGuanfengVacancyRecommendation(state, rng);
-    if (gfMem) state.memorials.unshift(gfMem);
-  }
-  const pendingNomKinds = state.memorials.filter((m) => !m.resolved && (m.kind === 'high_office_recommendation' || m.kind === 'prefecture_recommendation' || m.kind === 'acting_review')).length;
-  if (pendingNomKinds === 0) {
-    const reviewMem = generateActingReview(state, rng);
-    if (reviewMem) state.memorials.unshift(reviewMem);
-  }
-  if (pairedVacancyMem) state.memorials.unshift(pairedVacancyMem);
-  // 久缺兜底——常规荐举折消化后仍有积压逾季的空阙，吏部上折请钦点（绝不自动任命）。
-  const longVacMem = generateLongVacancyRecommendation(state, rng);
-  if (longVacMem) state.memorials.unshift(longVacMem);
 
   // V1.2：外交事件与后宫外戚事件生成（自带节流，独立于常规议事节奏）
   maybeGenerateDiplomaticEvent(state, rng);
@@ -12532,10 +12669,11 @@ export function conveneActiveDebateAction(
   prevState: GameState,
   eventId: string,
   target?: TuituiTarget,
-  plan?: CourtDebate['taxPlan']
+  plan?: CourtDebate['taxPlan'],
+  opts?: { exemptQuota?: boolean; strictEligibleOnly?: boolean },
 ): GameState {
   const state = cloneState(prevState);
-  const res = conveneActiveDebate(state, eventId, target, plan);
+  const res = conveneActiveDebate(state, eventId, target, plan, opts);
   state.toastMessage = res.note;
   return state;
 }
@@ -12564,8 +12702,9 @@ function resolveNominationDebate(state: GameState, debate: CourtDebate, choiceId
     return `廷推所择之人未能授任：${state.toastMessage || '程限未合，须另择他人。'}`;
   }
 
-  // 本阙销账；驳罢折结案
+  // 本阙销账；驳罢折结案；中枢奏请折同步移除该阙选项（补一职折仍留待续办其余）
   state.pendingVacancies = (state.pendingVacancies ?? []).filter((v) => v.officeId !== nom.officeId);
+  pruneCentralNominationMemorial(state, nom.officeId);
   if (nom.sourceMemorialId) {
     const source = state.memorials.find((m) => m.id === nom.sourceMemorialId);
     if (source) {

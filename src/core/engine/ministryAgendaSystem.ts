@@ -72,7 +72,7 @@ function topicFor(state: GameState, ministry: MinistryId): TopicDef {
   const frontierHot = Object.values(state.frontiers ?? {}).some((f) => f.threatLevel >= 4);
   const unjust = state.emperor.unjustExecutions ?? 0;
   // 修正：候补身份记在官员实体上，talentPool 条目本身没有 status 字段
-  // 与 militaryReserveFallback 同口径，避免「寒门擢补」永远不触发。
+  // 与枢密院候补名录同口径，避免「寒门擢补」永远不触发。
   const reserveMany = Object.values(state.talentPool ?? {}).filter((t) => state.officials[t.id]?.status === 'reserve').length >= 6;
 
   switch (ministry) {

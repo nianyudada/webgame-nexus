@@ -391,7 +391,7 @@ export interface Official {
   /** 考课绩优而无阙：加俸 20%/次，至多 2 次；有阙时优先擢官（旧档存量只读兼容，新档由本届俸禄增减档取代） */
   salaryBonusTimes?: number;     // 0~2
   /** 本届考课俸禄增减档：-1 减两成、0 不变、+1 加两成；每届重算、废除累计封顶，效力仅至本次考课周期结束；旧档缺省按存量只读兼容 */
-  appraisalSalaryDelta?: -1 | 0 | 1;
+  appraisalSalaryDelta?: -1 | 0 | 0.5 | 1;
   /** 曾削职为民：即便起复也只能从县级重新起；卷宗原官经历已取出，此标记保留 */
   wasCommoner?: boolean;
   /** 犯罪削职待入佞臣录标记（削职前官职+罪名），死后立恶谥折用；旧档缺省无 */
@@ -642,8 +642,8 @@ export interface OfficeSlot {
   vacantSeasons: number;
   /** 权字暂代：该员未满足高级任职资历，职务前加“权” */
   acting?: boolean;
-  /** 空缺原因（死亡/致仕/丁忧/贬官/罢免/迁转/秩满），用于触发荐举 */
-  vacancyReason?: 'death' | 'retirement' | 'mourning' | 'demotion' | 'dismissal' | 'transfer' | 'rotation';
+  /** 空缺原因（战死/病故/致仕/丁忧/贬官/罢免/迁转/秩满），用于触发荐举 */
+  vacancyReason?: 'battle_death' | 'death' | 'retirement' | 'mourning' | 'demotion' | 'dismissal' | 'transfer' | 'rotation';
 }
 
 export type DaoId =
@@ -1065,6 +1065,7 @@ export type MemorialKind =
   | 'appraisal_censure'     // v2.2 劾处折：下下等听候圣裁（申饬或削职）
   | 'courtier_appraisal'    // v2.2 近臣考课小折：殿前司/皇城司/宗正/内侍等直领官
   | 'rotation_report'       // v2.1 地方官秩满当迁折（三年轮转，与考课同期另出）
+  | 'contested_slot_choice' // 同分争阙钦定折：多处同分争阙各成一折，独立钦定（选甲）
   | 'merit_displacement'    // v2.1 优等腾阙折：连续两考上上而无阙，请圣裁降调/致仕腾位
   | 'retirement_request'    // 老臣请致仕
   | 'mourning_notice'       // 官员丁忧请辞（可夺情）
@@ -1104,12 +1105,14 @@ export type MemorialKind =
   | 'prefecture_lost'     // 州府失守急递：仅告知失守，不占待办
   // ==== 高层官职主动荐举 / 权字暂代复奏 ====
   | 'high_office_recommendation' // 高层空缺荐举折（三级及以上，多派争荐，皇帝裁决）
+  | 'central_nomination_request' // 中枢阙奏请廷推折（三省长官/枢密使/同知单缺，吏部或兵部奏请廷推，无合例先权署）
   | 'prefecture_recommendation'  // 四级府州官荐举折（道级主荐+同级署名，皇帝裁决）
   | 'shumi_emergency'            // 枢密院两使并缺军国急递：三省联名荐补枢密使/同知
   | 'paired_vacancy_emergency'   // 道/州府文武主官并缺急递：逐职钦点补授
   | 'shumi_resign'               // 枢密使请辞：中旨屡越、威望扫地，自陈乞休（慰留/允准）
   | 'acting_review'              // 权署暂代复奏：有合格人选后奏请改授或留任
   | 'long_vacancy_recommendation' // 久缺兜底折：空缺积压逾季仍无荐举折，吏部上折请钦点（绝不自动任命）
+  | 'vacancy_notice'             // 直授官/宦官/皇城司出阙纯提醒折（只上奏提醒，不生成待办、不入补阙队列）
   | 'county_impeachment'         // 知县贪腐/不称职弹劾折（接御史/中使核查链）
   | 'recommendation_neglect'     // 御史风闻：道府怠于荐才，县缺久悬（紫宸殿）
   // ==== 六性格与恩荫体系 ====
@@ -1117,7 +1120,6 @@ export type MemorialKind =
   | 'yin_petition'               // 恩荫奏请：臣下上表请荫子弟，玩家只能准/驳或遣使查家风
   | 'yin_investigation'          // 恩荫家风核查回报（御史/中使查明后再定准驳）
   | 'nanyin_petition'            // 难荫奏请：为国事殉国者特旨荫一名成年未仕子弟入翰林院或武英院
-  | 'yin_military_fallback'      // v2.5 武备缺员恩荫兜底：长期和平且武将候补不足时请荫一人补武职
   | 'eunuch_supplement'          // v2.9 内廷选补：内廷候补不足时岁首出折，朱批后补足候补
   | 'wukeju_record'              // v2.9 武科登科录折（三年一届武举放榜结果）
   | 'top_rank_direct_appoint'    // 鼎甲/军功首功有阙直授折：放榜时有对应县级实阙，奏请玩家钦定直授
@@ -1282,6 +1284,17 @@ export interface RotationPlanGroup {
  * 生成阶段一次算好整盘后，把每员本届考等与奖惩结论冻结于折上；
  * 裁决时按快照落位，不依赖另一道折是否已批、不重读对方改动。
  */
+/** 阶段0腾空清单条目：随本轨折下发，裁决态执行本折时优先清槽并入本轨阙池 */
+export interface VacatedSlot {
+  officialId: string;
+  /** 腾空前的原任席位 ID */
+  officeId: string;
+  /** 原职品级，供后续安置/待制判定 */
+  originGrade: number;
+  /** 腾空缘由：待贬原职 / 中·中下居最重阙强制腾阙 */
+  reason: 'demote' | 'forced_vacate';
+}
+
 export interface AppraisalDecision {
   officialId: string;
   name: string;
@@ -1289,15 +1302,20 @@ export interface AppraisalDecision {
   grade: AppraisalGrade;
   score: number;
   /** 本届俸禄增减档：-1 减两成、0 不变、+1 加两成 */
-  salaryDelta: -1 | 0 | 1;
+  salaryDelta: -1 | 0 | 0.5 | 1;
   /** 处置类别 */
   action: 'promote' | 'lateral_heavier' | 'provisional_heavier'
-    | 'stay_bonus' | 'stay' | 'rotate_bonus' | 'admonish' | 'demote' | 'dismiss' | 'exempt';
+    | 'stay_bonus' | 'stay' | 'rotate_bonus' | 'admonish' | 'demote' | 'dismiss' | 'exempt'
+    | 'daizhi_wait'; // 强制腾阙者原岗已被占用、无同阶实阙时转待制候缺（防一岗两占）
   /** 拟补/拟迁之阙（升官、迁重或中特例加权迁重时填；仅展示/诊断用，裁决时以快照落位） */
   targetOfficeId?: string;
   targetOfficeLabel?: string;
   /** 特例迁重加「权」字（中迁入重阙） */
   provisional?: boolean;
+  /** 阶段0腾空清槽后，官员原职品级（供贬黜安置与待制品级判定，清槽后 officeId 已空） */
+  originGrade?: number;
+  /** 阶段0腾空清槽前，官员原任席位 ID（供待制录文武归线与落位，清槽后 officeId 已空） */
+  fromOfficeId?: string;
   /** 连续两考中下视同下等贬官：折上点名「连续两考中下」，处置仍按贬官 */
   consecutiveLowMiddle?: boolean;
   /** 战事豁免贬官 / 宗室血亲免议 */
@@ -1398,8 +1416,10 @@ export interface Memorial {
   appraisalDecisions?: AppraisalDecision[];
   /** 轮转折内体现的连续两考上上强制拔擢清单（玩家选「本届缓行」时一并暂停） */
   forcedPromotions?: ForcedPromotion[];
-  /** 轮转折内同分争阙钦定选项（按分数降序分配后同分者出折钦定） */
+  /** 同分争阙钦定选项（轮转折整体选项已剥离；每处争阙改出独立 contested_slot_choice 折，各携一处） */
   contestedSlots?: ContestedSlot[];
+  /** 阶段0腾空清单（随本轨折下发，裁决态执行本折时优先清槽、并入本轨阙池） */
+  vacatedSlots?: VacatedSlot[];
   /** 优等腾阙折：连续两考上上者及其升迁路线上拟腾位的在任官 */
   displacementEntries?: Array<{
     /** 连续两考上上的优等官 */
@@ -1530,6 +1550,13 @@ export interface Memorial {
   /** 文武并缺急折：成对空阙逐职钦点，choiceId → 目标官职与候选人 */
   pairedVacancyOfficeIds?: string[];
   pairedVacancyChoices?: Record<string, { officeId: string; candidateId: string }>;
+  /** 中枢阙奏请廷推折／急递：coveredOfficeIds 记录本折覆盖的中枢阙；choiceId → 目标官职与候选人（权署直授或急递） */
+  coveredOfficeIds?: string[];
+  centralChoices?: Record<string, { officeId: string; candidateId: string; acting: boolean }>;
+  /** 考课季后置急递：只作权署占任、不得实授（考课未补阙即无合例实授人选） */
+  actingOnly?: boolean;
+  /** 中枢阙奏请廷推折：某阙本季是否有合例可廷推人选，无则折内改列权署人选 */
+  centralNoEligible?: Record<string, boolean>;
   /** 鼎甲/军功首功有阙直授折：choiceId → 目标县席与候选人（一人可对应多阙，玩家指定担任哪个官职） */
   topRankDirectChoices?: Record<string, { officeId: string; candidateId: string }>;
   /** 枢密使请辞折：乞休者ID与其实际职衔（枢密使/同知权署） */
@@ -3042,7 +3069,8 @@ export interface AnnualRecord {
   ledger: AnnualLedger;
   personnel: {
     appointments: string[];   // 新授/补授
-    deaths: string[];         // 薨逝/病故
+    deaths: string[];         // 薨逝/病故（不含战死）
+    battleDeaths?: string[];  // 战死/殉国（旧档缺省）
     retirements: string[];    // 致仕/乞休
     executions: string[];     // 伏诛/赐死/族诛
     vacancies: number;        // 归档时在任官职空缺数
@@ -3174,7 +3202,7 @@ export interface TalentPoolEntry {
   kejuTier?: '一甲' | '二甲' | '三甲';
   /** 三军战功候补功绩分（纯计算派生、不向玩家展示；档位在展示时按在册候补滚动重排 */
   meritScore?: number;
-  /** 恩荫兜底补入的武职候补注记：来源仍记「恩荫子弟」，以此标区别于战功与文职恩荫 */
+  /** 旧档遗留武职候补注记：新档不再产生，仅用于存量候补的取像与外放豁免判读 */
   militaryReserve?: boolean;
   /** 入池固化的功绩档位 */
   meritTier?: '首功' | '次功' | '积功';
@@ -3194,6 +3222,8 @@ export interface PendingNanyinRecord {
   faction: FactionId;
   /** 殉国（战事，不限派系品级）或任上病故（正三品及以上） */
   cause: '殉国' | '病故';
+  /** 死者文武轨：文官由吏部、武官由兵部具名上奏难荫折 */
+  track: '文' | '武';
   officeLabel: string;
   turn: number;
 }

@@ -137,6 +137,10 @@ export function AnnualArchivePanel({ state }: AnnualArchivePanelProps) {
                 <LineList items={record.personnel.deaths} emptyText="是岁无官员薨逝。" />
               </div>
               <div>
+                <div className="text-[11px] text-[var(--color-ink-muted)] mb-1">战死 · 殉国</div>
+                <LineList items={record.personnel.battleDeaths ?? []} emptyText="是岁无官员战死。" />
+              </div>
+              <div>
                 <div className="text-[11px] text-[var(--color-ink-muted)] mb-1">致仕 · 乞休</div>
                 <LineList items={record.personnel.retirements} emptyText="是岁无官员致仕。" />
               </div>

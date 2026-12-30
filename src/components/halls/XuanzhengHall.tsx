@@ -40,6 +40,7 @@ interface XuanzhengHallProps {
   onInspectPersonage?: (personId: string) => void;
   onInspectCounty?: (countyId: string) => void;
   onInspectEmperor?: () => void;
+  onInspectCandidate?: (memorialId: string) => void;
   onRemitTax: (taxId: AdditionalTaxId) => void;
   onGrantRemission: (daoId: DaoId, seasons: number, reason: string) => void;
   /** 廷议：追问 / 拍板（议题本季由事件池自动抽取，不再手动发起） */
@@ -111,6 +112,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
   onInspectPersonage,
   onInspectCounty,
   onInspectEmperor,
+  onInspectCandidate,
   onConfirmMinistryAgenda,
   onAssignMinistryEnvoy,
   onOverseeMinistryAgenda,
@@ -129,7 +131,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
   focusToken,
   onSubViewChange,
 }) => {
-  const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor };
+  const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor, onInspectCandidate };
   const policyLine = nationalPolicyLine(state);
   const appraisalLine = appraisalPolicyLineOf(state);
   const [subView, setSubViewState] = useState<XuanzhengSubView>('memorials');
@@ -223,6 +225,7 @@ export const XuanzhengHall: React.FC<XuanzhengHallProps> = ({
           onInspectPersonage={onInspectPersonage}
           onInspectCounty={onInspectCounty}
           onInspectEmperor={onInspectEmperor}
+          onInspectCandidate={onInspectCandidate}
           onConveneTuitui={onConveneTuituiFromMemorial}
         />
       )}

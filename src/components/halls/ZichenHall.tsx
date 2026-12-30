@@ -67,6 +67,7 @@ interface ZichenHallProps {
   onInspectPersonage?: (personId: string) => void;
   onInspectCounty?: (countyId: string) => void;
   onInspectEmperor?: () => void;
+  onInspectCandidate?: (memorialId: string) => void;
   onResolveMemorial: (memorialId: string, choiceId: string, amount?: number) => void;
   /** 内侍都知：发奏折于三省议处 */
   onReferCouncil: (memorialId: string) => void;
@@ -117,6 +118,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
   onInspectPersonage,
   onInspectCounty,
   onInspectEmperor,
+  onInspectCandidate,
   onResolveMemorial,
   onReferCouncil,
   onConveneTuitui,
@@ -128,7 +130,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
   focusView,
   focusToken,
 }) => {
-  const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor };
+  const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor, onInspectCandidate };
   const [subTab, setSubTabState] = useState<'memorials' | 'cases' | 'winds' | 'summon' | 'confidants' | 'audience' | 'letter' | 'eunuchs'>('memorials');
   useEffect(() => {
     if (focusView) setSubTabState(focusView as typeof subTab);
@@ -240,6 +242,7 @@ export const ZichenHall: React.FC<ZichenHallProps> = ({
             onInspectPersonage={onInspectPersonage}
             onInspectCounty={onInspectCounty}
             onInspectEmperor={onInspectEmperor}
+            onInspectCandidate={onInspectCandidate}
             onReferCouncil={onReferCouncil}
             onConveneTuitui={onConveneTuitui}
           />

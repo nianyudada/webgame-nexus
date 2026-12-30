@@ -52,7 +52,7 @@ const RECOMMEND_MEMORIAL_KINDS = new Set<Memorial['kind']>([
 ]);
 
 const REASON_LABEL: Record<string, string> = {
-  death: '病故出缺', retirement: '致仕出缺', mourning: '丁忧去官',
+  battle_death: '战死出缺', death: '病故出缺', retirement: '致仕出缺', mourning: '丁忧去官',
   demotion: '贬谪出缺', dismissal: '罢免出缺', transfer: '调任出缺',
   rotation: '秩满出缺',
 };
@@ -217,7 +217,13 @@ export function tuituiCandidates(state: GameState, officeId: string): Official[]
 export function getTuituiTargets(state: GameState, kind: 'vacancy' | 'rejected'): TuituiTarget[] {
   if (kind === 'vacancy') {
     const seen = new Set<string>();
+    // 中枢阙单缺已有「奏请廷推折」专属入口，不再于主动廷议「廷推补缺」页签重复列出
+    const centralPending = new Set(
+      (state.memorials ?? []).filter((m) => !m.resolved && m.kind === 'central_nomination_request')
+        .flatMap((m) => m.coveredOfficeIds ?? []),
+    );
     return (state.pendingVacancies ?? []).filter((v) => isTuituiOffice(v.officeId) && isOfficeActuallyVacant(state, v.officeId) && !seen.has(v.officeId) && seen.add(v.officeId))
+      .filter((v) => !centralPending.has(v.officeId))
       .filter((v) => !(state.memorials ?? []).some((m) => !m.resolved && m.targetOfficeId === v.officeId && RECOMMEND_MEMORIAL_KINDS.has(m.kind)))
       .map((v) => ({
         officeId: v.officeId,
@@ -328,14 +334,15 @@ export function buildCourtNomination(
   };
 }
 
-/** 动态圣裁选项：票高者前三 + 另择他人 + 暂缓 */
-export function tuituiChoices(nomination: CourtNomination): CourtDebate['choices'] {
+/** 动态圣裁选项：票高者前三 + 另择他人 + 暂缓；中枢阙奏请廷推（strictEligibleOnly）只留合例票高者，去名单外钦点与暂缓 */
+export function tuituiChoices(nomination: CourtNomination, opts?: { strictEligibleOnly?: boolean }): CourtDebate['choices'] {
   const choices: CourtDebate['choices'] = nomination.candidates.map((n, i) => ({
     id: `nom:pick:${n.candidateId}`,
     label: `${i === 0 ? '众望所归' : '参议名单'} · ${n.candidateName}${n.currentOfficeLabel ? `（${n.currentOfficeLabel}）` : ''}`,
     hint: `${i === 0 ? '众议推重' : '得荐有人'} · ${n.voters.slice(0, 2).map((v) => `${v.name}之荐`).join('、')}${n.voters.length > 2 ? '等' : ''}`,
     style: i === 0 ? 'primary' : 'secondary',
   }));
+  if (opts?.strictEligibleOnly) return choices;
   nomination.otherCandidates.forEach((n) => {
     choices.push({
       id: `nom:other:${n.candidateId}`,

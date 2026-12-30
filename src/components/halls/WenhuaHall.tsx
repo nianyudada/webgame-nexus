@@ -72,6 +72,21 @@ const archiveDeathPhrase = (state: GameState, entry: MinisterShiyiEntry, shame?:
   return `${verb}于${label}`;
 };
 
+/** 身后定性：死于王事必予恤谥；善终循例议谥或谥议未定；坐罪伏法、削职后病逝各依史笔。 */
+const archiveDeathVerdict = (entry: MinisterShiyiEntry, shame?: boolean): string => {
+  const cause = entry.deathCause ?? '';
+  if (entry.diedInBattle || entry.finalTier === '通谥') {
+    return '死于王事，朝廷特予恤谥。';
+  }
+  if (cause.includes('削职')) {
+    return '以罪削职，其后病逝，不复循例议谥。';
+  }
+  if (shame || cause.includes('伏诛') || cause.includes('依律') || cause.includes('赐死') || cause.includes('诛')) {
+    return '坐罪伏法，史笔书其恶。';
+  }
+  return entry.finalShiyi ? '善终，礼部循例议谥。' : '善终于任，谥议未定。';
+};
+
 const sortArchivesByDeath = (entries: MinisterShiyiEntry[]): MinisterShiyiEntry[] => (
   [...entries].sort((a, b) => (
     archiveDeathTurn(a) - archiveDeathTurn(b)
@@ -107,6 +122,10 @@ const ArchiveCard: React.FC<{ entry: MinisterShiyiEntry; shame?: boolean; state:
       details={
         <div className="space-y-1">
           {entry.finalMeaning && <div className="italic">谥义：{entry.finalMeaning}</div>}
+          <div>
+            <span className="text-[var(--color-ink-muted)]">身后：</span>
+            {archiveDeathVerdict(entry, shame)}
+          </div>
           <div>
             <span className="text-[var(--color-ink-muted)]">生前行状：</span>
             {entry.notableDeeds.map((d, i) => <span key={i}>· {d}{i < entry.notableDeeds.length - 1 ? '　' : ''}</span>)}

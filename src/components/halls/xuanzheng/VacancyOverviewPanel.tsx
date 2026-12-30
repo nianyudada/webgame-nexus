@@ -11,6 +11,7 @@ const SEVERITY_STYLE: Record<string, { border: string; tone: string; label: stri
 };
 
 const VACANCY_REASON_LABEL: Record<string, string> = {
+  battle_death: '战死出缺',
   rotation: '秩满出缺',
   retirement: '致仕出缺',
   death: '病故出缺',

@@ -367,6 +367,8 @@ interface MemorialDeskProps {
   onInspectPersonage?: (personId: string) => void;
   onInspectCounty?: (countyId: string) => void;
   onInspectEmperor?: () => void;
+  /** 折中候补候选卷宗（受限展示家世乡评与核查后底细） */
+  onInspectCandidate?: (memorialId: string) => void;
   /** 内侍都知：把本折发三省议处（可选，仅紫宸殿传入） */
   onReferCouncil?: (memorialId: string) => void;
   /** 荐举折内直接发起「驳罢举荐」廷议（与特召廷议共用每季一次额度） */
@@ -384,10 +386,11 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
   onInspectPersonage,
   onInspectCounty,
   onInspectEmperor,
+  onInspectCandidate,
   onReferCouncil,
   onConveneTuitui,
 }) => {
-  const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor };
+  const inspectors: ArchiveInspectors = { onInspectOfficial, onInspectPersonage, onInspectCounty, onInspectEmperor, onInspectCandidate };
   const pendingMemorials = useMemo(
     () => state.memorials.filter((m) => !m.resolved && (!filter || filter(m))).sort(compareMemorialPriority),
     [state.memorials, filter],
@@ -560,7 +563,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                       道府举荐名单
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
-                      <div>候选人：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} name={selectedMemorial.candidate.name} preferredId={selectedMemorial.candidate.id} inspectors={inspectors} /></strong></div>
+                      <div>候选人：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} name={selectedMemorial.candidate.name} preferredId={selectedMemorial.id} kind="candidate" inspectors={inspectors} showArchiveIcon /></strong></div>
                       <div>拟任地：{selectedMemorial.countyName}</div>
                       <div>家世履历：{selectedMemorial.candidate.hometownNote}</div>
                       <div>公开乡评：{selectedMemorial.candidate.reputationNote}</div>
@@ -663,7 +666,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                         : '恩荫子弟 · 门第请托（任免权在天子，只可准驳）'}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
-                      <div>被荫子弟：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} name={selectedMemorial.yinCandidate.name} preferredId={selectedMemorial.yinCandidate.id} inspectors={inspectors} /></strong></div>
+                      <div>被荫子弟：<strong className="text-[var(--color-ink)]"><PersonNameLink state={state} name={selectedMemorial.yinCandidate.name} preferredId={selectedMemorial.id} kind="candidate" inspectors={inspectors} showArchiveIcon /></strong></div>
                       <div>门第说明：{selectedMemorial.yinFamilyNote}</div>
                       <div>派系继承：{selectedMemorial.yinStanceFaction ? FACTION_META[selectedMemorial.yinStanceFaction].name : '未详'}</div>
                       <div>入仕之途：荫补 · 量才送入{selectedMemorial.nanyinAcademy ?? (selectedMemorial.yinCandidate.military > selectedMemorial.yinCandidate.admin ? '武英院' : '翰林院')}，视同科举三甲教习</div>
@@ -697,7 +700,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                     ))}
                     {selectedMemorial.kind === 'high_office_recommendation' && selectedMemorial.coSignatures && selectedMemorial.coSignatures.length > 0 && (
                       <div className="p-3 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)]">
-                        <div className="font-medium text-[var(--color-ink)] mb-1">同列与元老附署</div>
+                        <div className="font-medium text-[var(--color-ink)] mb-1">本系联名附署</div>
                         <SignatureNote summary={buildSignatureSummary(
                           { endorsements: selectedMemorial.coSignatures.map((s) => ({ name: s.name, office: s.office, faction: s.faction, note: s.note })) },
                           [],
@@ -809,7 +812,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                 )}
 
                 {/* 新制轮转折：连续两考上上强制拔擢与同分争阙钦定 */}
-                {selectedMemorial.kind === 'rotation_report'
+                {(selectedMemorial.kind === 'rotation_report' || selectedMemorial.kind === 'contested_slot_choice')
                   && ((selectedMemorial.forcedPromotions && selectedMemorial.forcedPromotions.length > 0)
                     || (selectedMemorial.contestedSlots && selectedMemorial.contestedSlots.length > 0)) && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">

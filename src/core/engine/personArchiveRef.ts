@@ -8,16 +8,18 @@ export type PersonArchiveRef =
   | { kind: 'official'; id: string }
   | { kind: 'personage'; id: string }
   | { kind: 'county'; id: string }
-  | { kind: 'emperor'; id: 'emperor' };
+  | { kind: 'emperor'; id: 'emperor' }
+  | { kind: 'candidate'; id: string }; // 折中候补候选卷宗：id 为奏折 ID，只展示公开家世乡评与核查后底细
 
 export interface ArchiveInspectors {
   onInspectOfficial?: (officialId: string) => void;
   onInspectPersonage?: (personId: string) => void;
   onInspectCounty?: (countyId: string) => void;
   onInspectEmperor?: () => void;
+  onInspectCandidate?: (memorialId: string) => void;
 }
 
-export type PersonNameKind = 'official' | 'personage' | 'auto' | 'emperor';
+export type PersonNameKind = 'official' | 'personage' | 'auto' | 'emperor' | 'candidate';
 
 function findOfficialByName(state: GameState, name?: string) {
   if (!name) return undefined;
@@ -64,6 +66,15 @@ export function resolvePersonRef(
 ): PersonArchiveRef | undefined {
   if (kind === 'emperor') return { kind: 'emperor', id: 'emperor' };
 
+  // 折中候补候选卷宗：走独立受限展示，绝不落到 officials 完整卷宗以免泄露未核查隐案。
+  // preferredId 传奏折 ID；折中确有候选快照方可点开，否则退化为纯文本。
+  if (kind === 'candidate') {
+    if (preferredId && (state.memorials ?? []).some((m) => m.id === preferredId && (m.candidate || m.yinCandidate))) {
+      return { kind: 'candidate', id: preferredId };
+    }
+    return undefined;
+  }
+
   if (kind === 'official') {
     if (preferredId && state.officials?.[preferredId]) return { kind: 'official', id: preferredId };
     const off = findOfficialByName(state, name);
@@ -89,6 +100,7 @@ export function canOpenPersonArchive(ref: PersonArchiveRef, inspectors: ArchiveI
     case 'personage': return typeof inspectors.onInspectPersonage === 'function';
     case 'county': return typeof inspectors.onInspectCounty === 'function';
     case 'emperor': return typeof inspectors.onInspectEmperor === 'function';
+    case 'candidate': return typeof inspectors.onInspectCandidate === 'function';
   }
 }
 
@@ -98,5 +110,6 @@ export function openPersonArchive(ref: PersonArchiveRef, inspectors: ArchiveInsp
     case 'personage': inspectors.onInspectPersonage?.(ref.id); return;
     case 'county': inspectors.onInspectCounty?.(ref.id); return;
     case 'emperor': inspectors.onInspectEmperor?.(); return;
+    case 'candidate': inspectors.onInspectCandidate?.(ref.id); return;
   }
 }

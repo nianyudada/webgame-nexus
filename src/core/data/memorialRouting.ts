@@ -28,6 +28,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   'supervisor_dispute',           // 监军争端
   'mutual_impeachment',           // 边境文武互劾
   'high_office_recommendation',   // 高层官职荐举
+  'central_nomination_request',   // 中枢阙奏请廷推折：吏部/兵部奏请廷推，无合例先权署
   'long_vacancy_recommendation',  // 久缺兜底折：吏部催荐，御前钦点或留中
   'paired_vacancy_emergency',     // 道/州府文武并缺急递：御前逐职钦补
   'sangong_promotion',             // 三公荣养
@@ -139,6 +140,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   marriage_shortlist: 6,
   wedding_request: 6,
   paired_vacancy_emergency: 1.5, // 文武主官并缺：急递置顶，先于常规荐举折
+  central_nomination_request: 6.9, // 中枢阙奏请廷推折：紧随急递、先于常规高层荐举折
   high_office_recommendation: 7,
   long_vacancy_recommendation: 7.2, // 久缺兜底：常规荐举之后、府州折之前
   prefecture_recommendation: 7.5,
@@ -153,8 +155,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   elder_return: 9.5,
   minister_shiyi: 10,
   yin_investigation: 11,
-  yin_military_fallback: 11.8, // 武备缺员恩荫兜底：紧随常例恩荫折
-  eunuch_supplement: 11.9, // 内廷选补：紧随恩荫补武折
+  eunuch_supplement: 11.9, // 内廷选补：紧随恩荫折
   wukeju_record: 12.15, // 武科登科录：知会折，随人事折之后
   yin_petition: 12,
   nanyin_petition: 12.05, // 难荫奏请：紧随常例恩荫折
@@ -171,6 +172,7 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   appraisal_censure: 16.1,   // 旧档劾处折兼容
   courtier_appraisal: 16.2,  // 近臣考课折（入内内侍省都知署名）
   rotation_report: 16.3,     // 文／武轮转折（新制四道主体折；旧档秩满折同类）
+  contested_slot_choice: 16.35, // 同分争阙钦定折：紧随轮转折，一处一折独立钦定
   merit_displacement: 16.4,  // 旧档优等腾阙折兼容
   retirement_request: 17,
   mourning_notice: 17,
@@ -197,7 +199,9 @@ export function compareMemorialPriority(a: Memorial, b: Memorial): number {
 /** 奏章类型可读标签（宣政殿 / 紫宸殿共用单一数据源） */
 export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   high_office_recommendation: '高层荐举',
+  central_nomination_request: '中枢奏请廷推',
   long_vacancy_recommendation: '久缺催荐',
+  vacancy_notice: '出阙提醒',
   prefecture_recommendation: '府州荐举',
   guanfeng_recommendation: '观风荐举',
   county_recommendation: '县官举荐',
@@ -221,6 +225,7 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   appraisal_censure: '吏部劾处',
   courtier_appraisal: '近臣考课',
   rotation_report: '轮转折',
+  contested_slot_choice: '争阙钦定',
   merit_displacement: '优等腾阙',
   court_event: '朝政议事',
   royal_naming: '宗室赐名',
@@ -238,7 +243,6 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   yin_petition: '恩荫奏请',
   yin_investigation: '恩荫家风核查',
   nanyin_petition: '难荫奏请',
-  yin_military_fallback: '恩荫补武奏请',
   eunuch_supplement: '内廷选补奏请',
   wukeju_record: '武科登科录',
   yin_special_promotion: '出身特旨拔擢',
