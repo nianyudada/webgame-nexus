@@ -168,12 +168,12 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   routine_ministry: 15,
   tuntian_report: 15,
   tuntian_deploy: 15.2, // 镇军移屯实边折：紧随屯田比例折之后
-  appraisal_report: 16,      // 文／武考课折（新制四道主体折；旧档优叙折同类）
-  appraisal_censure: 16.1,   // 旧档劾处折兼容
-  courtier_appraisal: 16.2,  // 近臣考课折（入内内侍省都知署名）
-  rotation_report: 16.3,     // 文／武轮转折（新制四道主体折；旧档秩满折同类）
-  contested_slot_choice: 16.35, // 同分争阙钦定折：紧随轮转折，一处一折独立钦定
-  merit_displacement: 16.4,  // 旧档优等腾阙折兼容
+  appraisal_report: 16,      // 第一批：文／武考课折（单一「依议施行」；旧档优叙折同类）
+  appraisal_censure: 16.1,   // 第一批：旧档劾处折兼容
+  courtier_appraisal: 16.2,  // 第一批：近臣考课折（入内内侍省都知署名）
+  contested_slot_choice: 16.25, // 第一批：同分争阙钦定折，随考课折一并上奏、逐折钦定
+  merit_displacement: 16.3,  // 第一批：旧档优等腾阙折兼容
+  rotation_report: 16.4,     // 第二批：文／武轮转折（第一批批复落位后基于真实存档生成；旧档秩满折同类）
   retirement_request: 17,
   mourning_notice: 17,
   royal_naming: 18,
@@ -188,7 +188,7 @@ export function compareMemorialPriority(a: Memorial, b: Memorial): number {
   const pb = MEMORIAL_PRIORITY[b.kind] ?? 14;
   if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
   if (pa !== pb) return pa - pb;
-  // 同季四道主体折：文官在前、武官在后，保证批阅顺序稳定可预期
+  // 同批折子：文官在前、武官在后，保证批阅顺序稳定可预期
   if (a.appraisalTrack !== b.appraisalTrack) {
     const rank = (t?: 'civil' | 'military') => (t === 'civil' ? 0 : t === 'military' ? 1 : 2);
     return rank(a.appraisalTrack) - rank(b.appraisalTrack);

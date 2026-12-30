@@ -16,6 +16,7 @@ import { eligibleCandidatesForOffice, nextLowerGradeCandidates } from './nominat
 import { classifyMove } from './promotionRules';
 import { appraisalRank } from './governanceAppraisal';
 import { candidatePinGrade } from './officialOrigin';
+import { isStationInWar } from './retirementRules';
 
 export interface VacancyBackfillStep {
   /** 被补齐的阙 */
@@ -49,6 +50,7 @@ export function planVacancyBackfillChain(
     // 1) 严格沿升迁路线逐级反查前驱：升官须上上、迁重上中可补且上上优先
     const lower: Official[] = nextLowerGradeCandidates(state, target, false)
       .filter((o) => {
+        if (isStationInWar(state, o)) return false; // 战地锁定官豁免本轮抽调
         const mv = classifyMove(o, target, state);
         const rank = appraisalRank(o);
         if (mv === 'promotion') return rank >= 4;       // 升官须最近一次考课上上

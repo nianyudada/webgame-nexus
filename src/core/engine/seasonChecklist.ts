@@ -143,12 +143,25 @@ export function isChecklistMandatory(state: GameState): boolean {
   return state.year <= 3;
 }
 
-/** 考课与轮转折（含同分争阙钦定折）未批，不允许换季；暂停持续至本季考课折全部批复 */
+/** 考课与轮转折（含同分争阙钦定折）未批，不允许换季；暂停持续至本季两批折全部批复 */
 const APPRAISAL_BLOCKING_KINDS: ReadonlySet<string> = new Set([
   'appraisal_report', 'rotation_report', 'contested_slot_choice',
   'courtier_appraisal', 'appraisal_censure', 'merit_displacement',
 ]);
 
+/** 两批中任一批尚有未决折，均阻断换季与后置急递 */
 export function hasPendingAppraisalMemorials(state: GameState): boolean {
   return (state.memorials ?? []).some((m) => !m.resolved && APPRAISAL_BLOCKING_KINDS.has(m.kind));
+}
+
+/** 第一批（考课折、近臣折、争阙钦定折等）是否尚有未决；第一批全部批复后才生成第二批轮转折 */
+export function hasPendingFirstBatchAppraisalMemorials(state: GameState): boolean {
+  return (state.memorials ?? []).some(
+    (m) => !m.resolved && APPRAISAL_BLOCKING_KINDS.has(m.kind) && m.kind !== 'rotation_report',
+  );
+}
+
+/** 本季是否已存在轮转折（含旧档同批生成者），避免二批重复生成 */
+export function hasTurnRotationMemorials(state: GameState, turn: number): boolean {
+  return (state.memorials ?? []).some((m) => m.kind === 'rotation_report' && m.turn === turn);
 }

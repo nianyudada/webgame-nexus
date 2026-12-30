@@ -245,7 +245,11 @@ import { parseNominationChoice, tuituiOfficeLabel } from './courtNominationSyste
 import { gradeOfOffice, hasGradeCredential, isDeputyShumishiTransferForbidden, isNextCareerStepOffice, postWeight } from './promotionRules';
 import { isSameOfficeKindForTenure } from './careerRoutes';
 import { progressivePromotionCheck } from './vacancyEligibility';
-import { hasPendingAppraisalMemorials } from './seasonChecklist';
+import {
+  hasPendingAppraisalMemorials,
+  hasPendingFirstBatchAppraisalMemorials,
+  hasTurnRotationMemorials,
+} from './seasonChecklist';
 // ==== 三法司会审（御史弹劾 → 刑部主持 → 定罪） ====
 import {
   buildImpeachmentMemorial, createImpeachmentCase, pickAutoImpeachmentTarget,
@@ -1145,7 +1149,7 @@ export function appointToOffice(
     return state;
   }
 
-  // 全官职统一：加「权」与否按出身资序与考课确认，取消三省六季高级资历门槛与侍中世家例外。
+  // 全官职统一：加「权」与否按出身资序与考课确认，取消三省六季高级资历门槛；侍中世家唯一权署例外仍循旧制保留。
   let actingAppointment = originCheck.acting;
   let actingReason = originCheck.reason;
   // 荐举折裁决统一走 nominationActingDecision 真相源：升官须最近一次考课上上（上中补高阙一律权署）、
@@ -2953,14 +2957,14 @@ function appointRotationOffice(
 }
 
 /**
- * 四道主体折＋近臣专门折组装（方案甲：分段快照、各自独立落地）。
+ * 第一批折子组装：文／武考课折＋近臣专门折＋同分争阙钦定折。
+ * - 考课等第由后台公式定值，折子只作结果告知与单一「依议施行」确认，不设留中／驳回。
  * - 县级下下／连续两考中下自动削职为民，不经朱批，生成即落位真实 state。
- * - 文／武考课折携 appraisalDecisions 快照，裁决按快照落位，不重读轮转折。
- * - 文／武轮转折携 rotationPlans／forcedPromotions／contestedSlots 快照，基于原始 state
- *   并排除考课折已处置者，人员与席位两不重叠，裁决不依赖考课折是否已批。
+ * - 连续两考上上强制拔擢随本轨考课折落位；同分争阙各拆独立钦定折逐折钦定。
+ * - 第一批全部批复落位后，再基于真实存档即时生成第二批文／武轮转折。
  * 全程纯读推导＋派生落位，零主 RNG 消费。
  */
-function buildFourTrackAppraisalMemorials(
+function buildFirstBatchAppraisalMemorials(
   state: GameState,
   result: ReturnType<typeof runAnnualAppraisal>,
   eraTitle: string,
@@ -2981,21 +2985,29 @@ function buildFourTrackAppraisalMemorials(
   const civilCo = [libu.senderName, shangshu.senderName].filter(Boolean);
   const militaryCo = [bingbu.senderName, shumi.senderName].filter(Boolean);
 
-  const appraisalBody = (name: string, decisions: ReturnType<typeof planAppraisalCycle>['civilDecisions']): string => {
-    const bonus = decisions.filter((d) => d.salaryDelta === 1).length;
-    const dock = decisions.filter((d) => d.salaryDelta === -1).length;
+  const forcedByTrack = (track: 'civil' | 'military') => plan.forcedPromotions.filter((f) =>
+    (rotationLine(f.toOfficeId, state) === 'military' ? 'military' : 'civil') === track);
+
+  const appraisalBody = (
+    name: string,
+    decisions: ReturnType<typeof planAppraisalCycle>['civilDecisions'],
+    forced: ReturnType<typeof planAppraisalCycle>['forcedPromotions'],
+  ): string => {
+    const bonus = decisions.filter((d) => (d.salaryDelta ?? 0) > 0).length;
+    const dock = decisions.filter((d) => (d.salaryDelta ?? 0) < 0).length;
     const promote = decisions.filter((d) => d.action === 'promote' || d.action === 'lateral_heavier' || d.action === 'provisional_heavier').length;
     const demote = decisions.filter((d) => d.action === 'demote' || d.action === 'dismiss').length;
     const lines = [
       `${name}奏：三载考绩既毕，谨按五等第高下定其升降俸禄，俸禄增减止于本届、下届重评。`,
-      `本届议升迁及同秩迁重${promote}员、减俸申斥${dock}员、加俸${bonus}员、贬黜${demote}员；另下下县级依例不经朱批自动削职${plan.autoDismissals.length}员。`,
-      '裁决例：依议照章施行／本届缓行（本轨升官迁重与俸禄增减暂停；下下县级削职已先行落位）。',
+      `本届议升迁及同秩迁重${promote}员、减俸申斥${dock}员、加俸${bonus}员、贬黜${demote}员；另下下县级依例不经朱批自动削职${plan.autoDismissals.length}员${forced.length ? `，连续两考上上依例强制拔擢${forced.length}员` : ''}。`,
+      '考课等第由定例核算，只候陛下依议施行；人事迁徙另具轮转折续奏。',
     ];
     return lines.join('\n');
   };
 
   const out: Memorial[] = [];
   // 文官考课折（监察官、同知枢密院事并入文官序列）
+  const civilForced = forcedByTrack('civil');
   out.push({
     id: `mem_appraisal_civil_${state.turn}`,
     turn: state.turn,
@@ -3010,14 +3022,15 @@ function buildFourTrackAppraisalMemorials(
     appraisalEntries: [],
     appraisalDecisions: plan.civilDecisions,
     vacatedSlots: plan.vacatedByTrack.civil,
-    body: appraisalBody('吏部尚书、尚书令', plan.civilDecisions),
+    forcedPromotions: civilForced,
+    body: appraisalBody('吏部尚书、尚书令', plan.civilDecisions, civilForced),
     resolved: false,
     choices: [
-      { id: 'follow_libu', label: '依议照章施行', costEnergy: 0, hint: '五等升降、同秩迁重、本届俸禄增减与下下贬黜按折上快照落位', style: 'primary' },
-      { id: 'override', label: '本届缓行，留中另裁', costEnergy: 1, hint: '本轨升官迁重、俸禄增减暂停；下下县级削职已不经朱批先行落位', style: 'danger' },
+      { id: 'follow_libu', label: '依议施行', costEnergy: 0, hint: '五等升降、同秩迁重、本届俸禄增减与下下贬黜按折上定例落位', style: 'primary' },
     ],
   });
   // 武官考课折
+  const militaryForced = forcedByTrack('military');
   out.push({
     id: `mem_appraisal_military_${state.turn}`,
     turn: state.turn,
@@ -3032,70 +3045,16 @@ function buildFourTrackAppraisalMemorials(
     appraisalEntries: [],
     appraisalDecisions: plan.militaryDecisions,
     vacatedSlots: plan.vacatedByTrack.military,
-    body: appraisalBody('兵部尚书、枢密使', plan.militaryDecisions),
+    forcedPromotions: militaryForced,
+    body: appraisalBody('兵部尚书、枢密使', plan.militaryDecisions, militaryForced),
     resolved: false,
     choices: [
-      { id: 'follow_libu', label: '依议照章施行', costEnergy: 0, hint: '五等升降、同秩迁重、本届俸禄增减与下下贬黜按折上快照落位', style: 'primary' },
-      { id: 'override', label: '本届缓行，留中另裁', costEnergy: 1, hint: '本轨升官迁重、俸禄增减暂停；下下县级削职已不经朱批先行落位', style: 'danger' },
+      { id: 'follow_libu', label: '依议施行', costEnergy: 0, hint: '五等升降、同秩迁重、本届俸禄增减与下下贬黜按折上定例落位', style: 'primary' },
     ],
   });
 
-  // 轮转折：基于原始 state 排除考课折已处置者，按文武分轨各自预分配链式快照
-  const probe: RotationAppointProbe = (officeId, officialId) =>
-    appointRotationOffice(state, officeId, officialId).ok;
-  const rotationPool = collectRotationDue(state).filter((e) => !plan.appraisalHandledIds.has(e.officialId));
-  const splitByTrack = (track: 'civil' | 'military') => rotationPool.filter((e) =>
-    (rotationLine(e.officeId, state) === 'military' ? 'military' : 'civil') === track);
-  const forcedByTrack = (track: 'civil' | 'military') => plan.forcedPromotions.filter((f) =>
-    (rotationLine(f.toOfficeId, state) === 'military' ? 'military' : 'civil') === track);
-  const contestedByTrack = (track: 'civil' | 'military') => plan.contestedSlots.filter((c) =>
-    (rotationLine(c.officeId, state) === 'military' ? 'military' : 'civil') === track);
-
-  const buildRotationTrack = (track: 'civil' | 'military', co: string[], lead: ReturnType<typeof namedOfficeSender>): Memorial => {
-    const entries = splitByTrack(track);
-    const plans: RotationPlanGroup[] = buildRotationPlans(state, entries, probe).groups;
-    const forced = forcedByTrack(track);
-    const contested = contestedByTrack(track);
-    const movable = entries.length - entries.filter((e) => e.warExempt).length;
-    const body = [
-      rotationReportBody(entries, plans),
-      forced.length ? `连续两考上上强制拔擢${forced.length}员：${forced.map((f) => `${f.name}补${f.toOfficeLabel}`).join('；')}。` : '',
-      contested.length ? `同分争阙${contested.length}处已另出独立钦定折，请逐折钦定其一，不待本折批复。` : '',
-    ].filter(Boolean).join('\n');
-    const choices: Memorial['choices'] = [
-      { id: 'rotate_all', label: `依议全员轮转（${movable}员入池）`, costEnergy: 1, hint: '整折准行：链式轮转、同秩迁重、连续两考上上强制拔擢一并照办；战地暂缓者本轮不动', style: 'primary' },
-      { id: 'rotate_heavier_only', label: '只准含迁重的对调与短链', costEnergy: 1, hint: '纯平调组本届缓行；含同秩迁重的整组照准', style: 'secondary' },
-      { id: 'hold_all', label: '本届缓行，尽留原任', costEnergy: 1, hint: '链式轮转与连续两考上上强制拔擢一并暂停，来届仍须轮转', style: 'danger' },
-    ];
-    return {
-      id: `mem_rotation_${track}_${state.turn}`,
-      turn: state.turn,
-      kind: 'rotation_report',
-      appraisalTrack: track,
-      coSigners: co,
-      title: `${eraTitle}${track === 'civil' ? '文官' : '武官'}轮转折`,
-      senderName: co.join('、'),
-      senderOffice: lead.senderOffice,
-      senderFaction: lead.senderFaction,
-      senderId: lead.senderId,
-      rotationEntries: entries.map((e) => ({
-        officialId: e.officialId, name: e.name, officeId: e.officeId, officeLabel: e.officeLabel,
-        line: e.line, tenureSeasons: e.tenureSeasons, postWeight: e.postWeight,
-        warExempt: e.warExempt,
-        ...(e.lastAppraisal ? { lastAppraisal: e.lastAppraisal } : {}),
-      })),
-      rotationPlans: plans,
-      forcedPromotions: forced,
-      body,
-      resolved: false,
-      choices,
-    };
-  };
-  out.push(buildRotationTrack('civil', civilCo, libu));
-  out.push(buildRotationTrack('military', militaryCo, bingbu));
-
-  // 选甲：多处同分争阙各拆成一道独立钦定折，逐折钦定、互不牵连，
-  // 不依附轮转折批复顺序；每折只携一处争阙，独立调用 applyContestedSlotChoice 落位。
+  // 多处同分争阙各拆成一道独立钦定折，逐折钦定、互不牵连，
+  // 随第一批考课折一并上奏；每折只携一处争阙，独立调用 applyContestedSlotChoice 落位。
   for (const c of plan.contestedSlots) {
     const track = rotationLine(c.officeId, state) === 'military' ? 'military' : 'civil';
     const co = track === 'military' ? militaryCo : civilCo;
@@ -3149,15 +3108,73 @@ function buildFourTrackAppraisalMemorials(
     body: [
       '入内内侍省都知奏：内廷诸职与提举皇城司、殿前司、宗正寺卿等近臣考课等第谨具于折。',
       '内廷诸职及提举皇城司下下罢官出缺、由陛下另择补授；殿前司与宗正寺卿不自动罢黜，由陛下视储备定夺去留。',
-      '裁决例：依议照章施行／本届缓行。',
+      '考课等第由定例核算，只候陛下依议施行。',
     ].join('\n'),
     resolved: false,
     choices: [
-      { id: 'follow_libu', label: '依议照章施行', costEnergy: 0, hint: '近臣下下分档处置按折上快照落位', style: 'primary' },
-      { id: 'override', label: '本届缓行，留中另裁', costEnergy: 1, hint: '近臣升降暂停，由陛下另旨裁处', style: 'danger' },
+      { id: 'follow_libu', label: '依议施行', costEnergy: 0, hint: '近臣下下分档处置按折上定例落位', style: 'primary' },
     ],
   });
   return out;
+}
+
+/**
+ * 第二批折子：第一批考课折与同分争阙钦定折全部批复落位后，基于真实存档即时生成文／武轮转折。
+ * 轮转入池与空阙池均取自已落位考课结果的真实 state，不再使用原始态席位基线；
+ * 保留「全员轮转／只准含迁重对调／本届缓行」三选项，不再携带强制拔擢与争阙清单。
+ * 全程纯读推导，零主 RNG 消费。
+ */
+function buildSecondBatchRotationMemorials(
+  state: GameState,
+  eraTitle: string,
+): Memorial[] {
+  const libu = namedOfficeSender(state, 'libu_personnel', { senderName: '吏部尚书', senderOffice: '尚书省吏部', senderFaction: 'qingliu' });
+  const shangshu = namedOfficeSender(state, 'shangshuling', { senderName: '尚书令', senderOffice: '尚书省', senderFaction: 'qingliu' });
+  const bingbu = namedOfficeSender(state, 'bingbu', { senderName: '兵部尚书', senderOffice: '尚书省兵部', senderFaction: 'xungui' });
+  const shumi = namedOfficeSender(state, 'shumishi', { senderName: '枢密使', senderOffice: '枢密院', senderFaction: 'xungui' });
+  const civilCo = [libu.senderName, shangshu.senderName].filter(Boolean);
+  const militaryCo = [bingbu.senderName, shumi.senderName].filter(Boolean);
+
+  const probe: RotationAppointProbe = (officeId, officialId) =>
+    appointRotationOffice(state, officeId, officialId).ok;
+  const rotationPool = collectRotationDue(state);
+  const splitByTrack = (track: 'civil' | 'military') => rotationPool.filter((e) =>
+    (rotationLine(e.officeId, state) === 'military' ? 'military' : 'civil') === track);
+
+  const buildRotationTrack = (track: 'civil' | 'military', co: string[], lead: ReturnType<typeof namedOfficeSender>): Memorial => {
+    const entries = splitByTrack(track);
+    const plans: RotationPlanGroup[] = buildRotationPlans(state, entries, probe).groups;
+    const movable = entries.length - entries.filter((e) => e.warExempt).length;
+    const body = rotationReportBody(entries, plans);
+    const choices: Memorial['choices'] = [
+      { id: 'rotate_all', label: `依议全员轮转（${movable}员入池）`, costEnergy: 1, hint: '整折准行：链式轮转与同秩迁重照办；战地暂缓者本轮不动', style: 'primary' },
+      { id: 'rotate_heavier_only', label: '只准含迁重的对调与短链', costEnergy: 1, hint: '纯平调组本届缓行；含同秩迁重的整组照准', style: 'secondary' },
+      { id: 'hold_all', label: '本届缓行，尽留原任', costEnergy: 1, hint: '人事迁徙暂停，来届仍须轮转；考课升降与俸禄已依议施行', style: 'danger' },
+    ];
+    return {
+      id: `mem_rotation_${track}_${state.turn}`,
+      turn: state.turn,
+      kind: 'rotation_report',
+      appraisalTrack: track,
+      coSigners: co,
+      title: `${eraTitle}${track === 'civil' ? '文官' : '武官'}轮转折`,
+      senderName: co.join('、'),
+      senderOffice: lead.senderOffice,
+      senderFaction: lead.senderFaction,
+      senderId: lead.senderId,
+      rotationEntries: entries.map((e) => ({
+        officialId: e.officialId, name: e.name, officeId: e.officeId, officeLabel: e.officeLabel,
+        line: e.line, tenureSeasons: e.tenureSeasons, postWeight: e.postWeight,
+        warExempt: e.warExempt,
+        ...(e.lastAppraisal ? { lastAppraisal: e.lastAppraisal } : {}),
+      })),
+      rotationPlans: plans,
+      body,
+      resolved: false,
+      choices,
+    };
+  };
+  return [buildRotationTrack('civil', civilCo, libu), buildRotationTrack('military', militaryCo, bingbu)];
 }
 
 /**
@@ -4494,37 +4511,25 @@ function resolveMemorialCore(
     }
     mem.resolved = true;
   } else if (mem.appraisalDecisions !== undefined && (mem.kind === 'appraisal_report' || mem.kind === 'courtier_appraisal')) {
-    // 新制文／武考课折与近臣折：按折上冻结的快照逐人落位，不重读轮转折、不重择阙。
+    // 第一批文／武考课折与近臣折：考课等第由后台定例核算，单一「依议施行」，
+    // 按折上冻结快照逐人落位，并随本轨落位连续两考上上强制拔擢。
     const decisions = mem.appraisalDecisions;
-    if (choiceId === 'override') {
-      state.emperor.appraisalInterveneStreak += 1;
-      const libuId = state.centralOffices.libu_personnel.holderId;
-      if (state.emperor.appraisalInterveneStreak >= 3) {
-        if (libuId && state.officials[libuId]) {
-          state.officials[libuId].loyalty = clamp(state.officials[libuId].loyalty - 15, 0, 100);
-        }
-        state.factions.qingliu.favor = clamp(state.factions.qingliu.favor - 12, 0, 100);
-        mem.resolutionNote = `连续第${state.emperor.appraisalInterveneStreak}次特旨留中考课！本轨升官迁重与俸禄增减暂停，吏部尚书忠诚与清流好感下降。`;
-      } else {
-        mem.resolutionNote = '特旨留中考课，本轨升官迁重与俸禄增减暂停；下下县级削职已先行落位。';
-      }
-    } else {
-      state.emperor.appraisalInterveneStreak = 0;
-      // 按轨分派系：文官折加清流、武官折加勋贵、近臣折加皇权好感，不再一律加清流
-      const favorTrack = mem.kind === 'courtier_appraisal' ? 'imperial'
-        : mem.appraisalTrack === 'military' ? 'xungui' : 'qingliu';
-      state.factions[favorTrack].favor = clamp(state.factions[favorTrack].favor + 3, 0, 100);
-      const notes = applyAppraisalDecisions(state, decisions, mem.vacatedSlots);
-      mem.resolutionNote = notes.length
-        ? `依议照章施行：${notes.join('；')}。`
-        : '依议照章施行：本届五等升降、迁重与俸禄增减已按折上快照落位。';
-      addChronicle(state, '人事',
-        `三载考课（${mem.appraisalTrack === 'military' ? '武官' : mem.kind === 'courtier_appraisal' ? '近臣' : '文官'}）：${mem.resolutionNote}`);
-    }
+    // 按轨分派系：文官折加清流、武官折加勋贵、近臣折加皇权好感，不再一律加清流
+    const favorTrack = mem.kind === 'courtier_appraisal' ? 'imperial'
+      : mem.appraisalTrack === 'military' ? 'xungui' : 'qingliu';
+    state.factions[favorTrack].favor = clamp(state.factions[favorTrack].favor + 3, 0, 100);
+    const notes = applyAppraisalDecisions(state, decisions, mem.vacatedSlots);
+    notes.push(...applyForcedPromotions(state, mem.forcedPromotions ?? []));
+    mem.resolutionNote = notes.length
+      ? `依议施行：${notes.join('；')}。`
+      : '依议施行：本届五等升降、迁重与俸禄增减已按折上定例落位。';
+    addChronicle(state, '人事',
+      `三载考课（${mem.appraisalTrack === 'military' ? '武官' : mem.kind === 'courtier_appraisal' ? '近臣' : '文官'}）：${mem.resolutionNote}`);
     mem.resolved = true;
   } else if (mem.kind === 'contested_slot_choice') {
-    // 选甲：独立同分争阙钦定折，逐折落位，不依赖轮转折批复；暂缓则本阙不动
-    const contestMatch = /^contest:([^:]+):(.+)$/.exec(choiceId);
+    // 独立同分争阙钦定折，随第一批上奏；逐折落位，暂缓则本阙不动。
+    // 地方官职编号可含冒号，故贪婪前缀取官职、末段取官员编号。
+    const contestMatch = /^contest:(.+):([^:]+)$/.exec(choiceId);
     const slot = (mem.contestedSlots ?? [])[0];
     const line = contestMatch && slot
       ? applyContestedSlotChoice(state, slot, contestMatch[2])
@@ -4535,15 +4540,14 @@ function resolveMemorialCore(
       : '奉旨此阙暂缓，留待下届铨选。';
     addChronicle(state, '人事', mem.resolutionNote);
   } else if (mem.appraisalTrack !== undefined && mem.kind === 'rotation_report') {
-    // 新制文／武轮转折：按折上快照落位链式轮转整组、连续两考上上强制拔擢与同分争阙钦定，
-    // 不依赖考课折是否已批、不重读对方改动；选「本届缓行」时拔擢与轮转一并暂停。
+    // 第二批文／武轮转折：基于第一批批复落位后的真实存档即时生成，按折上快照落位链式轮转整组；
+    // 选「本届缓行」时仅暂停人事迁徙，考课升降与俸禄已依议施行。
     const entries = (mem.rotationEntries ?? []).map((e) => ({
       officialId: e.officialId, name: e.name, officeId: e.officeId, officeLabel: e.officeLabel,
       line: e.line, tenureSeasons: e.tenureSeasons, postWeight: e.postWeight,
       warExempt: e.warExempt,
       ...(e.lastAppraisal ? { lastAppraisal: e.lastAppraisal } : {}),
     })) as RotationDueEntry[];
-    const contestMatch = /^contest:([^:]+):(.+)$/.exec(choiceId);
     const holdAll = choiceId === 'hold_all';
     const outcome = resolveRotation(
       state,
@@ -4554,25 +4558,14 @@ function resolveMemorialCore(
       appointRotationOffice,
       prepareRotationGroup,
     );
-    let cur = outcome.state;
+    const cur = outcome.state;
     const r = outcome.resolution;
-    const notes: string[] = [];
-    if (!holdAll) {
-      notes.push(...applyForcedPromotions(cur, mem.forcedPromotions ?? []));
-      if (contestMatch) {
-        const slot = (mem.contestedSlots ?? []).find((c) => c.officeId === contestMatch[1]);
-        if (slot) {
-          const line = applyContestedSlotChoice(cur, slot, contestMatch[2]);
-          if (line) notes.push(line);
-        }
-      }
-    }
     const rotatedMem = cur.memorials.find((m) => m.id === memorialId);
     if (rotatedMem) {
       rotatedMem.resolved = true;
       rotatedMem.resolutionNote = holdAll
-        ? '奉旨本届缓行：链式轮转与连续两考上上强制拔擢一并暂停，来届仍须轮转。'
-        : `奉旨${mem.appraisalTrack === 'military' ? '武官' : '文官'}轮转：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员${notes.length ? `；${notes.join('；')}` : ''}。`;
+        ? '奉旨本届缓行：人事迁徙暂停，来届仍须轮转；考课升降与俸禄已依议施行。'
+        : `奉旨${mem.appraisalTrack === 'military' ? '武官' : '文官'}轮转：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员。`;
     }
     addChronicle(cur, '人事',
       `${mem.appraisalTrack === 'military' ? '武官' : '文官'}全员轮转：实迁${r.moved}员、暂留${r.retained}员、暂缓${r.exempt}员。`);
@@ -6118,8 +6111,16 @@ export function resolveMemorial(
         weight: 1,
       });
     }
-    // 考课折批复后：若本季行过考课、且考课／轮转折已全部批复，则触发两类后置急递
-    // （枢密两使并缺、道/州府文武并缺）。考课季一律只权署，零主 RNG 消费、不阻断换季。
+    // 两批上折分段门控：
+    // 第一批（考课折、近臣折、同分争阙钦定折等）全部批复落位后，基于真实存档即时生成第二批文／武轮转折；
+    // 两批全部批复后再触发两类后置急递（枢密两使并缺、道/州府文武并缺）。
+    // 考课季一律只权署，零主 RNG 消费、不阻断换季。
+    if (next.lastAppraisalTurn === next.turn
+      && !hasPendingFirstBatchAppraisalMemorials(next)
+      && !hasTurnRotationMemorials(next, next.turn)) {
+      const secondBatch = buildSecondBatchRotationMemorials(next, `${next.emperor.eraName}${formatYear(next.year)}`);
+      if (secondBatch.length) next.memorials.unshift(...secondBatch);
+    }
     if (next.lastAppraisalTurn === next.turn && !hasPendingAppraisalMemorials(next)) {
       const deferred = maybeGenerateDeferredEmergencies(next);
       deferred.forEach((m) => next.memorials.unshift(m));
@@ -10417,13 +10418,14 @@ export function advanceSeason(prevState: GameState): GameState {
     const yinSpecial = buildYinSpecialPromotionMemorial(state);
     if (yinSpecial) state.memorials.unshift(yinSpecial);
 
-    // 四道主体折＋近臣专门折（方案甲：分段快照、各自独立落地）。
+    // 第一批折：文／武考课折＋近臣折＋同分争阙钦定折，单一「依议施行」。
     // 本届俸禄增减档先清零，效力仅至本次考课周期结束，由各折裁决写回新档；旧档存量只读兼容。
+    // 第二批文／武轮转折待第一批全部批复落位后，基于真实存档即时生成。
     for (const off of Object.values(state.officials)) {
       if (off.status === 'active') off.appraisalSalaryDelta = 0;
     }
-    const fourTrack = buildFourTrackAppraisalMemorials(state, result, `${state.emperor.eraName}${formatYear(state.year)}`);
-    state.memorials.unshift(...fourTrack);
+    const firstBatch = buildFirstBatchAppraisalMemorials(state, result, `${state.emperor.eraName}${formatYear(state.year)}`);
+    state.memorials.unshift(...firstBatch);
     // 禁军血亲替换折：掌殿前司血亲考课下下、且另有合格血亲可替换时才出折（不掷主 RNG）
     maybeGenerateGuardReplacementMemorial(state);
     // 宗正寺卿替换折：宗正寺卿考课下下、且玉牒另有合格未仕远支宗室可替换时才出折（不掷主 RNG）

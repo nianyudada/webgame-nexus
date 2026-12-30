@@ -1280,7 +1280,7 @@ export interface RotationPlanGroup {
 }
 
 /**
- * 考课折个人奖惩结论（方案甲：分段快照、各自独立落地）。
+ * 考课折个人奖惩结论（随第一批本轨考课折落位）。
  * 生成阶段一次算好整盘后，把每员本届考等与奖惩结论冻结于折上；
  * 裁决时按快照落位，不依赖另一道折是否已批、不重读对方改动。
  */
@@ -1325,7 +1325,7 @@ export interface AppraisalDecision {
   note: string;
 }
 
-/** 连续两考上上强制拔擢条目（于轮转折内体现，不单独出折） */
+/** 连续两考上上强制拔擢条目（随第一批本轨考课折落位） */
 export interface ForcedPromotion {
   officialId: string;
   name: string;
@@ -1408,13 +1408,13 @@ export interface Memorial {
   }>;
   /** 全员轮转：一组两两对调 / 短链 / 单员补阙方案。整组裁决，不在折上逐人拆批。 */
   rotationPlans?: RotationPlanGroup[];
-  /** 四道主体折文武分轨标记：文官考课折/文官轮转折为 civil，武官考课折/武官轮转折为 military；旧档缺省为合折 */
+  /** 考课／轮转折文武分轨标记：文官考课折/文官轮转折为 civil，武官考课折/武官轮转折为 military；旧档缺省为合折 */
   appraisalTrack?: 'civil' | 'military';
   /** 联名上奏人中文姓名（如「吏部尚书李某、尚书令王某」）；旧档缺省按 senderName 单署 */
   coSigners?: string[];
-  /** 考课折个人奖惩结论快照（方案甲：本折独立落位，不依赖轮转折） */
+  /** 考课折个人奖惩结论快照（随第一批本轨考课折落位） */
   appraisalDecisions?: AppraisalDecision[];
-  /** 轮转折内体现的连续两考上上强制拔擢清单（玩家选「本届缓行」时一并暂停） */
+  /** 随第一批本轨考课折落位的连续两考上上强制拔擢清单 */
   forcedPromotions?: ForcedPromotion[];
   /** 同分争阙钦定选项（轮转折整体选项已剥离；每处争阙改出独立 contested_slot_choice 折，各携一处） */
   contestedSlots?: ContestedSlot[];

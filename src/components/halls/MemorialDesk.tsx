@@ -517,7 +517,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
 
             <FoldableBody text={selectedMemorial.body} />
 
-                {/* 四道主体折联名上奏：文／武考课与轮转折联名署（吏部尚书＋尚书令、兵部尚书＋枢密使） */}
+                {/* 两批折联名上奏：文／武考课折与轮转折分别联名署（吏部尚书＋尚书令、兵部尚书＋枢密使） */}
                 {selectedMemorial.coSigners && selectedMemorial.coSigners.length > 0 && (
                   <div className="p-3 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.1)] text-xs text-[var(--color-ink-soft)] leading-relaxed">
                     <span className="font-serif font-semibold text-[var(--color-ink)]">联名具奏：</span>
@@ -764,7 +764,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   </div>
                 )}
 
-                {/* 新制四道主体折·考课折：逐人列五等、本届俸禄增减与处置结论，点名连续两考中下 */}
+                {/* 第一批考课折：逐人列五等、本届俸禄增减与处置结论，点名连续两考中下 */}
                 {(selectedMemorial.kind === 'appraisal_report' || selectedMemorial.kind === 'courtier_appraisal')
                   && selectedMemorial.appraisalDecisions && selectedMemorial.appraisalDecisions.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
@@ -811,8 +811,8 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   </div>
                 )}
 
-                {/* 新制轮转折：连续两考上上强制拔擢与同分争阙钦定 */}
-                {(selectedMemorial.kind === 'rotation_report' || selectedMemorial.kind === 'contested_slot_choice')
+                {/* 强制拔擢随第一批考课折落位；同分争阙在独立钦定折；旧档轮转折兼容 */}
+                {(selectedMemorial.kind === 'appraisal_report' || selectedMemorial.kind === 'rotation_report' || selectedMemorial.kind === 'contested_slot_choice')
                   && ((selectedMemorial.forcedPromotions && selectedMemorial.forcedPromotions.length > 0)
                     || (selectedMemorial.contestedSlots && selectedMemorial.contestedSlots.length > 0)) && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
