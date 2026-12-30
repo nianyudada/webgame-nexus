@@ -727,7 +727,7 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
     return {
       officialId: off.id, name: off.name, officeLabel: label, grade, score,
       salaryDelta: highDelta(grade), action: 'rotate_bonus',
-      note: `${off.name}考列${grade}，无高阶空缺及可迁重阙，随本轨链式轮转、俸禄加${highBonusText(grade)}。`,
+      note: `${off.name}考列${grade}，无高阶空缺及可迁重阙，随本轨链式更调、俸禄加${highBonusText(grade)}。`,
     };
   };
 
@@ -744,7 +744,7 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
       ? {
         officialId: off.id, name: off.name, officeLabel: displayOfficialLabel(plan, off) || '某职',
         grade, score: entryScore.get(off.id) ?? 0, salaryDelta: highDelta(grade), action: 'rotate_bonus',
-        note: `${off.name}考列${grade}，与同僚同分争阙，待圣裁钦定；本届随本轨轮转、俸禄加${highBonusText(grade)}。`,
+        note: `${off.name}考列${grade}，与同僚同分争阙，待圣裁钦定；本届随本轨更调、俸禄加${highBonusText(grade)}。`,
       }
       : planPlacement(off, grade);
     pushDecision(decision);
@@ -893,7 +893,7 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
       targetOfficeId: demoteTarget ?? undefined,
       targetOfficeLabel: demoteTarget ? tuituiOfficeLabel(plan, demoteTarget) : undefined,
       consecutiveLowMiddle: p.lowMiddle ? true : undefined,
-      note: `${p.lowMiddle ? '连续两考中下，依例视同下等贬官' : '考课下下'}：${p.off.name}固定贬官一级${demoteTarget ? `、降补${tuituiOfficeLabel(plan, demoteTarget)}` : '，无合例下位阙，入待制录候缺'}；归下一阶人事池，本轮不参与同阶轮转。`,
+      note: `${p.lowMiddle ? '连续两考中下，依例视同下等贬官' : '考课下下'}：${p.off.name}固定贬官一级${demoteTarget ? `、降补${tuituiOfficeLabel(plan, demoteTarget)}` : '，无合例下位阙，入待制录候缺'}；归下一阶人事池，本轮不参与同阶更调。`,
     };
     pushDecision(d, p.track);
     placeDecision(plan, d);

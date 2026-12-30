@@ -338,8 +338,8 @@ function groupNote(type: RotationPlanGroup['type'], moves: RotationMoveEntry[], 
     ? `（如${heavierMove.name}：${hFrom}→${hTo}，品级照旧）`
     : '';
   if (type === 'swap') return heavier > 0 ? `上考者同秩迁重${heavierExample}，另一员平调；${scopeNote}。` : `同级平调、互易任地；${scopeNote}。`;
-  if (type === 'chain') return `${moves.length}员链式轮转（首尾相衔），上考者优先得同阶重阙；${scopeNote}。`;
-  return moves[0].scope === 'vacancy' ? '赴同级空阙，原任登记为轮转出缺。' : scopeNote;
+  if (type === 'chain') return `${moves.length}员链式更调（首尾相衔），上考者优先得同阶重阙；${scopeNote}。`;
+  return moves[0].scope === 'vacancy' ? '赴同级空阙，原任登记为更调出缺。' : scopeNote;
 }
 
 function makeGroup(
@@ -513,17 +513,17 @@ export function rotationReportBody(entries: RotationDueEntry[], plans: RotationP
   const exempt = entries.filter((e) => e.warExempt).length;
   const retained = entries.length - movedIds.size - exempt;
   const lines: string[] = [];
-  lines.push('吏部奏：诸道府州县在任官员，久居一地易与豪强相结。今凡本届在任地方官尽数入池，不以名额与秩满为限，按考等与任地轻重编排链式轮转，以杜其渐。');
+  lines.push('吏部奏：诸道府州县在任官员，久居一地易与豪强相结。今凡本届在任地方官尽数入池，不以名额与秩满为限，按考等与任地轻重编排链式更调，以杜其渐。');
   lines.push('');
-  lines.push(`本届入池 ${entries.length} 员：列入轮转 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${Math.max(0, retained)} 员。`);
+  lines.push(`本届入池 ${entries.length} 员：列入更调 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${Math.max(0, retained)} 员。`);
   lines.push('同秩迁重者品级照旧，只把任地由轻移重（内地→京畿或边境、州军→府，京畿与边境并为最重阙），任地愈重、俸禄愈优；平调则品级、轻重皆仍旧。');
-  lines.push('京畿道与边境道并为同阶最重阙，京畿诸官不设常驻、照常轮转：唯考列上上、上中而合例无缺可升者，方得留任原任，其余一律腾阙与同阶轮转。');
-  lines.push('本任未满一年者不预本届考课，视同「中」，只随同阶同轨平调，不得升迁、不得迁重；居同阶最重阙者腾阙入轮转。');
+  lines.push('京畿道与边境道并为同阶最重阙，京畿诸官不设常驻、照常更调：唯考列上上、上中而合例无缺可升者，方得留任原任，其余一律腾阙与同阶更调。');
+  lines.push('本任未满一年者不预本届考课，视同「中」，只随同阶同轨平调，不得升迁、不得迁重；居同阶最重阙者腾阙入更调。');
   lines.push('');
   lines.push('裁决例：依议全准（整折诸组皆行）／只准含迁重的链式与对调／本届缓行（强制拔擢一并暂停）。诸组按组准驳，不在折上逐人拆改。');
   if (plans.length > 0) {
     lines.push('');
-    lines.push('⟦FOLD:链式轮转方案⟧');
+    lines.push('⟦FOLD:链式更调方案⟧');
     plans.forEach((g, i) => lines.push(`${i + 1}. ${g.label}｜${g.note}`));
     lines.push('⟦/FOLD⟧');
   }
@@ -544,7 +544,7 @@ export function buildRotationMemorial(
     id: `mem_rotation_${state.turn}`,
     turn: state.turn,
     kind: 'rotation_report',
-    title: `${state.emperor.eraName}全员轮转奏报`,
+    title: `${state.emperor.eraName}全员更调奏报`,
     senderName,
     senderOffice: '尚书省吏部',
     senderFaction: 'qingliu',
@@ -558,12 +558,12 @@ export function buildRotationMemorial(
     body: rotationReportBody(entries, planResult.groups),
     resolved: false,
     choices: [
-      { id: 'rotate_all', label: `依议全员轮转（${movable}员入池）`, costEnergy: 1,
+      { id: 'rotate_all', label: `依议全员更调（${movable}员入池）`, costEnergy: 1,
         hint: '整折准行：对调、短链与空阙补授一律照办；战地暂缓者本轮不动', style: 'primary' },
       { id: 'rotate_heavier_only', label: '只准含迁重的对调与短链', costEnergy: 1,
         hint: '纯平调组本届缓行；含同秩迁重的整组照准（品级照旧、任地由轻移重，组内平调为配套）', style: 'secondary' },
       { id: 'hold_all', label: '本届缓行，尽留原任', costEnergy: 1,
-        hint: '所有秩满官暂不迁转，久任之弊渐积，来届仍须轮转', style: 'danger' },
+        hint: '所有秩满官暂不迁转，久任之弊渐积，来届仍须更调', style: 'danger' },
     ],
   };
 }
@@ -745,6 +745,6 @@ export function resolveRotation(
     off.rotationStayedRounds = (off.rotationStayedRounds ?? 0) + 1;
     res.retained += 1;
   }
-  if (choiceId === 'hold_all') res.notes.push('奉旨本届尽留原任，来届仍须轮转。');
+  if (choiceId === 'hold_all') res.notes.push('奉旨本届尽留原任，来届仍须更调。');
   return { state: cur, resolution: res };
 }

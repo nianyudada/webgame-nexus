@@ -898,7 +898,7 @@ export default function App() {
     if (isScenarioActive) return;
     // 考课与轮转折（含同分争阙钦定折）未批，不允许换季；暂停持续至本季考课折全部批复
     if (hasPendingAppraisalMemorials(state)) {
-      setState({ ...state, toastMessage: '考课与轮转折尚未批完，须先逐折钦定，方可进入下一季。' });
+      setState({ ...state, toastMessage: '考课与更调折尚未批完，须先逐折钦定，方可进入下一季。' });
       return;
     }
     playSound('page', state.settings.muted);

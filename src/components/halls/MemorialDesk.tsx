@@ -849,7 +849,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                 {selectedMemorial.kind === 'rotation_report' && selectedMemorial.rotationPlans && selectedMemorial.rotationPlans.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
                     <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
-                      全员轮转方案 · {selectedMemorial.rotationPlans.length}组 /
+                      全员更调方案 · {selectedMemorial.rotationPlans.length}组 /
                       {selectedMemorial.rotationPlans.reduce((n, g) => n + g.moves.length, 0)}员
                     </div>
                     {/* 按类型分组，每类默认只显前 5 组，避免 72 组平铺刷屏；组内仍可逐组展开详情 */}
@@ -973,7 +973,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   && (!selectedMemorial.rotationPlans || selectedMemorial.rotationPlans.length === 0)
                   && selectedMemorial.rotationEntries && selectedMemorial.rotationEntries.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
-                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">本届在任轮转入池名单</div>
+                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">本届在任更调入池名单</div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
                       {selectedMemorial.rotationEntries.map((e) => (
                         <div key={e.officialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)]">

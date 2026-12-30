@@ -224,7 +224,7 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   appraisal_report: '考课折',
   appraisal_censure: '吏部劾处',
   courtier_appraisal: '近臣考课',
-  rotation_report: '轮转折',
+  rotation_report: '更调折',
   contested_slot_choice: '争阙钦定',
   merit_displacement: '优等腾阙',
   court_event: '朝政议事',

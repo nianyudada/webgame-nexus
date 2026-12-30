@@ -3000,7 +3000,7 @@ function buildFirstBatchAppraisalMemorials(
     const lines = [
       `${name}奏：三载考绩既毕，谨按五等第高下定其升降俸禄，俸禄增减止于本届、下届重评。`,
       `本届议升迁及同秩迁重${promote}员、减俸申斥${dock}员、加俸${bonus}员、贬黜${demote}员；另下下县级依例不经朱批自动削职${plan.autoDismissals.length}员${forced.length ? `，连续两考上上依例强制拔擢${forced.length}员` : ''}。`,
-      '考课等第由定例核算，只候陛下依议施行；人事迁徙另具轮转折续奏。',
+      '考课等第由定例核算，只候陛下依议施行；人事迁徙另具更调折续奏。',
     ];
     return lines.join('\n');
   };
@@ -3064,7 +3064,7 @@ function buildFirstBatchAppraisalMemorials(
       id: `contest:${c.officeId}:${cand.officialId}`,
       label: `钦定${cand.name}补${c.officeLabel}`,
       costEnergy: 0,
-      hint: '同分争阙，钦定其一补阙；本折独立生效，不待轮转折批复',
+      hint: '同分争阙，钦定其一补阙；本折独立生效，不待更调折批复',
       style: 'primary',
     }));
     choices.push({
@@ -3147,9 +3147,9 @@ function buildSecondBatchRotationMemorials(
     const movable = entries.length - entries.filter((e) => e.warExempt).length;
     const body = rotationReportBody(entries, plans);
     const choices: Memorial['choices'] = [
-      { id: 'rotate_all', label: `依议全员轮转（${movable}员入池）`, costEnergy: 1, hint: '整折准行：链式轮转与同秩迁重照办；战地暂缓者本轮不动', style: 'primary' },
+      { id: 'rotate_all', label: `依议全员更调（${movable}员入池）`, costEnergy: 1, hint: '整折准行：链式更调与同秩迁重照办；战地暂缓者本轮不动', style: 'primary' },
       { id: 'rotate_heavier_only', label: '只准含迁重的对调与短链', costEnergy: 1, hint: '纯平调组本届缓行；含同秩迁重的整组照准', style: 'secondary' },
-      { id: 'hold_all', label: '本届缓行，尽留原任', costEnergy: 1, hint: '人事迁徙暂停，来届仍须轮转；考课升降与俸禄已依议施行', style: 'danger' },
+      { id: 'hold_all', label: '本届缓行，尽留原任', costEnergy: 1, hint: '人事迁徙暂停，来届仍须更调；考课升降与俸禄已依议施行', style: 'danger' },
     ];
     return {
       id: `mem_rotation_${track}_${state.turn}`,
@@ -3157,7 +3157,7 @@ function buildSecondBatchRotationMemorials(
       kind: 'rotation_report',
       appraisalTrack: track,
       coSigners: co,
-      title: `${eraTitle}${track === 'civil' ? '文官' : '武官'}轮转折`,
+      title: `${eraTitle}${track === 'civil' ? '文官' : '武官'}更调折`,
       senderName: co.join('、'),
       senderOffice: lead.senderOffice,
       senderFaction: lead.senderFaction,
@@ -4564,11 +4564,11 @@ function resolveMemorialCore(
     if (rotatedMem) {
       rotatedMem.resolved = true;
       rotatedMem.resolutionNote = holdAll
-        ? '奉旨本届缓行：人事迁徙暂停，来届仍须轮转；考课升降与俸禄已依议施行。'
-        : `奉旨${mem.appraisalTrack === 'military' ? '武官' : '文官'}轮转：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员。`;
+        ? '奉旨本届缓行：人事迁徙暂停，来届仍须更调；考课升降与俸禄已依议施行。'
+        : `奉旨${mem.appraisalTrack === 'military' ? '武官' : '文官'}更调：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员。`;
     }
     addChronicle(cur, '人事',
-      `${mem.appraisalTrack === 'military' ? '武官' : '文官'}全员轮转：实迁${r.moved}员、暂留${r.retained}员、暂缓${r.exempt}员。`);
+      `${mem.appraisalTrack === 'military' ? '武官' : '文官'}全员更调：实迁${r.moved}员、暂留${r.retained}员、暂缓${r.exempt}员。`);
     return cur;
   } else if (mem.kind === 'rotation_report') {
     // 全员轮转：整折裁决对调/短链/空阙方案，落地复用任命链的全部祖制红线。
@@ -4596,12 +4596,12 @@ function resolveMemorialCore(
       // 逐员调动由批阅台结构化方案区块呈现，不写进 resolutionNote。
       rotatedMem.resolutionNote = choiceId === 'hold_all'
         ? `奉旨本届秩满尽留：${r.retained}员未迁，久任之弊渐积。`
-        : `奉旨秩满轮转：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员。`;
+        : `奉旨秩满更调：实迁${r.moved}员、暂留待阙${r.retained}员、战事暂缓${r.exempt}员。`;
     }
     addChronicle(
       rotated,
       '人事',
-      `地方官全员轮转：实迁${r.moved}员、暂留${r.retained}员、暂缓${r.exempt}员。`,
+      `地方官全员更调：实迁${r.moved}员、暂留${r.retained}员、暂缓${r.exempt}员。`,
     );
     return rotated;
   } else if (mem.kind === 'merit_displacement') {

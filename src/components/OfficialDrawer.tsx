@@ -442,7 +442,7 @@ export const OfficialDrawer: React.FC<OfficialDrawerProps> = ({
                 {isRotationEligible(state, targetOfficial) && (
                   <div className="mb-3">
                     <div className="flex items-center justify-between text-[11px] text-[var(--color-ink-muted)] mb-1">
-                      <span>地方任期（本届考课一体轮转）</span>
+                      <span>地方任期（本届考课一体更调）</span>
                       <span className="font-mono tabular-nums">
                         {(targetOfficial.rotationExemptUntil ?? 0) > state.turn
                           ? `战事暂缓至第${targetOfficial.rotationExemptUntil}季`
