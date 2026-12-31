@@ -2853,6 +2853,8 @@ export interface GameState {
   councilResolvedThisTurn?: number;
   /** 本季已授任过的官职 id 列表：同一官职每季只能授任一次，下季方可再换人 */
   appointedOfficesThisTurn?: string[];
+  /** 本季第一批考课已处置官员 id 列表：第二批更调折入池时统一排除，避免刚升迁／迁重／贬黜／留任者再入池；旧档缺省按空集处理 */
+  appraisalHandledOfficialIdsThisTurn?: string[];
   /** 连续违议计数：完全不采荐举意见、另择名单外之人时累加；听从即清零。达3次触发惩罚 */
   nominationDefianceStreak?: number;
   /** 违议累计惩罚次数（供累加与 notableFault 去重） */

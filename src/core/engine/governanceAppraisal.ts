@@ -495,10 +495,12 @@ export function runAnnualAppraisal(state: GameState): AnnualAppraisal {
       // 本届拟定俸禄增减档：-1 减两成、0 不变、+0.5 优叙加一成、+1 优叙加两成；
       // 上上两成、上中一成，使不同考等有待遇区别；效力仅至本次考课周期结束，下届重算。
       // 正式写回 Official.appraisalSalaryDelta 由第一批本轨考课折裁决落位时执行。
+      // 战地官已在规划态 warLockedIds 全跳过、俸禄维持原样（salaryDelta: 0），
+      // 故下下不再重复拟定减俸，避免此处 -1 与战事豁免口径相抵。
       appraisalSalaryDelta: grade === '上上' ? 1
         : grade === '上中' ? 0.5
         : grade === '中下' && lowMiddleStreak < 2 ? -1
-        : grade === '下下' && isStationInWar(state, off) ? -1 : 0,
+        : 0,
     };
     entries.push(entry);
     // 优等腾阙：连续两届上上、本届仍无合例空阙的地方官，另出折请圣裁腾位。

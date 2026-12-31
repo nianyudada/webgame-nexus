@@ -380,7 +380,7 @@ function answerTopic(
       refKeys: [
         daoKey,
         `official:${off.id}`,
-        off.officeId?.startsWith('county:') ? `county:${off.officeId.slice(7)}` : '',
+        off.officeId?.startsWith('county:') ? `county:${off.officeId.slice(7).split(':')[0]}` : '',
         `${name}`,
       ].filter(Boolean),
       reliability: intelReliability,

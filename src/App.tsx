@@ -7,6 +7,7 @@ import { calculateAllFactionPowers, createInitialGameState, NewDynastyConfig } f
 import { promoteConfidant } from './core/engine/confidantSystem';
 import { AUTO_SLOT_ID, loadFromLocalSlot, saveToLocalSlot } from './core/engine/saveSystem';
 import { rectifyLegacyYinMemorials } from './core/engine/yinSystem';
+import { normalizeCountyMarshalOfficeIds } from './core/engine/countyMarshalEntity';
 import {
   addChronicle,
   advanceSeason,
@@ -180,7 +181,10 @@ export default function App() {
   /** 启动时自动续上上次进度：页面被后台回收重载后不再退回标题页 */
   const [state, setState] = useState<GameState | null>(() => {
     const loaded = loadFromLocalSlot(AUTO_SLOT_ID)?.state;
-    if (loaded) rectifyLegacyYinMemorials(loaded);
+    if (loaded) {
+      rectifyLegacyYinMemorials(loaded);
+      normalizeCountyMarshalOfficeIds(loaded);
+    }
     return loaded ?? null;
   });
   /** 标题页与跨局共享的静音偏好 */
@@ -578,6 +582,7 @@ export default function App() {
 
   const handleLoadState = (loaded: GameState) => {
     rectifyLegacyYinMemorials(loaded);
+    normalizeCountyMarshalOfficeIds(loaded);
     clearAllFeedback();
     closeAllOverlays();
     resetScenario();

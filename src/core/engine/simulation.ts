@@ -524,7 +524,7 @@ import {
   runAnnualAppraisal, appraisalRank, isAppraisalTenureEligible,
 } from './governanceAppraisal';
 import { ensureCountyOfficial } from './countyOfficialEntity';
-import { ensureCountyMarshal } from './countyMarshalEntity';
+import { ensureCountyMarshal, normalizeCountyMarshalOfficeIds } from './countyMarshalEntity';
 import { vacateCountySeat, syncCountyOfficialSnapshot } from './countySeatSync';
 import { effectiveStats } from './officialCapacity';
 import { noteJuannaEarmark } from './juannaEarmark';
@@ -2957,10 +2957,11 @@ function appointRotationOffice(
 }
 
 /**
- * 第一批折子组装：文／武考课折＋近臣专门折＋同分争阙钦定折。
+ * 第一批折子组装：文／武考课折＋近臣专门折。
  * - 考课等第由后台公式定值，折子只作结果告知与单一「依议施行」确认，不设留中／驳回。
  * - 县级下下／连续两考中下自动削职为民，不经朱批，生成即落位真实 state。
- * - 连续两考上上强制拔擢随本轨考课折落位；同分争阙各拆独立钦定折逐折钦定。
+ * - 连续两考上上强制拔擢随本轨考课折落位；考课期不设玩家干预，同分者由系统依
+ *   「分数→累计在任季数→年龄→稳定序号」直接定人，不再生成同分争阙钦定折。
  * - 第一批全部批复落位后，再基于真实存档即时生成第二批文／武轮转折。
  * 全程纯读推导＋派生落位，零主 RNG 消费。
  */
@@ -2970,6 +2971,9 @@ function buildFirstBatchAppraisalMemorials(
   eraTitle: string,
 ): Memorial[] {
   const plan = planAppraisalCycle(state, result);
+  // 记录本季第一批考课已处置官员名单，供第二批更调折入池时统一排除；
+  // 含升迁／迁重／权署／留任最重阙／贬黜／削职／强制拔擢／腾阙／战事锁定者。
+  state.appraisalHandledOfficialIdsThisTurn = Array.from(plan.appraisalHandledIds);
   // 不经朱批：地方正六品县级下下／连续两考中下自动削职为民，生成即落位
   for (const a of plan.autoDismissals) {
     const outcome = dismissAppraisalOfficial(state, a.officialId);
@@ -3053,44 +3057,8 @@ function buildFirstBatchAppraisalMemorials(
     ],
   });
 
-  // 多处同分争阙各拆成一道独立钦定折，逐折钦定、互不牵连，
-  // 随第一批考课折一并上奏；每折只携一处争阙，独立调用 applyContestedSlotChoice 落位。
-  for (const c of plan.contestedSlots) {
-    const track = rotationLine(c.officeId, state) === 'military' ? 'military' : 'civil';
-    const co = track === 'military' ? militaryCo : civilCo;
-    const lead = track === 'military' ? bingbu : libu;
-    const slug = c.officeId.replace(/[^a-zA-Z0-9]/g, '_');
-    const choices: Memorial['choices'] = c.candidates.map((cand) => ({
-      id: `contest:${c.officeId}:${cand.officialId}`,
-      label: `钦定${cand.name}补${c.officeLabel}`,
-      costEnergy: 0,
-      hint: '同分争阙，钦定其一补阙；本折独立生效，不待更调折批复',
-      style: 'primary',
-    }));
-    choices.push({
-      id: 'contest_defer',
-      label: '此阙暂缓，留待下届',
-      costEnergy: 0,
-      hint: '本届不于此阙钦定，仍候来届铨选',
-      style: 'danger',
-    });
-    out.push({
-      id: `mem_contested_${track}_${state.turn}_${slug}`,
-      turn: state.turn,
-      kind: 'contested_slot_choice',
-      appraisalTrack: track,
-      coSigners: co,
-      title: `${eraTitle}${c.officeLabel}同分争阙钦定折`,
-      senderName: co.join('、'),
-      senderOffice: lead.senderOffice,
-      senderFaction: lead.senderFaction,
-      senderId: lead.senderId,
-      contestedSlots: [c],
-      body: `${co.join('、')}奏：${c.officeLabel}一阙，本届考课有${c.candidates.map((x) => x.name).join('、')}等同分，例应挨次铨补而名次并列，不敢专断，谨列名单请陛下钦定其一；或暂缓此阙，留俟下届。`,
-      resolved: false,
-      choices,
-    });
-  }
+  // 2026-12-31 定稿：同分争阙钦定折撤销。同分者由系统依「分数→累计在任季数→年龄→稳定序号」
+  // 直接定人、优者先取阙，不再另呈钦定折；旧档中残留的争阙折仍可经 resolveMemorialCore 批复办结。
 
   // 近臣专门折：入内内侍省都知署名，携分档处置快照
   out.push({
@@ -3135,19 +3103,31 @@ function buildSecondBatchRotationMemorials(
   const civilCo = [libu.senderName, shangshu.senderName].filter(Boolean);
   const militaryCo = [bingbu.senderName, shumi.senderName].filter(Boolean);
 
-  const probe: RotationAppointProbe = (officeId, officialId) =>
-    appointRotationOffice(state, officeId, officialId).ok;
-  const rotationPool = collectRotationDue(state);
+  // 任职校验按「人＋席位」复用结果：probe 为同一真实存档上的确定性纯判定，
+  // 缓存后不再随候选组合尝试次数成倍触发整盘克隆，显著降低折子生成的复制开销。
+  const probeCache = new Map<string, boolean>();
+  const probe: RotationAppointProbe = (officeId, officialId) => {
+    const key = `${officeId}\u0000${officialId}`;
+    const cached = probeCache.get(key);
+    if (cached !== undefined) return cached;
+    const ok = appointRotationOffice(state, officeId, officialId).ok;
+    probeCache.set(key, ok);
+    return ok;
+  };
+  const rotationPool = collectRotationDue(state, state.appraisalHandledOfficialIdsThisTurn);
   const splitByTrack = (track: 'civil' | 'military') => rotationPool.filter((e) =>
     (rotationLine(e.officeId, state) === 'military' ? 'military' : 'civil') === track);
 
   const buildRotationTrack = (track: 'civil' | 'military', co: string[], lead: ReturnType<typeof namedOfficeSender>): Memorial => {
     const entries = splitByTrack(track);
-    const plans: RotationPlanGroup[] = buildRotationPlans(state, entries, probe).groups;
-    const movable = entries.length - entries.filter((e) => e.warExempt).length;
-    const body = rotationReportBody(entries, plans);
+    const planResult = buildRotationPlans(state, entries, probe);
+    const plans: RotationPlanGroup[] = planResult.groups;
+    // 参与 = 列入更调（实迁）+ 战事暂缓 + 暂留待阙，三项严格闭合；
+    // 按钮与正文统一用「实迁」口径，不再出现「入池」与「实迁」两个打架的数字。
+    const moved = new Set(plans.flatMap((g) => g.moves.map((m) => m.officialId))).size;
+    const body = rotationReportBody(entries, plans, planResult.retainedIds, planResult.exemptIds);
     const choices: Memorial['choices'] = [
-      { id: 'rotate_all', label: `依议全员更调（${movable}员入池）`, costEnergy: 1, hint: '整折准行：链式更调与同秩迁重照办；战地暂缓者本轮不动', style: 'primary' },
+      { id: 'rotate_all', label: `依议全员更调（${moved}员实迁）`, costEnergy: 1, hint: '整折准行：链式更调与同秩迁重照办；战地暂缓与暂留待阙者本轮不动', style: 'primary' },
       { id: 'rotate_heavier_only', label: '只准含迁重的对调与短链', costEnergy: 1, hint: '纯平调组本届缓行；含同秩迁重的整组照准', style: 'secondary' },
       { id: 'hold_all', label: '本届缓行，尽留原任', costEnergy: 1, hint: '人事迁徙暂停，来届仍须更调；考课升降与俸禄已依议施行', style: 'danger' },
     ];
@@ -4166,7 +4146,8 @@ function resolveMemorialCore(
             // 县尉为武职，若系吏员迁转出身则归武英院武吏。
             forcedClerkTrack: cand.entryPath === '吏员迁转' ? '武' : undefined,
           });
-          appointee.officeId = `county:${county.id}`;
+          // 县尉与知县分号（county:<id>:marshal），避免轮转分轨把县尉当文官、跨轨抢知县席位
+          appointee.officeId = seatOfficeId;
           appointee.officeLabel = seatActing ? actingLabel(`${county.name}县尉`) : `${county.name}县尉`;
           appointee.status = 'active';
           appointee.military = cand.military;
@@ -4527,18 +4508,29 @@ function resolveMemorialCore(
       `三载考课（${mem.appraisalTrack === 'military' ? '武官' : mem.kind === 'courtier_appraisal' ? '近臣' : '文官'}）：${mem.resolutionNote}`);
     mem.resolved = true;
   } else if (mem.kind === 'contested_slot_choice') {
-    // 独立同分争阙钦定折，随第一批上奏；逐折落位，暂缓则本阙不动。
-    // 地方官职编号可含冒号，故贪婪前缀取官职、末段取官员编号。
-    const contestMatch = /^contest:(.+):([^:]+)$/.exec(choiceId);
+    // 旧档兼容：2026-12-31 定稿后新档不再生成同分争阙钦定折，但旧档中未批复的同号折仍须可办结，
+    // 以免卡换季。逐折落位，暂缓则本阙不动。
+    // 选项键为 contest:<officeId>:<officialId>，职位与官员编号均含冒号，
+    // 故不靠正则拆字符串，直接按折上候选表的完整选项键精确匹配；只有 contest_defer 才主动暂缓。
     const slot = (mem.contestedSlots ?? [])[0];
-    const line = contestMatch && slot
-      ? applyContestedSlotChoice(state, slot, contestMatch[2])
-      : '';
-    mem.resolved = true;
-    mem.resolutionNote = line
-      ? `奉旨${line}。`
-      : '奉旨此阙暂缓，留待下届铨选。';
-    addChronicle(state, '人事', mem.resolutionNote);
+    if (choiceId === 'contest_defer' || !slot) {
+      mem.resolved = true;
+      mem.resolutionNote = '奉旨此阙暂缓，留待下届铨选。';
+      addChronicle(state, '人事', mem.resolutionNote);
+    } else {
+      const matched = slot.candidates.find(
+        (cand) => `contest:${slot.officeId}:${cand.officialId}` === choiceId,
+      );
+      const line = matched ? applyContestedSlotChoice(state, slot, matched.officialId) : '';
+      if (line) {
+        mem.resolved = true;
+        mem.resolutionNote = `奉旨${line}。`;
+        addChronicle(state, '人事', mem.resolutionNote);
+      } else {
+        // 失效候选（已离任／身故／此阙已被他途占据）：不办结，说明原因并保留重选机会
+        state.toastMessage = `${matched?.name ?? '所择官员'}已不便补此阙（或该阙已被占），请另择钦定或暂缓。`;
+      }
+    }
   } else if (mem.appraisalTrack !== undefined && mem.kind === 'rotation_report') {
     // 第二批文／武轮转折：基于第一批批复落位后的真实存档即时生成，按折上快照落位链式轮转整组；
     // 选「本届缓行」时仅暂停人事迁徙，考课升降与俸禄已依议施行。
@@ -6112,7 +6104,7 @@ export function resolveMemorial(
       });
     }
     // 两批上折分段门控：
-    // 第一批（考课折、近臣折、同分争阙钦定折等）全部批复落位后，基于真实存档即时生成第二批文／武轮转折；
+    // 第一批（考课折、近臣折，及旧档可能残留的同分争阙钦定折）全部批复落位后，基于真实存档即时生成第二批文／武轮转折；
     // 两批全部批复后再触发两类后置急递（枢密两使并缺、道/州府文武并缺）。
     // 考课季一律只权署，零主 RNG 消费、不阻断换季。
     if (next.lastAppraisalTurn === next.turn
@@ -8895,6 +8887,8 @@ export function advanceSeason(prevState: GameState): GameState {
   if (state.phase !== 'PLAYING') return state;
   // 旧未决恩荫折异姓候选校正（纯写入、零 rng，幂等），确保家族链自洽
   rectifyLegacyYinMemorials(state);
+  // 旧档县尉职位编号归一化（撞号 county:<id> → county:<id>:marshal，纯写入、零 rng、幂等）
+  normalizeCountyMarshalOfficeIds(state);
   // 季末提示台账每季重置，结算框只显示刚过去这一季的奏报
   state.seasonNotices = [];
 
@@ -8909,6 +8903,7 @@ export function advanceSeason(prevState: GameState): GameState {
   state.grainUsedForSilver = 0; // 每季重置粮折银额度
   state.councilResolvedThisTurn = 0;
   state.appointedOfficesThisTurn = []; // 每季重置：同一官职可重新授任
+  state.appraisalHandledOfficialIdsThisTurn = []; // 每季重置：第一批已处置官员名单
   tickCareerSeasons(state); // 累计本季在任官员的履历
   // 岁务钦定：夏秋奉行在季末入账，玩家督责只是追加成效与课绩，不代替季末结算。
   if (state.season === '夏' || state.season === '秋') settleMinistryAgendaStage(state);
@@ -11805,8 +11800,9 @@ export function questionAuditAction(prevState: GameState, auditId: string, quest
       corruption: isMarshal ? (county?.marshalCorruption ?? 30) : (county?.magistrateCorruption ?? 30),
       intelLevel: 1,
       status: 'active',
-      // 用真实 countyId（而非县类型），使 summonDialogue 的 county refKey 归集可命中
-      officeId: countyId ? `county:${countyId}` : null,
+      // 用真实 countyId（而非县类型），使 summonDialogue 的 county refKey 归集可命中；
+      // 县尉带 :marshal 后缀与知县分号，保证代理身份文武分轨一致
+      officeId: countyId ? countySeatOfficeId(countyId, isMarshal ? 'marshal' : 'magistrate') : null,
       officeLabel: audit.officeLabel,
       tenureSeasons: isMarshal ? (county?.marshalTenure ?? 1) : (county?.magistrateTenure ?? 1),
       hasHeir: true,

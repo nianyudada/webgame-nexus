@@ -1,7 +1,7 @@
 /**
  * 县级官实体离任 → county 平铺字段回写
  *
- * 根因：县级官实体（officeId=`county:${countyId}`）在自然死亡/赐死/株连/致仕/丁忧/考课削职
+ * 根因：县级官实体（知县 `county:${countyId}`、县尉 `county:${countyId}:marshal`）在自然死亡/赐死/株连/致仕/丁忧/考课削职
  * 时，只把 Official 标为非在任、清 officeId，但 county 的知县/县尉平铺字段未被清空
  * 确保官员卸任/身故时同步清理县署平铺字段，避免出现幽灵在任。
  * 会清平铺字段。本模块提供统一回写出口，供所有实体离任入口调用。
@@ -16,7 +16,8 @@ import { effectiveStats } from './officialCapacity';
 function countyOf(state: GameState, off: Official) {
   const id = off.officeId;
   if (id?.startsWith('county:')) {
-    const cid = id.slice(7);
+    // 县尉为 county:<id>:marshal，先剥离 :marshal 后缀直接命中所属县，避免先失配再回退遍历
+    const cid = id.slice(7).split(':')[0];
     if (state.counties[cid]) return state.counties[cid];
   }
   // officeId 已被前置逻辑清空时，按 id/姓名反查（覆盖 clearSlot 先清 officeId 的调用序）

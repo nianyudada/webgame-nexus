@@ -262,8 +262,11 @@ export function validateState(state: GameState): ValidationIssue[] {
           push(issues, 'county.magistrateEntity', `${base}.magistrateOfficialId`, '在任县令缺少官员实体，卷宗不可查');
         } else {
           const magOff = state.officials[magId];
-          if (magOff.officeId && !magOff.officeId.startsWith('county:')) {
-            push(issues, 'county.magistrateOfficePrefix', `${base}.magistrateOfficialId`, '县令 officeId 前缀非 county:');
+          // 知县席位为 county:<id>（不带 :marshal），与县尉分号，避免轮转跨文武轨道
+          const magExpected = `county:${c.id}`;
+          if (magOff.officeId && magOff.officeId !== magExpected) {
+            push(issues, 'county.magistrateOfficeId', `${base}.magistrateOfficialId`,
+              `县令 officeId 应为 ${magExpected}（与县尉分号），实为 ${magOff.officeId}`);
           }
         }
       }
@@ -274,8 +277,15 @@ export function validateState(state: GameState): ValidationIssue[] {
           push(issues, 'county.marshalEntity', `${base}.marshalOfficialId`, '在任县尉缺少官员实体，卷宗不可查');
         } else {
           const marOff = state.officials[marId];
-          if (marOff.officeId && !marOff.officeId.startsWith('county:')) {
-            push(issues, 'county.marshalOfficePrefix', `${base}.marshalOfficialId`, '县尉 officeId 前缀非 county:');
+          // 县尉席位为 county:<id>:marshal，武职；与知县双向唯一
+          const marExpected = `county:${c.id}:marshal`;
+          if (marOff.officeId && marOff.officeId !== marExpected) {
+            push(issues, 'county.marshalOfficeId', `${base}.marshalOfficialId`,
+              `县尉 officeId 应为 ${marExpected}（与知县分号），实为 ${marOff.officeId}`);
+          }
+          const magId = c.magistrateOfficialId ?? c.magistrateId;
+          if (magId && magId === marId) {
+            push(issues, 'county.seatCollision', `${base}.marshalOfficialId`, '知县与县尉平铺字段指向同一官员实体');
           }
         }
       }

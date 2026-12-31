@@ -3,17 +3,20 @@
  *
  * 定稿口径（用户逐条拍板）：
  * - 两批上奏：第一批为文官考课折（吏部尚书、尚书令联名）、武官考课折（兵部尚书、枢密使联名）、
- *   近臣考课折（入内内侍省都知署名），以及连续两考上上强制拔擢、各同分争阙钦定折；
+ *   近臣考课折（入内内侍省都知署名），以及连续两考上上强制拔擢；
  *   考课折属考课结果告知，单一「依议施行」，取消驳回／留中及连带留中惩罚。
  *   监察官算文官序列，同知枢密院事算文官考课。
+ *   2026-12-31 定稿：考课期不设玩家干预，撤销同分争阙钦定折；同分者由系统按
+ *   「分数降序 → 履历累计在任季数降序（入仕先后）→ 年龄降序 → 唯一编号字典序」直接定人。
  * - 第二批在第一批全部批复落位后，基于真实存档即时生成文／武轮转折，保留
- *   「全员轮转／只准含迁重对调／本届缓行」三选项；轮转入池与空阙池取自已落位考课与钦定争阙之实态，
+ *   「全员轮转／只准含迁重对调／本届缓行」三选项；轮转入池与空阙池取自已落位考课之实态，
  *   不预占、不冲突。玩家欲冻结人事迁徙，不批轮转折即可。
  * - 阶段时序（根治「低阶先跑、高阶还没腾阙」与「贬官抢占升官腾出之阙」）：
  *   阶段0 快照＋腾阙归集（待贬原职、中/中下及本任不足一年视同「中」者居最重阙强制腾阙提前入池，
- *   本人安置延后；战事锁定全跳过）
- *   → 阶段1 常规升官（目标升迁品级降序→分数降序→稳定序号）→ 阶段1a 同分争阙钦定
- *   → 阶段1b 连上强制拔擢 → 阶段2 同秩迁重（同秩权重优先级→分数降序→稳定序号，含「中」特例迁重）
+ *   本人安置延后；另预统计本届拟升官／同秩迁重的上上、上中官员原岗位，待离任后入阙池；
+ *   战事锁定全跳过）
+ *   → 阶段1 常规升官（目标升迁品级降序→等第→分数→资历→年龄→稳定序号）
+ *   → 阶段1b 连上强制拔擢 → 阶段2 同秩迁重（等第上上→上中→分数→资历→年龄→稳定序号，含「中」特例迁重）
  *   → 阶段3 贬黜安置（末位捡剩余阙，三档兜底＋分轨校验）
  *   → 阶段4 收尾（俸禄、卷宗、派系）。
  * - 配套裁决执行契约：阶段0腾空清单按轨随第一批考课折下发，裁决态执行本折时优先清槽入池，
@@ -61,6 +64,23 @@ function cloneForPlan(state: GameState): GameState {
 /** 是否县级最低职（知县／县令与县尉／寨主／堡监押，下下／连两考中下皆削职为民） */
 function isCountyMagistrateSeat(officeId: string): boolean {
   return /^county:[^:]+(:marshal)?$/.test(officeId);
+}
+
+/** 履历累计在任季数：开局逆推前资与本局实任逐段累加，反推「入仕先后／当官时长」（纯读、零主 RNG） */
+function careerSeasonsTotal(off: Official): number {
+  return (off.careerHistory ?? []).reduce((s, r) => s + (r.seasons ?? 0), 0);
+}
+
+/**
+ * 优等取阙定序（2026-12-31 用户定稿，取代同分争阙钦定折）：
+ * 分数降序 → 累计在任季数降序（入仕更早／当官更久）→ 年龄降序 → 唯一编号字典序（稳定序号）。
+ * 全程纯读、零主 RNG 消费、结果唯一；同分者不再上折由玩家钦定，系统依此链直接定人。
+ */
+function compareMerit(a: Official, b: Official, scoreOf: (id: string) => number): number {
+  return (scoreOf(b.id) - scoreOf(a.id))
+    || (careerSeasonsTotal(b) - careerSeasonsTotal(a))
+    || (b.age - a.age)
+    || a.id.localeCompare(b.id);
 }
 
 /** 席位当前实占人；县级读平铺字段，其余读 localOffices／centralOffices */
@@ -142,7 +162,7 @@ export interface AppraisalCyclePlan {
   courtierDecisions: AppraisalDecision[];
   /** 连续两考上上强制拔擢（随第一批本轨考课折落位） */
   forcedPromotions: ForcedPromotion[];
-  /** 同分争阙钦定（随第一批独立钦定折落位） */
+  /** 同分争阙钦定：2026-12-31 定稿已撤销，新档恒为空；保留字段仅为旧档折面与批复兼容 */
   contestedSlots: ContestedSlot[];
   /** 地方正六品县级下下／连续两考中下自动削职为民（不经朱批，生成即落位） */
   autoDismissals: AutoDismissal[];
@@ -230,6 +250,9 @@ function placeDecision(state: GameState, d: AppraisalDecision): void {
     const demoteTarget = d.targetOfficeId && seatHolder(state, d.targetOfficeId) == null
       ? d.targetOfficeId : null;
     clearCurrentSlot(state, off);
+    // 贬官降补视同调任新职：清零本任任期季数与连续上上次数，避免沿用原职资历。
+    off.tenureSeasons = 0;
+    off.consecutiveTopAppraisals = 0;
     off.demotedFromGrade = originGrade;
     off.dismissedCooldown = 4;
     setAppraisalSalaryDelta(off, d.salaryDelta);
@@ -367,6 +390,7 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
   const militaryDecisions: AppraisalDecision[] = [];
   const courtierDecisions: AppraisalDecision[] = [];
   const forcedPromotions: ForcedPromotion[] = [];
+  // 同分争阙钦定已撤销，新档不再生成候选折；保留空数组以兼容旧档折面与批复
   const contestedSlots: ContestedSlot[] = [];
   const vacatedByTrack: Record<Track, VacatedSlot[]> = { civil: [], military: [] };
   const reserved = new Set<string>();
@@ -538,19 +562,23 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
   // 近臣下下分档处置已在阶段0a对 plan 执行 applyAppraisalConsequence 得 outcome，此处仅入折，裁决态再 placeDecision
   for (const d of courtierCensureDecisions) courtierDecisions.push(d);
 
-  // ======================== 阶段 1：常规升官分配（目标品级降序 → 分数降序 → 稳定序号） ========================
-  const targetGradeOf = (off: Official): number | null => nextCareerStepGrade(off.officeId, plan);
-  const promoteCandidates = rated.filter(({ off, grade }) =>
-    grade === '上上' && !censuredIds.has(off.id) && !warLockedIds.has(off.id)
-    && !COURTIER_OFFICE_IDS.has(off.officeId ?? '') && !isStationInWar(plan, off));
-  promoteCandidates.sort((a, b) => {
-    const ga = targetGradeOf(a.off), gb = targetGradeOf(b.off);
-    const ta = ga === null ? 99 : ga, tb = gb === null ? 99 : gb;
-    return ta - tb
-      || (entryScore.get(b.off.id) ?? 0) - (entryScore.get(a.off.id) ?? 0)
-      || appraisalRank({ lastAppraisal: b.grade }) - appraisalRank({ lastAppraisal: a.grade })
-      || a.off.id.localeCompare(b.off.id);
-  });
+  // ======================== 阶段 0c：预统计优等官原岗位与取阙定序 ========================
+  // 用户定稿：考课期不设玩家干预，预统计本届拟升官／同秩迁重的上上、上中官员，
+  // 按「等第上上→上中 → 分数降序 → 累计在任季数降序（入仕先后）→ 年龄降序 → 稳定序号」排定先后；
+  // 其原岗位待各人依序离任后经清槽归入本轨阙池，供后续等第依序取用。全程纯读、零主 RNG、结果唯一。
+  const meritScore = (id: string) => entryScore.get(id) ?? 0;
+  const highPerformers = rated
+    .filter(({ off, grade }) =>
+      (grade === '上上' || grade === '上中')
+      && !censuredIds.has(off.id) && !warLockedIds.has(off.id)
+      && !mustVacateIds.has(off.id) && !COURTIER_OFFICE_IDS.has(off.officeId ?? '')
+      && !isStationInWar(plan, off))
+    .sort((a, b) =>
+      appraisalRank({ lastAppraisal: b.grade }) - appraisalRank({ lastAppraisal: a.grade })
+      || compareMerit(a.off, b.off, meritScore));
+
+  // ======================== 阶段 1：常规升官分配（等第 → 分数 → 资历 → 年龄 → 稳定序号） ========================
+  const promoteCandidates = highPerformers.filter(({ grade }) => grade === '上上');
   for (const { off, grade } of promoteCandidates) {
     const pick = findAppraisalVacancy(plan, grade, off, reserved, undefined, 'promotion');
     if (!pick) continue;
@@ -567,43 +595,7 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
     placeDecision(plan, d);
   }
 
-  // ======================== 阶段 1a：同分争阙预检测（针对迁重候选，冻结待钦定阙） ========================
-  // 同分争阙预检测：对迁重候选求首选重阙（与 findAppraisalVacancy 同一口径），
-  // 若同一阙被多名同考等、同分数者列为首选，则冻结该阙待君主钦定。
-  const firstChoice = new Map<string, { officeId: string; grade: AppraisalGrade; score: number; name: string }>();
-  for (const { off, grade } of rated) {
-    if (grade !== '上上' && grade !== '上中') continue;
-    if (isStationInWar(plan, off) || warLockedIds.has(off.id) || placedIds.has(off.id)) continue;
-    const pick = findAppraisalVacancy(plan, grade, off, reserved, undefined, 'lateral_heavier');
-    if (pick && pick.kind === 'lateral_heavier') {
-      firstChoice.set(off.id, { officeId: pick.officeId, grade, score: entryScore.get(off.id) ?? 0, name: off.name });
-    }
-  }
-  const byOffice = new Map<string, Array<{ officialId: string; name: string; grade: AppraisalGrade; score: number }>>();
-  for (const [officialId, info] of firstChoice) {
-    const bucket = byOffice.get(info.officeId) ?? [];
-    bucket.push({ officialId, name: info.name, grade: info.grade, score: info.score });
-    byOffice.set(info.officeId, bucket);
-  }
-  const contestedOfficeIds = new Set<string>();
-  const contestedCandidateIds = new Set<string>();
-  for (const [officeId, bucket] of byOffice) {
-    for (const grade of ['上上', '上中'] as const) {
-      const same = bucket.filter((b) => b.grade === grade);
-      if (same.length < 2) continue;
-      const top = Math.max(...same.map((b) => b.score));
-      const tied = same.filter((b) => b.score === top);
-      if (tied.length >= 2) {
-        contestedOfficeIds.add(officeId);
-        tied.forEach((b) => contestedCandidateIds.add(b.officialId));
-        contestedSlots.push({
-          officeId, officeLabel: tuituiOfficeLabel(plan, officeId), grade,
-          candidates: tied.map((b) => ({ officialId: b.officialId, name: b.name, score: b.score })),
-        });
-      }
-    }
-  }
-  contestedOfficeIds.forEach((oid) => reserved.add(oid));
+  // 阶段 1a 同分争阙钦定已撤销（2026-12-31 定稿）：同分者由 compareMerit 定序，先者先取阙，不再冻结待钦定。
 
   // ======================== 阶段 1b：连续两考上上强制拔擢（常规升官之后、迁重之前） ========================
   for (const off of Object.values(plan.officials)) {
@@ -623,7 +615,7 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
       const nextTargets = seatIds.filter((oid) => {
         const move = classifyMove(off, oid, plan);
         if (move !== 'promotion') return false;
-        if (reserved.has(oid) || contestedOfficeIds.has(oid)) return false;
+        if (reserved.has(oid)) return false;
         if (!(oid in CENTRAL_OFFICES) && !plan.localOffices?.[oid]) return false;
         if (DIRECT_APPOINT_SKIP.has(oid) || /^county:|^ct:|^sangong:|^palace:|^eunuch:/.test(oid)) return false;
         return !vacancyEligibility(plan, off, oid, { move });
@@ -634,7 +626,7 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
         const holderId = seatHolder(plan, oid);
         const holder = holderId ? plan.officials[holderId] : undefined;
         if (!holder || holder.status !== 'active') continue;
-        if (placedIds.has(holder.id) || contestedCandidateIds.has(holder.id) || warLockedIds.has(holder.id)) continue;
+        if (placedIds.has(holder.id) || warLockedIds.has(holder.id)) continue;
         const g = gradeById.get(holder.id) ?? '中';
         const r = appraisalRank({ lastAppraisal: g });
         if (r < worstRank) { worstRank = r; worst = { oid, off: holder }; }
@@ -647,6 +639,9 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
         const wOriginGrade = gradeOfOffice(worst.oid, plan);
         const wDemote = findDemotionVacancy(plan, worst.off, wOriginGrade, 1, worst.oid);
         clearCurrentSlot(plan, worst.off);
+        // 优等拔擢被替换者降补视同调任新职：清零任期季数与连续上上次数。
+        worst.off.tenureSeasons = 0;
+        worst.off.consecutiveTopAppraisals = 0;
         worst.off.demotedFromGrade = wOriginGrade;
         worst.off.dismissedCooldown = 4;
         if (wDemote) {
@@ -731,22 +726,11 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
     };
   };
 
-  // 迁重候选排序：同秩权重优先级 → 分数降序 → 稳定序号
-  const lateralCandidates = rated.filter(({ off, grade }) =>
-    (grade === '上上' || grade === '上中') && !decidedIds.has(off.id)
-    && !COURTIER_OFFICE_IDS.has(off.officeId ?? ''));
-  lateralCandidates.sort((a, b) =>
-    postWeight(b.off.officeId!, plan) - postWeight(a.off.officeId!, plan)
-    || (entryScore.get(b.off.id) ?? 0) - (entryScore.get(a.off.id) ?? 0)
-    || a.off.id.localeCompare(b.off.id));
+  // 迁重候选：沿用阶段 0c 预统计优等官队列（等第上上→上中 → 分数 → 资历 → 年龄 → 稳定序号），
+  // 保证「优者先取阙」；具体挑合例重阙由 findAppraisalVacancy 依任地权重择优，不再冻结争阙。
+  const lateralCandidates = highPerformers.filter(({ off }) => !decidedIds.has(off.id));
   for (const { off, grade } of lateralCandidates) {
-    const decision: AppraisalDecision = contestedCandidateIds.has(off.id)
-      ? {
-        officialId: off.id, name: off.name, officeLabel: displayOfficialLabel(plan, off) || '某职',
-        grade, score: entryScore.get(off.id) ?? 0, salaryDelta: highDelta(grade), action: 'rotate_bonus',
-        note: `${off.name}考列${grade}，与同僚同分争阙，待圣裁钦定；本届随本轨更调、俸禄加${highBonusText(grade)}。`,
-      }
-      : planPlacement(off, grade);
+    const decision = planPlacement(off, grade);
     pushDecision(decision);
     if ((decision.action === 'lateral_heavier' || decision.action === 'provisional_heavier') && decision.targetOfficeId) {
       reserved.add(decision.targetOfficeId);
@@ -785,7 +769,7 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
     const candidates = seatIds.filter((oid) => {
       if (tierKey(oid, plan) !== key) return false;
       if (postWeight(oid, plan) <= myWeight) return false;
-      if (reserved.has(oid) || contestedOfficeIds.has(oid)) return false;
+      if (reserved.has(oid)) return false;
       if ((plan.appointedOfficesThisTurn ?? []).includes(oid)) return false;
       if (!(oid in CENTRAL_OFFICES) && !plan.localOffices?.[oid]) return false;
       if (DIRECT_APPOINT_SKIP.has(oid) || COURTIER_OFFICE_IDS.has(oid)) return false;
@@ -817,12 +801,14 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
   for (const fv of forcedVacateList) {
     const proxy = { ...fv.off, officeId: fv.fromOfficeId } as Official;
     const candidates = seatIds.filter((oid) => {
-      if (reserved.has(oid) || contestedOfficeIds.has(oid)) return false;
+      if (reserved.has(oid)) return false;
       if ((plan.appointedOfficesThisTurn ?? []).includes(oid)) return false;
       if (seatTrackOf(oid, plan) !== fv.track) return false;
       if (gradeOfOffice(oid, plan) !== fv.originGrade) return false;
-      if (!(oid in CENTRAL_OFFICES) && !plan.localOffices?.[oid]) return false;
-      if (DIRECT_APPOINT_SKIP.has(oid) || isCountyMagistrateSeat(oid)) return false;
+      // 县级同阶空席亦作平调目标：被迫腾出京畿／边境县最重阙者须可平调他县同阶空席，
+      // 否则原岗被占时正六品不达待制门槛会直接沦为民／普通候补待缺；文武分轨已由 seatTrackOf 守住。
+      if (!(oid in CENTRAL_OFFICES) && !plan.localOffices?.[oid] && !isCountyMagistrateSeat(oid)) return false;
+      if (DIRECT_APPOINT_SKIP.has(oid)) return false;
       // 目标席位须空置，避免撞已占席位导致落位失败、本人无职又被误标待擢
       if (seatHolder(plan, oid) != null) return false;
       const move = classifyMove(proxy, oid, plan);
@@ -855,6 +841,8 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
         else if (plan.localOffices[fv.fromOfficeId]) plan.localOffices[fv.fromOfficeId].holderId = fv.off.id;
         fv.off.officeId = fv.fromOfficeId;
         fv.off.officeLabel = tuituiOfficeLabel(plan, fv.fromOfficeId);
+        // 县级原岗回任须回填 county 平铺字段（阶段0清槽已置空），否则显示与计税用快照脱节
+        fillCountySeat(plan, fv.off, fv.fromOfficeId);
         const d: AppraisalDecision = {
           officialId: fv.off.id, name: fv.off.name, officeLabel: fv.off.officeLabel,
           grade: fv.grade, score: entryScore.get(fv.off.id) ?? 0,
@@ -964,6 +952,9 @@ export function applyForcedPromotions(state: GameState, forced: ForcedPromotion[
         const originGrade = gradeOfOffice(target, state);
         const demoteTarget = findDemotionVacancy(state, victim, originGrade, 1, target);
         clearCurrentSlot(state, victim);
+        // 裁决态同步规划态：被替换者降补清零任期季数与连续上上次数。
+        victim.tenureSeasons = 0;
+        victim.consecutiveTopAppraisals = 0;
         victim.demotedFromGrade = originGrade;
         victim.dismissedCooldown = 4;
         if (demoteTarget) {
@@ -1028,6 +1019,10 @@ export function applyContestedSlotChoice(
   else if (state.localOffices[target]) state.localOffices[target].holderId = off.id;
   openCareer(off, target, label, state.turn);
   state.pendingVacancies = (state.pendingVacancies ?? []).filter((v) => v.officeId !== target);
+  // 钦定补阙者属第一批已处置，第二批更调折入池时须排除，避免刚补阙又被调走。
+  if (!(state.appraisalHandledOfficialIdsThisTurn ?? []).includes(off.id)) {
+    state.appraisalHandledOfficialIdsThisTurn = [...(state.appraisalHandledOfficialIdsThisTurn ?? []), off.id];
+  }
   return `奉旨钦定${off.name}补${label}`;
 }
 

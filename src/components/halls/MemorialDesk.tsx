@@ -811,7 +811,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   </div>
                 )}
 
-                {/* 强制拔擢随第一批考课折落位；同分争阙在独立钦定折；旧档轮转折兼容 */}
+                {/* 强制拔擢随第一批考课折落位；同分争阙钦定折仅旧档兼容（新档已撤销）；旧档轮转折兼容 */}
                 {(selectedMemorial.kind === 'appraisal_report' || selectedMemorial.kind === 'rotation_report' || selectedMemorial.kind === 'contested_slot_choice')
                   && ((selectedMemorial.forcedPromotions && selectedMemorial.forcedPromotions.length > 0)
                     || (selectedMemorial.contestedSlots && selectedMemorial.contestedSlots.length > 0)) && (
@@ -848,6 +848,20 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                 {/* 全员轮转：整组方案为主、逐组展开详情 */}
                 {selectedMemorial.kind === 'rotation_report' && selectedMemorial.rotationPlans && selectedMemorial.rotationPlans.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
+                    {(() => {
+                      const entries = selectedMemorial.rotationEntries ?? [];
+                      const moved = new Set(selectedMemorial.rotationPlans!.flatMap((g) => g.moves.map((m) => m.officialId)));
+                      const exempt = entries.filter((e) => e.warExempt).length;
+                      const retained = entries.length - moved.size - exempt;
+                      return (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1 border-b border-[rgba(31,28,24,0.10)] text-[var(--color-ink-soft)]">
+                          <span className="font-serif font-semibold text-[var(--color-ink)]">本届参与更调 {entries.length} 员</span>
+                          <span>实迁 {moved.size} 员</span>
+                          <span>战事暂缓 {exempt} 员</span>
+                          <span>暂留待阙 {Math.max(0, retained)} 员</span>
+                        </div>
+                      );
+                    })()}
                     <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">
                       全员更调方案 · {selectedMemorial.rotationPlans.length}组 /
                       {selectedMemorial.rotationPlans.reduce((n, g) => n + g.moves.length, 0)}员
@@ -939,32 +953,35 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                         );
                       })}
                     </div>
-                    {selectedMemorial.rotationEntries && selectedMemorial.rotationEntries.length > 0 && (
-                      <details className="mt-2 border-t border-[rgba(31,28,24,0.08)] pt-2">
-                        <summary className="cursor-pointer text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] list-none">
-                          阅本届在任入池全名单（{selectedMemorial.rotationEntries.length}）▾
-                        </summary>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 text-[var(--color-ink-soft)]">
-                          {selectedMemorial.rotationEntries.map((e) => (
-                            <div key={e.officialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)]">
-                              <div className="flex items-center justify-between gap-2">
-                                <strong className="text-[var(--color-ink)]">
-                                  <PersonNameLink state={state} name={e.name} preferredId={e.officialId} kind="official" inspectors={inspectors} />
-                                </strong>
-                                <span className="text-[11px] text-[var(--color-ink-muted)]">
-                                  {e.line === 'military' ? '武' : e.line === 'censor' ? '监察' : '文'} · 本任{e.tenureSeasons}季
-                                </span>
+                    {selectedMemorial.rotationEntries && selectedMemorial.rotationEntries.length > 0 && (() => {
+                      const movedIds = new Set(selectedMemorial.rotationPlans!.flatMap((g) => g.moves.map((m) => m.officialId)));
+                      return (
+                        <details className="mt-2 border-t border-[rgba(31,28,24,0.08)] pt-2">
+                          <summary className="cursor-pointer text-[11px] text-[var(--color-ink-muted)] hover:text-[var(--color-cinnabar)] list-none">
+                            阅本届参与更调全名单（{selectedMemorial.rotationEntries.length}）▾
+                          </summary>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 text-[var(--color-ink-soft)]">
+                            {selectedMemorial.rotationEntries.map((e) => (
+                              <div key={e.officialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)]">
+                                <div className="flex items-center justify-between gap-2">
+                                  <strong className="text-[var(--color-ink)]">
+                                    <PersonNameLink state={state} name={e.name} preferredId={e.officialId} kind="official" inspectors={inspectors} />
+                                  </strong>
+                                  <span className="text-[11px] text-[var(--color-ink-muted)]">
+                                    {e.line === 'military' ? '武' : e.line === 'censor' ? '监察' : '文'} · 本任{e.tenureSeasons}季
+                                  </span>
+                                </div>
+                                <div className="text-[11px] text-[var(--color-ink-muted)]">
+                                  {e.officeLabel}
+                                  {e.warExempt ? ' · 战事暂缓' : movedIds.has(e.officialId) ? ' · 实迁' : ' · 暂留待阙'}
+                                  {e.lastAppraisal ? ` · 考等${e.lastAppraisal}` : ''}
+                                </div>
                               </div>
-                              <div className="text-[11px] text-[var(--color-ink-muted)]">
-                                {e.officeLabel}
-                                {e.warExempt ? ' · 战事暂缓' : ''}
-                                {e.lastAppraisal ? ` · 考等${e.lastAppraisal}` : ''}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </details>
-                    )}
+                            ))}
+                          </div>
+                        </details>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -973,7 +990,7 @@ export const MemorialDesk: React.FC<MemorialDeskProps> = ({
                   && (!selectedMemorial.rotationPlans || selectedMemorial.rotationPlans.length === 0)
                   && selectedMemorial.rotationEntries && selectedMemorial.rotationEntries.length > 0 && (
                   <div className="p-4 bg-[var(--color-paper)] border border-[rgba(31,28,24,0.12)] space-y-2 text-xs">
-                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">本届在任更调入池名单</div>
+                    <div className="font-serif text-sm font-semibold text-[var(--color-ink)]">本届参与更调全名单（旧档折）</div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--color-ink-soft)]">
                       {selectedMemorial.rotationEntries.map((e) => (
                         <div key={e.officialId} className="p-2 bg-[var(--color-paper-bright)] border border-[rgba(31,28,24,0.08)]">

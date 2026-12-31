@@ -109,8 +109,8 @@ export function gradeOfOffice(officeId: string, state: GameState): number {
 
 /**
  * 目标官职是否武职轨（供同知转官红线与铨选文武分轨共用）。
- * 实体化后知县与县尉共用 officeId=county:<id>，须借 off.countyRole 区分：
- * 传入具体官员时县尉（marshal）判武，未传时仅按 county.type 兜底（与旧调用兼容）。
+ * 县尉席位为 county:<id>:marshal（武职），知县为 county:<id>（文职/寨堡武职）；
+ * 旧档曾出现知县与县尉撞号 county:<id>，读档已归一化，此处 off.countyRole==='marshal' 兜底仅防存量残留。
  */
 export function isMilitaryOffice(
   officeId: string,

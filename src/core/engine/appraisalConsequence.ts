@@ -233,7 +233,9 @@ export function applyAppraisalConsequence(
         note: `吏部考课${grade}：${off.name}${what}补${label}空阙${pick.acting ? '（资序未足，暂加「权」字署理，俟考课上中、上上转正）' : ''}，履历续入新任。`,
       };
     }
-    // 无空阙：保留原职。上上可加俸20%（至多两次）并记名待擢；上中不加俸，仅记考等。
+    // 无空阙：保留原职。此分支仅旧档无 appraisalDecisions 快照时兜底，
+    // 沿用旧档加俸口径（上上按次加俸、至多两次并记名待擢；上中不加俸）；
+    // 现行考课一律走规划态 appraisalSalaryDelta（上上两成、上中一成、废除累计封顶）。
     const bonused = grade === '上上' ? grantAppraisalSalaryBonus(off) : false;
     off.prestige = Math.min(100, off.prestige + 4);
     off.loyalty = Math.min(100, off.loyalty + 3);
@@ -279,8 +281,9 @@ export function applyAppraisalConsequence(
 }
 
 /**
- * 后台静默处置：不进奏折的人在此落实后果。
- * - 上上无阙：复用 20%/次的加俸（至多两次）+ 恩眷，绝不在此择阙（避免与预留阙冲突）。
+ * 后台静默处置：仅旧档无 appraisalDecisions 快照时不进奏折的人在此落实后果。
+ * - 上上无阙：沿用旧档按次加俸（至多两次）+ 恩眷，绝不在此择阙（避免与预留阙冲突）；
+ *   现行考课统一走规划态 appraisalSalaryDelta，废除累计封顶。
  * - 上中无阙/中：只记考等，原地留任。
  * - 中下：申饬留任（-忠诚/-声望），清单入台账。
  */

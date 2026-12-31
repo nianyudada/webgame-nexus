@@ -6,8 +6,9 @@
  * 导致卷宗无处可查、上下级关系缺一条线。本模块按 county 既有字段确定性补建 Official
  *   不额外消耗 rng（id hash 派生，固定种子由生命周期新增县尉而变，见专项诊断说明）。
  * - 以 mar_marshal_${countyId} 作为 Official.id（沿用原 marshalId，保历史连续性）。
- * - officeId 用 county:${countyId} 与知县同前缀，命中全部县级别隔离：
- *   registerVacancy/applyVacancy 排除、考课擢升 EXCLUDED_PREFIXES、廷推排除。
+ * - officeId 用 county:${countyId}:marshal 与知县（county:${countyId}）分号，
+ *   命中全部县级别隔离（registerVacancy/applyVacancy 排除、考课擢升 EXCLUDED_PREFIXES、廷推排除）
+ *   并使轮转分轨（rotationLine 的 :marshal 武职正则）、席位解析与实迁统计均按武职县尉口径运作。
  * - countyRole='marshal' 用于死亡/致仕回写时判断清哪组平铺字段（知县清 mag_*、县尉清 mar_*）。
  */
 import { CountyData, FactionId, GameState, Official, PersonalityType } from '../types/game';
@@ -59,7 +60,7 @@ export function buildCountyMarshal(state: Pick<GameState, 'turn'>, county: Count
     corruption,
     intelLevel: 0,
     status: 'active',
-    officeId: `county:${county.id}`,
+    officeId: `county:${county.id}:marshal`,
     officeLabel: label,
     tenureSeasons: tenure,
     careerHistory: [],
@@ -95,4 +96,24 @@ export function ensureCountyMarshal(
   county.marshalOfficialId = id;
   county.marshalId = id;
   return true;
+}
+
+/**
+ * 旧档县尉职位编号归一化：历史存档中县尉实体 officeId 曾误写为 county:<id>（与知县撞号），
+ * 致使轮转把县尉识别为文官、跨文武轨道抢知县席位。本函数据县内平铺 marshal 引用与
+ * countyRole='marshal' 判定，仅把撞号旧值归位到 county:<id>:marshal，与知县分号。
+ * 纯字段写回、零 RNG 消费、幂等；无法唯一判定者保持原状，交由 stateValidation 报出冲突。
+ */
+export function normalizeCountyMarshalOfficeIds(state: GameState): void {
+  if (!state.counties || !state.officials) return;
+  for (const county of Object.values(state.counties)) {
+    if (county.type !== '县') continue;
+    const marshalId = county.marshalOfficialId ?? county.marshalId;
+    if (!marshalId) continue;
+    const off = state.officials[marshalId];
+    if (!off || off.status === 'dead') continue;
+    if (off.countyRole === 'marshal' && off.officeId === `county:${county.id}`) {
+      off.officeId = `county:${county.id}:marshal`;
+    }
+  }
 }

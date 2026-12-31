@@ -170,9 +170,16 @@ export interface RotationDueEntry {
  * 取消旧「秩满十二季＋错峰偏移」门槛。战事锁定者照常考课、赏罚核算，但豁免本轮调动轮转。
  * 等第优先级：上上 > 上中 > 中 > 中下 > 下下；未满一年者按「中」对待，只在同阶同轨平调。
  */
-export function collectRotationDue(state: GameState): RotationDueEntry[] {
+export function collectRotationDue(
+  state: GameState,
+  excludeOfficialIds?: ReadonlySet<string> | readonly string[],
+): RotationDueEntry[] {
+  const excluded = excludeOfficialIds instanceof Set
+    ? excludeOfficialIds
+    : new Set(excludeOfficialIds ?? []);
   const out: RotationDueEntry[] = [];
   for (const off of Object.values(state.officials)) {
+    if (excluded.has(off.id)) continue;
     if (!isRotationEligible(state, off) || !off.officeId) continue;
     const treatedAsMid = !isAppraisalTenureEligible(off);
     const effectiveGrade: AppraisalGrade = treatedAsMid ? '中' : (off.lastAppraisal ?? '中');
@@ -359,6 +366,8 @@ function makeGroup(
 }
 
 function validateMoves(moves: RotationMoveEntry[], probe?: RotationAppointProbe): boolean {
+  // 禁止原地迁转：起止职位相同一律不立组（旧档县令/县尉撞号时曾出现此类空转）。
+  if (moves.some((m) => m.toOfficeId === m.fromOfficeId)) return false;
   if (!probe) return true;
   return moves.every((m) => probe(m.toOfficeId, m.officialId));
 }
@@ -505,17 +514,27 @@ export function buildRotationPlans(
   return { groups, retainedIds, exemptIds };
 }
 
-/** 折子正文：只给总数与方案摘要，逐对详情由批阅台结构化区块展开。 */
-export function rotationReportBody(entries: RotationDueEntry[], plans: RotationPlanGroup[]): string {
+/**
+ * 折子正文：只给总数与方案摘要，逐对详情由批阅台结构化区块展开。
+ * 数字闭合契约：本届参与 X 员 ＝ 列入更调 M 员 ＋ 战事暂缓 E 员 ＋ 暂留待阙 R 员；
+ * 暂留与暂缓明细见折面名单，全程中文定性、不泄露内部字段与判定权重。
+ */
+export function rotationReportBody(
+  entries: RotationDueEntry[],
+  plans: RotationPlanGroup[],
+  retainedIds?: readonly string[],
+  exemptIds?: readonly string[],
+): string {
   const movedIds = new Set(plans.flatMap((g) => g.moves.map((m) => m.officialId)));
   const heavier = plans.flatMap((g) => g.moves).filter((m) => m.moveKind === 'heavier').length;
   const cross = plans.flatMap((g) => g.moves).filter((m) => m.scope === 'cross_dao').length;
-  const exempt = entries.filter((e) => e.warExempt).length;
-  const retained = entries.length - movedIds.size - exempt;
+  const exempt = exemptIds ? exemptIds.length : entries.filter((e) => e.warExempt).length;
+  const retained = retainedIds ? retainedIds.length : Math.max(0, entries.length - movedIds.size - exempt);
   const lines: string[] = [];
   lines.push('吏部奏：诸道府州县在任官员，久居一地易与豪强相结。今凡本届在任地方官尽数入池，不以名额与秩满为限，按考等与任地轻重编排链式更调，以杜其渐。');
   lines.push('');
-  lines.push(`本届入池 ${entries.length} 员：列入更调 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${Math.max(0, retained)} 员。`);
+  lines.push(`本届参与更调 ${entries.length} 员：列入更调 ${movedIds.size} 员（同秩迁重 ${heavier} 员、外道调任 ${cross} 员），战事暂缓 ${exempt} 员，无合例对调暂留待阙 ${retained} 员。`);
+  lines.push('列入更调者依下方整组方案逐组迁徙；战事暂缓者本轮不动，暂留待阙者或因无同阶合例对调与空阙、或因祖制红线未能成组，仍留原任、来届再议。三项相加即本届参与全数，名单见下。');
   lines.push('同秩迁重者品级照旧，只把任地由轻移重（内地→京畿或边境、州军→府，京畿与边境并为最重阙），任地愈重、俸禄愈优；平调则品级、轻重皆仍旧。');
   lines.push('京畿道与边境道并为同阶最重阙，京畿诸官不设常驻、照常更调：唯考列上上、上中而合例无缺可升者，方得留任原任，其余一律腾阙与同阶更调。');
   lines.push('本任未满一年者不预本届考课，视同「中」，只随同阶同轨平调，不得升迁、不得迁重；居同阶最重阙者腾阙入更调。');
@@ -539,7 +558,7 @@ export function buildRotationMemorial(
   const entries = collectRotationDue(state);
   if (!entries.length) return null;
   const planResult = buildRotationPlans(state, entries, probe);
-  const movable = entries.length - planResult.exemptIds.length;
+  const moved = new Set(planResult.groups.flatMap((g) => g.moves.map((m) => m.officialId))).size;
   return {
     id: `mem_rotation_${state.turn}`,
     turn: state.turn,
@@ -555,11 +574,11 @@ export function buildRotationMemorial(
       ...(e.lastAppraisal ? { lastAppraisal: e.lastAppraisal } : {}),
     })),
     rotationPlans: planResult.groups,
-    body: rotationReportBody(entries, planResult.groups),
+    body: rotationReportBody(entries, planResult.groups, planResult.retainedIds, planResult.exemptIds),
     resolved: false,
     choices: [
-      { id: 'rotate_all', label: `依议全员更调（${movable}员入池）`, costEnergy: 1,
-        hint: '整折准行：对调、短链与空阙补授一律照办；战地暂缓者本轮不动', style: 'primary' },
+      { id: 'rotate_all', label: `依议全员更调（${moved}员实迁）`, costEnergy: 1,
+        hint: '整折准行：对调、短链与空阙补授一律照办；战地暂缓与暂留待阙者本轮不动', style: 'primary' },
       { id: 'rotate_heavier_only', label: '只准含迁重的对调与短链', costEnergy: 1,
         hint: '纯平调组本届缓行；含同秩迁重的整组照准（品级照旧、任地由轻移重，组内平调为配套）', style: 'secondary' },
       { id: 'hold_all', label: '本届缓行，尽留原任', costEnergy: 1,
