@@ -230,48 +230,50 @@ export function buildVacancyOverview(state: GameState, includeFilled = false): V
     });
   }
 
-  // 县级知县 / 寨主 / 堡监押
+  // 县级知县 / 寨主 / 堡监押，与县尉分别独立判定：
+  // 县尉空缺不受「知县是否在任」「仅看空缺/含在任」影响，只要县尉出缺即列出。
   for (const county of Object.values(state.counties)) {
     const officeId = `county:${county.id}`;
     const title = county.type === '寨' ? '寨主' : county.type === '堡' ? '堡监押' : '知县';
-    if (county.magistrateId && !includeFilled) continue;
     if (county.magistrateId) {
-      // 县级姓名优先取平铺字段，缺失时从 officials 档案反查（旧档两处不同步时兜底）
-      const holderName = county.magistrateName
-        ?? (county.magistrateOfficialId ? state.officials[county.magistrateOfficialId]?.name : undefined)
-        ?? state.officials[county.magistrateId]?.name
-        ?? '未详';
-      rows.push({
-        officeId, countyId: county.id, name: `${county.name}${title}`, placeName: county.name,
-        tier: 'county', tierLabel: '县级', filled: true,
-        holderName, vacantSeasons: 0, severity: 'normal',
-        diagnosis: '在任', diagnosisDetail: '', candidateCount: 0,
-      });
-      continue;
-    }
-    const seasons = county.vacantSeasons ?? 0;
-    const candidateCount = countyCandidateCount(state, officeId);
-    const diag = diagnose(state, officeId, county.id, candidateCount);
-    rows.push({
-      officeId, countyId: county.id, name: `${county.name}${title}`, placeName: county.name,
-      tier: 'county', tierLabel: '县级', filled: false,
-      vacantSeasons: seasons, severity: vacancySeverity(seasons),
-      diagnosis: diag.diagnosis, diagnosisDetail: diag.detail, candidateCount,
-    });
-
-    // 县尉实体化后县尉也会出缺，列出县尉空缺行（仅普通县设县尉）。
-    // 不列在任县尉以免 73 行刷屏；includeFilled 时仍列在任行供一览。
-    if (county.type === '县') {
-      const marshalFilled = !!county.marshalName;
-      if (marshalFilled && !includeFilled) {
-        // 在任且非一览模式：不出行
-      } else if (marshalFilled) {
+      if (includeFilled) {
+        // 县级姓名优先取平铺字段，缺失时从 officials 档案反查（旧档两处不同步时兜底）
+        const holderName = county.magistrateName
+          ?? (county.magistrateOfficialId ? state.officials[county.magistrateOfficialId]?.name : undefined)
+          ?? state.officials[county.magistrateId]?.name
+          ?? '未详';
         rows.push({
-          officeId: `${officeId}:marshal`, countyId: county.id, name: `${county.name}县尉`, placeName: county.name,
-          tier: 'county', tierLabel: '县级武职', filled: true,
-          holderName: county.marshalName ?? '未详', vacantSeasons: 0, severity: 'normal',
+          officeId, countyId: county.id, name: `${county.name}${title}`, placeName: county.name,
+          tier: 'county', tierLabel: '县级', filled: true,
+          holderName, vacantSeasons: 0, severity: 'normal',
           diagnosis: '在任', diagnosisDetail: '', candidateCount: 0,
         });
+      }
+    } else {
+      const seasons = county.vacantSeasons ?? 0;
+      const candidateCount = countyCandidateCount(state, officeId);
+      const diag = diagnose(state, officeId, county.id, candidateCount);
+      rows.push({
+        officeId, countyId: county.id, name: `${county.name}${title}`, placeName: county.name,
+        tier: 'county', tierLabel: '县级', filled: false,
+        vacantSeasons: seasons, severity: vacancySeverity(seasons),
+        diagnosis: diag.diagnosis, diagnosisDetail: diag.detail, candidateCount,
+      });
+    }
+
+    // 县尉空缺行独立成段（仅普通县设县尉）：只看县尉在任姓名，不看知县与视图模式。
+    // 仅看空缺时只要县尉出缺就列出；不列在任县尉以免刷屏，includeFilled 时仍列在任行供一览。
+    if (county.type === '县') {
+      const marshalFilled = !!county.marshalName;
+      if (marshalFilled) {
+        if (includeFilled) {
+          rows.push({
+            officeId: `${officeId}:marshal`, countyId: county.id, name: `${county.name}县尉`, placeName: county.name,
+            tier: 'county', tierLabel: '县级武职', filled: true,
+            holderName: county.marshalName ?? '未详', vacantSeasons: 0, severity: 'normal',
+            diagnosis: '在任', diagnosisDetail: '', candidateCount: 0,
+          });
+        }
       } else {
         const mDiag = hasPendingMemorial(state, `${officeId}:marshal`, county.id)
           ? { diagnosis: '折在御案' as VacancyDiagnosis, detail: '本县县尉荐举折已呈御案，钦点即可补位。' }

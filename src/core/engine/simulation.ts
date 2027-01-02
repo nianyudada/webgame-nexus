@@ -155,6 +155,7 @@ import {
   royalStipendUnits,
 } from './royalPeerageSystem';
 import { directAppointKinPool, ensureZongzhengReserve, runDynasticKinExam } from './dynasticKinExamSystem';
+import { syncKinDeathOnOfficialDeath } from './kinDeathSync';
 import { eligibleGuardPrinces, installGuardCommander } from './guardCommanderRules';
 import {
   applyResidenceDecision,
@@ -1435,11 +1436,15 @@ export function appointKinToDirectOffice(
 ): GameState {
   const pool = directAppointKinPool(prevState, officeId);
   const member = pool.find((r) => r.id === royalMemberId);
-  if (!member) return prevState;
+  if (!member || !member.alive) return prevState;
   const state = cloneState(prevState);
   const kinClass: 'clan' | 'consort' = member.relation === '外戚' ? 'consort' : 'clan';
   const derive = new SeededRng((state.rngSeed + state.turn * 7919 + 440083) | 0);
   const id = `off_kin_${officeId}_${member.id}`;
+  // 固定编号上已有实体（尤其已故者）时拒绝覆盖重建，防止死人经直任同名复活；
+  // 同时复核是否存在任何其他绑定该宗支的已故实体，一并挡下。
+  if (state.officials[id]) return prevState;
+  if (Object.values(state.officials).some((o) => o.royalMemberId === member.id)) return prevState;
   const off = createOfficial(derive, id, 'imperial', collectUsedNames(state), state.emperor.surname, {
     entryPath: '宗室授爵',
     age: member.age,
@@ -2064,6 +2069,7 @@ export function punishOfficial(
       clearSlot();
       off.status = 'dead';
       off.officeLabel = deathLabel;
+      syncKinDeathOnOfficialDeath(state, off, deathLabel);
       if (off.sinecureCountyId) {
         const sinecureCounty = state.counties[off.sinecureCountyId];
         if (sinecureCounty?.sinecureAssignees) {
@@ -2112,6 +2118,7 @@ export function punishOfficial(
       clearSlot();
       off.status = 'dead';
       off.officeLabel = deathLabel;
+      syncKinDeathOnOfficialDeath(state, off, deathLabel);
       if (off.sinecureCountyId) {
         const sinecureCounty = state.counties[off.sinecureCountyId];
         if (sinecureCounty?.sinecureAssignees) {
@@ -2153,6 +2160,7 @@ export function punishOfficial(
         handled.add(k.id);
         stripKinOffice(k);
         k.status = deathCause ? 'dead' : fate.includes('流放') ? 'exiled' : 'retired';
+        if (k.status === 'dead') syncKinDeathOnOfficialDeath(state, k, fate);
         if (k.status === 'exiled') k.neverReuse = true; // v2.7：流放永不复用
         k.officeLabel = fate;
         // 族诛连坐者本人无弹劾查实之罪，不入《佞臣录》，只留旧案卷。
@@ -10125,17 +10133,11 @@ export function advanceSeason(prevState: GameState): GameState {
         (off.childrenIds ?? []).some((cid) => Boolean(state.officials[cid]));
       addChronicle(state, '人事', fatedDeath
         ? `先帝顾命老臣${oldLabel}${off.name}薨逝，享年${off.age}岁。两朝元老，朝野震悼。`
-        : `${oldLabel}${off.name}病逝，享年${off.age}岁。${hasRealSon ? '身后恤典另折奏闻。' : '无子除爵。'}`, true);
-      // 皇弟（靖安亲王）以官员身份病故时，同步其宗室档案：
-      // 否则会出现「官员已死、宗室仍在世掌军」的脱节，令下方禁军兜底永不触发、
-      // 宫变判定与廷议抽取误认皇弟尚在。commandsGuards 特意保留，交由兜底逻辑判断是否暂署/交权。
-      if (off.id === 'off_royal_brother') {
-        const rb = state.royals.find((r) => r.id === 'royal_brother');
-        if (rb) {
-          rb.alive = false;
-          rb.deathCause = '病逝';
-        }
-      }
+        : `${oldLabel}${off.name}病逝，享年${off.age}岁。${hasRealSon ? '身后有子承嗣。' : '无子，宗祀不续。'}`, true);
+      // 凡绑定宗支/外戚的官员病故，一律同步销名册在世标记并记死因（含皇弟靖安亲王特例）：
+      // 否则会出现「官员已死、名册仍在世」的脱节，死人经直任/宗支科举候选复活，
+      // 亦令禁军兜底永不触发、宫变判定与廷议抽取误认其尚在。commandsGuards 特意保留，交由兜底判断。
+      syncKinDeathOnOfficialDeath(state, off, '病逝');
       // 曾任正三品以上且终身无过者，在职或致仕后病逝皆议谥入《辅臣录》。
       const eligibleForShiyi =
         off.faction !== 'eunuch' && hasHighGradeService(state, off) && hasCleanRecord(state, off);
@@ -10727,6 +10729,7 @@ export function advanceSeason(prevState: GameState): GameState {
       cmd.officeId = null;
       cmd.status = 'dead';
       cmd.officeLabel = '阵亡殉国';
+      syncKinDeathOnOfficialDeath(state, cmd, '阵亡殉国');
       if (cmp.armySource === 'guard') {
         const guard = ensureImperialGuard(state);
         guard.morale = clamp(guard.morale - 18, 10, 100);
@@ -10761,6 +10764,7 @@ export function advanceSeason(prevState: GameState): GameState {
       sub.officeId = null;
       sub.status = 'dead';
       sub.officeLabel = '阵亡殉国';
+      syncKinDeathOnOfficialDeath(state, sub, '阵亡殉国');
       cmp.logs.push(`${state.emperor.eraName}${formatYear(state.year)}${state.season}：随军武官${sub.name}（原${fallenLabel}）力战阵亡。`);
       // 随军武官阵亡亦入军务编年，使年度总录的「战死·殉国」名单不漏随征殉国者
       addChronicle(state, '军务', `随军武官${sub.name}（原${fallenLabel}）于${cmp.zoneName}力战阵亡，其职已空出。`);

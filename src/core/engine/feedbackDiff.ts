@@ -696,14 +696,18 @@ export function buildActionFeedback(
   addedRoyals.forEach((child) => {
     forceModal = true;
     positiveMajorFlag = true;
+    // 后宫只诞皇帝的皇子皇女；远支宗室系皇弟王妃或宗室支系所出、入玉牒，不得称作后宫所诞。
+    const isImperialBirth = child.relation === '皇子' || child.relation === '皇女';
     deltas.push({
       category: '圣体人物',
-      label: `诞育${child.relation}`,
+      label: isImperialBirth ? `后宫诞育${child.relation}` : `玉牒添录${child.relation}`,
       deltaText: `${child.name}（资质${getQualitativeRoyalTalent(child.talent ?? 0)}）`,
       tone: 'positive',
       magnitude: 3,
     });
-    highlights.push(`【皇室添丁】后宫喜诞${child.relation}“${child.name}”！`);
+    highlights.push(isImperialBirth
+      ? `【皇室添丁】后宫喜诞${child.relation}“${child.name}”！`
+      : `【宗室添丁】宗室支系添${child.relation}“${child.name}”，入玉牒。`);
   });
 
   prev.royals.forEach((pr) => {

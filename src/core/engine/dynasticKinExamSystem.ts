@@ -28,10 +28,13 @@ export function dynasticExamRng(state: GameState, salt: number): SeededRng {
   return new SeededRng(state.rngSeed + state.turn * 7919 + salt);
 }
 
-/** 某玉牒/外戚成员是否已有对应官员实体（按 royalMemberId 绑定，含候补/致仕/贬谪，排除已死） */
+/**
+ * 某玉牒/外戚成员是否已有对应官员实体（按 royalMemberId 绑定，含候补/致仕/贬谪/已故）。
+ * 已故实体也算「这位自然人已有档案」，绝不因「已故即无官」把死人放回候选池复活。
+ */
 function hasOfficialForKin(state: GameState, royalId: string): boolean {
   return Object.values(state.officials ?? {}).some(
-    (o) => o.royalMemberId === royalId && o.status !== 'dead',
+    (o) => o.royalMemberId === royalId || (royalId === 'royal_brother' && o.id === 'off_royal_brother'),
   );
 }
 

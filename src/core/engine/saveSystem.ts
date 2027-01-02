@@ -1,5 +1,6 @@
 import { GameState, SaveEnvelope, SaveSummary } from '../types/game';
 import { formatYear } from '../utils/chrono';
+import { reconcileKinDeathOnLoad } from './kinDeathSync';
 
 export const CURRENT_SCHEMA_VERSION = 7;
 const STORAGE_PREFIX = 'yuheng_save_slot_';
@@ -150,6 +151,9 @@ function normalizeLoadedState(st: GameState): GameState {
     softEnergyMode: typeof rawSettings.softEnergyMode === 'boolean' ? rawSettings.softEnergyMode : true,
     hideNoDoubtSummon: typeof rawSettings.hideNoDoubtSummon === 'boolean' ? rawSettings.hideNoDoubtSummon : false,
   };
+  // 旧档兼容：据已故官员实体回填玉牒/外戚名册的在世标记，杜绝死人经直任或宗支候选复活
+  if (!Array.isArray(state.externalRelatives)) state.externalRelatives = [];
+  reconcileKinDeathOnLoad(state);
   return state;
 }
 
