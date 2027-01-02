@@ -22,6 +22,7 @@ import { GUARD_COMMANDER_OFFICE_ID, applyDynasticKinStats, isPrinceInCapital, is
 import { eligibleGuardPrinces, installGuardCommander } from './guardCommanderRules';
 import { createOfficial } from './initGame';
 import { directAppointKinPool } from './dynasticKinExamSystem';
+import { openCareer } from './nominationSystem';
 
 const PLAN_PREFIX = 'residence_plan_';
 const SUCCEED_PREFIX = 'succeed_';
@@ -483,7 +484,13 @@ export function applyZongzhengReplacementDecision(state: GameState, choiceId: st
   const used = new Set<string>();
   Object.values(state.officials).forEach((o) => used.add(o.name));
   state.royals.forEach((r) => used.add(r.name));
-  const id = `off_kin_zongzheng_qing_${replacement.id}`;
+  // 编号按宗室固定会在同一宗室二次接任时覆盖旧档：顺延序号保证每人每任单独建档
+  let id = `off_kin_zongzheng_qing_${replacement.id}`;
+  if (state.officials[id]) {
+    let seq = 2;
+    while (state.officials[`off_kin_zongzheng_qing_${replacement.id}_${seq}`]) seq += 1;
+    id = `off_kin_zongzheng_qing_${replacement.id}_${seq}`;
+  }
   const off = createOfficial(derivedRng, id, 'imperial', used, state.emperor.surname, {
     entryPath: '宗室授爵',
     age: replacement.age,
@@ -496,6 +503,7 @@ export function applyZongzhengReplacementDecision(state: GameState, choiceId: st
   off.officeId = 'zongzheng_qing';
   off.officeLabel = '宗正寺卿';
   off.tenureSeasons = 0;
+  openCareer(off, 'zongzheng_qing', '宗正寺卿', state.turn);
   state.officials[id] = off;
   state.centralOffices.zongzheng_qing = { officeId: 'zongzheng_qing', holderId: id, vacantSeasons: 0 };
   if (!state.appointedOfficesThisTurn) state.appointedOfficesThisTurn = [];

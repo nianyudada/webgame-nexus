@@ -74,7 +74,7 @@ function cloneState(state: GameState): GameState {
 }
 function addChronicle(state: GameState, category: HistoricalRecord['category'], summary: string, notable = false): void {
   if (!state.chronicle) state.chronicle = [];
-  state.chronicle.push({
+  state.chronicle.unshift({
     turn: state.turn,
     year: state.year,
     season: state.season,
@@ -82,6 +82,7 @@ function addChronicle(state: GameState, category: HistoricalRecord['category'], 
     summary,
     notable,
   });
+  if (state.chronicle.length > 180) state.chronicle.length = 180;
 }
 function addRumor(state: GameState, source: RumorItem['source'], text: string): void {
   let seq = state.rumors.length + 1;
@@ -272,23 +273,29 @@ export function settleWarEdictOutcome(state: GameState, victory: boolean, zoneNa
   const notes: string[] = [];
   // 中旨奖惩须落在"当初被越过的主事者"身上，而非跨季换帅后的现任
   // 职衔也用当时存档的 label，不能按当前 holderId 反推（否则换帅后枢密使会被误标为权署同知）
-  const chief = edictChiefId && state.officials[edictChiefId]
+  const recordedChief = edictChiefId && state.officials[edictChiefId]
     ? {
         official: state.officials[edictChiefId],
         acting: edictChiefLabel?.includes('权枢密使') ?? false,
         label: edictChiefLabel ?? '枢密使',
+        recorded: true,
       }
-    : getShumiChief(state);
+    : undefined;
+  const incumbent = getShumiChief(state);
+  // 旧档或异常路径未留原签署人时，只能据现任追记，并在文案中注明追记来源，不冒充原签署者
+  const chief = recordedChief ?? (incumbent ? { ...incumbent, recorded: false } : undefined);
+  const chiefTag = chief && !chief.recorded ? `（原签署者失考，据现任${chief.label}追记）` : '';
   if (victory) {
     state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + 6, 0, 100);
     state.shumishiPrestige = clamp((state.shumishiPrestige ?? 55) - 12, 0, 100);
     state.shumishiVetoBias = clamp((state.shumishiVetoBias ?? 12) - 4, 0, 100);
-    notes.push(`中旨遣将克捷（${zoneName}），帝威大振，${chief?.label ?? '枢密院'}${chief?.official.name ?? ''}威望折损。`);
+    notes.push(`中旨遣将克捷（${zoneName}），帝威大振，${chief?.label ?? '枢密院'}${chief?.official.name ?? ''}${chiefTag}威望折损。`);
     addChronicle(state, '军务', `中旨所遣之师克${zoneName}，帝乾纲独断之威益盛，枢密院拱手。`, true);
     // 第7项① compelled：矫诏救急成功（中旨克捷），纯定性史笔
     tagRecentChronicle(state, 'compelled', '中旨所遣之师克');
-    // 威望过低 → 正式请辞折呈御案（慰留 / 允准二选一）
-    if (chief && (state.shumishiPrestige ?? 55) < 28 && !state.shumishiResignTriggered) {
+    // 威望过低 → 正式请辞折呈御案（慰留 / 允准二选一）；仅由仍在任者具名，不使已离任的旧官发折
+    const chiefStillInOffice = !!chief && !!incumbent && incumbent.official.id === chief.official.id;
+    if (chief && chiefStillInOffice && (state.shumishiPrestige ?? 55) < 28 && !state.shumishiResignTriggered) {
       state.shumishiResignTriggered = true;
       const resignMem = buildShumiResignMemorial(state, chief.official, chief.label);
       if (resignMem) state.memorials.unshift(resignMem);
@@ -642,7 +649,7 @@ const PUBLIC_STANCE_LINES: Record<DebateTopic, Record<'support' | 'oppose' | 'ne
 
 /** 从在京官员中挑列席者（六部堂官 + 三省 + 枢密使），按派系给公开表态 */
 function pickDebateOfficials(state: GameState, rng: SeededRng, excludeId?: string): Official[] {
-  const preferred: string[] = ['shangshuling', 'zhongshuling', 'shizhong', 'shumishi', 'libu', 'hubu', 'gongbu', 'bingbu', 'xingbu', 'libu_rites'];
+  const preferred: string[] = ['shangshuling', 'zhongshuling', 'shizhong', 'shumishi', 'libu_personnel', 'hubu', 'gongbu', 'bingbu', 'xingbu', 'libu_rites'];
   const pool: Official[] = [];
   for (const oid of preferred) {
     const id = state.centralOffices[oid as keyof typeof state.centralOffices]?.holderId;

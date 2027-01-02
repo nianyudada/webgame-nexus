@@ -282,7 +282,16 @@ export function applyDebateEventEffect(
   const gain = (v: number) => v > 0 ? Math.round(v * gainScale * 100) / 100 : v;
   const relief = (v: number) => v < 0 ? Math.round(v * gainScale * 100) / 100 : v;
 
-  if (fx.silver) state.treasury = Math.round((state.treasury + gain(fx.silver)) * 100) / 100;
+  // 负银效应穿底时转记亏空台账，国库不为负且亏空口径不变
+  if (fx.silver) {
+    const nextSilver = Math.round((state.treasury + gain(fx.silver)) * 100) / 100;
+    if (nextSilver < 0) {
+      state.deficit = (state.deficit ?? 0) - nextSilver;
+      state.treasury = 0;
+    } else {
+      state.treasury = nextSilver;
+    }
+  }
   if (fx.grain) state.grain = Math.round((state.grain + gain(fx.grain)) * 100) / 100;
   if (fx.morale) state.nationalMorale = clamp(state.nationalMorale + gain(fx.morale), 0, 100);
   if (fx.authority) state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + gain(fx.authority), 0, 100);
@@ -405,12 +414,13 @@ export function buildEventOpinions(
   return out;
 }
 
-/** 追加编年（本地轻量实现，避免循环依赖） */
+/** 追加编年（本地轻量实现，避免循环依赖；新近在前，至多 180 条） */
 export function recordDebateChronicle(state: GameState, summary: string): void {
-  state.chronicle.push({
+  state.chronicle.unshift({
     turn: state.turn, year: state.year, season: state.season,
     category: '政事', summary, notable: false,
   });
+  if (state.chronicle.length > 180) state.chronicle.length = 180;
 }
 
 /**

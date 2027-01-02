@@ -118,11 +118,12 @@ export function currentSinongOutline(state: GameState): SinongOutlineYear | unde
 
 export type SinongOutlinePhase = 'open' | 'supplement' | 'readonly';
 
+/** 阶段判定为纯读：不建槽、不写 state；岁计槽由开新岁/立纲时统一补备。 */
 export function sinongOutlinePhase(state: GameState): SinongOutlinePhase {
-  prepareSinongOutlineYear(state);
-  const current = currentSinongOutline(state)!;
-  if (state.season === '春' && current.status === 'pending') return 'open';
-  if (state.season === '夏' && current.status === 'pending') return 'supplement';
+  const current = currentSinongOutline(state);
+  const status = current?.status ?? 'pending';
+  if (state.season === '春' && status === 'pending') return 'open';
+  if (state.season === '夏' && status === 'pending') return 'supplement';
   return 'readonly';
 }
 

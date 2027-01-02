@@ -23,6 +23,7 @@ import { DIRECT_APPOINT_OFFICE_IDS } from './directAppointmentOffices';
 import { requiresTwoAppraisalsForPromotion } from './careerRoutes';
 import {
   classifyMove,
+  exceedsDemotionFloor,
   gradeOfOffice,
   hasGradeCredential,
   isDeputyShumishiTransferForbidden,
@@ -123,14 +124,19 @@ export function vacancyEligibility(
   officeId: string,
   opts?: { move?: PromotionKind; fromOfficeId?: string | null },
 ): string | null {
-  // 〇、致仕年龄红线：已过本职能层必致年龄者不入候补池、不再起复补缺，
-  // 杜绝「授任→跨年又按年龄必致→再入池」的空转（三公起复与战争豁免按原特例保留）。
+  // 〇、致仕年龄红线：已过本官阶必致年龄者不入候补池、不再起复补缺，
+  // 杜绝「授任→跨年又按年龄必致→再入池」的空转（三公起复与战争豁免按原特例保留；
+  // 两院待制按原官品级计致仕年岁，不因拟补职品级较低而失效）。
   if (candidate.status !== 'active' && isPastMandatoryRetirementAge(state, candidate, officeId)) {
     return '年岁已及致仕之限，不合起复补缺';
   }
   // 一、逐级擢升（覆盖在任、待调、待制、贬后待制与无现职候补／致仕）
   const progressBlock = progressivePromotionCheck(state, candidate, officeId, opts);
   if (progressBlock) return progressBlock;
+  // 一之二、高品降补下限：有履历的在任者入拟补池不得降逾其最高履历两级（贬官／待制／致仕起复按各自特例）
+  if (exceedsDemotionFloor(candidate, officeId, state)) {
+    return '原品过高，降补不得逾其最高履历两级，须另择合例之职';
+  }
   // 二、出身与文武分轨
   const origin = originAppointmentCheck(candidate, officeId, state);
   if (!origin.allowed) return '出身或文武资序不合此职铨选之制';

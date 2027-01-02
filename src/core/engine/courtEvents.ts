@@ -18,6 +18,7 @@ import { noteBarrackDrill, noteBarrackIdleness } from './barrackMood';
 import { REBELLION_CRISIS_TEMPLATE } from './rebellionResponse';
 import { NANMAN_CRISIS_TEMPLATE } from './nanmanResponse';
 import { supervisorProfile } from './supervisorEffect';
+import { chargeTreasury } from './economyScale';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -676,7 +677,7 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
           return { tier, note: `【上佳】主将感念圣恩严饬部曲，主动退还余饷九万两！` };
         }
         if (tier === 'bad') {
-          state.treasury -= 40000;
+          chargeTreasury(state, 40000);
           targetDao.armyMorale = clamp(targetDao.armyMorale - 5, 10, 100);
           return { tier, note: `【受挫】主将敷衍塞责、反借整编之名又请加饷四万两！` };
         }
@@ -888,7 +889,7 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
           return { tier, note: `【上佳】市舶司开港大旺，收海税二十一万两，沿海商民安乐！`, chronicle: `东南开市舶司抽分，海税大丰。`, notable: true };
         }
         if (tier === 'bad') {
-          state.treasury -= 30000;
+          chargeTreasury(state, 30000);
           adjustDaoCounties(state, 'xuanhe', (c) => { c.security = clamp(c.security - 9, 10, 100); c.morale = clamp(c.morale - 5, 5, 100); });
           return { tier, note: `【受挫】海寇混迹商舶突袭港口焚掠货栈，东南沿海震恐！` };
         }
@@ -1960,19 +1961,19 @@ export const COURT_EVENT_TEMPLATES: CourtEventTemplate[] = [
           return { tier, note: `【上佳】官兵连锅端掉匪巢，不仅追回全额税银更缴匪赃，净入十万四千两！` };
         }
         if (tier === 'bad') {
-          state.treasury -= 52000;
+          chargeTreasury(state, 52000);
           adjustDaoCounties(state, daoId, (c) => { c.security = clamp(c.security - 7, 10, 100); });
           state.rebellionPressure = clamp(state.rebellionPressure + 5, 0, 100);
           return { tier, note: `【受挫】匪徒深谙山径遁入他州，税银无踪且沿途盗风更炽！` };
         }
-        state.treasury -= 20000;
+        chargeTreasury(state, 20000);
         return { tier, note: `【平妥】仅追回大半税银，尚亏二万两，余匪未绝。` };
       }
       if (choiceId === 'charge_prefect') {
         adjustDaoCounties(state, daoId, (c) => { c.morale = clamp(c.morale - 5, 5, 100); });
         return { tier: 'mixed', note: `【平妥】官吏凑齐赔款免了国库亏空，暗中加派令百姓怨叹。` };
       }
-      state.treasury -= 48000;
+      chargeTreasury(state, 48000);
       adjustDaoCounties(state, daoId, (c) => { c.morale = clamp(c.morale + 2, 5, 100); });
       return { tier: 'mixed', note: `【平妥】朝廷自承税损并厚恤差役，地方略感圣恩。` };
     },

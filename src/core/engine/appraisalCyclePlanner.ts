@@ -49,9 +49,10 @@ import { actingLabel, openCareer } from './nominationSystem';
 import { isGuardBloodExemptFromDismissal } from './royalPeerageSystem';
 import { isStationInWar } from './retirementRules';
 import { rotationLine } from './rotationSystem';
-import { markDaizhi, markDemotedDaizhi, daizhiLineOf, daizhiGradeEligible, enforceDaizhiCap } from './daizhiSystem';
+import { markDaizhi, markDemotedDaizhi, daizhiGradeEligible } from './daizhiSystem';
 import { adjustRecommendationCredit, findRecommender } from './recommendationCredit';
 import { COURTIER_OFFICE_IDS } from './directAppointmentOffices';
+import { fillCountySeat } from './countySeatSync';
 
 /** 考课择阙排除的专门通路前缀（与 appraisalPlacement 保持一致） */
 const DIRECT_APPOINT_SKIP = new Set(['chenghuangsi', 'bingbi_taijian', 'jianjun_dugong', 'suwei_taijian', 'xuncha_zhongshi', 'zongzheng_qing', 'dianqiansi']);
@@ -174,39 +175,6 @@ export interface AppraisalCyclePlan {
   appraisalHandledIds: Set<string>;
 }
 
-/** 落位到县级席位时回写 county 平铺字段（与 vacateCountySeat 成对） */
-function fillCountySeat(state: GameState, off: Official, officeId: string): void {
-  if (!officeId.startsWith('county:') || !state.counties) return;
-  const m = /^county:([^:]+?)(:marshal)?$/.exec(officeId);
-  if (!m) return;
-  const c = state.counties[m[1]];
-  if (!c) return;
-  const isMarshal = Boolean(m[2]);
-  off.countyRole = isMarshal ? 'marshal' : 'magistrate';
-  off.hometownDaoId = c.daoId;
-  if (isMarshal) {
-    c.marshalId = off.id;
-    c.marshalOfficialId = off.id;
-    c.marshalName = off.name;
-    c.marshalFaction = off.faction;
-    c.marshalMilitary = off.military;
-    c.marshalCorruption = off.corruption;
-    c.marshalTenure = 0;
-    c.marshalPersonality = off.personality;
-  } else {
-    c.magistrateId = off.id;
-    c.magistrateOfficialId = off.id;
-    c.magistrateName = off.name;
-    c.magistrateFaction = off.faction;
-    c.magistrateAdmin = off.admin;
-    c.magistrateCorruption = off.corruption;
-    c.magistrateTenure = 0;
-    c.magistratePersonality = off.personality;
-    c.vacantSeasons = 0;
-    c.underInvestigation = false;
-  }
-}
-
 /** 调任新职时清零本任任期季数／连续上上次数；本任考课次数按官职计，同官职换任地续算不清零 */
 function resetTenureOnTransfer(
   off: Official,
@@ -270,7 +238,6 @@ function placeDecision(state: GameState, d: AppraisalDecision): void {
       state.pendingVacancies = (state.pendingVacancies ?? []).filter((v) => v.officeId !== demoteTarget);
     } else if (daizhiGradeEligible(originGrade) && off.faction !== 'eunuch' && oid) {
       markDemotedDaizhi(off, oid, originGrade, state.turn);
-      enforceDaizhiCap(state, daizhiLineOf(off));
     } else {
       off.status = 'demoted';
       off.officeLabel = '考课下下·贬谪待复';
@@ -291,8 +258,7 @@ function placeDecision(state: GameState, d: AppraisalDecision): void {
     const originGrade = d.originGrade ?? (d.fromOfficeId ? gradeOfOffice(d.fromOfficeId, state) : 6);
     clearCurrentSlot(state, off);
     if (daizhiGradeEligible(originGrade) && off.faction !== 'eunuch' && d.fromOfficeId) {
-      markDaizhi(off, d.fromOfficeId, state.turn);
-      enforceDaizhiCap(state, daizhiLineOf(off));
+      markDaizhi(off, d.fromOfficeId, state.turn, originGrade);
     } else {
       // 品级未及待制门槛或宦官：转普通候补待缺，仍不占岗、不丢弃
       off.status = 'reserve';
@@ -655,7 +621,6 @@ export function planAppraisalCycle(state: GameState, result: AnnualAppraisal): A
           plan.pendingVacancies = (plan.pendingVacancies ?? []).filter((v) => v.officeId !== wDemote);
         } else if (daizhiGradeEligible(wOriginGrade) && worst.off.faction !== 'eunuch') {
           markDemotedDaizhi(worst.off, worst.oid, wOriginGrade, plan.turn);
-          enforceDaizhiCap(plan, daizhiLineOf(worst.off));
         } else {
           worst.off.status = 'demoted';
           worst.off.officeLabel = '优等拔擢让位·贬谪待复';
@@ -968,7 +933,6 @@ export function applyForcedPromotions(state: GameState, forced: ForcedPromotion[
           state.pendingVacancies = (state.pendingVacancies ?? []).filter((v) => v.officeId !== demoteTarget);
         } else if (daizhiGradeEligible(originGrade) && victim.faction !== 'eunuch') {
           markDemotedDaizhi(victim, target, originGrade, state.turn);
-          enforceDaizhiCap(state, daizhiLineOf(victim));
         } else {
           victim.status = 'demoted';
           victim.officeLabel = '优等拔擢让位·贬谪待复';

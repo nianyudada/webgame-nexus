@@ -126,11 +126,12 @@ export function guardDutyConflict(state: GameState, officeId: string, candidateI
 
 /** 校阅：士气上升、少量补员；返回是否实际发生变化。第5项②：士气收益受营伍风气小幅修正，兵额补员不变。 */
 export function drillImperialGuard(guard: ImperialGuardState, state?: GameState): boolean {
-  const before = guard.morale;
+  const beforeMorale = guard.morale;
+  const beforeTroops = guard.troops;
   const moodBonus = state ? clampedBarrackDrill(state) : 0;
   guard.morale = Math.min(100, guard.morale + Math.max(1, 8 + moodBonus));
   guard.troops = Math.min(GUARD_MAX_TROOPS, guard.troops + 400);
-  return guard.morale !== before || guard.troops < GUARD_MAX_TROOPS;
+  return guard.morale !== beforeMorale || guard.troops !== beforeTroops;
 }
 
 /** 京畿道 → 殿前司调兵 */

@@ -2,15 +2,15 @@
  * 翰林院待制（文）／武英院待制（武）双录（用户定）
  *
  * 取消原「崇文殿待制」单一名录与入口，按待制原任官职文武分隶两院：
- * - 原任文职 → 翰林院待制；原任武职 → 武英院待制；各录上限 5 人。
+ * - 原任文职 → 翰林院待制；原任武职 → 武英院待制；不设额限，合例者皆得入录。
  * - 分两类入录：
  *   ① 无过腾阙：未考课即被玩家主动任免、被上上腾阙且无合例实阙、三公起复占任者；
  *   ② 贬后降品：考课下下／连续两考中下／议罪贬官固定贬一级后无合例下位阙者，降一等入录。
  * - 入录品级门槛：原任官至少从四品（grade <= 4.5）；非宦官。
  * - 俸禄：无过按原任品级名义季俸五成，贬后按降一等品级五成（见 salarySystem.reserveStipendFor）。
  * - 起补优先级：无过腾阙待制高于贬后降品待制。
- * - 超额清退：优先清退贬后降品待制（不看入录时间）；同录多名贬后者按入录最久→品级最低→属性低
- *   （文看治才、武看武略）清退；无贬后者才清退无过者。
+ * - 致仕年龄：入录记原任官职品级（retirementRefGrade），在录候缺及起补后致仕年岁均按原官品级计
+ *   （见 retirementRules），避免非考课时期补阙后旋即按新职年龄线致仕又添新阙。
  * - 候缺满 12 季按才具改授低一级职；无相当阙则转普通候补。
  *
  * 本文件只放纯查询与标记函数，不依赖 simulation/nomination，避免循环引用。
@@ -27,7 +27,6 @@ export const WUYING_DAIZHI_TITLE = '武英院待制';
 const LEGACY_DAIZHI_TITLE = '崇文殿待制';
 const DAIZHI_TITLES: readonly string[] = [HANLIN_DAIZHI_TITLE, WUYING_DAIZHI_TITLE, LEGACY_DAIZHI_TITLE];
 
-export const DAIZHI_CAP = 5;
 export const DAIZHI_WAIT_SEASONS = 12;
 /** 入录品级门槛：至少从四品（含正四品 4、从四品 4.5 及更高，数字越小越高） */
 export const DAIZHI_MIN_GRADE = 4.5;
@@ -115,8 +114,8 @@ export function daizhiPriorityBonus(off: Official, targetOfficeId: string): numb
   return 0;
 }
 
-/** 标记入录（无过腾阙）：授对应院虚衔、记原职与入录季 */
-export function markDaizhi(off: Official, officeId: string, turn: number): void {
+/** 标记入录（无过腾阙）：授对应院虚衔、记原职与入录季；记原官品级供致仕年岁计 */
+export function markDaizhi(off: Official, officeId: string, turn: number, originGrade: number): void {
   const title = daizhiTitleForOffice(officeId);
   off.honoraryTitle = title;
   off.officeLabel = `${title}（候缺）`;
@@ -124,6 +123,7 @@ export function markDaizhi(off: Official, officeId: string, turn: number): void 
   off.officeId = null;
   off.displacedFromOfficeId = officeId;
   off.displacedTurn = turn;
+  off.retirementRefGrade = originGrade;
 }
 
 /**
@@ -140,12 +140,14 @@ export function markDemotedDaizhi(off: Official, officeId: string, originalGrade
   off.displacedFromOfficeId = officeId;
   off.displacedTurn = turn;
   off.demotedFromGrade = originalGrade;
+  // 致仕年岁仍按原任官职品级计（非降后品级），起补后不因新职品级低而提前必致
+  off.retirementRefGrade = originalGrade;
   off.demeritGradePenalty = Math.max(1, off.demeritGradePenalty ?? 0);
   // 贬后入录不按「无过」回补忠诚，且保留官身可起复（非削职为民）
   off.dismissedCooldown = off.dismissedCooldown ?? 4;
 }
 
-/** 清录：起补/改授/超额清退时调用，履历不动 */
+/** 清录：起补/改授时调用，履历不动；retirementRefGrade 保留，供起补后仍按原官品级计致仕年岁 */
 export function clearDaizhi(off: Official): void {
   off.displacedFromOfficeId = undefined;
   off.displacedTurn = undefined;
@@ -153,45 +155,6 @@ export function clearDaizhi(off: Official): void {
   if (DAIZHI_TITLES.some((t) => off.officeLabel === `${t}（候缺）` || off.officeLabel === `${t}（贬后候缺）`)) {
     off.officeLabel = '待缺候补';
   }
-}
-
-/**
- * 超额清退排序：优先贬后降品待制（不看入录时间）；同类内按入录最久→品级最低→属性低
- * （文看治才 admin、武看武略 military）取首位清退。
- */
-function daizhiRetireOrder(a: Official, b: Official, state: GameState): number {
-  const da = isDemotedDaizhi(a) ? 0 : 1;
-  const db = isDemotedDaizhi(b) ? 0 : 1;
-  if (da !== db) return da - db;
-  if ((a.displacedTurn ?? 0) !== (b.displacedTurn ?? 0)) {
-    return (a.displacedTurn ?? 0) - (b.displacedTurn ?? 0);
-  }
-  const ga = daizhiEffectiveGrade(a, state) ?? 6;
-  const gb = daizhiEffectiveGrade(b, state) ?? 6;
-  if (ga !== gb) return gb - ga; // 品级数字大者（品级低）优先清退
-  const statA = daizhiLineOf(a) === 'military' ? (a.military ?? 0) : (a.admin ?? 0);
-  const statB = daizhiLineOf(b) === 'military' ? (b.military ?? 0) : (b.admin ?? 0);
-  if (statA !== statB) return statA - statB; // 属性低者优先清退
-  return a.name.localeCompare(b.name);
-}
-
-/**
- * 按录检查超额并清退 1 人（某录 > DAIZHI_CAP 时），返回被清退者。
- * 清退顺序见 daizhiRetireOrder；转普通候补、履历保留。
- */
-export function enforceDaizhiCap(state: GameState, line: DaizhiLine): Official | undefined {
-  const list = daizhiList(state, line);
-  if (list.length <= DAIZHI_CAP) return undefined;
-  const victim = [...list].sort((a, b) => daizhiRetireOrder(a, b, state))[0];
-  if (!victim) return undefined;
-  clearDaizhi(victim);
-  victim.officeLabel = '待缺候补';
-  return victim;
-}
-
-/** 兼容旧签名：遍历两录分别执行超额清退，返回清退者之一 */
-export function retireOldestDaizhi(state: GameState): Official | undefined {
-  return enforceDaizhiCap(state, 'civil') ?? enforceDaizhiCap(state, 'military');
 }
 
 /** 可起补的空缺：同级优先，附职位名与是否同级，供两院待制界面列出 */

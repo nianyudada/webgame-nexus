@@ -24,6 +24,8 @@ interface BottomDockProps {
   /** 全局待办总数（来自 getPendingCount），用于收起态常驻提示与「有待办不自动隐藏」 */
   pendingCount?: number;
   advanceDisabled?: boolean;
+  /** 换季被阻断时的具体原因（演练指引／待批考课折等），供按钮提示按实况显示 */
+  advanceDisabledReason?: string;
   onOpenMap: () => void;
   onSelectHall: (hall: HallId) => void;
   onOpenVacancies: () => void;
@@ -48,6 +50,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   longVacancies,
   pendingCount = 0,
   advanceDisabled = false,
+  advanceDisabledReason,
   onOpenMap,
   onSelectHall,
   onOpenVacancies,
@@ -329,6 +332,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               activeDisasterCount={activeDisasterCount}
               longVacancies={longVacancies}
               advanceDisabled={advanceDisabled}
+              advanceDisabledReason={advanceDisabledReason}
               onOpenMap={onOpenMap}
               onSelectHall={onSelectHall}
               onOpenVacancies={onOpenVacancies}
@@ -387,7 +391,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
                 className="w-px self-center h-10 bg-[rgba(200,162,90,0.28)] mx-1 shrink-0"
               />
 
-              <ImperialSealButton disabled={advanceDisabled} onClick={onAdvanceSeason} />
+              <ImperialSealButton disabled={advanceDisabled} disabledReason={advanceDisabledReason} onClick={onAdvanceSeason} />
             </div>
           )}
         </div>

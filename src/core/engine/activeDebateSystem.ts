@@ -274,7 +274,16 @@ export function resolveActiveDebate(
   const gain = (v: number) => v > 0 ? Math.round(v * gainScale * 100) / 100 : v;
 
   // 1) 通用数值
-  if (fx.silver) state.treasury = Math.round((state.treasury + gain(fx.silver)) * 100) / 100;
+  // 负银效应穿底时转记亏空台账，国库不为负且亏空口径不变
+  if (fx.silver) {
+    const nextSilver = Math.round((state.treasury + gain(fx.silver)) * 100) / 100;
+    if (nextSilver < 0) {
+      state.deficit = (state.deficit ?? 0) - nextSilver;
+      state.treasury = 0;
+    } else {
+      state.treasury = nextSilver;
+    }
+  }
   if (fx.grain) state.grain = Math.round((state.grain + gain(fx.grain)) * 100) / 100;
   if (fx.morale) state.nationalMorale = clamp(state.nationalMorale + gain(fx.morale), 0, 100);
   if (fx.authority) state.imperialAuthority = clamp((state.imperialAuthority ?? 50) + gain(fx.authority), 0, 100);

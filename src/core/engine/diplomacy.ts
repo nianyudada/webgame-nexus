@@ -9,6 +9,7 @@ import {
   GameState,
   Memorial,
   MemorialChoice,
+  RoyalMember,
 } from '../types/game';
 import { SeededRng } from './rng';
 import { recordPersonageEvent } from './personageArchive';
@@ -29,6 +30,25 @@ const FRONTIER_NAME: Record<FrontierFactionId, string> = {
   xirong: '西戎',
   nanman: '南蛮',
 };
+
+/** 统一按主战派威望反推主和派威望与当权派系，避免直接改 dovePower 后被每季演化覆盖 */
+function adjustHawkPower(d: DiplomacyState, delta: number): void {
+  d.hawkPower = clamp(d.hawkPower + delta, 5, 95);
+  d.dovePower = clamp(100 - d.hawkPower, 5, 95);
+  d.rulingFaction = d.hawkPower > 62 ? 'hawk' : d.hawkPower < 38 ? 'dove' : 'contested';
+}
+
+/** 可远嫁的未婚公主（皇女/皇妹）：已赐婚或已与边藩联姻者不再入选 */
+function isMarriageablePrincess(r: RoyalMember): boolean {
+  return r.alive && (r.relation === '皇女' || r.relation === '皇妹')
+    && r.age >= 14 && !r.marriedFaction && !r.marriedOfficialId && !r.marriedFrontier;
+}
+
+/** 可选作和亲的未婚宗室女（远支宗室） */
+function isMarriageableClanLady(r: RoyalMember): boolean {
+  return r.alive && r.relation === '远支宗室' && r.gender === '女'
+    && r.age >= 14 && !r.marriedFaction && !r.marriedOfficialId && !r.marriedFrontier;
+}
 
 /** 外交状态每季演化：记仇衰减、无回赐累积、派系内部消长 */
 export function advanceDiplomacy(state: GameState, rng: SeededRng): void {
@@ -377,7 +397,8 @@ export function maybeGenerateDiplomaticEvent(state: GameState, rng: SeededRng): 
   }
 
   const pool = DIPLOMATIC_TEMPLATES.filter(
-    (t) => !state.memorials.some((m) => !m.resolved && m.eventTemplateId === `diplomacy_${t.id}`)
+    (t) => !(t.id === 'marriage' && !(state.royals ?? []).some(isMarriageablePrincess))
+      && !state.memorials.some((m) => !m.resolved && m.eventTemplateId === `diplomacy_${t.id}`)
   );
   if (!pool.length) return;
   const totalWeight = pool.reduce((s, t) => s + t.weight, 0);
@@ -463,12 +484,21 @@ export function resolveDiplomaticEvent(
 
   if (key === 'tribute') {
     if (choiceId === 'generous') {
-      applyCovenant(22); d.dovePower = clamp(d.dovePower + 12, 5, 95); d.yearlyTribute = true;
+      applyCovenant(22);
+      adjustHawkPower(d, -12); // 主和派得势：压低主战派，按统一派生口径同步主和派/当权派系
+      d.yearlyTribute = true;
       // 第5项③：亲我倾向只微调朝贡成色（回赐粮数），不碰盟约/好感/威胁
       state.grain += Math.round(60000 * (1 + clampedTributeQuality(state, fid)));
       nudgeInclination(state, fid, 3);
-      note = '【厚赐】盟约大涨、主和派得势，互市开通；走私资敌之隐患随之埋下。';
-      chronicle = `厚赐${name}并开边市，邦交大洽。`;
+      // 厚赐并开边市：真调用开市，由其自扣开市本钱 36,000 两；已在市者不重复扣
+      const marketMsg = openFrontierMarket(state, fid);
+      if (d.market) {
+        note = '【厚赐】盟约大涨、主和派得势，互市开通；走私资敌之隐患随之埋下。';
+        chronicle = `厚赐${name}并开边市，邦交大洽。`;
+      } else {
+        note = `【厚赐】盟约大涨、主和派得势；然互市未开——${marketMsg}`;
+        chronicle = `厚赐${name}，邦交大洽；互市未开（${marketMsg}）。`;
+      }
     } else if (choiceId === 'meager') {
       applyCovenant(6); d.hawkPower = clamp(d.hawkPower + 4, 5, 95);
       note = '【薄赐】盟约微升，主战派讥其轻慢。';
@@ -479,31 +509,36 @@ export function resolveDiplomaticEvent(
     }
   } else if (key === 'marriage') {
     if (choiceId === 'real_princess') {
-      // 和亲选人扩至皇女+皇妹；优先未嫁者，并写 marriedFaction 防止同一人反复和亲
-      const isPrincess = (r: typeof state.royals[number]) => r.alive && (r.relation === '皇女' || r.relation === '皇妹');
-      const princess = (state.royals ?? []).find((r) => isPrincess(r) && !r.marriedFaction && !r.marriedOfficialId)
-        ?? (state.royals ?? []).find((r) => isPrincess(r));
-      applyCovenant(28);
-      d.marriageAlliance = { type: '真公主', memberName: princess?.name ?? '公主', turn: state.turn, duration: 16 };
-      adjustThreat(-1);
-      nudgeInclination(state, fid, 12); // 第5项③：真公主和亲显著增亲我倾向
-      noteHostageFromMarriage(state, fid, princess?.name ?? '公主', '真公主'); // 第6项③：挂风闻源，不改外交数值
-      note = '【许真公主】盟约大涨，边境得三至五年太平；公主远嫁之安危成为长期议题。';
-      chronicle = `以${princess?.name ?? '公主'}和亲${name}，边境暂安。`;
-      if (princess) {
-        // 只记档案；选人时优先"未嫁者"已大幅降低同一人被反复和亲的概率，和亲外交逻辑不变
+      // 和亲选人扩至皇女+皇妹；只取未嫁且未与边藩联姻者，写 marriedFrontier 防止同一人反复和亲
+      const princess = (state.royals ?? []).find(isMarriageablePrincess);
+      if (!princess) {
+        note = '【许真公主】宗室现无待嫁之公主，和亲之议只得作罢，盟约未改。';
+        chronicle = `欲许真公主和亲${name}，然宗室无待嫁之女，事遂寝。`;
+      } else {
+        applyCovenant(28);
+        princess.marriedFrontier = fid; // 已与边藩联姻标记：防重嫁
+        d.marriageAlliance = { type: '真公主', memberName: princess.name, turn: state.turn, duration: 16 };
+        adjustThreat(-1);
+        nudgeInclination(state, fid, 12); // 第5项③：真公主和亲显著增亲我倾向
+        noteHostageFromMarriage(state, fid, princess.name, '真公主'); // 第6项③：挂风闻源，不改外交数值
+        note = '【许真公主】盟约大涨，边境得三至五年太平；公主远嫁之安危成为长期议题。';
+        chronicle = `以${princess.name}和亲${name}，边境暂安。`;
         recordPersonageEvent(state, princess.id, `奉诏以真公主身份远嫁${name}和亲，边境暂安。`, '和亲');
       }
     } else if (choiceId === 'clan_lady') {
       applyCovenant(10);
+      const clanLady = (state.royals ?? []).find(isMarriageableClanLady);
+      if (clanLady) clanLady.marriedFrontier = fid; // 已与边藩联姻标记：防同一宗室女重嫁
       if (rng.chance(0.35)) {
         applyCovenant(-12);
         note = '【识破】宗室女身份被识破，盟约与体面双失，主战派借机鼓噪。';
         chronicle = `以宗室女伪作和亲${name}，被识破，辱国。`;
+        if (clanLady) recordPersonageEvent(state, clanLady.id, `奉命以宗室女和亲${name}，身份被识破，有辱国体。`, '和亲');
       } else {
         nudgeInclination(state, fid, 5); // 第5项③：伪婚得成，亲我倾向小增
-        noteHostageFromMarriage(state, fid, '宗室女', '宗室女'); // 第6项③：挂风闻源，不改外交数值
+        noteHostageFromMarriage(state, fid, clanLady?.name ?? '宗室女', '宗室女'); // 第6项③：挂风闻源，不改外交数值
         note = '【伪婚】宗室女远嫁，盟约小涨，成本甚低。';
+        if (clanLady) recordPersonageEvent(state, clanLady.id, `以宗室女身份远嫁${name}和亲，边境暂安。`, '和亲');
       }
     } else {
       applyCovenant(-14); d.hawkPower = clamp(d.hawkPower + 12, 5, 95);
@@ -514,7 +549,7 @@ export function resolveDiplomaticEvent(
     d.internalFeudTurn = state.turn;
     adjustThreat(-1);
     if (choiceId === 'help_dove') {
-      applyCovenant(14); d.dovePower = clamp(d.dovePower + 18, 5, 95);
+      applyCovenant(14); adjustHawkPower(d, -18); // 主和派得势：压低主战派并同步派生口径
       note = '【助主和】盟约长期高企，边患暂息；然资助之事有泄露风险。';
       chronicle = `暗助${name}主和派，边境压力稍缓。`;
     } else if (choiceId === 'help_hawk') {
@@ -577,7 +612,8 @@ function inferFactionFromTitle(title: string): FrontierFactionId {
 }
 
 function addDiplomacyChronicle(state: GameState, text: string): void {
-  state.chronicle.push({
+  // 与 addChronicle 同口径：新条目置顶、只留最近 180 条；外交常事不写入终局功业列表
+  state.chronicle.unshift({
     turn: state.turn,
     year: state.year,
     season: state.season,
@@ -585,7 +621,7 @@ function addDiplomacyChronicle(state: GameState, text: string): void {
     summary: text,
     notable: true,
   });
-  state.legacy.notableAchievements.push(text);
+  if (state.chronicle.length > 180) state.chronicle.length = 180;
 }
 
 /** 记录行为标签：外交相关 */

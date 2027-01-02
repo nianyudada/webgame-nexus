@@ -35,6 +35,7 @@ import {
   fortWardenDaoBonus, prefectureMilitaryDaoFactor,
 } from './officeDutySystem';
 import { registerVacancy } from './nominationSystem';
+import { vacateCountySeat } from './countySeatSync';
 import { applySiegeCasualty } from './siegeCasualty';
 import {
   isGreatWallGateOpen,
@@ -373,6 +374,47 @@ function fallPrefecture(state: GameState, pfId: string, faction: FrontierFaction
       state.officials[milId].officeLabel = '失守解任';
     }
   }
+  // 按察御史随府州失守一并离任，避免敌占期间仍挂名监察本府
+  const censorOfficeId = pf.censorOfficeId ?? `pf:${pfId}:censor`;
+  if (state.localOffices[censorOfficeId]) {
+    const censorId = state.localOffices[censorOfficeId].holderId;
+    state.localOffices[censorOfficeId].holderId = null;
+    if (censorId && state.officials[censorId]) {
+      state.officials[censorId].officeId = null;
+      state.officials[censorId].officeLabel = '避乱离职';
+    }
+  }
+  // 属县官（知县/寨主/堡监押、县尉）随府州失守一律撤任，并清县署平铺字段，防敌占期间出现僵尸官
+  const pfCountyIds = new Set(
+    Object.values(state.counties).filter((c) => c.prefectureId === pfId).map((c) => c.id),
+  );
+  Object.values(state.officials).forEach((off) => {
+    const oid = off.officeId;
+    if (!oid || !oid.startsWith('county:')) return;
+    const cid = oid.slice(7).split(':')[0];
+    if (!pfCountyIds.has(cid)) return;
+    vacateCountySeat(state, off, 'transfer');
+    off.officeId = null;
+    off.officeLabel = oid.endsWith(':marshal') ? '失守解任' : '避乱离职';
+  });
+  Object.values(state.counties).forEach((c) => {
+    if (c.prefectureId !== pfId) return;
+    // 兜底清平铺字段：旧档县官无实体档案时同样不留幽灵在任；敌占期不计县缺，收复后重新登记
+    c.magistrateId = null;
+    c.magistrateOfficialId = undefined;
+    c.magistrateName = null;
+    c.magistrateFaction = null;
+    c.magistrateTenure = 0;
+    c.magistratePersonality = undefined;
+    c.marshalId = null;
+    c.marshalOfficialId = undefined;
+    c.marshalName = null;
+    c.marshalFaction = null;
+    c.marshalMilitary = 0;
+    c.marshalCorruption = 0;
+    c.marshalTenure = 0;
+    c.vacantSeasons = 0;
+  });
 
   state.legacy.prefecturesLostTimes = (state.legacy.prefecturesLostTimes ?? 0) + 1;
 
@@ -479,7 +521,7 @@ export function recoverPrefecture(state: GameState, pfId: string, byFaction?: Fr
       `治所已迁回${pf.name}。`,
     );
   }
-  // 失守时官员已撤离、槽位已空；不得在敌占期间补官，收复后此处才把两职登记入荐举队列。
+  // 失守时官员已撤离、槽位已空；不得在敌占期间补官，收复后此处把府州主官、按察御史与属县官重新登记入阙。
   const govOfficeId = pf.governorOfficeId;
   const milOfficeId = pf.militaryOfficeId;
   if (govOfficeId && state.localOffices[govOfficeId] && !state.localOffices[govOfficeId].holderId) {
@@ -488,6 +530,17 @@ export function recoverPrefecture(state: GameState, pfId: string, byFaction?: Fr
   if (milOfficeId && state.localOffices[milOfficeId] && !state.localOffices[milOfficeId].holderId) {
     registerVacancy(state, milOfficeId, 'transfer');
   }
+  const censorOfficeId = pf.censorOfficeId ?? `pf:${pfId}:censor`;
+  if (state.localOffices[censorOfficeId] && !state.localOffices[censorOfficeId].holderId) {
+    registerVacancy(state, censorOfficeId, 'transfer');
+  }
+  // 属县：知县席重新登记缺额供县职举荐；县尉席由县尉举荐路径按空名自动识别，无须另记
+  Object.values(state.counties).forEach((c) => {
+    if (c.prefectureId !== pfId) return;
+    if (!c.magistrateOfficialId && !c.magistrateId) {
+      c.vacantSeasons = Math.max(1, c.vacantSeasons ?? 0);
+    }
+  });
   void oldFaction;
   void byFaction;
 }

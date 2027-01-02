@@ -36,6 +36,7 @@ import { tuituiCandidates, tuituiOfficeLabel } from './courtNominationSystem';
 import { namedOfficeSender } from './officeLabel';
 import {
   classifyMove,
+  exceedsDemotionFloor,
   gradeOfOffice,
   hasGradeCredential,
   isDeputyShumishiTransferForbidden,
@@ -318,6 +319,8 @@ export function eligibleCandidatesForOffice(
   if (countyMatch) {
     const county = state.counties[countyMatch[1]];
     if (!county) return [];
+    // 敌占府州属县：土地未复，不列县席候选（与授职主链拦截同口径）
+    if (state.prefectures[county.prefectureId]?.occupiedBy) return [];
     const isMarshal = countyMatch[2] === 'marshal';
     if (isMarshal && county.type !== '县') return [];
     // 县席可能是知县（文）或县尉/寨主/堡监押（武），出身口径不能只看 :marshal 后缀。
@@ -347,6 +350,8 @@ export function eligibleCandidatesForOffice(
         return false;
       }
       // 削职为民者起复只能从六级起——县级岗恰好合例；贬官者须在降1~2级范围内
+      // 高品降补下限（放宽档亦不放行）：原品过高的在任者不得借拟补降入低阶县职
+      if (exceedsDemotionFloor(off, officeId, state)) return false;
       if (!relaxGrade && !hasGradeCredential(off, officeId, state)) return false;
       return true;
     });

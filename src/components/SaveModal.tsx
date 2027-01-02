@@ -49,13 +49,16 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
   const handleSaveToSlot = (slotId: string) => {
     if (!currentState) return;
     const res = saveToLocalSlot(slotId, currentState);
-    if (res.ok) {
+    if (res.ok && !res.skipped) {
       playSound('brush');
       refreshSlots();
       setFeedback({
         kind: 'ok',
         text: `已写入本地存档槽位（${slotId === AUTO_SLOT_ID ? '自动档' : slotId.replace('slot_', '档位 ')}）。`,
       });
+    } else if (res.skipped) {
+      playSound('alert');
+      setFeedback({ kind: 'err', text: '东宫习政演练中按制不写入正式存档，演练结束或另启新朝后方可存盘。' });
     } else {
       playSound('alert');
       setFeedback({ kind: 'err', text: res.error ?? '保存失败。' });
@@ -96,8 +99,14 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
 
   const handleGenerateCode = () => {
     if (!currentState) return;
-    playSound('brush');
     const code = encodeSaveCode(currentState);
+    if (!code) {
+      playSound('alert');
+      setExportedCode('');
+      setFeedback({ kind: 'err', text: '东宫习政演练中按制不可生成正式存档码，演练结束或另启新朝后再试。' });
+      return;
+    }
+    playSound('brush');
     setExportedCode(code);
     setFeedback({ kind: 'ok', text: '已生成当前进度的完整存档码，可复制至任意设备恢复。' });
   };
@@ -166,6 +175,12 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
           </button>
         ))}
       </div>
+
+      {currentState?.tutorial?.scenarioActive && (
+        <div className="px-4 py-3 text-sm border bg-[rgba(158,42,43,0.08)] border-[rgba(158,42,43,0.3)] text-[var(--color-cinnabar)]">
+          东宫习政演练中：进度按制不写入正式存档，亦不可导出 JSON 或生成存档码；演练结束或另启新朝后恢复。
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -285,8 +300,12 @@ export const SaveManagerPanel: React.FC<SaveManagerPanelProps> = ({
               disabled={!currentState}
               onClick={() => {
                 if (currentState) {
+                  if (!exportSaveAsJsonFile(currentState)) {
+                    playSound('alert');
+                    setFeedback({ kind: 'err', text: '东宫习政演练中按制不可导出正式存档，演练结束或另启新朝后再试。' });
+                    return;
+                  }
                   playSound('brush');
-                  exportSaveAsJsonFile(currentState);
                   setFeedback({ kind: 'ok', text: '已触发 JSON 存档文件下载。' });
                 }
               }}

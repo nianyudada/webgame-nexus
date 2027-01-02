@@ -22,7 +22,7 @@ import { gradeOfOffice } from './promotionRules';
 import { isSameOfficeKindForTenure } from './careerRoutes';
 import { getOfficialGrade, gradeToPinLabel } from './officialRelations';
 import { diagnoseVacancyRejection, findAppraisalVacancy, grantAppraisalSalaryBonus, setAppraisalSalaryDelta } from './appraisalPlacement';
-import { markDemotedDaizhi, daizhiLineOf, daizhiGradeEligible, enforceDaizhiCap, daizhiTitleForOffice } from './daizhiSystem';
+import { markDemotedDaizhi, daizhiGradeEligible, daizhiTitleForOffice } from './daizhiSystem';
 import { findDemotionVacancy } from './demotionPlacement';
 import { adjustRecommendationCredit, findRecommender } from './recommendationCredit';
 import { COURTIER_OFFICE_IDS } from './directAppointmentOffices';
@@ -138,7 +138,6 @@ function degradeToCountyReserve(state: GameState, off: Official): AppraisalOutco
   // 复用 demotedFromGrade（原品）与 demeritGradePenalty（降等），零新字段。
   if (daizhiGradeEligible(originGrade) && off.faction !== 'eunuch' && vacated) {
     markDemotedDaizhi(off, vacated, originGrade, state.turn);
-    enforceDaizhiCap(state, daizhiLineOf(off));
     const title = daizhiTitleForOffice(vacated);
     return {
       kind: 'demoted',

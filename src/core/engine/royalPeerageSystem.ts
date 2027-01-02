@@ -17,7 +17,8 @@ function chronicle(state: GameState, summary: string, notable = false): void {
     notable,
   };
   state.chronicle = state.chronicle ?? [];
-  state.chronicle.push(rec);
+  state.chronicle.unshift(rec);
+  if (state.chronicle.length > 180) state.chronicle.length = 180;
 }
 
 /** 全局已占用封号：玉牒、已授记录、未批奏章候选都算占用，保证永不重复 */

@@ -38,6 +38,11 @@ export function deriveExamCohort(id: string, entryPath: Official['entryPath']): 
   return stableHash(`cohort:${id}`) % EXAM_COHORT_COUNT;
 }
 
+/** 按开科年份派生同年批次（0..5）：同科同批次，避免写入越界季次被校验判错或全数钳到末批。 */
+export function deriveExamCohortByYear(year: number): number {
+  return stableHash(`cohort-year:${year}`) % EXAM_COHORT_COUNT;
+}
+
 /** 读同年批次：新档用字段，旧档按 id 确定性派生。 */
 export function examCohortOf(o: Official | undefined): number | undefined {
   if (!o) return undefined;

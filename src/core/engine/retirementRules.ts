@@ -1,13 +1,15 @@
 /**
  * 致仕规则（用户定）
  *
- * 品级编号改为 1~6，致仕按"职能层"锚定，与旧 rank1~5 的实际分档等价：
- * - 一~四级（rank 1~4，含二级半同知、三级中央、四级道级/监察御史；四级半转运使随四级）：
+ * 品级编号改为 1~6，致仕按「职能层」锚定，与旧 rank1~5 的实际分档等价：
+ * - 从四品及以上（正四品、从四品、三级中央、二品……；含四级半转运使）：
  *   65 岁起每年递增概率，70 岁必致。
  *   ramp: 65→10%、66→20%、67→30%、68→40%、69→50%、70→100%（渐进档）
- * - 五~六级（rank 5~6，府州与县）：60 岁起每年递增概率，65 岁必致。
+ * - 正五品、正六品（府州与县）：60 岁起每年递增概率，65 岁必致。
  *   ramp: 60→8%、61→16%、62→24%、63→32%、64→40%、65→100%（渐进档）
  * - 三公（荣誉虚衔 rank 1）：只有 75 岁仍未去世才触发致仕（75→100%）。
+ * - 两院待制（在录候缺及自此起补者）：致仕年龄按原官品级计算（记于 retirementRefGrade），
+ *   不随起补后的新职品级提前必致，以免非考课时期补阙后旋即致仕又添新阙。
  * - 观风参议（observer）：不触发致仕；离任仅"任上死亡 / 三年届满换届 / 玩家罢免"。
  * - 战争豁免：官员任职地（道/州府）正在战事或被占领、且事件未结束前，不触发致仕，不受年龄限制。
  *
@@ -16,6 +18,7 @@
 import { GameState, Official } from '../types/game';
 import { classifyForRetirement } from './officialRelations';
 import { SANGONG_TITLES } from './sangongSystem';
+import { gradeOfOffice } from './promotionRules';
 
 export interface RetirementVerdict {
   shouldRequest: boolean;
@@ -23,6 +26,41 @@ export interface RetirementVerdict {
   age: number;
   chance: number;
   mandatory: boolean;
+}
+
+export interface RetirementBand {
+  /** 起请致仕年岁 */
+  start: number;
+  /** 强制致仕年岁 */
+  mandatory: number;
+  /** 每年递增的概率步长 */
+  step: number;
+  reason: 'rank3plus' | 'rank4minus';
+}
+
+/**
+ * 品级 → 致仕档位（单一真相源，数字越小品级越高）：
+ * - 从四品及以上（含四级半转运使）：65 起请、70 必致；
+ * - 正五品及以下（五、六级）：60 起请、65 必致。
+ */
+export function retirementBandByGrade(grade: number): RetirementBand {
+  return grade <= 4.5
+    ? { start: 65, mandatory: 70, step: 0.1, reason: 'rank3plus' }
+    : { start: 60, mandatory: 65, step: 0.08, reason: 'rank4minus' };
+}
+
+/**
+ * 待制按原官品级致仕的计龄依据：
+ * - 入录时已记 retirementRefGrade 者直接取用（在录候缺及起补后均沿用）；
+ * - 旧档在录待制无此字段者，按其原任官职（displacedFromOfficeId）品级现取，兼容不改档。
+ * 返回 undefined 表示非待制，按既有职能层判定。
+ */
+function retirementRefGradeOf(off: Official, state: GameState): number | undefined {
+  if (typeof off.retirementRefGrade === 'number') return off.retirementRefGrade;
+  if (off.status === 'reserve' && off.displacedFromOfficeId) {
+    return gradeOfOffice(off.displacedFromOfficeId, state);
+  }
+  return undefined;
 }
 
 /** 该官员是否处于战争/占领中的任职地（事件结束前一律豁免致仕） */
@@ -53,7 +91,8 @@ export function sangongRetirementAge(off: Official): number {
  * 是否已过本职能层「必致年龄」（纯判定、零 RNG）。
  * 供候补池与荐举／廷推筛选统一过滤：致仕折已决、年岁到线者不再起复补缺，
  * 杜绝「授任→次年又按年龄必致→再入池」的空转。
- * - officeId 给定时按拟补职位职能层判定（与任官后 evaluateRetirement 的口径一致）；
+ * - 两院待制（及自待制起补者）：按原官品级（retirementRefGrade）档位判定，不因拟补职品级低而提前失效；
+ * - 其余候选：officeId 给定时按拟补职位职能层判定（与任官后 evaluateRetirement 的口径一致）；
  *   未给定时按候选自身原职／最近实任履历推定，无履历者按三级兜底。
  * - 观风参议不触发致仕；三公按 75／77 岁线；三公起复、战争豁免等既有特例另行保留。
  */
@@ -62,15 +101,18 @@ export function isPastMandatoryRetirementAge(
   off: Official,
   officeId?: string,
 ): boolean {
-  const refId = officeId ?? off.officeId ?? off.displacedFromOfficeId
-    ?? off.careerHistory?.[off.careerHistory.length - 1]?.officeId;
+  const refGrade = retirementRefGradeOf(off, state);
+  const refId = refGrade !== undefined
+    ? (off.displacedFromOfficeId ?? off.officeId ?? undefined)
+    : (officeId ?? off.officeId ?? off.displacedFromOfficeId
+      ?? off.careerHistory?.[off.careerHistory.length - 1]?.officeId);
   const probe: Official = refId && refId !== off.officeId ? { ...off, officeId: refId } : off;
   const info = classifyForRetirement(probe, state);
   if (info.sphere === 'observer') return false;
   // 战争豁免：任职地正在战事／被占领者不受年龄必致线约束，仍可照常任事。
   if (isStationInWar(state, off)) return false;
   if (isSangongHolder(state, off)) return off.age >= sangongRetirementAge(off);
-  const mandatory = info.rank <= 4 ? 70 : 65;
+  const mandatory = retirementBandByGrade(refGrade ?? info.rank).mandatory;
   return off.age >= mandatory;
 }
 
@@ -97,19 +139,14 @@ export function evaluateRetirement(state: GameState, off: Official): RetirementV
     return { shouldRequest: true, reason: 'sangong', age: off.age, chance: 1, mandatory: true };
   }
 
-  if (info.rank <= 4) {
-    // 一~四级（含道级）：65 起，70 必致；避免道级因编号平移提前五年致仕
-    if (off.age < 65) return none;
-    if (off.age >= 70) return { shouldRequest: true, reason: 'rank3plus', age: off.age, chance: 1, mandatory: true };
-    const chance = (off.age - 65 + 1) * 0.1; // 65:0.1 ... 69:0.5
-    return { shouldRequest: true, reason: 'rank3plus', age: off.age, chance, mandatory: false };
+  // 待制起补者按原官品级档位；其余按现职职能层档位（同一档位表，单一真相源）
+  const band = retirementBandByGrade(retirementRefGradeOf(off, state) ?? info.rank);
+  if (off.age < band.start) return none;
+  if (off.age >= band.mandatory) {
+    return { shouldRequest: true, reason: band.reason, age: off.age, chance: 1, mandatory: true };
   }
-
-  // 五~六级（府州、县）：60 起，65 必致
-  if (off.age < 60) return none;
-  if (off.age >= 65) return { shouldRequest: true, reason: 'rank4minus', age: off.age, chance: 1, mandatory: true };
-  const chance = (off.age - 60 + 1) * 0.08; // 60:0.08 ... 64:0.40
-  return { shouldRequest: true, reason: 'rank4minus', age: off.age, chance, mandatory: false };
+  const chance = (off.age - band.start + 1) * band.step; // 一档 65 起 0.1…；二档 60 起 0.08…
+  return { shouldRequest: true, reason: band.reason, age: off.age, chance, mandatory: false };
 }
 
 /**

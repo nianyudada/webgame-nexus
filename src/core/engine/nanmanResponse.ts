@@ -72,6 +72,11 @@ export function gaituguiliuZone(
   state: GameState,
   zone: GameState['frontierZones'][string],
 ): { countyName: string; pacifiedNow: boolean } {
+  // 已归流峒寨不重复编户、不重复记功与编年（幂等）
+  if (zone.status === 'annexed') {
+    const linked = zone.linkedCountyId ? state.counties[zone.linkedCountyId] : undefined;
+    return { countyName: linked?.name ?? '附近州县', pacifiedNow: false };
+  }
   zone.status = 'annexed';
   const frontier = state.frontiers.nanman;
   if (frontier) {
@@ -241,8 +246,8 @@ export function resolveNanmanCrisis(
     if (isNanmanPacified(state) || (nanman && nanman.pressure < NANMAN_CRISIS_PRESSURE && nanman.threatLevel < NANMAN_CRISIS_THREAT)) {
       delete state.nanmanRaidAlert;
     }
-    if (chronicle) pushChronicle(state, '军务', chronicle, notable);
-    return { tier, note, chronicle };
+    // 编年由上层按返回的 chronicle 统一记一次，此处不再重复推入
+    return { tier, note, chronicle, notable };
   };
 
   if (choiceId === 'local_quell') {
@@ -292,10 +297,11 @@ export function resolveNanmanCrisis(
     const chance = clamp(0.62 + (admin - 70) * 0.002 - (corrupt - 35) * 0.001 - (pressure >= 80 ? 0.08 : 0), 0.35, 0.85);
     if (rng.chance(chance)) {
       const { countyName, pacifiedNow } = gaituguiliuZone(state, zone);
+      // 编年已由 gaituguiliuZone（含南疆悉平）统一记入，此处不再另记一条
       return finish(
         'great',
         `【上佳】废${zone.name}峒酋、峒民编入${countyName}户籍${pacifiedNow ? '，南疆四峒悉平' : ''}。`,
-        `废${zone.name}峒酋，峒民编入${countyName}户籍${pacifiedNow ? '；南疆悉平，边患永绝' : ''}。`,
+        '',
         true,
       );
     }

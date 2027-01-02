@@ -676,6 +676,20 @@ function applyOpeningVacancies(state: GameState, rng: SeededRng): void {
   for (let i = 0; i < 1 && rank5Pool.length > 0; i++) {
     const idx = rng.int(0, rank5Pool.length - 1);
     const c = rank5Pool.splice(idx, 1)[0];
+    // 前任县官实体在县官实体化后已存在：同步转为致仕离任，避免其仍以在任身份参与考课与轮转
+    const formerId = c.magistrateOfficialId ?? c.magistrateId;
+    const former = formerId ? state.officials[formerId] : undefined;
+    if (former && former.status === 'active') {
+      former.status = 'retired';
+      former.officeId = null;
+      former.officeLabel = '前任致仕';
+      former.countyRole = undefined;
+      const open = [...(former.careerHistory ?? [])].reverse().find((r) => r.endTurn === undefined);
+      if (open) {
+        open.endTurn = state.turn;
+        open.seasons = Math.max(1, state.turn - open.startTurn + 1);
+      }
+    }
     c.magistrateName = null;
     c.magistrateFaction = null;
     c.magistrateId = null;
@@ -718,7 +732,7 @@ function installDaliSuccessors(
       markDemotedDaizhi(off, spec.fromOffice, gradeOfOffice(spec.fromOffice, state), 1);
     } else {
       off.bio = `前朝${spec.fromLabel}，无过被腾阙，入翰林院待制候缺；秩同原职，遇同级阙优先起补。`;
-      markDaizhi(off, spec.fromOffice, 1);
+      markDaizhi(off, spec.fromOffice, 1, gradeOfOffice(spec.fromOffice, state));
     }
     state.officials[off.id] = off;
   });

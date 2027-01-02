@@ -92,7 +92,8 @@ export function orderMarriageSearch(
   // 皇子与皇弟同走选妃海选，与宗正寺按钮及年二十自动提醒保持一致。
   const prince = isPrinceEligible(subject);
   const princess = subject && (
-    (subject.relation === '皇女' || subject.relation === '皇妹') && subject.age >= 14 && !subject.marriedFaction && !subject.marriedOfficialId
+    (subject.relation === '皇女' || subject.relation === '皇妹') && subject.age >= 14
+    && !subject.marriedFaction && !subject.marriedOfficialId && !subject.marriedFrontier
   );
   if (!subject || (!prince && !princess)) {
     state.toastMessage = '须为年满十四及笄未嫁的皇女皇妹赐婚，或为年满十六未婚的皇子皇弟选妃。';
@@ -125,6 +126,16 @@ export function reportMarriageSearches(state: GameState, rng: SeededRng): void {
   state.marriageSearches.forEach((search) => {
     if (search.status !== 'in_progress' || search.dueTurn > state.turn) return;
     const isPrince = search.subjectType === 'prince';
+    // 报册前复核当事宗室仍在世且仍未婚配；已故或已另行婚配者，此海选作罢，不再呈名册
+    const subject = state.royals.find((r) => r.id === search.princessId);
+    const subjectStillEligible = Boolean(subject && subject.alive &&
+      (isPrince
+        ? isPrinceEligible(subject)
+        : subject.age >= 14 && !subject.marriedFaction && !subject.marriedOfficialId && !subject.marriedFrontier));
+    if (!subjectStillEligible) {
+      search.status = 'closed';
+      return;
+    }
     const ladies: LadyCandidate[] = isPrince ? collectLadyCandidates(state, rng) : [];
     search.ladyCandidates = ladies;
     search.candidates = isPrince ? [] : collectMarriageCandidates(state, rng);
@@ -188,7 +199,7 @@ export function solemnizeMarriage(
 ): boolean {
   const princess = state.royals.find((r) => r.id === princessId && r.alive && (r.relation === '皇女' || r.relation === '皇妹'));
   const groom = state.officials[officialId];
-  if (!princess || !groom || princess.marriedFaction || princess.marriedOfficialId) return false;
+  if (!princess || !groom || princess.marriedFaction || princess.marriedOfficialId || princess.marriedFrontier) return false;
   // 再校验新郎资格（指定通道可能选到不合资格者）
   if (!isEligibleBachelor(state, groom)) return false;
 

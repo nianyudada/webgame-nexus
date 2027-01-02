@@ -164,7 +164,11 @@ export function getCurrentLegacyScores(state: GameState): LegacyScores {
   return computeLegacyScoreContext(state, 'natural_end').dimensions;
 }
 
-export function evaluateEndgame(state: GameState, trigger: EndingTrigger): EndgameResult {
+export function evaluateEndgame(
+  state: GameState,
+  trigger: EndingTrigger,
+  opts?: { allowHardModeUnlock?: boolean },
+): EndgameResult {
   const { legacy, emperor, factions } = state;
   const reignYears = Math.max(1, state.year);
   const { dimensions, avgMorale, avgTaxRate, avgThreat, hasHeir, juannaStain, totalOverLine } =
@@ -222,7 +226,9 @@ export function evaluateEndgame(state: GameState, trigger: EndingTrigger): Endga
   }
   // 平衡补丁 B6「虽败犹荣」：治理尚可（七维合计≥70）且有对外抵抗/开疆者
   // 亡国时仍给一条正分，让"力战而亡"有进入平谥的空间；摆烂亡国（七维<70）不触发。
-  if (wellGoverned && (legacy.battlesWon >= 3 || legacy.territoriesExpanded >= 1)) {
+  // 仅限外敌破京与民变破京两类亡国：宗室宫变属内乱篡位，不得以守土之功抵饰。
+  if ((trigger === 'foreign_conquest' || trigger === 'rebellion_fall')
+    && wellGoverned && (legacy.battlesWon >= 3 || legacy.territoriesExpanded >= 1)) {
     bonusPoints.push({ label: '虽败犹荣，力战守土而国倾', points: 12 });
   }
 
@@ -332,8 +338,9 @@ export function evaluateEndgame(state: GameState, trigger: EndingTrigger): Endga
     else chosenChar = '缪';
   }
 
-  // 常制下取得上谥即永久解锁难制（独立于崇元庙录入开关）
-  if (difficulty === 'normal' && tier === '上谥') unlockHardMode();
+  // 常制下取得上谥即永久解锁难制（独立于崇元庙录入开关）。
+  // 仅正式终局落定（allowHardModeUnlock）才解锁，季末预览或调试评价不得提前解锁。
+  if (opts?.allowHardModeUnlock && difficulty === 'normal' && tier === '上谥') unlockHardMode();
 
   const entry = POSTHUMOUS_TABLE.find((p) => p.char === chosenChar && p.tier === tier) ?? POSTHUMOUS_TABLE.find((p) => p.tier === tier)!;
 

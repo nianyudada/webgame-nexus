@@ -16,7 +16,7 @@ import {
   Memorial,
 } from '../types/game';
 import { SeededRng } from './rng';
-import { canPayWithGrainFallback, payWithGrainFallback } from './economyScale';
+import { GRAIN_PER_SILVER_FREIGHT, canPayWithGrainFallback, payWithGrainFallback } from './economyScale';
 import { createImpeachmentCase, buildImpeachmentMemorial } from './impeachmentSystem';
 import { disasterCrimeForConcealment } from './offenseSystem';
 import { noteJuannaEarmark } from './juannaEarmark';
@@ -449,8 +449,11 @@ export function relieveDisaster(
   const cost = reliefCostFor(severityOf(dao));
   const silver = opts?.silver ?? cost.silver;
   const grain = opts?.grain ?? cost.grain;
-  // 赈济银不足时允许以常平仓粮折付（3石=1两，单季额度共享）
-  if (state.grain < grain || !canPayWithGrainFallback(state, silver)) return false;
+  // 赈济银不足时允许以常平仓粮折付（3石=1两，单季额度共享）。
+  // 实物赈粮与折银粮同出常平仓，须合计校验库存，避免同批粮被支出两次致库存穿底。
+  const silverShort = Math.max(0, silver - state.treasury);
+  const neededGrain = grain + silverShort * GRAIN_PER_SILVER_FREIGHT;
+  if (state.grain < neededGrain || !canPayWithGrainFallback(state, silver)) return false;
   const reliefGrain = payWithGrainFallback(state, silver);
   if (reliefGrain < 0) return false;
   state.grain -= grain;

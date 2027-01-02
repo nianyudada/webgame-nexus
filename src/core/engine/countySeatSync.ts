@@ -81,6 +81,43 @@ export function vacateCountySeat(
 }
 
 /**
+ * 落位到县级席位时回写 county 平铺字段（与 vacateCountySeat 成对）。
+ * 单一真相源：授职主函数 appointToOffice、考课规划 appraisalCyclePlanner 共用，
+ * 避免县席平铺字段与官员实体脱节。
+ */
+export function fillCountySeat(state: GameState, off: Official, officeId: string): void {
+  if (!officeId.startsWith('county:') || !state.counties) return;
+  const m = /^county:([^:]+?)(:marshal)?$/.exec(officeId);
+  if (!m) return;
+  const c = state.counties[m[1]];
+  if (!c) return;
+  const isMarshal = Boolean(m[2]);
+  off.countyRole = isMarshal ? 'marshal' : 'magistrate';
+  off.hometownDaoId = c.daoId;
+  if (isMarshal) {
+    c.marshalId = off.id;
+    c.marshalOfficialId = off.id;
+    c.marshalName = off.name;
+    c.marshalFaction = off.faction;
+    c.marshalMilitary = off.military;
+    c.marshalCorruption = off.corruption;
+    c.marshalTenure = 0;
+    c.marshalPersonality = off.personality;
+  } else {
+    c.magistrateId = off.id;
+    c.magistrateOfficialId = off.id;
+    c.magistrateName = off.name;
+    c.magistrateFaction = off.faction;
+    c.magistrateAdmin = off.admin;
+    c.magistrateCorruption = off.corruption;
+    c.magistrateTenure = 0;
+    c.magistratePersonality = off.personality;
+    c.vacantSeasons = 0;
+    c.underInvestigation = false;
+  }
+}
+
+/**
  * 实体属性 → county 平铺快照回写
  *
  * 根因：季度田赋/商税/巡辑读 county.magistrateAdmin、marshalMilitary 等平铺快照

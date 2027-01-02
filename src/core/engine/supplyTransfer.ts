@@ -11,7 +11,7 @@
 import { DaoId, GameState } from '../types/game';
 import { RAW_GEO_TABLE } from '../data/staticData';
 import {
-  ECONOMY_SCALE, canPayWithGrainFallback, formatGrain, formatSilver, payWithGrainFallback,
+  ECONOMY_SCALE, GRAIN_PER_SILVER_FREIGHT, canPayWithGrainFallback, formatGrain, formatSilver, payWithGrainFallback,
 } from './economyScale';
 import { transportOfficialEffect } from './officeDutySystem';
 import { sinongOutlineTransportAdjustment } from './sinongOutlineSystem';
@@ -244,25 +244,30 @@ export function executeTransport(state: GameState, quote: TransportQuote, target
   if (!canPayWithGrainFallback(state, quote.freight)) {
     return { ok: false, note: `国库银 ${formatSilver(state.treasury)} 与常平仓可折粮皆不足，脚价 ${formatSilver(quote.freight)} 无从支给，转运暂缓。` };
   }
-
-  if (quote.mode === 'central') {
-    if (state.grain < quote.sent) {
-      return { ok: false, note: `常平仓仅余 ${formatGrain(state.grain)}，不足以发 ${formatGrain(quote.sent)}，转运暂缓。` };
-    }
-    state.grain -= quote.sent;
-  } else if (quote.fromDaoId) {
-    const source = state.daos[quote.fromDaoId];
+  // 脚价折粮与中央发粮同出常平仓：先按合计校验库存，杜绝同批粮被支出两次
+  const freightGrainShort = Math.max(0, quote.freight - state.treasury) * GRAIN_PER_SILVER_FREIGHT;
+  if (quote.mode === 'central' && state.grain < quote.sent + freightGrainShort) {
+    return { ok: false, note: `常平仓仅余 ${formatGrain(state.grain)}，不足以发 ${formatGrain(quote.sent)} 并折付脚价，转运暂缓。` };
+  }
+  if (quote.mode !== 'central' && state.grain < freightGrainShort) {
+    return { ok: false, note: `常平仓仅余 ${formatGrain(state.grain)}，不足以折付脚价，转运暂缓。` };
+  }
+  if (quote.mode !== 'central') {
+    const source = quote.fromDaoId ? state.daos[quote.fromDaoId] : undefined;
     if (!source || source.grainStock < quote.sent) {
       return { ok: false, note: `${source?.name ?? '来源道'}仓储不足，协济作罢。` };
     }
-    source.grainStock -= quote.sent;
-  } else {
-    return { ok: false, note: '协济来源不明，作罢。' };
   }
 
+  // 前置合计校验已通过：先结脚价，再扣发粮，脚价失败时发粮尚未扣除、无需回滚
   const grainForFreight = payWithGrainFallback(state, quote.freight);
   if (grainForFreight < 0) {
     return { ok: false, note: '脚价折粮结算失败，转运未发。' };
+  }
+  if (quote.mode === 'central') {
+    state.grain -= quote.sent;
+  } else {
+    state.daos[quote.fromDaoId!].grainStock -= quote.sent;
   }
   target.grainStock += quote.received;
 

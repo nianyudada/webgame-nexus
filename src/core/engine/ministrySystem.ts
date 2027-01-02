@@ -8,14 +8,11 @@
 import {
   FactionId,
   GameState,
-  MinistryAffair,
   MinistryId,
-  MinistryOrderId,
 } from '../types/game';
 import { FACTION_META } from '../data/staticData';
-import { ECONOMY_SCALE } from './economyScale';
 import { effectiveStats, EffectiveStats } from './officialCapacity';
-import { chancelleryCoordinationFactor, menxiaEdictAcceptanceFactor } from './officeDutySystem';
+import { menxiaEdictAcceptanceFactor } from './officeDutySystem';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -27,46 +24,6 @@ export const MINISTRY_NAMES: Record<MinistryId, string> = {
   libu_personnel: '吏部', hubu: '户部', libu_rites: '礼部',
   bingbu: '兵部', xingbu: '刑部', gongbu: '工部',
   dali_qing: '大理寺',
-};
-
-export interface MinistryOrderDef {
-  id: MinistryOrderId;
-  name: string;
-  summary: string;
-  cooldown: number;
-}
-
-/** 每部一条部务指令。名字与效果以现有系统落点为准，不另造大机制。 */
-export const MINISTRY_ORDERS: Record<MinistryId, MinistryOrderDef> = {
-  libu_personnel: {
-    id: 'rectify_staff', name: '整饬铨政',
-    summary: '寒门录用与考课从严，清流称善、世家怨望', cooldown: 3,
-  },
-  hubu: {
-    id: 'audit_ledgers', name: '复核账册',
-    summary: '清丈各县隐田，查出率提高，豪强受阻', cooldown: 3,
-  },
-  libu_rites: {
-    id: 'exam_supervise', name: '贡院监临',
-    summary: '本季科场舞弊之风大减，寒门士子得尽其才', cooldown: 4,
-  },
-  bingbu: {
-    id: 'check_rolls', name: '核兵籍',
-    summary: '虚兵冒籍渐清，边军士气与守备提升，勋贵不悦', cooldown: 3,
-  },
-  xingbu: {
-    id: 'review_cases', name: '大案会审',
-    summary: '刑狱积压得疏，冤狱少而民心安', cooldown: 3,
-  },
-  gongbu: {
-    id: 'build_works', name: '河工城防营造',
-    summary: '各道城防增修，国库支银，民力稍劳', cooldown: 3,
-  },
-  // 大理寺卿专属部务——录囚清狱，与刑部"大案会审"分司（刑部主审、大理覆核平反）
-  dali_qing: {
-    id: 'record_prisoners', name: '录囚清狱',
-    summary: '覆核在案、平反冤滞，冤狱渐消、民心稍安，清流称善', cooldown: 3,
-  },
 };
 
 /** 派系 × 部务效率：户部沿用原商税系数，其余各部按同一口径给系数。 */
@@ -199,125 +156,6 @@ function pushChronicle(state: GameState, category: '政事' | '人事' | '军务
     turn: state.turn, year: state.year, season: state.season, category, summary, notable: false,
   });
   if (state.chronicle.length > 180) state.chronicle.length = 180;
-}
-
-/** 下达部务指令（每部每冷却期一次，缺员不可下） */
-export function issueMinistryOrderAction(prevState: GameState, id: MinistryId): GameState {
-  const state: GameState = structuredClone(prevState);
-  const eff = getMinistryEfficiency(state, id);
-  const def = MINISTRY_ORDERS[id];
-  if (eff.vacant) {
-    state.toastMessage = `${MINISTRY_NAMES[id]}缺员，部务未可遽下，宜先简补。`;
-    return state;
-  }
-  state.ministryAffairs = state.ministryAffairs ?? {};
-  const affair: MinistryAffair = state.ministryAffairs[id] ?? { lastOrderTurn: -99 };
-  if ((affair.cooldownUntil ?? -1) > state.turn) {
-    state.toastMessage = `${def.name}方行，未可再下，须待数季。`;
-    return state;
-  }
-
-  const f = eff.factor;
-  const favor = (fid: FactionId, delta: number) => {
-    state.factions[fid].favor = clamp(state.factions[fid].favor + Math.round(delta), 0, 100);
-  };
-  let note = '';
-
-  switch (id) {
-    case 'libu_personnel':
-      favor('qingliu', 3 * f);
-      favor('shijia', -3 * f);
-      // 铨政整饬：候选池中考课成绩略升（寒门得进）
-      Object.values(state.talentPool ?? {}).forEach((c: any) => {
-        if (c.faction === 'qingliu' && typeof c.admin === 'number') c.admin = clamp(c.admin + Math.round(2 * f), 0, 100);
-      });
-      note = '铨政整饬，寒门候补得进，世家怨望。';
-      pushChronicle(state, '人事', `敕吏部整饬铨政，${eff.holderName}主之，清流称善、世家常以为不便。`);
-      break;
-    case 'hubu': {
-      const counties = Object.values(state.counties)
-        .filter((c: any) => !c.isFrontierFort && (c.hiddenLandRate ?? 0) > 0.06)
-        .sort((a: any, b: any) => (b.hiddenLandRate ?? 0) - (a.hiddenLandRate ?? 0))
-        .slice(0, Math.max(2, Math.round(4 * f))) as any[];
-      counties.forEach((c) => {
-        c.hiddenLandRate = clamp(c.hiddenLandRate - 0.02 * f, 0.02, 0.55);
-        c.commerce = clamp((c.commerce ?? 30) + 1, 0, 100);
-      });
-      favor('haoqiang', -2 * f);
-      favor('shijia', -1 * f);
-      note = `复核${counties.length}县账册，隐田稍敛。`;
-      pushChronicle(state, '政事', `敕户部复核州县账册，${eff.holderName}遣吏勾稽，查出隐田若干入册。`);
-      break;
-    }
-    case 'libu_rites':
-      // 效果在科举舞弊掷定处读取本季 order（见 examFraudFactor）
-      favor('qingliu', 2 * f);
-      note = '贡院监临已定，科场舞弊之风可望稍息。';
-      pushChronicle(state, '政事', `敕礼部贡院监临，${eff.holderName}主考棚之政，士林称公。`);
-      break;
-    case 'bingbu':
-      Object.values(state.daos).forEach((d) => {
-        if (!d.isFrontier) return;
-        d.armyMorale = clamp(d.armyMorale + Math.round(4 * f), 5, 100);
-        d.fortification = clamp(d.fortification + Math.round(2 * f), 15, 100);
-      });
-      favor('xungui', -2 * f);
-      note = '兵籍既核，虚冒渐清，边军士气与守备提升。';
-      pushChronicle(state, '军务', `敕兵部核兵籍，${eff.holderName}钩考军伍，虚兵冒籍稍清，边将怨其苛。`);
-      break;
-    case 'xingbu':
-      state.nationalMorale = clamp(state.nationalMorale + Math.round(2 * f), 0, 100);
-      state.legacy.impeachmentsHandled = (state.legacy.impeachmentsHandled ?? 0) + 1;
-      favor('qingliu', 2 * f);
-      favor('haoqiang', -1 * f);
-      note = '大案会审，刑狱积压得疏，民心稍安。';
-      pushChronicle(state, '政事', `敕刑部会审大案，${eff.holderName}平反冤滞，民情稍安。`);
-      break;
-    case 'gongbu': {
-      const cost = Math.round(1500 * ECONOMY_SCALE);
-      if (state.treasury < cost) {
-        state.toastMessage = '国库不足，河工城防之役暂罢。';
-        return state;
-      }
-      state.treasury -= cost;
-      state.lastSeasonExpense = (state.lastSeasonExpense ?? 0) + cost;
-      Object.values(state.daos).forEach((d) => {
-        d.fortification = clamp(d.fortification + Math.round(3 * f), 15, 100);
-      });
-      state.nationalMorale = clamp(state.nationalMorale + 1, 0, 100);
-      note = `各道城防增修，支银${cost.toLocaleString()}两。`;
-      pushChronicle(state, '政事', `敕工部缮治河工城防，${eff.holderName}董其役，支银${cost.toLocaleString()}两。`);
-      break;
-    }
-    case 'dali_qing': {
-      // 录囚清狱：覆核在案、平反冤滞，消化既有冤狱计数（下限 0），安民心、清流称善。
-      const before = state.emperor.unjustExecutions ?? 0;
-      const cleared = Math.min(before, 0.5 * f);
-      state.emperor.unjustExecutions = Math.max(0, before - cleared);
-      state.nationalMorale = clamp(state.nationalMorale + Math.round(3 * f), 0, 100);
-      favor('qingliu', 3 * f);
-      favor('haoqiang', -1 * f);
-      note = cleared > 0
-        ? `录囚${Math.round(cleared * 10) / 10}案、平反冤滞，民心稍安。`
-        : '录囚覆核，狱案持平，民心稍安。';
-      pushChronicle(state, '政事', `敕大理寺录囚清狱，${eff.holderName}覆核案牍、平反冤滞，民情称允。`);
-      break;
-    }
-  }
-
-  // 尚书令中枢统筹：只缩短/延长部务指令冷却（章奏流转快慢）
-  // 不改上面各部尚书自带的效率 f——尚书懒政仍拖本部，中枢强只减少跨部阻滞与堆压。
-  const coord = chancelleryCoordinationFactor(state);
-  const finalCooldown = Math.max(1, def.cooldown - coord.cooldownCut);
-  state.ministryAffairs[id] = {
-    order: def.id,
-    orderTurn: state.turn,
-    lastOrderTurn: state.turn,
-    effectNote: note,
-    cooldownUntil: state.turn + finalCooldown,
-  };
-  state.toastMessage = `敕${MINISTRY_NAMES[id]}：${def.name}。${note}${coord.note ? `（${coord.note}）` : ''}`;
-  return state;
 }
 
 /** 六部缺员惩罚（换季时调用，vacantSeasons≥2 才逐年加重，避免开局即罚） */

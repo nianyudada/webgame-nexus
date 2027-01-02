@@ -67,6 +67,20 @@ export function deriveNotableChronicles(state: GameState): AnnalsEntry['notableC
     .map((c) => ({ year: c.year, season: c.season, text: c.summary, category: c.category }));
 }
 
+/** 同一局终局的稳定指纹：重复进入结局页或重复点击「再启新朝」时用于本纪幂等去重 */
+function deriveAnnalsSourceKey(state: GameState): string {
+  const eg = state.endgame;
+  if (!eg) return '';
+  return [
+    state.emperor.dynastyName,
+    state.emperor.eraName,
+    state.emperor.emperorName,
+    state.turn,
+    eg.fullTitle,
+    eg.triggerLabel,
+  ].join('|');
+}
+
 /** 从终局状态生成一条本纪 */
 export function buildAnnalsEntry(state: GameState): AnnalsEntry | null {
   const eg = state.endgame;
@@ -74,6 +88,7 @@ export function buildAnnalsEntry(state: GameState): AnnalsEntry | null {
   return {
     id: `annals_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     recordedAt: new Date().toISOString(),
+    sourceKey: deriveAnnalsSourceKey(state),
     dynastyName: state.emperor.dynastyName,
     eraName: state.emperor.eraName,
     emperorName: state.emperor.emperorName,
@@ -99,18 +114,33 @@ export function buildAnnalsEntry(state: GameState): AnnalsEntry | null {
   };
 }
 
-/** 写入本纪到本地（仅完整终局、玩家未关闭开关时调用） */
-export function recordAnnals(state: GameState): boolean {
-  if (!state.autoRecordAnnals || !state.endgame) return false;
+export interface RecordAnnalsResult {
+  ok: boolean;
+  /** 同一局终局此前已录入崇元庙，本次未重复写入 */
+  duplicated?: boolean;
+  error?: string;
+}
+
+/** 写入本纪到本地（仅完整终局、玩家未关闭开关时调用）；同一局终局幂等，重复调用不新增条目 */
+export function recordAnnals(state: GameState): RecordAnnalsResult {
+  if (!state.autoRecordAnnals || !state.endgame) {
+    return { ok: false, error: '未开启录入崇元庙，或当前尚无可录之终局。' };
+  }
   const entry = buildAnnalsEntry(state);
-  if (!entry) return false;
+  if (!entry) return { ok: false, error: '未能生成本纪条目。' };
   const list = loadAnnals();
+  if (entry.sourceKey && list.some((e) => e.sourceKey === entry.sourceKey)) {
+    return { ok: true, duplicated: true };
+  }
   list.unshift(entry);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    return true;
+    return { ok: true };
   } catch {
-    return false;
+    return {
+      ok: false,
+      error: '本纪写入失败：浏览器本地存储空间不足或被禁用。可稍后重试，或取消勾选「录入历代崇元庙」后进入新朝。',
+    };
   }
 }
 

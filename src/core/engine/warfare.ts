@@ -439,12 +439,13 @@ export function resurgentRemnants(state: GameState, rng: SeededRng): void {
       if (fid === 'nanman' && isNanmanPacified(state)) return;
       f.threatLevel = 2;
       d.hawkPower = clamp(d.hawkPower + 10, 5, 95);
-      state.chronicle.push({
+      state.chronicle.unshift({
         turn: state.turn, year: state.year, season: state.season,
         category: '军务',
         summary: `${f.name}残部于远牧推举新首领，威胁重新抬头。`,
         notable: true,
       });
+      if (state.chronicle.length > 180) state.chronicle.length = 180;
     }
   });
 }

@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { isXuanzhengMemorial } from '../core/data/memorialRouting';
 import { activeDebateUsedThisSeason } from '../core/engine/activeDebateSystem';
-import { DAIZHI_CAP, daizhiList } from '../core/engine/daizhiSystem';
+import { daizhiList } from '../core/engine/daizhiSystem';
 import { buildVacancyOverview } from '../core/engine/vacancyOverview';
 import { GameState, HallId } from '../core/types/game';
 import { HALL_VIEWS } from './hallViews';
@@ -70,10 +70,10 @@ export const HallSubNav: React.FC<HallSubNavProps> = ({
       const hanlinDzCount = daizhiList(state, 'civil').length;
       if (starCount > 0) out.starchives = { text: String(starCount) };
       if (shameCount > 0) out.shame = { text: String(shameCount) };
-      if (hanlinDzCount > 0) out.hanlin = { text: `${hanlinDzCount}/${DAIZHI_CAP}` };
+      if (hanlinDzCount > 0) out.hanlin = { text: String(hanlinDzCount) };
     } else if (activeHall === 'shumi') {
       const wuyingDzCount = daizhiList(state, 'military').length;
-      if (wuyingDzCount > 0) out.affairs = { text: `${wuyingDzCount}/${DAIZHI_CAP}` };
+      if (wuyingDzCount > 0) out.affairs = { text: String(wuyingDzCount) };
     } else if (activeHall === 'zongzheng') {
       const branchCount = state.royals.filter((r) => r.relation === '远支宗室' && r.alive).length;
       const deceasedCount = state.royals.filter(

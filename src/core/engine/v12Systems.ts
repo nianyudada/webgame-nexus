@@ -209,12 +209,13 @@ export function closeCorruptionChain(
     }
   }
 
-  state.chronicle.push({
+  state.chronicle.unshift({
     turn: state.turn, year: state.year, season: state.season,
     category: '人事',
     summary: `弹劾${chain.targetName}案结：${chain.result ?? '存疑'}，${disposition}。${secondary}`,
     notable: !!secondary,
   });
+  if (state.chronicle.length > 180) state.chronicle.length = 180;
   return secondary;
 }
 
@@ -556,9 +557,10 @@ export function resolveHaremEvent(
     consort.favor = clamp(consort.favor + favorDelta, 0, 100);
   }
   ev.resolutionNote = note;
-  state.chronicle.push({
+  state.chronicle.unshift({
     turn: state.turn, year: state.year, season: state.season,
     category: '宗室', summary: `${ev.title}：${note}`, notable: leaked,
   });
+  if (state.chronicle.length > 180) state.chronicle.length = 180;
   return { note, leaked };
 }

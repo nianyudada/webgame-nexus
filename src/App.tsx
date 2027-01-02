@@ -568,10 +568,14 @@ export default function App() {
     });
   };
 
-  /** 返回标题页：当前进度已自动落盘，可从标题页续档或另启新朝 */
+  /** 返回标题页：先确认当前进度已真正落盘，未存住则留在原局并提示，避免误以为已保存 */
   const handleReturnToTitle = () => {
+    const saved = persistAuto(stateRef.current, true);
+    if (!saved.ok) {
+      // 自动存档失败的提示已由自动存档回调弹出，此处只阻断离开
+      return;
+    }
     playSound('page');
-    persistAuto(stateRef.current, true);
     clearAllFeedback();
     closeAllOverlays();
     resetScenario();
@@ -797,7 +801,8 @@ export default function App() {
       <EndgameModal
         state={{ ...state, autoRecordAnnals: state.autoRecordAnnals }}
         onRecordAnnals={(shouldRecord) => {
-          if (shouldRecord) recordAnnals(state);
+          if (!shouldRecord) return { ok: true };
+          return recordAnnals(state);
         }}
         onRestart={() => {
           clearAllFeedback();
@@ -2039,6 +2044,13 @@ export default function App() {
           longVacancies={longVacancies}
           pendingCount={pendingCount}
           advanceDisabled={isScenarioActive || hasPendingAppraisalMemorials(state)}
+          advanceDisabledReason={
+            isScenarioActive
+              ? '东宫习政演练中，须依指引完成本阶段'
+              : hasPendingAppraisalMemorials(state)
+                ? '考课与更调折尚未批完，须先逐折钦定'
+                : undefined
+          }
           onOpenMap={() => {
             playSound('page', state.settings.muted);
             setMapOverlayFocus(null); // 底部入口仍按总览舆图打开；殿内定位走 onOpenMap(focus)

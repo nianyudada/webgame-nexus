@@ -45,6 +45,7 @@ export const XUANZHENG_MEMORIAL_KINDS: ReadonlySet<Memorial['kind']> = new Set<M
   // 治所迁移与州府失守急递，虽为 advisory 仅告知，仍属边防军国动态，归宣政殿面议
   'seat_relocation',              // 治所迁移急递
   'prefecture_lost',              // 州府失守急递
+  'disaster_urgent',              // 地方急递·灾异请赈折：灾情不办立酿流民民变，归宣政殿面议
 ]);
 
 /** court_event 中归宣政殿的模板：急递、灾异、军国边务、封驳争议 */
@@ -122,6 +123,9 @@ export const MEMORIAL_PRIORITY: Partial<Record<Memorial['kind'], number>> = {
   imperial_disobedience: 0,
   royal_coup_warning: 0.5, // 宗藩异动急折：紧随抗旨之后，宫变前的处置窗口
   crisis_event: 1,
+  disaster_urgent: 1.2, // 灾异请赈急递：紧随朝堂急变，须速决免生流民民变
+  disaster_concealment: 1.8, // 灾情风闻急折：听言即须遣使按验
+  disaster_investigation: 2.15, // 勘灾回报折：紧接着处置赈济或按问
   campaign_settlement: 2,
   war_report: 2.1, // 战后军报：紧随凯旋裁定之后
   royal_peerage: 2.2,
@@ -263,6 +267,22 @@ export const MEMORIAL_KIND_LABELS: Partial<Record<Memorial['kind'], string>> = {
   faction_protest: '派系抗议',
   transport_relief: '转运请拨',
   purser_grant: '请拨内帑',
+  guanfeng_petition: '观风参议陈情',
+  royal_residence: '宗室出镇就藩',
+  residence_plan: '皇子居地定议',
+  heir_succession: '续立储位奏请',
+  heir_primary: '请立东宫',
+  harem_expansion: '广选妃嫔奏请',
+  honorary_restore: '散官起复',
+  seat_relocation: '治所迁移急递',
+  prefecture_lost: '州府失守急递',
+  official_impeachment: '御史纠劾',
+  goudang_rotation: '勾当公事更替',
+  intel_establishment: '请置察微局',
+  disaster_urgent: '灾异请赈急递',
+  disaster_investigation: '勘灾回报',
+  disaster_concealment: '灾情风闻',
+  keju_record: '登科录',
 };
 
 export function getMemorialKindLabel(kind: Memorial['kind']): string {

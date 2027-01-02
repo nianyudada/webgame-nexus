@@ -2,16 +2,18 @@ import React, { useState } from 'react';
 import { Download, RotateCcw } from 'lucide-react';
 import { GameState } from '../core/types/game';
 import { playSound } from '../core/utils/sound';
+import { RecordAnnalsResult } from '../core/engine/annals';
 
 interface EndgameModalProps {
   state: GameState;
   onRestart: () => void;
-  onRecordAnnals?: (shouldRecord: boolean) => void;
+  onRecordAnnals?: (shouldRecord: boolean) => RecordAnnalsResult | void;
 }
 
 export const EndgameModal: React.FC<EndgameModalProps> = ({ state, onRestart, onRecordAnnals }) => {
   const [step, setStep] = useState<1 | 2>(1);
   const [recordAnnals, setRecordAnnals] = useState(state.autoRecordAnnals !== false);
+  const [recordError, setRecordError] = useState<string | null>(null);
   const res = state.endgame;
   if (!res) return null;
 
@@ -23,8 +25,17 @@ export const EndgameModal: React.FC<EndgameModalProps> = ({ state, onRestart, on
   };
 
   const handleRestart = () => {
+    if (onRecordAnnals) {
+      const recorded = onRecordAnnals(recordAnnals);
+      if (recorded && !recorded.ok) {
+        // 本纪未写入成功时留在结局页提示，不静默进入新朝丢失记录
+        setRecordError(recorded.error ?? '本纪写入失败，请重试，或取消勾选「录入历代崇元庙」后再启新朝。');
+        playSound('alert');
+        return;
+      }
+    }
+    setRecordError(null);
     playSound('page');
-    onRecordAnnals?.(recordAnnals);
     onRestart();
   };
 
@@ -163,10 +174,18 @@ export const EndgameModal: React.FC<EndgameModalProps> = ({ state, onRestart, on
                   <input
                     type="checkbox"
                     checked={recordAnnals}
-                    onChange={(e) => setRecordAnnals(e.target.checked)}
+                    onChange={(e) => {
+                      setRecordAnnals(e.target.checked);
+                      if (e.target.checked) setRecordError(null);
+                    }}
                   />
                   录入历代崇元庙
                 </label>
+                {recordError && (
+                  <div className="text-xs text-[var(--color-cinnabar)] max-w-sm leading-relaxed" role="alert">
+                    {recordError}
+                  </div>
+                )}
               </div>
               <button
                 type="button"

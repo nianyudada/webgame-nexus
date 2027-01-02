@@ -162,6 +162,7 @@ export const PersonageDrawer: React.FC<PersonageDrawerProps> = ({ state, personI
                 })()}
                 {royal.commandsGuards && <div>职掌：<strong className="text-[var(--color-ink)]">典皇城禁军</strong></div>}
                 {royal.marriedFaction && <div>赐婚：<strong className="text-[var(--color-ink)]">{FACTION_META[royal.marriedFaction].name}</strong></div>}
+                {royal.marriedFrontier && <div>联姻：<strong className="text-[var(--color-ink)]">已与边藩联姻</strong></div>}
                 {royal.isExternal ? (
                   <>
                     <div>母（先帝皇妹、已故公主）：<strong className="text-[var(--color-ink)]">{royal.parentName ?? '某公主'}</strong></div>

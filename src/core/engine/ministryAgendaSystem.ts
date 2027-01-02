@@ -351,7 +351,7 @@ export function overseeMinistryAgendaAction(prevState: GameState, ministry: Mini
     return state;
   }
   project.oversightTurns.push(state.turn);
-  const note = applyTopicStageEffect(state, project.topic, project.baseFactor * envoyFactorOf(project), 0.25);
+  const note = applyTopicStageEffect(state, project.topic, project.baseFactor * envoyFactorOf(project), 0.25, project);
   const envoyPart = project.envoy ? `差遣使${project.envoy.name}（${project.envoy.quality}）佐理，` : '';
   project.stageNotes.push(`${state.season}·督责：${envoyPart}${note}`);
   pushChronicle(state, `上亲督${MINISTRY_NAMES[ministry]}${project.name}，${envoyPart}${note}`);
@@ -360,10 +360,34 @@ export function overseeMinistryAgendaAction(prevState: GameState, ministry: Mini
 }
 
 /** 单一入账真源：stageScale 为 1 时是旧式一次性效果，0.5 为夏/秋各半，0.25 为督责加成。 */
-function applyTopicStageEffect(state: GameState, topic: MinistryAgendaTopicId, factor: number, stageScale: number): string {
+function applyTopicStageEffect(
+  state: GameState,
+  topic: MinistryAgendaTopicId,
+  factor: number,
+  stageScale: number,
+  project?: MinistryAgendaProject,
+): string {
   const amount = (base: number) => Math.max(1, Math.round(base * factor * stageScale));
   const favor = (fid: FactionId, base: number) => {
     state.factions[fid].favor = clamp(state.factions[fid].favor + Math.round(base * factor * stageScale), 0, 100);
+  };
+  // 录囚/覆核平反按整案结算：未满一案先记在项目进度里，凑足整案才扣减，避免出现小数案数
+  const clearUnjustCases = (raw: number): void => {
+    if (raw <= 0) return;
+    const total = (project?.prisonClearProgress ?? 0) + raw;
+    const whole = Math.floor(total + 1e-9);
+    if (whole <= 0) {
+      if (project) project.prisonClearProgress = total;
+      return;
+    }
+    const before = Math.max(0, state.emperor.unjustExecutions ?? 0);
+    const clearable = Math.min(whole, Math.floor(before + 1e-9));
+    if (clearable <= 0) {
+      if (project) project.prisonClearProgress = total;
+      return;
+    }
+    state.emperor.unjustExecutions = before - clearable;
+    if (project) project.prisonClearProgress = Math.max(0, total - clearable);
   };
   let note = '';
 
@@ -471,13 +495,13 @@ function applyTopicStageEffect(state: GameState, topic: MinistryAgendaTopicId, f
       break;
     }
     case 'record_prisoners':
-      state.emperor.unjustExecutions = Math.max(0, (state.emperor.unjustExecutions ?? 0) - 0.5 * factor * stageScale);
+      clearUnjustCases(0.5 * factor * stageScale);
       state.nationalMorale = clamp(state.nationalMorale + amount(3), 0, 100);
       favor('qingliu', 3); favor('haoqiang', -1);
       note = '录囚覆核，冤滞平反，民心稍安。';
       break;
     case 'review_capital_cases':
-      state.emperor.unjustExecutions = Math.max(0, (state.emperor.unjustExecutions ?? 0) - 0.25 * factor * stageScale);
+      clearUnjustCases(0.25 * factor * stageScale);
       favor('qingliu', 2);
       note = '成案逐卷覆核，疑狱情节渐明。';
       break;
@@ -491,7 +515,7 @@ export function settleMinistryAgendaStage(state: GameState): void {
   if (!agenda || !agenda.projects.length || agenda.reports.length) return;
   const label = state.season;
   agenda.projects.forEach((p) => {
-    const note = applyTopicStageEffect(state, p.topic, p.baseFactor * envoyFactorOf(p), 0.5);
+    const note = applyTopicStageEffect(state, p.topic, p.baseFactor * envoyFactorOf(p), 0.5, p);
     const envoyPart = p.envoy ? `差遣使${p.envoy.name}（${p.envoy.quality}）佐理，` : '';
     p.stageNotes.push(`${label}：${envoyPart}${note}`);
   });

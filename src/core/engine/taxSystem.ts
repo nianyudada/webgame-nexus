@@ -183,13 +183,15 @@ export function assessTaxResistance(state: GameState, taxId: AdditionalTaxId): n
   return Math.round(clamp(resistance, 5, 100));
 }
 
-/** 是否可开此税（硬上限两项、同税目不叠加） */
-export function canLevyTax(state: GameState, taxId: AdditionalTaxId): { ok: boolean; reason: string } {
+/** 是否可开此税（硬上限两项、同税目不叠加；须由头之税须带合例由头） */
+export function canLevyTax(state: GameState, taxId: AdditionalTaxId, pretext?: string): { ok: boolean; reason: string } {
   const active = state.activeAdditionalTaxes ?? [];
   if (active.length >= 2) return { ok: false, reason: '同时在征的加税不得超过两项，此为祖制硬限。' };
   if (active.some((t) => t.taxId === taxId)) return { ok: false, reason: '该税目正在征收，不得叠加加征。' };
   const def = ADDITIONAL_TAX_DEFS[taxId];
-  if (def.pretextRequired && !TAX_PRETEXTS.length) return { ok: false, reason: '此税须有灾、战、河工、大丧或登基为由头。' };
+  if (def.pretextRequired && !(pretext && TAX_PRETEXTS.some((p) => pretext.includes(p)))) {
+    return { ok: false, reason: '此税须以登基、灾荒赈济、边战军需、河工营造或大丧典礼为由头，方可开征。' };
+  }
   return { ok: true, reason: '' };
 }
 
@@ -208,7 +210,7 @@ export function levyTax(
   years: number | null,
   eunuchSupervised: boolean
 ): { ok: boolean; note: string } {
-  const check = canLevyTax(state, taxId);
+  const check = canLevyTax(state, taxId, pretext);
   if (!check.ok) return { ok: false, note: check.reason };
   const def = ADDITIONAL_TAX_DEFS[taxId];
   const resistance = assessTaxResistance(state, taxId);
@@ -218,7 +220,10 @@ export function levyTax(
 
   const active = state.activeAdditionalTaxes ?? [];
   const prev = active.find((t) => t.taxId === taxId);
-  const reconsiderCount = prev ? prev.reconsiderCount + 1 : 0;
+  // 朝令夕改：跨蠲除/重开累计历次开征次数（旧档无台账时以在征记录为底）
+  const priorLevies = Math.max(state.taxLevyCounts?.[taxId] ?? 0, prev ? prev.reconsiderCount + 1 : 0);
+  const reconsiderCount = priorLevies;
+  state.taxLevyCounts = { ...(state.taxLevyCounts ?? {}), [taxId]: priorLevies + 1 };
   const withoutOld = active.filter((t) => t.taxId !== taxId);
   withoutOld.push({
     taxId,

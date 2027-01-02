@@ -20,7 +20,7 @@ import { PersonCard } from '../../PersonCard';
 import { getDaizhiPortrait, getUnassignedPortrait } from '../../../core/data/portraits';
 import { HallSection, MetricCard } from '../../HallSection';
 import { DaoId, GameState } from '../../../core/types/game';
-import { WUYING_DAIZHI_TITLE, DAIZHI_CAP, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices, isDemotedDaizhi } from '../../../core/engine/daizhiSystem';
+import { WUYING_DAIZHI_TITLE, DAIZHI_WAIT_SEASONS, daizhiList, daizhiVacantOffices, isDemotedDaizhi } from '../../../core/engine/daizhiSystem';
 
 interface ShumiAffairsTabProps {
   state: GameState;
@@ -719,7 +719,7 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
         )}
       </HallSection>
 
-      {/* ===== 武英院待制（武）：无过腾阙与贬后降品，各录上限 5 ===== */}
+      {/* ===== 武英院待制（武）：无过腾阙与贬后降品，不设额限 ===== */}
       {(() => {
         const militaryDaizhi = daizhiList(state, 'military');
         return (
@@ -727,10 +727,10 @@ export const ShumiAffairsTab: React.FC<ShumiAffairsTabProps> = ({
             zone="action"
             title="武英院待制"
             icon={<UserRound className="w-4 h-4 text-[var(--color-cinnabar)]" />}
-            subtitle={`原任武职的无过腾阙者，或考课下下/议罪贬官而无合例下位阙者，降一等入「${WUYING_DAIZHI_TITLE}」候缺，不占实职。无过腾阙者遇同级阙优先起补，贬后降品者次之；品级随原任官（贬后者按降后品），俸禄按品级五成。`}
+            subtitle={`原任武职的无过腾阙者，或考课下下/议罪贬官而无合例下位阙者，降一等入「${WUYING_DAIZHI_TITLE}」候缺，不占实职，入录不设额限。无过腾阙者遇同级阙优先起补，贬后降品者次之；品级随原任官（贬后者按降后品），俸禄按品级五成；致仕年岁按原官品级计。`}
             right={
               <span className="text-xs text-[var(--color-ink-muted)] font-mono tabular-nums">
-                在录 {militaryDaizhi.length} / {DAIZHI_CAP} 人 · 候缺满 {DAIZHI_WAIT_SEASONS} 季改授
+                在录 {militaryDaizhi.length} 人 · 候缺满 {DAIZHI_WAIT_SEASONS} 季改授
               </span>
             }
           >

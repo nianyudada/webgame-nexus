@@ -18,6 +18,7 @@ import { applyDynasticKinStats } from './royalPeerageSystem';
 import { kejuTierForRank } from './kejuRanking';
 import { generateBranchRoyalName } from './royalNaming';
 import { CLAN_KIN_PORTRAITS, pickPortraitDistinct } from '../data/portraits';
+import { deriveExamCohortByYear } from './mentorNetwork';
 
 /** 每榜宗支应试取士上限（用户定版：至多 2 名） */
 export const DYNASTIC_EXAM_QUOTA = 2;
@@ -56,7 +57,8 @@ function chronicle(state: GameState, summary: string, notable = false): void {
     notable,
   };
   state.chronicle = state.chronicle ?? [];
-  state.chronicle.push(rec);
+  state.chronicle.unshift(rec);
+  if (state.chronicle.length > 180) state.chronicle.length = 180;
 }
 
 /**
@@ -95,7 +97,7 @@ export function runDynasticKinExam(state: GameState, usedNames: Set<string>, sub
     const tier = kejuTierForRank(rank, scored.length);
     if (subject === '文') {
       off.kejuTier = tier;
-      off.examCohort = state.turn;
+      off.examCohort = deriveExamCohortByYear(state.year);
       if (tier === '一甲') {
         off.hanlinWaiting = false;
         off.officeLabel = '翰林院翰林·候选待缺';
@@ -110,7 +112,7 @@ export function runDynasticKinExam(state: GameState, usedNames: Set<string>, sub
       pool.push(entry);
     } else {
       off.wukeTier = tier;
-      off.examCohort = state.turn;
+      off.examCohort = deriveExamCohortByYear(state.year);
       if (tier === '一甲') {
         off.wukeWaiting = false;
         off.officeLabel = '武英院翊威郎·候选待缺';

@@ -16,6 +16,8 @@ export interface BottomDock3DProps {
   activeDisasterCount: number;
   longVacancies: number;
   advanceDisabled: boolean;
+  /** 换季被阻断时的具体原因（演练指引／待批考课折等） */
+  advanceDisabledReason?: string;
   onOpenMap: () => void;
   onSelectHall: (hall: HallId) => void;
   onOpenVacancies: () => void;
@@ -37,6 +39,7 @@ export const BottomDock3D: React.FC<BottomDock3DProps> = ({
   activeDisasterCount,
   longVacancies,
   advanceDisabled,
+  advanceDisabledReason,
   onOpenMap,
   onSelectHall,
   onOpenVacancies,
@@ -73,6 +76,7 @@ export const BottomDock3D: React.FC<BottomDock3DProps> = ({
       activeDisasterCount,
       longVacancies,
       advanceDisabled,
+      advanceDisabledReason,
     }),
     [
       activeHall,
@@ -82,6 +86,7 @@ export const BottomDock3D: React.FC<BottomDock3DProps> = ({
       activeDisasterCount,
       longVacancies,
       advanceDisabled,
+      advanceDisabledReason,
     ],
   );
 

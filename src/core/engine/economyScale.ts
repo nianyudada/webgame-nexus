@@ -59,6 +59,23 @@ export function treasuryDeficitAmount(state: GameState): number {
   return Math.max(0, (state.deficit ?? 0) + Math.max(0, -state.treasury));
 }
 
+/**
+ * 刚性支出保底扣银：足额则直扣，不足则国库归零、连同原有穿底一并转记亏空台账。
+ * 与 warfare.ts、occupationSystem.ts 的既有样板同口径，杜绝事件/妥协/战备等裸扣使国库穿底而不到账。
+ * 与「直接 state.treasury -= amount」在 isTreasuryDeficit / treasuryDeficitAmount 上严格等价，零平衡漂移、零 RNG。
+ */
+export function chargeTreasury(state: GameState, amount: number): void {
+  if (amount <= 0) return;
+  const before = state.treasury;
+  if (before >= amount) {
+    state.treasury = before - amount;
+    return;
+  }
+  const totalShort = amount - before; // before 为负时自动含原有穿底额
+  state.treasury = 0;
+  state.deficit = (state.deficit ?? 0) + totalShort;
+}
+
 // ===== 以粮代银：转运脚价/赈济在银尽时折常平仓粮支付 =====
 // 与 simulation.ts 的 paySilver 同口径：3 石 = 1 两，单季折粮上限 = 当季支出规模
 // grainUsedForSilver 每季重置（simulation.ts 季末），天然防止单季重复折粮掏空常平仓。

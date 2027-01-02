@@ -214,6 +214,8 @@ export interface MinistryAgendaProject {
   baseFactor: number;
   /** 差遣使：春季可选，改派不重复收费；旧档缺省无使臣 */
   envoy?: MinistryEnvoyRecord;
+  /** 录囚平反累计进度：只记录未满一整案的余数，凑足整案才扣减整数案数 */
+  prisonClearProgress?: number;
 }
 
 export type MinistryAgendaGrade = '超额' | '如式' | '失举';
@@ -380,6 +382,8 @@ export interface Official {
   displacedFromOfficeId?: string;
   /** 入两院待制录的回合（满 12 季自动改授低一级职） */
   displacedTurn?: number;
+  /** 致仕计龄品级（1~6，含半级）：入两院待制录时记原任官职品级，在录候缺及自此起补后仍按原官品级计致仕年岁（免补阙后旋即致仕复增新阙）；旧档缺省无 */
+  retirementRefGrade?: number;
   /** 三公危难起复后所任实职的 officeId；用于致仕线按三公 +2 年计 */
   restoredFromSangongTurn?: number;
   /** 一生只起复一次：已起复过则不可再起复 */
@@ -593,6 +597,8 @@ export interface BehaviorTags {
 export interface AnnalsEntry {
   id: string;
   recordedAt: string;
+  /** 同一局终局的稳定指纹（旧条目缺省）；用于防止同一终局重复录入崇元庙 */
+  sourceKey?: string;
   // 题头
   dynastyName: string;
   eraName: string;
@@ -2023,6 +2029,8 @@ export interface RoyalMember {
   marriedFaction?: FactionId;
   /** 赐婚所嫁官员ID（区别于和亲只记派系）；用于"未婚"校验与家族档案 */
   marriedOfficialId?: string;
+  /** 已与边藩联姻（和亲）所嫁边藩：防同一宗室女重复和亲，与赐婚的 marriedFaction/marriedOfficialId 分列 */
+  marriedFrontier?: FrontierFactionId;
   childrenCount: number;
   alive: boolean;
   /** 立绘：入玉牒时按身份随机取一，立储改太子池，当局固定 */
@@ -2829,6 +2837,8 @@ export interface GameState {
   grainUsedForSilver?: number;
   // ==== V1.2 税制：加税、苛敛、积欠、蠲免 ====
   activeAdditionalTaxes?: ActiveAdditionalTax[];          // 当前在征的加税（上限两项）
+  /** 各加税累计开征次数（蠲除后再开亦累计，用于「朝令夕改」实收递减；旧档缺省按 0） */
+  taxLevyCounts?: Partial<Record<AdditionalTaxId, number>>;
   taxRemissions?: TaxRemission[];                         // 生效中的蠲免
   austerityValue?: number;                                // 苛敛值（黑箱，不直接显示数字）
   arbitraryTaxOrders?: number;                            // 不顺朝议强行加税次数

@@ -282,3 +282,20 @@ export function hasGradeCredential(off: Official, targetOfficeId: string, state:
   const bestGrade = Math.min(...history.map((r) => gradeOfOffice(r.officeId, state)));
   return toGrade >= bestGrade - 1;
 }
+
+/**
+ * 高品降补下限（拟补池专用）：有实任履历者补缺时，拟补职品不得低于其最高履历品级两档以上。
+ * 避免一二品大员被随意降补至低阶官职；只堵下行深度，上行仍由 hasGradeCredential 与逐级擢升把关。
+ * 贬官（已按原职降 1~2 级授任）、待制（无过待制按原任原品，贬后降品待制按降后品+降等）、
+ * 致仕起复与削职为民起复各有既有特例，不重复套用此下限；无履历的新科／荫补候补亦不受此限。
+ */
+export function exceedsDemotionFloor(off: Official, targetOfficeId: string, state: GameState): boolean {
+  if (off.status === 'demoted' || off.status === 'reserve' || off.status === 'retired') return false;
+  if (off.wasCommoner) return false;
+  if (typeof off.demotedFromGrade === 'number' && (off.demeritGradePenalty ?? 0) > 0) return false;
+  const history = off.careerHistory ?? [];
+  if (!history.length) return false;
+  const toGrade = gradeOfOffice(targetOfficeId, state);
+  const bestGrade = Math.min(...history.map((r) => gradeOfOffice(r.officeId, state)));
+  return toGrade > bestGrade + 2;
+}

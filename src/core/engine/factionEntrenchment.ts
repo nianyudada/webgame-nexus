@@ -20,6 +20,7 @@ import { P2_FLAGS } from './p2Modifiers';
 import { closeCareer, registerVacancy } from './nominationSystem';
 import { vacateCountySeat } from './countySeatSync';
 import { tuituiOfficeLabel } from './officeLabel';
+import { chargeTreasury } from './economyScale';
 
 export const ENTRENCH_HARDSHIP_FROM = 3;
 export const ENTRENCH_CULMINATION_FROM = 5;
@@ -377,7 +378,7 @@ export function applyEntrenchmentCulmination(state: GameState, fid: FactionId, c
   } else if (choiceId === 'entrench_concede') {
     fac.favor = Math.min(100, fac.favor + 16);
     fac.eventModifier -= 6;
-    if (fid === 'xungui') state.treasury -= 50000;
+    if (fid === 'xungui') chargeTreasury(state, 50000);
     if (fid === 'haoqiang') state.rebellionPressure = Math.max(0, (state.rebellionPressure ?? 0) - 6);
     note = `对${name}妥协让步：其气焰稍纾、好感略回，然国库与皇权威信付出代价。`;
   } else if (choiceId === 'entrench_gamble') {

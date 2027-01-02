@@ -683,12 +683,13 @@ export function closeImpeachment(state: GameState, caseId: string, disposition: 
     target.dossierNotes = target.dossierNotes ?? [];
     target.dossierNotes.push(`三法司会审：${c.crime}案，${resultLabel(c.result, c.source)}，处置：${disposition}。`);
   }
-  state.chronicle.push({
+  state.chronicle.unshift({
     turn: state.turn, year: state.year, season: state.season,
     category: '人事',
     summary: `三法司结案：${c.targetName}${c.crime}案，${resultLabel(c.result, c.source)}，${disposition}。`,
     notable: c.result === 'substantiated',
   } as never);
+  if (state.chronicle.length > 180) state.chronicle.length = 180;
 }
 
 /** 派系标签用于卷宗展示（占位导出，供 UI 引用） */

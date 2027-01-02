@@ -45,6 +45,8 @@ export interface Dock3DSnapshot {
   activeDisasterCount: number;
   longVacancies: number;
   advanceDisabled: boolean;
+  /** 换季被阻断时的具体原因（演练指引／待批考课折等） */
+  advanceDisabledReason?: string;
 }
 
 export interface ProjectedHitBox {
@@ -1472,7 +1474,10 @@ export class Dock3DController {
     }
     this.sealWasHovered = advHovered;
 
-    const aKey = `${advHovered ? 1 : 0}|${snapshot.advanceDisabled ? 1 : 0}`;
+    const disabledReasonText = snapshot.advanceDisabled
+      ? (snapshot.advanceDisabledReason ?? '请先完成当前演练指引')
+      : '';
+    const aKey = `${advHovered ? 1 : 0}|${snapshot.advanceDisabled ? 1 : 0}|${disabledReasonText}`;
     if (forceRepaint || this.advanceStateKey !== aKey) {
       this.advanceStateKey = aKey;
       paintAdvanceFaceCanvas(this.advanceCanvas, advHovered, snapshot.advanceDisabled);
@@ -1480,7 +1485,7 @@ export class Dock3DController {
       this.advanceMat.emissive.setHex(advHovered ? 0x5c1414 : 0x000000);
       this.targetMeta.set('advance', {
         label: '结束本季',
-        sublabel: snapshot.advanceDisabled ? '请先完成当前演练指引' : '盖印结束本季，推进至下一季',
+        sublabel: snapshot.advanceDisabled ? disabledReasonText : '盖印结束本季，推进至下一季',
       });
     }
 

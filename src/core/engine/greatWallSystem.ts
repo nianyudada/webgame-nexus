@@ -150,7 +150,9 @@ export function isPrefectureShieldedByGreatWall(state: GameState, pfId: string):
   const segId = GREAT_WALL_PREFECTURE_SEGMENT[pfId];
   if (!segId) return false;
   if (isGreatWallGateOpen(state)) return false;
-  if (!isGreatWallSegmentBuilt(state, segId)) return false;
+  // 墙段残破（damaged）已不足以阻断通行，须复修完好（built）方恢复屏蔽
+  const segStatus = getGreatWallState(state).segments[segId]?.status;
+  if (segStatus !== 'built') return false;
   if (segId === 'gate' && !isGreatWallPassHeld(state)) return false;
   return true;
 }

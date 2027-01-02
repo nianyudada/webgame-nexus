@@ -38,6 +38,7 @@ export const AnnalsModal: React.FC<AnnalsModalProps> = ({ onClose }) => {
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
   const [chronicleCategory, setChronicleCategory] = useState('全部');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -53,7 +54,12 @@ export const AnnalsModal: React.FC<AnnalsModalProps> = ({ onClose }) => {
   const detail = entries.find((e) => e.id === detailId) ?? null;
 
   const handleDelete = (id: string) => {
-    if (!window.confirm('削去此位先帝的本纪？此操作不可撤销。')) return;
+    // 行内二次确认：首次点击仅置确认态，再次点击方执行不可逆删除（不使用原生弹窗）
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
+    setConfirmDeleteId(null);
     deleteAnnals(id);
     setEntries(loadAnnals());
     if (detailId === id) setDetailId(null);
@@ -151,7 +157,7 @@ export const AnnalsModal: React.FC<AnnalsModalProps> = ({ onClose }) => {
                         ? 'border-[var(--color-cinnabar)] bg-[var(--color-paper-muted)]'
                         : 'border-[var(--color-paper-deep)] hover:bg-[var(--color-paper-muted)]'
                     }`}
-                    onClick={() => { setDetailId(e.id); setEditingNote(false); setNoteDraft(e.note); }}
+                    onClick={() => { setDetailId(e.id); setEditingNote(false); setNoteDraft(e.note); setConfirmDeleteId(null); }}
                   >
                     <div className="flex justify-between items-start">
                       <div className="font-serif font-bold text-[var(--color-ink)]">
@@ -325,9 +331,11 @@ export const AnnalsModal: React.FC<AnnalsModalProps> = ({ onClose }) => {
                       }}
                     >与先帝对观</button>
                     <button
-                      className="text-xs px-3 py-1.5 border border-[var(--color-paper-deep)] text-[var(--color-ink-soft)]"
+                      className={confirmDeleteId === detail.id
+                        ? 'btn-base btn-danger btn-sm'
+                        : 'text-xs px-3 py-1.5 border border-[var(--color-paper-deep)] text-[var(--color-ink-soft)]'}
                       onClick={() => handleDelete(detail.id)}
-                    >移出崇元庙</button>
+                    >{confirmDeleteId === detail.id ? '确认移出（不可撤销）' : '移出崇元庙'}</button>
                   </div>
                 </div>
               ) : (

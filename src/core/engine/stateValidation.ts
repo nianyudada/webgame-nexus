@@ -162,8 +162,9 @@ export function validateState(state: GameState): ValidationIssue[] {
         if (f.stanceTrend !== undefined && (!finiteNumber(f.stanceTrend) || f.stanceTrend < -2 || f.stanceTrend > 2)) {
           push(issues, 'p2.stanceTrend', `factions.${fid}.stanceTrend`, '派系倾向越出 [-2,2]');
         }
-        if (f.stanceTrendQuarterDelta !== undefined && (!finiteNumber(f.stanceTrendQuarterDelta) || Math.abs(f.stanceTrendQuarterDelta) > 0.5)) {
-          push(issues, 'p2.stanceTrendDelta', `factions.${fid}.stanceTrendQuarterDelta`, '单季配额越出 ±0.5');
+        // 季度内多笔埋点可累计至 ±2，季末结算时才以 ±0.5 限幅；此处校验的是待结算累计值
+        if (f.stanceTrendQuarterDelta !== undefined && (!finiteNumber(f.stanceTrendQuarterDelta) || Math.abs(f.stanceTrendQuarterDelta) > 2)) {
+          push(issues, 'p2.stanceTrendDelta', `factions.${fid}.stanceTrendQuarterDelta`, '单季累计倾向越出 ±2');
         }
       }
       if (FACTION_MEMORY_FLAGS.factionGrudge) {

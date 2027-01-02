@@ -4,6 +4,8 @@ import imperialJadeSealUrl from '../assets/images/imperial_jade_seal.webp';
 
 interface ImperialSealButtonProps {
   disabled?: boolean;
+  /** 禁用时的具体原因提示（缺省按旧文案） */
+  disabledReason?: string;
   onClick: () => void;
 }
 
@@ -14,6 +16,7 @@ interface ImperialSealButtonProps {
  */
 export const ImperialSealButton: React.FC<ImperialSealButtonProps> = ({
   disabled = false,
+  disabledReason,
   onClick,
 }) => {
   return (
@@ -22,7 +25,7 @@ export const ImperialSealButton: React.FC<ImperialSealButtonProps> = ({
       onClick={onClick}
       disabled={disabled}
       aria-label="结束本季"
-      title={disabled ? '请先完成当前演练指引' : '盖印结束本季，推进至下一季'}
+      title={disabled ? (disabledReason ?? '请先完成当前演练指引') : '盖印结束本季，推进至下一季'}
       className={`dock-advance-btn group relative h-full pl-2.5 pr-4 sm:pl-3 sm:pr-5 flex items-center gap-2 sm:gap-2.5 shrink-0 select-none ${
         disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
       }`}

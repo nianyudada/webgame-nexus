@@ -147,6 +147,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
               {r.isLegitimate === true && r.relation === '皇子' && !r.isCrownPrince && <span className="font-semibold text-[var(--color-ochre)]">嫡长</span>}
               {r.commandsGuards && <span className="font-semibold text-[var(--color-ochre)]">掌禁军</span>}
               {r.confined && <span className="font-semibold text-[var(--color-cinnabar)]">圈禁中</span>}
+              {r.marriedFrontier && <span className="font-semibold text-[var(--color-ochre)]">已与边藩联姻</span>}
               {(r.resentment ?? 0) >= 40 && (
                 <span className="font-semibold text-[var(--color-cinnabar)]">
                   怨望{(r.resentment ?? 0) >= 70 ? '深' : '渐生'}
@@ -243,7 +244,7 @@ export const ZongzhengHall: React.FC<ZongzhengHallProps> = ({
                   下诏选妃
                 </button>
               )}
-              {r.alive && (r.relation === '皇女' || r.relation === '皇妹') && r.age >= 14 && !r.marriedFaction && !r.marriedOfficialId && (
+              {r.alive && (r.relation === '皇女' || r.relation === '皇妹') && r.age >= 14 && !r.marriedFaction && !r.marriedOfficialId && !r.marriedFrontier && (
                 <button
                   type="button"
                   onClick={() => onRoyalAction('request_marriage', r.id)}

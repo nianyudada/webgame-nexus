@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { ActionFeedback } from '../core/engine/feedbackDiff';
-import { AUTO_SLOT_ID, flushAutoSave, saveToLocalSlot } from '../core/engine/saveSystem';
+import { AUTO_SLOT_ID, flushAutoSave, saveToLocalSlot, SaveResult } from '../core/engine/saveSystem';
 import { GameState } from '../core/types/game';
 
 const DEBOUNCE_MS = 300;
@@ -22,12 +22,13 @@ export function useAutoSave(
   const lastSaveErrorRef = useRef(0);
 
   const persistAuto = useCallback(
-    (s: GameState | null, immediate = false) => {
-      if (!s) return;
+    (s: GameState | null, immediate = false): SaveResult => {
+      if (!s) return { ok: true };
       const res = immediate ? flushAutoSave(s) : saveToLocalSlot(AUTO_SLOT_ID, s);
-      if (res.ok) return;
+      if (res.ok) return res;
       const now = Date.now();
-      if (now - lastSaveErrorRef.current <= ERROR_THROTTLE_MS) return;
+      // 后台防抖落盘受节流限制；主动退出/切后台的立即落盘必须让玩家看到失败提示
+      if (!immediate && now - lastSaveErrorRef.current <= ERROR_THROTTLE_MS) return res;
       lastSaveErrorRef.current = now;
       onSaveError({
         id: `fb_savefail_${now}`,
@@ -39,6 +40,7 @@ export function useAutoSave(
         highlights: [],
         deltas: [],
       });
+      return res;
     },
     [onSaveError]
   );

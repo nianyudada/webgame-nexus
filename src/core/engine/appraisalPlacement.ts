@@ -59,7 +59,8 @@ export function findAppraisalVacancy(
   const countyVacancies: Array<{ officeId: string }> = onlyKind === 'promotion'
     ? []
     : Object.entries(state.counties ?? {})
-        .filter(([, c]) => (c.vacantSeasons ?? 0) > 0 && !c.magistrateOfficialId && !c.magistrateId)
+        .filter(([, c]) => (c.vacantSeasons ?? 0) > 0 && !c.magistrateOfficialId && !c.magistrateId
+          && !state.prefectures[c.prefectureId]?.occupiedBy)
         .map(([cid]) => ({ officeId: `county:${cid}` }));
   const queue: ReadonlyArray<{ officeId: string }> = [
     ...(extraVacancies ?? []).map((officeId) => ({ officeId })),
